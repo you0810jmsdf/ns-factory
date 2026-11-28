@@ -221,6 +221,9 @@
     },
     {
      "text": "According to the same database, views on the name \"Hiruko\" are divided between a view that it means, as the characters suggest, a child like a leech, and a view that the characters are phonetic substitutes for \"日子\" (child of the sun). In addition, since the statement that the child \"could not stand on its legs even at three years old\" is found only in section 5 of the Nihon Shoki, doubts have also been raised about applying it to the Hiruko of the Kojiki."
+    },
+    {
+     "text": "According to the Kokugakuin University commentary on the Kojiki (Kojiki Viewer), the generally accepted view is that the two deities went around giving birth to the eight islands and then returned to Onogoro-shima. However, the commentary notes that \"Shinpen\" (新編) finds the idea of giving birth while going around strained, and it adds that the reason the character 還 (\"return\") appears is unknown."
     }
    ],
    "story": [
@@ -313,6 +316,30 @@
     {
      "name": "大八嶋國 (reading unconfirmed)",
      "role": "The collective name for the eight islands that were born first."
+    },
+    {
+     "name": "Kibi-no-Kojima (吉備児嶋)",
+     "role": "The first island born on the way back. Its other name is Takehikatawake (建日方別). According to the Kokugakuin University Deity Name Database, it is identified with the Kojima Peninsula in Okayama Prefecture: now a peninsula joined to the mainland, but an island in the Seto Inland Sea until reclamation in the 16th to 17th centuries."
+    },
+    {
+     "name": "Azukishima (小豆嶋)",
+     "role": "The second island. Its other name is Ōnotehime (大野手比売). According to the same database, it is identified with Shōdoshima in Kagawa Prefecture, and the Shoku Nihongi records it as 備前国児嶋郡小豆嶋 (Azukishima in Kojima District, Bizen Province)."
+    },
+    {
+     "name": "大嶋 (reading unconfirmed)",
+     "role": "The third island. Its other name is Ōtamaruwake (大多麻流別). The same database identifies it with Suō-Ōshima (Yashirojima) in Yamaguchi Prefecture and also notes a view that it is Ōmishima in Ehime Prefecture. The Kojiki commentary lists both views among several and says the island is unknown."
+    },
+    {
+     "name": "女嶋 (reading unconfirmed)",
+     "role": "The fourth island. Its other name is Amehitotsune (天一根). According to the same database, it is identified with Himeshima, off the northeast of the Kunisaki Peninsula in Ōita Prefecture. The Kojiki commentary also notes that Motoori Norinaga's Kojikiden takes 女嶋 as a text from which the character 日 has dropped out."
+    },
+    {
+     "name": "知訶嶋 (reading unconfirmed)",
+     "role": "The fifth island. Its other name is Ame-no-Oshio (天之忍男). According to the same database, it is taken to be the Gotō Islands in Nagasaki Prefecture, described as a small island at the western edge of the country where ships of the embassies to Tang China called."
+    },
+    {
+     "name": "両児嶋 (reading unconfirmed)",
+     "role": "The sixth island. Its other name is Ame-no-Futaya (天両屋). According to the same database, its location is uncertain, and one view identifies it with 女島 and 男島 south of the Gotō Islands in Nagasaki Prefecture. The name is said to come from the way two houses appear side by side in the sky far out at sea."
     }
    ],
    "compare": [
