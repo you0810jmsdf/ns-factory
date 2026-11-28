@@ -2573,9 +2573,23 @@ function holeShapeTool(src, shape, { w, h, d }, pending) {
 /** 菱目の向き（事業主 2026-11-12「順目と逆目をボタンで切り替えたい」「進行方向に対する角度も指定されたもの以外は認めない」）：線の進行方向に対して、順目（／）か逆目（＼）のどちらかだけを認める。すでにどちらかの向きなら残し、それ以外（丸目だった穴・ずれた穴）は、スイッチ（順目⇔逆目）の向きにする。force＝全部を、スイッチの向きにそろえる。 */
 /** 菱目の向きが、順目・逆目から何度までずれていたら「近い方の向きのまま」とみなすか（それより大きくずれた穴は、スイッチの向きにする）。 */
 const SLANT_SNAP_DEG = 20;
+/** 線が折れている所（角）にある穴か：穴の手前の線の向きと、先の線の向きのあいだ（±1°）に、この穴が順目か逆目になる線の向きがあれば true。まっすぐな所（前後の向きが同じ）は false。
+ *  経路の端の穴は、反対の端がすぐ隣（間隔の 1.5 倍以内）なら、輪としてつながっているとみなして、端どうしを結ぶ向きを使う（読み込んだ図面の一周の穴は、閉じていない線でつながれている）。 */
+function holeSlantFitsCorner(hl, tool, route) {
+  const len = arcLength(route), eps = 1e-3, sgn = a => ((a + 540) % 360 + 360) % 360 - 180; if (!(len > eps * 4)) return false;
+  let tin = pointAtLength(route, Math.max(0, hl.s - eps)).angleDeg, tout = pointAtLength(route, Math.min(len, hl.s + eps)).angleDeg;
+  if (!route.closed && (hl.s < eps || hl.s > len - eps)) {
+    const p0 = pointAtLength(route, 0), p1 = pointAtLength(route, len), gap = Math.hypot(p0.x - p1.x, p0.y - p1.y);
+    if (gap > 1e-6 && gap <= 1.5 * tool.pitch) { const w = Math.atan2(p0.y - p1.y, p0.x - p1.x) * 180 / Math.PI; if (hl.s < eps) tin = w; else tout = w; }
+  }
+  const d = sgn(tout - tin); if (Math.abs(d) <= 1) return false;
+  const inside = tau => [tau, tau + 180].some(v => { const x = sgn(v - tin); return d > 0 ? x >= -1 && x <= d + 1 : x <= 1 && x >= d - 1; });
+  return inside(hl.angleDeg - tool.angleDeg) || inside(hl.angleDeg + tool.angleDeg);
+}
 function holeSlantAngle(hl, tool, route, force = false) {
   if (!route) return hl.angleDeg; const tan = pointAtLength(route, hl.s).angleDeg, m180 = a => ((a % 180) + 180) % 180, rel = m180(hl.angleDeg - tan), want = [m180(tool.angleDeg), m180(-tool.angleDeg)];
   if (!force && want.some(w => Math.abs(rel - w) < 1 || Math.abs(rel - w) > 179)) return hl.angleDeg;
+  if (!force && holeAppearance(hl, doc)?.kind === 'diamond' && holeSlantFitsCorner(hl, tool, route)) return hl.angleDeg;   /* 角の穴：穴をつなぐ線が折れている所では、線の向きを最大 30° ほど読み違える。手前と先の線の向きのあいだに、順目か逆目になる向きがあれば、正しい向きとみなして変えない（事業主 2026-11-29「また以前のように菱目を変換したら向きがおかしくなった」：角の丸みの穴 14 個だけ向きが変わった） */
   const off = w => { const d = Math.abs(rel - w); return Math.min(d, 180 - d); }, near = off(want[0]) <= off(want[1]) ? 0 : 1;
   if (!force && off(want[near]) <= SLANT_SNAP_DEG && holeAppearance(hl, doc)?.kind === 'diamond') return (((tan + (near === 0 ? tool.angleDeg : -tool.angleDeg)) % 360) + 360) % 360;   /* 少しだけずれた菱目（読み込んだ図面の角の丸み：線の向きに対して数度ずれて記録されている）は、近い方の向き（順目か逆目）に合わせる（丸目だった穴は向きが無いので、従来どおりスイッチの向き）。スイッチの向きにすると、角の所だけ向きが逆になる（事業主 2026-11-14「菱目をサイズが小さいものにおきかえたら向きがところどころ変わる」） */
   return (((tan + slantOf(tool)) % 360) + 360) % 360;
@@ -4385,7 +4399,7 @@ function initInfo() {
   $('vmShapeMenu').onclick = () => { const at = vertexMenuAt, s = vertexMenuShape(); hideVertexMenu(); if (!s) return; selected = new Set([s.id]); nodeSel = null; showCtxMenu({ clientX: at.clientX, clientY: at.clientY }); };   /* 図形のメニュー（線種など）を同じ場所に */
   $('removeNode').onclick = () => { const s = infoShape(); if (!s || s.type !== 'path' || !nodeSel || nodeSel.id !== s.id || !editable(s)) return; const next = pathRemoveNode(s, nodeSel.index); if (!next) { $('hint').textContent = t('impossible'); return; } nodeSel = null; transformSelectedTo(next); };
   $('unroll').onclick = unrollSelection; $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
-  $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('offsetSel').onclick = offsetSelectedShapes;
+  $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('offsetSel').onclick = offsetSelectedShapes;
   $('toPath').onclick = () => { const ids = selectedShapeIds(); cancel(); commit(() => { doc.shapes = doc.shapes.map(s => ids.has(s.id) && ['line','bezier','polyline'].includes(s.type) ? toPath(s) : s); }); };
 }
 
@@ -9523,7 +9537,7 @@ function updateUI() {
   { const mt = document.querySelector?.('button[data-tool="mirror"]'); if (mt) mt.disabled = mode !== 'mirror' && !doc.shapes.some(s => selected.has(s.id) && editable(s)); }   /* 線対称は選んだ図形に作用する操作（選択中の並び）。何も選んでいないと押せない（作図中の線対称モードは続けられる） */
   $('delHoles').disabled = !(affectedHoles().length || (selected.size && doc.holes.length));   /* 線の上の穴は、押したときに数える（描くたびに全穴×選択を測らない） */ $('checkHoles').disabled = !affectedHoles().length; $('flipHoleSlant').disabled = !selected.size; $('slantFlipNow').disabled = !selected.size; refreshGapCount();
   $('unroll').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && stitchable(s));
-  $('mergeLines').disabled = !selectedShapeIds().size; $('selOutline').disabled = !selectedShapeIds().size; $('selDedupe').disabled = !selectedShapeIds().size; $('splitLines').disabled = !selectedShapeIds().size; $('smoothJoints').disabled = $('smoothJointsEven').disabled = !selectedShapeIds().size; $('smoothPoly').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && s.type === 'polyline' && s.points.length >= 3); $('offsetSel').disabled = !selectedShapeIds().size; $('closeGaps').disabled = !selectedShapeIds().size; $('group').disabled = selectedShapeIds().size < 2; $('ungroup').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && (groupIdOf(s) || s.type === 'polyline')); /* グループの解除、または矩形・折れ線の分解 */
+  $('mergeLines').disabled = !selectedShapeIds().size; $('selOutline').disabled = !selectedShapeIds().size; $('selDedupe').disabled = !selectedShapeIds().size; $('splitLines').disabled = !selectedShapeIds().size; $('smoothJoints').disabled = $('smoothJointsEven').disabled = !selectedShapeIds().size; $('smoothPoly').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && s.type === 'polyline' && s.points.length >= 3); $('alignTexts').disabled = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text').length < 2; $('offsetSel').disabled = !selectedShapeIds().size; $('closeGaps').disabled = !selectedShapeIds().size; $('group').disabled = selectedShapeIds().size < 2; $('ungroup').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && (groupIdOf(s) || s.type === 'polyline')); /* グループの解除、または矩形・折れ線の分解 */
   $('toPath').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && ['line','bezier','polyline'].includes(s.type));
   syncGridSettingsToSelection();   /* 格子のパッチの線・枠を選んだら、その格子の設定を欄に出す */
   $('count').textContent = t('count', { shapes: doc.shapes.filter(s => !s.holeLink).length, selected: doc.shapes.filter(s => !s.holeLink && selected.has(s.id)).length + doc.holes.filter(h => selected.has(h.id)).length }) + (b => b && (b.maxX - b.minX > 1e-9 || b.maxY - b.minY > 1e-9) ? t('countSize', { w: (b.maxX - b.minX).toFixed(2), h: (b.maxY - b.minY).toFixed(2) }) : '')(selectedSizeBox()) + (st => st ? t('countLine', { len: st.len.toFixed(2), holes: st.holes }) : '')(selectedLineHoleStats()) + selectedLayerText(); /* 見えない補助の線（holeLink）は数えない。選択数はこれまで通り（図形＋穴） */
@@ -11337,6 +11351,24 @@ function smoothSelectedJoints(even) {
   $('hint').textContent = t('smoothJointsDone', { n: count }) + (closed ? ' ' + t('smoothJointsClosed', { n: closed }) : ''); rebuildSnaps(); draw();
 }
 /** 選んだ折れ線を、頂点を通るなめらかな曲線（節点の少ない曲線）にする（事業主 2026-11-18「曲線なのにカクカクしている」「滑らかにして、パーツが選択時にぶつぶつ小さくなりすぎないように」「連続性を保ってください」）。端点・図形の番号・線種は同じ（つながりと縫い目を保つ）。元に戻すは1回。 */
+/** 選んだ文字（2つ以上）をそろえる計画：行の先頭（いちばん左の文字）の左端を、いちばん左の行に合わせ、3行以上なら行の間隔を等しくする（いちばん上と下の行は上下に動かさない）。
+ *  同じ行に並んだ文字（高さの差が、文字の大きさの半分以内）は、行の先頭と同じ高さにそろえ、先頭と同じだけ左右へ動かす（文字どうしの間は変えない）。回した文字は対象外。文字が2つ未満なら null。
+ *  事業主 2026-11-29「文字の位置をそろえる機能が欲しい」（図面の下の履歴の行が、左端も行間もばらばら）→ 決定 A：右クリックの1ボタン。 */
+function alignTextsPlan() {
+  const list = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text' && !((((s.angleDeg || 0) % 360) + 360) % 360)); if (list.length < 2) return null;
+  const size = s => s.sizeMm > 0 ? s.sizeMm : 5, rows = [];
+  for (const s of [...list].sort((a, b) => a.y - b.y || a.x - b.x)) { const r = rows.at(-1); if (r && s.y - r[0].y <= 0.5 * Math.min(size(s), size(r[0]))) r.push(s); else rows.push([s]); }
+  const lead = rows.map(r => r.reduce((m, s) => s.x < m.x ? s : m)), left = Math.min(...lead.map(s => s.x)), n = rows.length, y0 = lead[0].y, y1 = lead[n - 1].y, moves = new Map();
+  rows.forEach((r, i) => { const dx = left - lead[i].x, y = n > 2 ? y0 + (y1 - y0) * i / (n - 1) : lead[i].y; for (const s of r) { const dy = y - s.y; if (Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9) moves.set(s.id, { dx, dy }); } });
+  return { n: list.length, rows: n, moves };
+}
+/** ボタン「文字をそろえる」：選んだ文字の左端と行の間隔をそろえる。文字以外の図形は動かさない。戻り値は動かした文字の数。元に戻すは1回。 */
+function alignSelectedTexts() {
+  const plan = alignTextsPlan(); if (!plan) { $('hint').textContent = t('alignTextsNone'); return 0; }
+  if (!plan.moves.size) { $('hint').textContent = t('alignTextsSame', { n: plan.n }); return 0; }
+  cancel(); commit(() => { doc.shapes = doc.shapes.map(s => { const m = plan.moves.get(s.id); return m ? translate(s, m.dx, m.dy) : s; }); });
+  $('hint').textContent = t('alignTextsDone', { n: plan.n, rows: plan.rows }); rebuildSnaps(); draw(); return plan.moves.size;
+}
 function smoothSelectedPolylines() {
   const ids = selectedShapeIds(), made = new Map(); let before = 0, after = 0;
   for (const s of doc.shapes) if (ids.has(s.id) && editable(s) && s.type === 'polyline') { const r = smoothPolylineToPath(s); if (r) { made.set(s.id, r); before += s.points.length; after += r.nodes.length; } }
@@ -12280,7 +12312,7 @@ const ctxLiveCount = el => { let n = 0; for (const x of el?.children ? [...el.ch
 function updateCtxTree() { closeCtxCats(); for (const [cat] of CTX_CATS) { const box = $('ctxCat-' + cat), fly = $('ctxFly-' + cat); if (box && fly) box.hidden = !ctxLiveCount(fly); } }
 /** 左メニュー「選択中」の操作を、右クリックメニューの先頭にカテゴリ別に並べる（事業主 2026-10-26「左の選択中のメニューは右クリックにカテゴリにわけて登録して。ごちゃごちゃして見にくい」）。
  *  実行は左の同じボタンの処理（クリックを渡す）なので、キー操作・無効の条件は変わらない。出すのは、いま押せるものだけ。左の並びは class inCtx で隠す（ボタンは残す）。 */
-const CTX_SEL_GROUPS = [['ctxSelEdit', ['copy', 'delete', 'deleteKeepHoles', 'toPath', 'unroll']], ['ctxSelTransform', ['mirrorX', 'mirrorY', 'rotate', 'scaleOpen', 'attachLeft', 'symCheck']], ['ctxSelLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelHoles', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']], ['ctxSelGroup', ['group', 'ungroup']]];
+const CTX_SEL_GROUPS = [['ctxSelEdit', ['copy', 'delete', 'deleteKeepHoles', 'toPath', 'unroll']], ['ctxSelTransform', ['mirrorX', 'mirrorY', 'rotate', 'scaleOpen', 'attachLeft', 'symCheck', 'alignTexts']], ['ctxSelLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelHoles', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']], ['ctxSelGroup', ['group', 'ungroup']]];
 function initCtxSel() { for (const id of CTX_SEL_GROUPS.flatMap(g => g[1])) $(id)?.classList?.add('inCtx'); document.querySelector?.('[data-i18n="selection"]')?.classList?.add('inCtx'); }
 function fillCtxSel() {
   const box = $('ctxSel'), sbox = $('ctxSelStitch'); box.textContent = ''; if (sbox) sbox.textContent = ''; if (!selected.size) return;   /* 何も選んでいなければ、選択中の項目は出さない（右メニューの項目だけで開いたとき） */
