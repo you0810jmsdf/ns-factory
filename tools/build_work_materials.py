@@ -115,7 +115,7 @@ def main():
     links, rows, count = {}, [], {"alloc": 0, "name_id": 0, "name_series": 0, "none": 0, "manual_kept": 0, "blank": 0}
     for w in works:
         wid = w["id"]
-        if any(x.get("src") == "manual" for x in old.get(wid, [])):
+        if any(x.get("src") == "manual" or x.get("q") for x in old.get(wid, [])):   # 手で結んだ・使用量を入れた作品は触らない
             links[wid] = old[wid]
             count["manual_kept"] += 1
             continue
