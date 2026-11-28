@@ -3197,7 +3197,7 @@ function matLinkItems(sel) {
   sel.leathers.forEach(l => { if (!items.some(x => x.t === 'leather' && x.id === l.id)) items.push({ t: 'leather', id: l.id, src: 'alloc' }); });
   if (sel.ring) {
     const r = matData.ring.find(row => matRingKey(row) === sel.ring.key);
-    if (r) items.push({ t: 'ring', id: [r.planner_type, r.ring_id, r.color_id].join('|'), src: 'alloc' });
+    if (r) items.push({ t: 'ring', id: [r.planner_type, r.ring_id, r.color_id].join('|'), q: sel.ring.qty, src: 'alloc' });
   }
   if (sel.thread) items.push({ t: 'thread', id: sel.thread.id, src: 'alloc' });
   return items;

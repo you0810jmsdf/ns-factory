@@ -91,6 +91,11 @@ main{padding:0 10px 60px}
 .link{color:var(--wood2);word-break:break-all}
 #msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:20px;font-size:13px;display:none;z-index:30;max-width:92vw}
 #load{padding:30px 14px;color:var(--sub)}
+.mat{flex-wrap:wrap}.mat .t{flex:1 1 140px}
+.qty{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--sub);flex:0 0 auto}
+.qty input{width:70px;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff}
+.cost{margin-top:10px;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.cost b{font-size:16px}.cost small{display:block;color:var(--sub);font-size:11.5px}
 .gwrap{position:relative;background:#1e1b22;border-radius:10px;margin-top:6px;overflow:hidden}
 #gcv{display:block;width:100%;height:min(62vh,560px);touch-action:none;cursor:grab}
 .gbtn{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
@@ -340,6 +345,25 @@ function render() { renderTabs(); renderChips(); renderShelf(); }
 const G_COLORS = { work: '#e8c66a', leather: '#c98a5a', kanagu: '#6fb3d9', ring: '#7fd1a8', thread: '#c59be0', group: '#f4f1ea' };
 const G_LABELS = { work: '作品', leather: '革', kanagu: '金具', ring: 'リング', thread: '糸', group: '規格・系統' };
 let G = null;
+// 点の中心に出す写真：作品＝作品写真（Google ドライブの小さい版）／材料＝材料の写真。同時に読むのは10枚まで
+const G_QUEUE = []; let gLoading = 0, gRedraw = 0;
+function nodeImgUrl(n) {
+  if (n.kind === 'work') { const u = safeUrl(S.workById[n.wid].mainPhoto); return u ? u + (u.includes('?') ? '&' : '?') + 'sz=w96' : ''; }
+  if (n.kind === 'group') return '';
+  const m = S.matByKey[n.key]; return m && m.img ? m.img : '';
+}
+function nodeImg(n) {               // 読めていれば画像を返す。まだなら読み込みの列に入れて null
+  if (n.img !== undefined) return n.img && n.img.ok ? n.img.el : null;
+  if (!nodeImgUrl(n)) { n.img = null; return null; }
+  n.img = { ok: false, el: new Image() }; G_QUEUE.push(n); gPump(); return null;
+}
+function gPump() {
+  while (gLoading < 10 && G_QUEUE.length) {
+    const n = G_QUEUE.shift(), el = n.img.el; gLoading++;
+    const done = ok => { gLoading--; n.img.ok = ok; if (ok && !gRedraw) gRedraw = setTimeout(() => { gRedraw = 0; graphDraw(); }, 150); gPump(); };
+    el.onload = () => done(el.naturalWidth > 0); el.onerror = () => done(false); el.src = nodeImgUrl(n);
+  }
+}
 function buildGraph() {
   const nodes = [], idx = {}, edges = [];
   const add = (id, o) => {
@@ -358,7 +382,7 @@ function buildGraph() {
       link(mi, add('g:' + m.shelf + ':' + m.group, { kind: 'group', label: m.group, shelf: m.shelf, group: m.group }));
     });
   });
-  nodes.forEach(n => { n.r = n.kind === 'work' ? 3 : n.kind === 'group' ? 6 + Math.sqrt(n.nb.length) : 4 + Math.sqrt(n.nb.length) * 0.9; });
+  nodes.forEach(n => { n.r = n.kind === 'work' ? 9 : n.kind === 'group' ? 7 + Math.sqrt(n.nb.length) : 11 + Math.sqrt(n.nb.length) * 0.9; });
   return { nodes, edges, idx, sel: -1, scale: 0.9, tx: 0, ty: 0, ticks: 0, q: '' };
 }
 function graphTick() {              // ばねと反発の簡単な計算（点は数百なので総当たりで足りる）
@@ -368,13 +392,13 @@ function graphTick() {              // ばねと反発の簡単な計算（点�
     for (let j = i + 1; j < N.length; j++) {
       const b = N[j]; let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01;
       if (d2 > 90000) continue;
-      const f = 150 / d2; dx *= f; dy *= f; a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy;
+      const f = 420 / d2; dx *= f; dy *= f; a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy;
     }
     a.vx -= a.x * 0.012; a.vy -= a.y * 0.012;
   }
   G.edges.forEach(([i, j]) => {
     const a = N[i], b = N[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) + 0.01;
-    const want = (a.kind === 'group' || b.kind === 'group') && a.kind !== 'work' && b.kind !== 'work' ? 46 : 30, f = (d - want) * 0.03;
+    const want = (a.kind === 'group' || b.kind === 'group') && a.kind !== 'work' && b.kind !== 'work' ? 70 : 52, f = (d - want) * 0.03;
     a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
   });
   N.forEach(n => { if (n === G.drag) return; n.vx *= 0.82; n.vy *= 0.82; n.x += Math.max(-12, Math.min(12, n.vx)) * cool; n.y += Math.max(-12, Math.min(12, n.vy)) * cool; });
@@ -397,9 +421,20 @@ function graphDraw() {
   });
   N.forEach((n, i) => {
     c.globalAlpha = on && !hot.has(i) ? 0.16 : 1;
-    c.beginPath(); c.arc(n.x, n.y, n.r, 0, 6.283);
+    // 引いた画面でも見えるよう、画面上の最小の大きさを決める（作品 半径4px・材料 半径9px）
+    const rr = n.rr = n.kind === 'group' ? n.r : Math.max(n.r, (n.kind === 'work' ? 4 : 9) / G.scale);
+    c.beginPath(); c.arc(n.x, n.y, rr, 0, 6.283);
     if (n.kind === 'group') { c.fillStyle = '#1e1b22'; c.fill(); c.lineWidth = 2 / G.scale; c.strokeStyle = G_COLORS[S.matByKey ? ({ leather: 'leather', ring: 'ring', thread: 'thread' }[n.shelf] || 'kanagu') : 'group']; c.stroke(); }
-    else { c.fillStyle = G_COLORS[n.kind]; c.fill(); }
+    else {
+      const im = nodeImg(n);
+      c.fillStyle = G_COLORS[n.kind]; c.fill();
+      if (im) {
+        c.save(); c.clip();
+        const k = Math.max(rr * 2 / im.naturalWidth, rr * 2 / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+        c.drawImage(im, n.x - w / 2, n.y - h / 2, w, h); c.restore();
+        c.beginPath(); c.arc(n.x, n.y, rr, 0, 6.283); c.lineWidth = 1.5 / G.scale; c.strokeStyle = G_COLORS[n.kind]; c.stroke();
+      }
+    }
     if (i === sel) { c.lineWidth = 2.5 / G.scale; c.strokeStyle = '#fff'; c.stroke(); }
   });
   c.globalAlpha = 1; c.textAlign = 'center';
@@ -409,7 +444,7 @@ function graphDraw() {
     if (!show || (on && !h)) return;
     const fs = (n.kind === 'group' ? 12 : 10.5) / G.scale; c.font = (n.kind === 'group' ? '700 ' : '') + fs + 'px sans-serif';
     c.fillStyle = h ? '#fff' : 'rgba(244,241,234,.78)';
-    c.fillText(n.label.length > 22 ? n.label.slice(0, 21) + '…' : n.label, n.x, n.y + n.r + fs + 1 / G.scale);
+    c.fillText(n.label.length > 22 ? n.label.slice(0, 21) + '…' : n.label, n.x, n.y + (n.rr || n.r) + fs + 1 / G.scale);
   });
 }
 function graphLoop() {
@@ -425,7 +460,7 @@ function graphPos(e) {              // 画面の座標 → 図の座標
 }
 function graphHit(p) {
   let best = -1, bd = 1e9;
-  G.nodes.forEach((n, i) => { const d = Math.hypot(n.x - p.x, n.y - p.y) - n.r; if (d < bd) { bd = d; best = i; } });
+  G.nodes.forEach((n, i) => { const d = Math.hypot(n.x - p.x, n.y - p.y) - (n.rr || n.r); if (d < bd) { bd = d; best = i; } });
   return bd <= 12 / G.scale ? best : -1;
 }
 function graphZoom(f, cx, cy) {     // (cx,cy) は canvas 中心からの画面座標。そこを動かさずに拡大
@@ -440,6 +475,25 @@ function graphFit() {               // 全体が入る倍率にそろえる
   G.tx = -(x0 + x1) / 2 * G.scale; G.ty = -(y0 + y1) / 2 * G.scale;
 }
 function graphSelect(i) { G.sel = i; graphInfo(); graphDraw(); }
+// 使用量の単位：革＝ds（10cm角）／金具・リング＝個。糸は数量を持たない
+const qtyUnit = t => t === 'leather' ? 'ds' : (t === 'kanagu' || t === 'ring') ? '個' : '';
+const yen = v => '¥' + Math.round(v).toLocaleString('ja-JP');
+function unitYen(m) {               // 1単位あたりの金額（数字）。分からなければ 0
+  if (!m) return 0;
+  if (m.t === 'kanagu') return (Number(m.row.unit_price) || 0) / Math.max(Number(m.row.pack_qty) || 1, 1);
+  if (m.t === 'leather') return m.dsPrice || 0;
+  if (m.t === 'ring') return m.price || 0;
+  return 0;
+}
+function itemCost(it) {             // 使用量×単価。どちらかが無ければ null
+  const q = Number(it.q) || 0, u = unitYen(S.matByKey[it.t + ':' + it.id]);
+  return q > 0 && u > 0 ? q * u : null;
+}
+function costLine(items) {
+  if (!items.length) return '';
+  let sum = 0, n = 0; items.forEach(it => { const c = itemCost(it); if (c !== null) { sum += c; n++; } });
+  return `<div class="cost">材料費の合計：<b>${n ? yen(sum) : '—'}</b><small>使用量と単価がそろった ${n}／${items.length} 件の合計です${n < items.length ? '（残りは使用量か単価が未入力）' : ''}。革は面積そのままで、裁断のロスは入っていません。</small></div>`;
+}
 function unitPrice(m) {             // まとめ買いの材料の1個あたり（金具＝購入単価÷入数）／革＝1ds あたり
   if (!m) return '';
   if (m.t === 'kanagu') { const p = Number(m.row.unit_price) || 0, q = Math.max(Number(m.row.pack_qty) || 1, 1); return p ? '1個あたり ¥' + (Math.round(p / q * 10) / 10).toLocaleString('ja-JP') + (q > 1 ? '（¥' + p.toLocaleString('ja-JP') + '／' + q + '個入）' : '') : ''; }
@@ -449,14 +503,14 @@ function unitPrice(m) {             // まとめ買いの材料の1個あたり�
 }
 function graphInfo() {
   const box = $('ginfo'); if (!box) return;
-  if (!G || G.sel < 0) { box.innerHTML = '<div class="kv">作品の点（黄色）を押すと、必要な資材が出ます。材料の点を押すと、その材料で作った作品が出ます。上の欄で名前から探せます。</div>'; return; }
+  if (!G || G.sel < 0) { box.innerHTML = '<div class="kv">作品の写真を押すと、必要な資材と材料費が出ます。材料の点を押すと、その材料で作った作品が出ます。上の欄で名前から探せます。</div>'; return; }
   const n = G.nodes[G.sel];
   if (n.kind === 'work') {
     const w = S.workById[n.wid], items = S.links[n.wid] || [];
     box.innerHTML = `<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2><div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div></div></div>
       <div class="sec">必要な資材（${items.length}）</div>` + items.map(it => { const l = itemLabel(it), m = l.key ? S.matByKey[l.key] : null, u = unitPrice(m);
-        return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${u ? '　' + esc(u) : ''}</small></div></div>`; }).join('') +
-      `<div class="row"><button class="btn sub" data-work="${esc(n.wid)}">資材を足す・直す</button></div>`;
+        return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${u ? '　' + esc(u) : ''}${Number(it.q) > 0 ? '<br>使用量 ' + esc(it.q) + qtyUnit(it.t) + (itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : '') : ''}</small></div></div>`; }).join('') +
+      costLine(items) + `<div class="row"><button class="btn sub" data-work="${esc(n.wid)}">資材・使用量を足す・直す</button></div>`;
   } else if (n.kind === 'group') {
     const ws = new Set(); n.nb.forEach(i => { const b = G.nodes[i]; if (b.kind === 'work') ws.add(b.wid); else b.nb.forEach(k => { if (G.nodes[k].kind === 'work') ws.add(G.nodes[k].wid); }); });
     box.innerHTML = `<h2>${esc(n.label)}</h2><div class="kv">この規格・系統を使った作品 ${ws.size}点</div><div class="works">${[...ws].slice(0, 60).map(id => workHtml(S.workById[id])).join('')}</div>`;
@@ -557,14 +611,15 @@ function openWork(wid) {
 function drawWork() {
   const w = S.workById[draft.wid];
   const items = draft.items.map((it, i) => { const l = itemLabel(it);
-    return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '選び直してください' : ''}</small></div><button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
-  const shelfOpts = SHELVES.filter(s => s.key !== 'works').map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('');
+    return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '選び直してください' : ''}<span data-ci="${i}">${itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : ''}</span></small></div>${it.id && qtyUnit(it.t) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it.t)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
+  const shelfOpts = SHELVES.filter(s => s.key !== 'works' && s.key !== 'graph').map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('');
   openSheet(`<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2>
     <div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div>
     <div class="kv">材料欄：<b>${esc(w.material || '（空）')}</b>　色：<b>${esc(w.color || '（空）')}</b></div>
     <div class="kv"><a class="link" href="works.html?q=${encodeURIComponent(w.id)}&owner=1" target="_blank" rel="noopener">作品集で見る</a></div></div>
     <button class="x" data-act="close" aria-label="閉じる">×</button></div>
     <div class="sec">使った材料（${draft.items.length}）</div>${items || '<div class="empty">まだ結ばれていません。</div>'}
+    <div id="costBox">${costLine(draft.items)}</div>
     <div class="sec">材料を足す</div>
     <div class="row"><select id="pShelf" aria-label="棚">${shelfOpts}</select><select id="pGroup" aria-label="規格"></select><select id="pMat" aria-label="色"></select>
     <button class="btn sub" data-act="addItem">足す</button></div>
@@ -619,7 +674,7 @@ async function ghUpdate(path, message, mutate) {
   }
 }
 async function saveWork() {
-  const wid = draft.wid, items = draft.items.map(it => { const o = { t: it.t, id: it.id || '' }; if (it.series) o.series = it.series; o.src = it.src || 'manual'; return o; });
+  const wid = draft.wid, items = draft.items.map(it => { const o = { t: it.t, id: it.id || '' }; if (it.series) o.series = it.series; if (Number(it.q) > 0) o.q = Number(it.q); o.src = it.src || 'manual'; return o; });
   // 手で触った作品は、作り直し（build_work_materials.py）で上書きされないよう、全行を manual にする
   items.forEach(o => { o.src = 'manual'; });
   toast('保存中…', 20000);
@@ -702,6 +757,16 @@ document.addEventListener('click', async e => {
       openMat('kanagu:' + s.id);
     }
   } catch (err) { console.error(err); toast('うまくいきませんでした：' + err.message, 7000); if (el.disabled) el.disabled = false; }
+});
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.dataset || el.dataset.qi === undefined || !draft) return;
+  const it = draft.items[+el.dataset.qi], v = Number(el.value);
+  if (v > 0) it.q = v; else delete it.q;
+  draft.dirty = true;
+  const c = document.querySelector('[data-ci="' + el.dataset.qi + '"]'); if (c) c.textContent = itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : '';
+  $('costBox').innerHTML = costLine(draft.items);
+  const b = document.querySelector('[data-act=saveWork]'); if (b) b.disabled = false;
+  if ($('saveNote')) $('saveNote').textContent = '変更があります（未保存）';
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'pShelf') fillPicker();
