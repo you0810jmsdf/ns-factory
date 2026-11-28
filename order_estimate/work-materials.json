@@ -2599,7 +2599,12 @@
    {
     "t": "leather",
     "id": "mfog_all",
-    "src": "name"
+    "src": "manual"
+   },
+   {
+    "t": "kanagu",
+    "id": "K011",
+    "src": "manual"
    }
   ],
   "NF2026_691": [
