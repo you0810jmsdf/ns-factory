@@ -3190,12 +3190,34 @@ function matUpdateCsvText(csvText, matchFn, updateFn) {
   return { text: lines.join(eol), changed, notes };
 }
 
+// 選んだ使用材料を、材料の棚（order_estimate/work-materials.json）の形にする
+// t=leather/ring/thread・id=在庫表の行（ring は 型|リング|色。tools/build_work_materials.py と同じ形）
+function matLinkItems(sel) {
+  const items = [];
+  sel.leathers.forEach(l => { if (!items.some(x => x.t === 'leather' && x.id === l.id)) items.push({ t: 'leather', id: l.id, src: 'alloc' }); });
+  if (sel.ring) {
+    const r = matData.ring.find(row => matRingKey(row) === sel.ring.key);
+    if (r) items.push({ t: 'ring', id: [r.planner_type, r.ring_id, r.color_id].join('|'), src: 'alloc' });
+  }
+  if (sel.thread) items.push({ t: 'thread', id: sel.thread.id, src: 'alloc' });
+  return items;
+}
+async function matSaveWorkLinks(productId, items, token) {
+  const path = 'order_estimate/work-materials.json';
+  const { text, sha } = await matGithubGet(path, token);
+  const data = JSON.parse(text);
+  data.links = data.links || {};
+  data.links[productId] = items;
+  await matGithubPut(path, token, JSON.stringify(data, null, 1) + '\n', sha, 'Work materials: ' + productId + ' via register page');
+}
+
 // 在庫引当の実行本体。結果HTMLを返す（引当対象なしなら空文字）
 async function matAllocateStock(productId) {
   if (isEditMode) return '';
   const sel = matCollectSelections();
   const hasWork = sel.leathers.length || sel.ring || (sel.thread && sel.thread.markOut);
-  if (!hasWork) return '';
+  const linkItems = matLinkItems(sel); // 材料の棚（material-shelf.html）に残す結び付け
+  if (!hasWork && !linkItems.length) return '';
   const token = await matEnsureToken();
   if (!token) return '⚠ GitHubトークン未設定のため在庫引当をスキップしました。<a href="order_estimate/admin.html" target="_blank">admin.html</a> で手動調整してください。';
 
@@ -3258,6 +3280,16 @@ async function matAllocateStock(productId) {
     if (r.changed > 0) await matGithubPut(MAT_FILES.thread, token, r.text, sha, commitMsg('stitch-thread-stock.csv'));
   } else if (sel.thread) {
     lines.push('ℹ 糸は数量管理がないため記録のみ（在庫変更なし）');
+  }
+
+  // 作品と材料の結び付けを残す（材料の棚が読む。失敗しても在庫引当と商品登録は止めない）
+  if (linkItems.length) {
+    try {
+      await matSaveWorkLinks(productId, linkItems, token);
+      lines.push('✅ 材料の棚に記録（' + linkItems.length + '件）');
+    } catch (e) {
+      lines.push('⚠ 材料の棚への記録に失敗（' + (e && e.message ? e.message : e) + '）。material-shelf.html で結び直せます');
+    }
   }
 
   if (!lines.length) return '';

@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<script src="assets/admin-remember.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>材料の棚｜N's factory</title>
+<script src="admin-gate.js"></script>
+<script src="assets/js/github-token.js"></script>
+<!--
+  材料の棚（2026-11-29 新設）— 材料と作品を写真でつなぐ管理用ページ。
+  読むもの: works-data.json ／ order_estimate/ の leather-stock.csv・leather-catalog.json・kanagu-stock.csv・
+            ring-price-stock.csv・stitch-thread-stock.csv・work-materials.json（作品と材料の結び付け）
+  書くもの: work-materials.json（結び付け）と kanagu-stock.csv（金具の在庫数・発注点・新しい金具）だけ。
+            ⛔ 革・リング・糸の在庫CSVは書き換えない（登録画面の在庫引当と管理画面の仕事）。
+  保存は GitHub Contents API（鍵は assets/js/github-token.js を管理画面・登録画面と共用）。
+  写真は Google ドライブ（作品）と各CSVの画像URL（材料）をそのまま表示し、手元にコピーを持たない。
+-->
+<style>
+:root{--bg:#f6f1e7;--ink:#3a2a1c;--sub:#7a6a58;--wood:#8a5a33;--wood2:#6d4424;--card:#fffdf8;--line:#e2d6c2;--gold:#c9a046;--red:#b8322a;--ok:#2f7d4f;--warn:#b25a00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;font-size:14px;line-height:1.6}
+header{padding:12px 14px 8px;background:var(--wood2);color:#fff}
+header h1{margin:0;font-size:18px}
+header p{margin:2px 0 0;font-size:12px;opacity:.85}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#efe6d6;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.tabs button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:18px;padding:6px 12px;font-size:13px;color:var(--ink);cursor:pointer}
+.tabs button.on{background:var(--wood);color:#fff;border-color:var(--wood)}
+.tabs button small{opacity:.75;margin-left:4px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px}
+.bar input[type=search]{flex:1 1 160px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;color:var(--ink)}
+.chips button.on{background:var(--ink);color:#fff}
+.legend{padding:0 12px 6px;font-size:11.5px;color:var(--sub);display:flex;gap:12px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:8px;margin-right:3px;vertical-align:middle}
+main{padding:0 10px 60px}
+.group{margin:10px 0 0}
+.group h3{margin:0;font-size:13px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.group h3 button{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}
+.group h3 span{font-weight:400;color:var(--sub);font-size:12px}
+.plank{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end;padding:6px 6px 0;border-bottom:9px solid var(--wood);border-radius:0 0 3px 3px;background:linear-gradient(#fbf6ec,#f1e7d4);min-height:60px}
+/* 本の背 */
+.book{position:relative;width:58px;height:150px;border:1px solid #cdbfa8;border-radius:3px 3px 0 0;background:var(--card);cursor:pointer;padding:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;font:inherit;color:var(--ink)}
+.book .ph{width:100%;height:56px;object-fit:cover;background:#e9dfcd;flex:0 0 auto;display:block}
+.book .nm{writing-mode:vertical-rl;font-size:11.5px;line-height:1.25;padding:5px 0 2px;flex:1 1 auto;overflow:hidden;max-height:70px;text-align:start}
+.book .ct{font-size:10.5px;color:var(--sub);padding-bottom:2px;flex:0 0 auto}
+.book.gold::after{content:"";position:absolute;left:0;right:0;bottom:20px;height:8px;background:linear-gradient(90deg,#b98a2c,#f0d47a,#b98a2c)}
+.book.fresh::before{content:"";position:absolute;right:7px;top:0;width:11px;height:30px;background:var(--red);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);z-index:2}
+.book.unused .band{position:absolute;left:0;right:0;bottom:22px;background:#fff;border-top:1px solid #bbb;border-bottom:1px solid #bbb;font-size:10px;text-align:center;color:#666;letter-spacing:.1em}
+.book.dust{filter:grayscale(.75) brightness(.93)}
+.book.dust .ph{opacity:.7}
+.book.low{border-color:var(--warn);box-shadow:inset 0 -3px 0 var(--warn)}
+.hide-unused .book.unused{display:none}
+.empty{color:var(--sub);font-size:12px;padding:10px}
+/* 作品の一覧 */
+.works{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;padding:6px 2px}
+.work{border:1px solid var(--line);background:var(--card);border-radius:8px;overflow:hidden;cursor:pointer;padding:0;font:inherit;color:var(--ink);text-align:left;position:relative}
+.work img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#e9dfcd}
+.work div{padding:4px 6px 6px;font-size:11px;line-height:1.35}
+.work b{display:block;font-size:10.5px;color:var(--sub);font-weight:400}
+.work .st{position:absolute;left:4px;top:4px;font-size:10px;padding:1px 6px;border-radius:9px;color:#fff}
+.st.none{background:#888}.st.part{background:var(--warn)}.st.done{background:var(--ok)}
+/* 詳細（下から出る紙） */
+#sheet{position:fixed;inset:0;background:rgba(40,28,16,.5);display:none;z-index:20;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+#sheet .in{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:14px 14px 28px}
+#sheet .top{display:flex;gap:10px;align-items:flex-start}
+#sheet .top img{width:96px;height:96px;object-fit:cover;border-radius:8px;background:#e9dfcd;flex:0 0 auto}
+#sheet .top>div{min-width:0;flex:1 1 auto}
+#sheet h2{margin:0;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+#sheet .x{margin-left:auto;border:0;background:none;font-size:24px;line-height:1;cursor:pointer;color:var(--sub);padding:0 4px}
+.kv{font-size:12.5px;color:var(--sub);margin-top:4px;overflow-wrap:anywhere}
+.kv b{color:var(--ink)}
+.pill{display:inline-block;font-size:11px;border-radius:10px;padding:1px 8px;margin:2px 4px 0 0;background:#e9dfcd}
+.pill.gold{background:#f0d47a}.pill.fresh{background:var(--red);color:#fff}.pill.dust{background:#bbb}.pill.low{background:var(--warn);color:#fff}
+.sec{margin-top:14px;font-weight:700;font-size:13px;border-left:4px solid var(--wood);padding-left:7px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.row label{font-size:12px;color:var(--sub)}
+.row input,.row select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff;max-width:100%}
+.row input[type=number]{width:84px}
+.btn{border:0;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;background:var(--wood);color:#fff}
+.btn.sub{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.mat{display:flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px;margin-top:6px}
+.mat img{width:38px;height:38px;object-fit:cover;border-radius:5px;background:#e9dfcd;flex:0 0 auto}
+.mat .t{flex:1 1 auto;min-width:0;font-size:12.5px;line-height:1.35}
+.mat .t small{display:block;color:var(--sub)}
+.mat button{flex:0 0 auto}
+.link{color:var(--wood2);word-break:break-all}
+#msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:20px;font-size:13px;display:none;z-index:30;max-width:92vw}
+#load{padding:30px 14px;color:var(--sub)}
+@media(min-width:700px){.book{width:66px;height:164px}.book .ph{height:64px}.works{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
+</style>
+</head>
+<body>
+<header>
+  <h1>材料の棚</h1>
+  <p>材料を押すと、その材料で作った作品が出ます。作品からは使った材料と今の在庫が見えます。</p>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<div class="bar">
+  <input type="search" id="q" placeholder="名前・色・作品番号で探す" autocomplete="off">
+  <div class="chips" id="chips"></div>
+</div>
+<div class="legend" id="legend"></div>
+<main id="main"><div id="load">読み込み中…</div></main>
+<div id="sheet"><div class="in" id="sheetIn"></div></div>
+<div id="msg"></div>
+
+<script>
+'use strict';
+// ====== 設定 ======
+const GH = { owner: 'you0810jmsdf', repo: 'ns-factory', branch: 'main' };
+const LINKS_PATH = 'order_estimate/work-materials.json';
+const KANAGU_PATH = 'order_estimate/kanagu-stock.csv';
+const KANAGU_HEADERS = ['id','name','category','shop','url','image_url','unit_price','pack_qty','shipping','free_over','stock','reorder_point','order_qty','note'];
+const GOLD_MIN = 5;        // 金の帯：使った作品がこの数以上
+const FRESH_DAYS = 30;     // 赤いしおり：最後に使ってからこの日数以内
+const DUST_DAYS = 180;     // ほこり：最後に使ってからこの日数を超えた
+const SHELVES = [          // 棚の並び（分類）。金具の分類は kanagu-stock.csv の category から決める
+  { key: 'leather', label: '革' },
+  { key: 'hook', label: 'ホック・ボタン' },
+  { key: 'kan', label: 'カン類' },
+  { key: 'zip', label: 'ファスナー' },
+  { key: 'ring', label: 'リング' },
+  { key: 'thread', label: '糸' },
+  { key: 'etc', label: 'ひも・その他' },
+  { key: 'works', label: '作品' },
+];
+const KANAGU_SHELF = { 'ホック': 'hook', 'ボタン': 'hook', 'カシメ': 'hook', 'バックル': 'kan', 'ナスカン・カン類': 'kan', 'ファスナー・スライダー': 'zip', 'ひも・ロープ': 'etc', 'その他': 'etc' };
+const KANAGU_CATEGORIES = ['ホック','カシメ','ボタン','バックル','ファスナー・スライダー','ナスカン・カン類','ひも・ロープ','その他'];
+// 金具の色・仕上げ（長い語を先に見る）
+const FINISHES = ['アンティークゴールド','ピンクゴールド','高級ゴールド','高級ニッケル','黒ニッケル','艶ブラック','真鍮生地','アンティーク','ゴールド','シルバー','ニッケル','ブラック','真鍮','KC金','ブロンズ','クローム','ホワイト','ブラウン','ネイビー','レッド','グレー'];
+
+// ====== 状態 ======
+let S = { works: [], workById: {}, mats: [], matByKey: {}, links: {}, shelf: 'leather', filter: 'all', q: '', kanaguRows: [] };
+
+// ====== 小道具 ======
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = v => /^https?:\/\//i.test(String(v || '').trim()) ? String(v).trim() : '';
+const noStore = u => u + (u.includes('?') ? '&' : '?') + 't=' + Date.now();
+function toast(t, ms) { const m = $('msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => m.style.display = 'none', ms || 3500); }
+function parseCsv(text) {            // クォート・セル内カンマ対応。BOM は落とす
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(x => x !== '')) rows.push(row); row = []; }
+    else cur += c;
+  }
+  row.push(cur); if (row.some(x => x !== '')) rows.push(row);
+  const headers = rows.shift() || [];
+  return { headers, rows: rows.map(r => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? '']))) };
+}
+const csvCell = v => { v = String(v ?? '').replace(/[\r\n]+/g, ' '); return /[",]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+const kanaguToCsv = rows => '﻿' + [KANAGU_HEADERS.join(',')].concat(rows.map(r => KANAGU_HEADERS.map(h => csvCell(r[h])).join(','))).join('\r\n');
+function parseDate(s) { const m = /^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/.exec(String(s || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+const daysAgo = d => d ? Math.floor((Date.now() - d.getTime()) / 86400000) : null;
+
+// ====== 金具の規格を名前から読む（分類 → 規格 → 色） ======
+function kanaguSpec(row) {
+  const n = String(row.name || ''), shelf = KANAGU_SHELF[row.category] || 'etc';
+  const fin = FINISHES.find(f => n.includes(f)) || '';
+  let group;
+  if (shelf === 'hook') {
+    const kind = (/(バネホック|ジャンパーホック|マグネットホック|マグネット|カシメ|ギボシ|コンチョ|ハトメ|ボタン|ホック)/.exec(n) || [])[1] || row.category;
+    const no = (/No\.?\s*(\d+)/i.exec(n) || [])[1], big = /8050/.test(n), dia = (/外径\s*([\d.]+)\s*mm/.exec(n) || [])[1];
+    // 同じ規格が「外径あり」「外径なし」で別の段に割れないよう、番号のある物は番号だけで段を決める
+    const HOOK_DIA = { '1': '10', '2': '11.5', '5': '12.5' };
+    group = kind + (no ? ' No.' + no + (HOOK_DIA[no] ? '（外径' + HOOK_DIA[no] + 'mm）' : '')
+      : big ? ' 8050 特大（外径15mm）' : dia ? '（外径' + dia + 'mm）' : '');
+  } else if (shelf === 'kan') {
+    const kind = (/(レバーナスカン|ナスカン|Dカン|丸カン|角カン|二重リング|キーリング|バックル|美錠|キーホルダー金具)/.exec(n) || [])[1] || row.category;
+    const w = (/[巾幅]\s*([\d.]+)/.exec(n) || [])[1], len = (/全長\s*([\d.]+)/.exec(n) || [])[1];
+    group = kind + (w ? ' 巾' + w + 'mm' : len ? ' 全長' + len + 'mm' : '');
+  } else if (shelf === 'zip') {
+    const size = (/(\d+)\s*号/.exec(n) || [])[1];
+    const kind = /上下止/.test(n) ? 'スライダー＋上下止' : /スライダー/.test(n) ? 'スライダー' : /ファスナー/.test(n) ? 'ファスナー' : 'その他';
+    const line = (/(エクセラ|メタル|コイル|ビスロン)/.exec(n) || [])[1] || '';
+    group = (size ? size + '号 ' : '') + kind + (line ? '（' + line + '）' : '');
+  } else {
+    group = (n.split(/[\s　（(]/).filter(Boolean).slice(0, 2).join(' ') || row.category).slice(0, 18);
+  }
+  return { shelf, group, color: fin };
+}
+
+// ====== 読み込み ======
+async function getText(u) { const r = await fetch(noStore(u), { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.text(); }
+async function loadAll() {
+  const [works, lstock, lcat, kan, ring, thread, links] = await Promise.all([
+    getText('works-data.json'), getText('order_estimate/leather-stock.csv'), getText('order_estimate/leather-catalog.json'),
+    getText('order_estimate/kanagu-stock.csv'), getText('order_estimate/ring-price-stock.csv'),
+    getText('order_estimate/stitch-thread-stock.csv'), getText(LINKS_PATH).catch(() => '{"links":{}}'),
+  ]);
+  S.works = JSON.parse(works);
+  S.workById = Object.fromEntries(S.works.map(w => [w.id, w]));
+  S.links = (JSON.parse(links).links) || {};
+  const cat = Object.fromEntries((JSON.parse(lcat).leathers || []).map(x => [x.id, x]));
+  const mats = [];
+  parseCsv(lstock).rows.forEach(r => {
+    const p = r.name.lastIndexOf(' ');
+    const pct = r.stock_pct === '' ? null : Number(r.stock_pct);
+    mats.push({ key: 'leather:' + r.id, t: 'leather', id: r.id, name: r.name, shelf: 'leather',
+      group: p > 0 ? r.name.slice(0, p) : r.name, color: p > 0 ? r.name.slice(p + 1) : '',
+      stockText: pct === null ? '未入力' : '残り ' + pct + '%', low: pct !== null && pct <= 10,
+      img: cat[r.id] && cat[r.id].image ? cat[r.id].image : '', sub: cat[r.id] ? cat[r.id].sub || '' : '', note: r.note });
+  });
+  S.kanaguRows = parseCsv(kan).rows.filter(r => String(r.name || '').trim());
+  S.kanaguRows.forEach(r => mats.push(kanaguMat(r)));
+  parseCsv(ring).rows.forEach(r => {
+    if (!r.ring_id) return;
+    const qty = r.stock_qty === '' ? null : Number(r.stock_qty);
+    mats.push({ key: 'ring:' + [r.planner_type, r.ring_id, r.color_id].join('|'), t: 'ring', id: [r.planner_type, r.ring_id, r.color_id].join('|'),
+      name: [r.planner_type, r.series_label, r.size_label, r.color_label].filter(Boolean).join(' '), shelf: 'ring',
+      group: r.planner_type + ' ' + r.size_label + (r.series && r.series !== 'normal' ? '（' + r.series_label + '）' : ''), color: r.color_label,
+      stockText: qty === null ? (r.stock_status || '未入力') : '在庫 ' + qty + ' 個', low: qty !== null && qty <= 0, img: '', sub: r.maker || '', note: '' });
+  });
+  parseCsv(thread).rows.forEach(r => {
+    if (!r.thread_id) return;
+    const ok = String(r.available).toUpperCase() === 'TRUE';
+    mats.push({ key: 'thread:' + r.thread_id, t: 'thread', id: r.thread_id, name: r.name, shelf: 'thread',
+      // 糸の「#2」は色の番号なので、段は糸の種類（# の前）でまとめる
+      group: (r.name.split(' #')[0] || '糸'), color: (r.name.includes(' #') ? r.name.slice(r.name.indexOf(' #') + 1) : r.name), stockText: ok ? 'あり' : 'なし', low: !ok, img: '', sub: '', note: r.note });
+  });
+  S.mats = mats;
+  S.matByKey = Object.fromEntries(mats.map(m => [m.key, m]));
+  computeUsage();
+}
+function kanaguMat(r) {
+  const sp = kanaguSpec(r), has = String(r.stock).trim() !== '', st = Number(r.stock) || 0, rp = Number(r.reorder_point) || 0;
+  return { key: 'kanagu:' + r.id, t: 'kanagu', id: r.id, name: r.name, shelf: sp.shelf, group: sp.group, color: sp.color,
+    stockText: has ? '在庫 ' + st + ' 個' : '未入力', low: has && rp > 0 && st <= rp, img: safeUrl(r.image_url), sub: r.shop || '', url: safeUrl(r.url), row: r, note: r.note };
+}
+
+// ====== 使われ方（帯・しおり・ほこり） ======
+function computeUsage() {
+  S.mats.forEach(m => { m.works = []; });
+  S.seriesWorks = {};
+  Object.entries(S.links).forEach(([wid, items]) => {
+    if (!S.workById[wid]) return;
+    (items || []).forEach(it => {
+      if (it.t === 'leather' && !it.id && it.series) { (S.seriesWorks[it.series] = S.seriesWorks[it.series] || []).push(wid); return; }
+      const m = S.matByKey[it.t + ':' + it.id];
+      if (m && !m.works.includes(wid)) m.works.push(wid);
+    });
+  });
+  S.mats.forEach(m => {
+    const ds = m.works.map(w => parseDate(S.workById[w].date)).filter(Boolean).sort((a, b) => b - a);
+    m.last = ds[0] || null;
+    const ago = daysAgo(m.last);
+    m.marks = { gold: m.works.length >= GOLD_MIN, fresh: ago !== null && ago <= FRESH_DAYS, unused: m.works.length === 0, dust: ago !== null && ago > DUST_DAYS };
+  });
+}
+function linkState(wid) {
+  const it = S.links[wid] || [];
+  if (!it.length) return 'none';
+  return it.some(x => x.t === 'leather' && !x.id) ? 'part' : 'done';
+}
+
+// ====== 描画：棚 ======
+function renderTabs() {
+  $('tabs').innerHTML = SHELVES.map(s => {
+    const n = s.key === 'works' ? S.works.length : S.mats.filter(m => m.shelf === s.key).length;
+    return `<button data-shelf="${s.key}" class="${S.shelf === s.key ? 'on' : ''}">${esc(s.label)}<small>${n}</small></button>`;
+  }).join('');
+}
+function renderChips() {
+  const list = S.shelf === 'works'
+    ? [['all', 'すべて'], ['none', '材料が未登録'], ['part', '色・厚みが未確定'], ['done', '結び付け済み']]
+    : [['all', 'すべて'], ['used', '使ったことがある'], ['unused', '未使用'], ['low', '在庫が少ない']];
+  if (!list.some(x => x[0] === S.filter)) S.filter = S.shelf === 'works' ? 'all' : (S.shelf === 'leather' ? 'all' : 'all');
+  $('chips').innerHTML = list.map(([k, l]) => `<button data-filter="${k}" class="${S.filter === k ? 'on' : ''}">${l}</button>`).join('');
+  $('legend').innerHTML = S.shelf === 'works' ? '' :
+    `<span><i style="background:linear-gradient(90deg,#b98a2c,#f0d47a)"></i>金の帯＝${GOLD_MIN}作品以上</span><span><i style="background:var(--red)"></i>赤いしおり＝${FRESH_DAYS}日以内に使用</span><span><i style="background:#fff;border:1px solid #bbb"></i>未使用</span><span><i style="background:#aaa"></i>ほこり＝${DUST_DAYS}日以上使っていない</span><span><i style="background:var(--warn)"></i>在庫が少ない</span>`;
+}
+function matHit(m, q) { return !q || (m.name + ' ' + m.group + ' ' + m.color + ' ' + m.id).toLowerCase().includes(q); }
+function bookHtml(m) {
+  const k = m.marks, cls = ['book', k.gold ? 'gold' : '', k.fresh ? 'fresh' : '', k.unused ? 'unused' : '', k.dust ? 'dust' : '', m.low ? 'low' : ''].join(' ');
+  const img = m.img ? `<img class="ph" loading="lazy" src="${esc(m.img)}" alt="">` : `<span class="ph"></span>`;
+  return `<button class="${cls}" data-mat="${esc(m.key)}" title="${esc(m.name)}">${img}<span class="nm">${esc(m.color || m.name.slice(0, 18))}</span>${k.unused ? '<span class="band">未使用</span>' : ''}<span class="ct">${m.works.length ? m.works.length + '点' : '&nbsp;'}</span></button>`;
+}
+function renderShelf() {
+  const q = S.q.trim().toLowerCase();
+  if (S.shelf === 'works') return renderWorks(q);
+  let list = S.mats.filter(m => m.shelf === S.shelf && matHit(m, q));
+  if (S.filter === 'used') list = list.filter(m => m.works.length);
+  if (S.filter === 'unused') list = list.filter(m => !m.works.length);
+  if (S.filter === 'low') list = list.filter(m => m.low);
+  const groups = new Map();
+  list.forEach(m => { if (!groups.has(m.group)) groups.set(m.group, []); groups.get(m.group).push(m); });
+  // 段の並び：使った作品が多い順 → 名前順（よく使う段が上に来る）
+  const order = [...groups.entries()].map(([g, ms]) => [g, ms, ms.reduce((a, m) => a + m.works.length, 0) + ((S.seriesWorks[g] || []).length)])
+    .sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0], 'ja'));
+  let html = order.map(([g, ms, used]) => {
+    const sw = (S.shelf === 'leather' && S.seriesWorks[g]) ? S.seriesWorks[g].length : 0;
+    return `<section class="group"><h3><button data-group="${esc(g)}">${esc(g)}</button><span>${ms.length}種・使った作品 ${used}点${sw ? '（うち色・厚み未確定 ' + sw + '点）' : ''}</span></h3><div class="plank">${ms.map(bookHtml).join('')}</div></section>`;
+  }).join('');
+  if (!html) html = '<div class="empty">当てはまる材料がありません。</div>';
+  if (['hook', 'kan', 'zip', 'etc'].includes(S.shelf)) html += `<div class="row" style="padding:14px 4px"><button class="btn sub" data-act="newKanagu">＋ この棚に金具を足す</button></div>`;
+  $('main').innerHTML = html;
+}
+function workHtml(w) {
+  const st = linkState(w.id), lab = { none: '未登録', part: '未確定', done: '済' }[st];
+  return `<button class="work" data-work="${esc(w.id)}"><span class="st ${st}">${lab}</span><img loading="lazy" src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><b>${esc(w.id.replace('NF', ''))}</b>${esc((w.name || '').slice(0, 34))}</div></button>`;
+}
+function renderWorks(q) {
+  let list = S.works.slice().reverse();
+  if (q) list = list.filter(w => (w.id + ' ' + w.name + ' ' + (w.material || '') + ' ' + (w.color || '') + ' ' + (w.category || '')).toLowerCase().includes(q));
+  if (S.filter !== 'all') list = list.filter(w => linkState(w.id) === S.filter);
+  $('main').innerHTML = `<div class="kv" style="padding:4px 4px 0">${list.length} 点（新しい順）</div><div class="works">${list.map(workHtml).join('')}</div>`;
+}
+function render() { renderTabs(); renderChips(); renderShelf(); }
+
+// ====== 詳細：材料 ======
+function pills(m) {
+  const k = m.marks, a = [];
+  if (k.gold) a.push('<span class="pill gold">よく使う</span>');
+  if (k.fresh) a.push('<span class="pill fresh">最近使った</span>');
+  if (k.unused) a.push('<span class="pill">未使用</span>');
+  if (k.dust) a.push('<span class="pill dust">しばらく使っていない</span>');
+  if (m.low) a.push('<span class="pill low">在庫が少ない</span>');
+  return a.join('');
+}
+function openSheet(html) { $('sheetIn').innerHTML = html; $('sheet').classList.add('on'); $('sheetIn').scrollTop = 0; }
+function closeSheet() { $('sheet').classList.remove('on'); }
+function openMat(key) {
+  const m = S.matByKey[key]; if (!m) return;
+  const works = m.works.map(id => S.workById[id]).sort((a, b) => (parseDate(b.date) || 0) - (parseDate(a.date) || 0));
+  let edit = '';
+  if (m.t === 'kanagu') {
+    edit = `<div class="sec">在庫（この画面で直せます）</div>
+      <div class="row"><label>在庫数 <input type="number" id="kStock" min="0" inputmode="numeric" value="${esc(m.row.stock)}"></label>
+      <label>発注点 <input type="number" id="kPoint" min="0" inputmode="numeric" value="${esc(m.row.reorder_point)}"></label>
+      <button class="btn" data-act="saveKanagu" data-id="${esc(m.id)}">保存</button></div>
+      <div class="kv">発注点＝この数以下になったら「在庫が少ない」と出します。空欄なら出しません。</div>`;
+  }
+  openSheet(`<div class="top">${m.img ? `<img src="${esc(m.img)}" alt="">` : ''}<div><h2>${esc(m.name)}</h2>
+    <div class="kv">${esc(SHELVES.find(s => s.key === m.shelf).label)} ＞ ${esc(m.group)}${m.color ? ' ＞ ' + esc(m.color) : ''}</div>
+    <div class="kv">在庫：<b>${esc(m.stockText)}</b>${m.sub ? '　' + esc(m.sub) : ''}</div>
+    <div class="kv">最後に使った日：<b>${m.last ? m.last.toLocaleDateString('ja-JP') : '—'}</b></div>
+    <div>${pills(m)}</div>${m.url ? `<div class="kv"><a class="link" href="${esc(m.url)}" target="_blank" rel="noopener">購入先のページを開く</a></div>` : ''}</div>
+    <button class="x" data-act="close" aria-label="閉じる">×</button></div>${edit}
+    <div class="sec">この材料で作った作品（${works.length}点）</div>
+    ${works.length ? `<div class="works">${works.map(workHtml).join('')}</div>` : '<div class="empty">まだ作品が結ばれていません。作品の画面から材料を足せます。</div>'}`);
+}
+function openGroup(g) {
+  const ms = S.mats.filter(m => m.shelf === S.shelf && m.group === g);
+  const ids = new Set(); ms.forEach(m => m.works.forEach(w => ids.add(w)));
+  const sw = S.shelf === 'leather' ? (S.seriesWorks[g] || []) : [];
+  const ws = [...ids].map(id => S.workById[id]).sort((a, b) => (parseDate(b.date) || 0) - (parseDate(a.date) || 0));
+  openSheet(`<div class="top"><div><h2>${esc(g)}</h2><div class="kv">${ms.length}種・使った作品 ${ws.length + sw.length}点</div></div><button class="x" data-act="close" aria-label="閉じる">×</button></div>
+    ${sw.length ? `<div class="sec">色・厚みが未確定の作品（${sw.length}点）</div><div class="kv">作品を開いて、正しい色を選び直してください。</div><div class="works">${sw.map(id => workHtml(S.workById[id])).join('')}</div>` : ''}
+    <div class="sec">この段の材料で作った作品（${ws.length}点）</div>${ws.length ? `<div class="works">${ws.map(workHtml).join('')}</div>` : '<div class="empty">まだありません。</div>'}`);
+}
+
+// ====== 詳細：作品（材料を足す・外す） ======
+let draft = null;   // { wid, items }
+function itemLabel(it) {
+  if (it.t === 'leather' && !it.id) return { name: it.series + '（色・厚みが未確定）', stock: '', img: '', warn: true };
+  const m = S.matByKey[it.t + ':' + it.id];
+  return m ? { name: m.name, stock: m.stockText, img: m.img, low: m.low, key: m.key } : { name: it.t + ':' + it.id + '（在庫表に見つかりません）', stock: '', img: '', warn: true };
+}
+function openWork(wid) {
+  const w = S.workById[wid]; if (!w) return;
+  draft = { wid, items: JSON.parse(JSON.stringify(S.links[wid] || [])), dirty: false };
+  drawWork();
+}
+function drawWork() {
+  const w = S.workById[draft.wid];
+  const items = draft.items.map((it, i) => { const l = itemLabel(it);
+    return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '選び直してください' : ''}</small></div><button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
+  const shelfOpts = SHELVES.filter(s => s.key !== 'works').map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('');
+  openSheet(`<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2>
+    <div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div>
+    <div class="kv">材料欄：<b>${esc(w.material || '（空）')}</b>　色：<b>${esc(w.color || '（空）')}</b></div>
+    <div class="kv"><a class="link" href="works.html?q=${encodeURIComponent(w.id)}&owner=1" target="_blank" rel="noopener">作品集で見る</a></div></div>
+    <button class="x" data-act="close" aria-label="閉じる">×</button></div>
+    <div class="sec">使った材料（${draft.items.length}）</div>${items || '<div class="empty">まだ結ばれていません。</div>'}
+    <div class="sec">材料を足す</div>
+    <div class="row"><select id="pShelf" aria-label="棚">${shelfOpts}</select><select id="pGroup" aria-label="規格"></select><select id="pMat" aria-label="色"></select>
+    <button class="btn sub" data-act="addItem">足す</button></div>
+    <div class="row"><button class="btn" data-act="saveWork" ${draft.dirty ? '' : 'disabled'}>この作品の結び付けを保存</button><span class="kv" id="saveNote">${draft.dirty ? '変更があります（未保存）' : ''}</span></div>`);
+  fillPicker();
+}
+function fillPicker(keep) {
+  const sh = $('pShelf'), gr = $('pGroup'), mt = $('pMat'); if (!sh) return;
+  if (keep && keep.shelf) sh.value = keep.shelf;
+  const ms = S.mats.filter(m => m.shelf === sh.value);
+  const groups = [...new Set(ms.map(m => m.group))].sort((a, b) => a.localeCompare(b, 'ja'));
+  gr.innerHTML = groups.map(g => `<option>${esc(g)}</option>`).join('');
+  if (keep && keep.group && groups.includes(keep.group)) gr.value = keep.group;
+  fillMats();
+}
+function fillMats() {
+  const ms = S.mats.filter(m => m.shelf === $('pShelf').value && m.group === $('pGroup').value);
+  $('pMat').innerHTML = ms.map(m => `<option value="${esc(m.key)}">${esc(m.color || m.name)}（${esc(m.stockText)}）</option>`).join('');
+}
+
+// ====== GitHub への保存 ======
+async function ghToken() {
+  let t = window.NSFGitHubToken ? NSFGitHubToken.get() : '';
+  if (!t && window.NSFGitHubToken && (await NSFGitHubToken.prompt())) t = NSFGitHubToken.get();
+  if (!t) throw new Error('GitHub の鍵が未設定です（管理画面で設定したブラウザで開いてください）');
+  return t;
+}
+const b64enc = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); };
+const b64dec = s => new TextDecoder('utf-8').decode(Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0)));
+async function ghGet(path) {
+  const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${path}?ref=${GH.branch}&t=${Date.now()}`,
+    { headers: { Authorization: 'Bearer ' + await ghToken(), Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+  if (r.status === 404) return { sha: null, text: '' };
+  if (!r.ok) throw new Error('GitHub 読み込み失敗 HTTP ' + r.status);
+  const j = await r.json();
+  return { sha: j.sha, text: b64dec(j.content) };
+}
+async function ghPut(path, text, sha, message) {
+  const body = { message, content: b64enc(text), branch: GH.branch }; if (sha) body.sha = sha;
+  const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${path}`,
+    { method: 'PUT', headers: { Authorization: 'Bearer ' + await ghToken(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) { const e = new Error('GitHub 保存失敗 HTTP ' + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+// 最新を読み直してから書く。途中でほかの画面が書いていたら（409）もう1回だけやり直す
+async function ghUpdate(path, message, mutate) {
+  for (let i = 0; i < 2; i++) {
+    const cur = await ghGet(path);
+    const next = mutate(cur.text);
+    try { await ghPut(path, next, cur.sha, message); return next; }
+    catch (e) { if (e.status === 409 && i === 0) continue; throw e; }
+  }
+}
+async function saveWork() {
+  const wid = draft.wid, items = draft.items.map(it => { const o = { t: it.t, id: it.id || '' }; if (it.series) o.series = it.series; o.src = it.src || 'manual'; return o; });
+  // 手で触った作品は、作り直し（build_work_materials.py）で上書きされないよう、全行を manual にする
+  items.forEach(o => { o.src = 'manual'; });
+  toast('保存中…', 20000);
+  const text = await ghUpdate(LINKS_PATH, `Work materials: ${wid} via material shelf`, cur => {
+    const data = cur ? JSON.parse(cur) : { version: 1, links: {} };
+    data.links = data.links || {};
+    if (items.length) data.links[wid] = items; else delete data.links[wid];
+    return JSON.stringify(data, null, 1) + '\n';
+  });
+  S.links = JSON.parse(text).links;
+  computeUsage(); draft.items = JSON.parse(JSON.stringify(S.links[wid] || [])); draft.dirty = false;
+  render(); drawWork(); toast('保存しました（' + wid + '）');
+}
+async function saveKanagu(id, patch, isNew) {
+  toast('保存中…', 20000);
+  let saved = null;
+  const text = await ghUpdate(KANAGU_PATH, `Kanagu stock: ${isNew ? 'add ' + patch.name : id} via material shelf`, cur => {
+    const p = parseCsv(cur);
+    const missing = KANAGU_HEADERS.filter(h => !p.headers.includes(h));
+    if (missing.length) throw new Error('kanagu-stock.csv の列が足りません: ' + missing.join(', '));
+    const rows = p.rows.filter(r => String(r.name || '').trim());
+    if (isNew) {
+      const max = rows.reduce((m, r) => { const n = parseInt(String(r.id || '').replace(/\D/g, ''), 10); return Number.isFinite(n) ? Math.max(m, n) : m; }, 0);
+      saved = Object.assign(Object.fromEntries(KANAGU_HEADERS.map(h => [h, ''])), patch, { id: 'K' + String(max + 1).padStart(3, '0') });
+      rows.push(saved);
+    } else {
+      saved = rows.find(r => r.id === id);
+      if (!saved) throw new Error('金具 ' + id + ' が在庫表に見つかりません');
+      Object.assign(saved, patch);
+    }
+    return kanaguToCsv(rows);
+  });
+  S.kanaguRows = parseCsv(text).rows.filter(r => String(r.name || '').trim());
+  const old = S.mats.filter(m => m.t !== 'kanagu');
+  S.mats = old.concat(S.kanaguRows.map(kanaguMat));
+  S.matByKey = Object.fromEntries(S.mats.map(m => [m.key, m]));
+  computeUsage(); render();
+  toast('保存しました（' + saved.id + '）');
+  return saved;
+}
+function openNewKanagu() {
+  const cats = KANAGU_CATEGORIES.filter(c => KANAGU_SHELF[c] === S.shelf);
+  openSheet(`<div class="top"><div><h2>金具を足す</h2><div class="kv">名前に規格と色を入れると、棚の段に自動でまとまります（例：Dカン ゴールド 巾15×線径2.5mm）。</div></div><button class="x" data-act="close" aria-label="閉じる">×</button></div>
+    <div class="row"><label>分類 <select id="nCat">${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></label></div>
+    <div class="row"><label style="flex:1 1 100%">名前 <input id="nName" style="width:100%" maxlength="120"></label></div>
+    <div class="row"><label>在庫数 <input type="number" id="nStock" min="0" inputmode="numeric"></label><label>発注点 <input type="number" id="nPoint" min="0" inputmode="numeric"></label></div>
+    <div class="row"><label style="flex:1 1 100%">購入先のURL（任意） <input id="nUrl" style="width:100%" inputmode="url"></label></div>
+    <div class="row"><button class="btn" data-act="addKanagu">足す</button></div>`);
+}
+
+// ====== 操作 ======
+const numOrBlank = v => { v = String(v ?? '').trim(); if (v === '') return ''; const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 0 ? String(n) : ''; };
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-shelf],[data-filter],[data-mat],[data-work],[data-group],[data-act]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
+  try {
+    if (el.dataset.shelf) { S.shelf = el.dataset.shelf; S.filter = 'all'; render(); window.scrollTo(0, 0); }
+    else if (el.dataset.filter) { S.filter = el.dataset.filter; render(); }
+    else if (el.dataset.mat) { e.preventDefault(); if (draft && draft.dirty && !confirm('保存していない変更があります。破棄して移りますか？')) return; draft = null; openMat(el.dataset.mat); }
+    else if (el.dataset.work) { openWork(el.dataset.work); }
+    else if (el.dataset.group) { openGroup(el.dataset.group); }
+    else if (el.dataset.act === 'close') { if (draft && draft.dirty && !confirm('保存していない変更があります。閉じますか？')) return; draft = null; closeSheet(); }
+    else if (el.dataset.act === 'rmItem') { draft.items.splice(+el.dataset.i, 1); draft.dirty = true; drawWork(); }
+    else if (el.dataset.act === 'addItem') {
+      const m = S.matByKey[$('pMat').value]; if (!m) return;
+      const keep = { shelf: $('pShelf').value, group: $('pGroup').value };
+      if (!draft.items.some(it => it.t === m.t && it.id === m.id)) { draft.items.push({ t: m.t, id: m.id, src: 'manual' }); draft.dirty = true; }
+      drawWork(); fillPicker(keep);
+    }
+    else if (el.dataset.act === 'saveWork') { el.disabled = true; await saveWork(); }
+    else if (el.dataset.act === 'saveKanagu') { el.disabled = true; const s = await saveKanagu(el.dataset.id, { stock: numOrBlank($('kStock').value), reorder_point: numOrBlank($('kPoint').value) }); openMat('kanagu:' + s.id); }
+    else if (el.dataset.act === 'newKanagu') { openNewKanagu(); }
+    else if (el.dataset.act === 'addKanagu') {
+      const name = $('nName').value.trim(); if (!name) { toast('名前を入れてください'); return; }
+      el.disabled = true;
+      const s = await saveKanagu('', { name, category: $('nCat').value, stock: numOrBlank($('nStock').value), reorder_point: numOrBlank($('nPoint').value), url: safeUrl($('nUrl').value), note: '材料の棚から追加' }, true);
+      openMat('kanagu:' + s.id);
+    }
+  } catch (err) { console.error(err); toast('うまくいきませんでした：' + err.message, 7000); if (el.disabled) el.disabled = false; }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'pShelf') fillPicker();
+  if (e.target.id === 'pGroup') fillMats();
+});
+$('q').addEventListener('input', e => { S.q = e.target.value; renderShelf(); });
+
+loadAll().then(render).catch(err => { console.error(err); $('main').innerHTML = '<div class="empty">読み込めませんでした：' + esc(err.message) + '</div>'; });
+</script>
+</body>
+</html>
