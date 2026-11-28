@@ -500,6 +500,16 @@
      "src": [
       "https://kojiki.kokugakuin.ac.jp/shinmei/hiruko/"
      ]
+    },
+    {
+     "text": "國學院大學の古事記注釈（古事記ビューアー）によれば、「還り坐しし時」は、八つの島を生み廻って淤能碁呂嶋へ還ったとするのが通説である。ただし注釈が挙げる「新編」は、生み廻るというのは無理があるとし、注釈は、「還」とある理由は未詳としている。",
+     "kind": "解説",
+     "refs": [
+      "K14"
+     ],
+     "src": [
+      "https://kojiki.kokugakuin.ac.jp/kojiki/%E5%9B%BD%E7%94%9F%E3%81%BF/"
+     ]
     }
    ],
    "story": [
@@ -681,6 +691,60 @@
      "reading": "",
      "role": "最初に生まれた八つの島をまとめた呼び名。",
      "src": []
+    },
+    {
+     "name": "吉備児嶋",
+     "reading": "きびのこしま",
+     "role": "「還り坐しし時」に最初に生まれた島。別名は建日方別（たけひかたわけ）。國學院大學の神名データベースによれば、岡山県の児島半島に比定され、今は本土と結びついた半島だが、干拓が進む十六〜十七世紀までは瀬戸内海に浮かぶ島だった。",
+     "src": [
+      "https://kojiki.kokugakuin.ac.jp/shinmei/takehikatawake/",
+      "https://kojiki.kokugakuin.ac.jp/kojiki/%E5%9B%BD%E7%94%9F%E3%81%BF/"
+     ]
+    },
+    {
+     "name": "小豆嶋",
+     "reading": "あづきしま",
+     "role": "二番目に生まれた島。別名は大野手比売（おおのてひめ）。同データベースによれば、香川県の小豆島に比定され、『続日本紀』に「備前国児嶋郡小豆嶋」と見える。",
+     "src": [
+      "https://kojiki.kokugakuin.ac.jp/shinmei/onotehime/",
+      "https://kojiki.kokugakuin.ac.jp/kojiki/%E5%9B%BD%E7%94%9F%E3%81%BF/"
+     ]
+    },
+    {
+     "name": "大嶋",
+     "reading": "",
+     "role": "三番目に生まれた島。別名は大多麻流別（おおたまるわけ）。同データベースは、山口県の周防大島（屋代島）に比定されるとし、愛媛県の大三島とする説も併記する。古事記注釈は、大三島説と屋代島説など諸説あるが不明とする。",
+     "src": [
+      "https://kojiki.kokugakuin.ac.jp/shinmei/otamaruwake/",
+      "https://kojiki.kokugakuin.ac.jp/kojiki/%E5%9B%BD%E7%94%9F%E3%81%BF/"
+     ]
+    },
+    {
+     "name": "女嶋",
+     "reading": "",
+     "role": "四番目に生まれた島。別名は天一根（あめひとつね）。同データベースによれば、大分県国東半島の東北にある姫島に比定される。古事記注釈は、本居宣長『古事記伝』が「女嶋」を「日」の字が抜けたものとみることも載せる。",
+     "src": [
+      "https://kojiki.kokugakuin.ac.jp/shinmei/amehitotsune/",
+      "https://kojiki.kokugakuin.ac.jp/kojiki/%E5%9B%BD%E7%94%9F%E3%81%BF/"
+     ]
+    },
+    {
+     "name": "知訶嶋",
+     "reading": "",
+     "role": "五番目に生まれた島。別名は天之忍男（あめのおしを）。同データベースによれば、長崎県の五島列島とされ、国土の西端で、遣唐使の船の寄港地があった小島という。",
+     "src": [
+      "https://kojiki.kokugakuin.ac.jp/shinmei/amenoosio/",
+      "https://kojiki.kokugakuin.ac.jp/kojiki/%E5%9B%BD%E7%94%9F%E3%81%BF/"
+     ]
+    },
+    {
+     "name": "両児嶋",
+     "reading": "",
+     "role": "六番目に生まれた島。別名は天両屋（あめのふたや）。同データベースによれば、所在は定かでなく、長崎県五島列島の南にある女島・男島に比定する説がある。名は、海上遠く天に家が二つ並んで見えることによるという。",
+     "src": [
+      "https://kojiki.kokugakuin.ac.jp/shinmei/amenohutaya/",
+      "https://kojiki.kokugakuin.ac.jp/kojiki/%E5%9B%BD%E7%94%9F%E3%81%BF/"
+     ]
     }
    ],
    "nihonshoki": [
@@ -714,7 +778,14 @@
     "https://kojiki.kokugakuin.ac.jp/shinmei/oyamatotoyoakizushima/",
     "https://kojiki.kokugakuin.ac.jp/shinmei/ogetsuhimenokami/",
     "https://kojiki.kokugakuin.ac.jp/shinmei/izanakinokami/",
-    "https://kojiki.kokugakuin.ac.jp/shinmei/izanaminokami/"
+    "https://kojiki.kokugakuin.ac.jp/shinmei/izanaminokami/",
+    "https://kojiki.kokugakuin.ac.jp/shinmei/takehikatawake/",
+    "https://kojiki.kokugakuin.ac.jp/shinmei/onotehime/",
+    "https://kojiki.kokugakuin.ac.jp/shinmei/otamaruwake/",
+    "https://kojiki.kokugakuin.ac.jp/shinmei/amehitotsune/",
+    "https://kojiki.kokugakuin.ac.jp/shinmei/amenoosio/",
+    "https://kojiki.kokugakuin.ac.jp/shinmei/amenohutaya/",
+    "https://kojiki.kokugakuin.ac.jp/kojiki/%E5%9B%BD%E7%94%9F%E3%81%BF/"
    ],
    "kan": "上巻"
   },
