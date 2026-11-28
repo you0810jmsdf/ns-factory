@@ -80,7 +80,22 @@
     "八つの島が生まれる",
     "帰りに生んだ六つの島"
    ],
-   "figs": [],
+   "figs": [
+    {
+     "after": 5,
+     "img": "kuniumi-1.jpg",
+     "shape": "tall",
+     "cap": "海に生まれた六つの島",
+     "cap_en": "Six islands born in the sea"
+    },
+    {
+     "after": 5,
+     "img": "kuniumi-2.jpg",
+     "shape": "tall",
+     "cap": "島々を生んだ伊耶那岐命と伊耶那美命",
+     "cap_en": "Izanagi-no-Mikoto and Izanami-no-Mikoto, who gave birth to the islands"
+    }
+   ],
    "heads_en": [
     "The spear and Onogoro-shima",
     "Going around 天之御柱 (reading unconfirmed)",
