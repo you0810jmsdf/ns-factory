@@ -91,13 +91,21 @@ main{padding:0 10px 60px}
 .link{color:var(--wood2);word-break:break-all}
 #msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:20px;font-size:13px;display:none;z-index:30;max-width:92vw}
 #load{padding:30px 14px;color:var(--sub)}
+.gwrap{position:relative;background:#1e1b22;border-radius:10px;margin-top:6px;overflow:hidden}
+#gcv{display:block;width:100%;height:min(62vh,560px);touch-action:none;cursor:grab}
+.gbtn{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.gbtn button{width:40px;height:36px;border-radius:8px;border:1px solid #4a4452;background:#2b2731;color:#f4f1ea;font-size:13px;cursor:pointer}
+.ginfo{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:6px}
+.ginfo h2{margin:0;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.ginfo .top{display:flex;gap:10px;align-items:flex-start}.ginfo .top>div{min-width:0}
+.ginfo .top img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#e9dfcd;flex:0 0 auto}
 @media(min-width:700px){.book{width:66px;height:164px}.book .ph{height:64px}.works{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
 </style>
 </head>
 <body>
 <header>
   <h1>材料の棚</h1>
-  <p>材料を押すと、その材料で作った作品が出ます。作品からは使った材料と今の在庫が見えます。</p>
+  <p>材料と作品のつながりを見る画面です。作品を選ぶと必要な資材が、材料を選ぶと作った作品が出ます。</p>
 </header>
 <nav class="tabs" id="tabs"></nav>
 <div class="bar">
@@ -120,6 +128,7 @@ const GOLD_MIN = 5;        // 金の帯：使った作品がこの数以上
 const FRESH_DAYS = 30;     // 赤いしおり：最後に使ってからこの日数以内
 const DUST_DAYS = 180;     // ほこり：最後に使ってからこの日数を超えた
 const SHELVES = [          // 棚の並び（分類）。金具の分類は kanagu-stock.csv の category から決める
+  { key: 'graph', label: 'つながり' },
   { key: 'leather', label: '革' },
   { key: 'hook', label: 'ホック・ボタン' },
   { key: 'kan', label: 'カン類' },
@@ -135,7 +144,7 @@ const KANAGU_CATEGORIES = ['ホック','カシメ','ボタン','バックル','�
 const FINISHES = ['アンティークゴールド','ピンクゴールド','高級ゴールド','高級ニッケル','黒ニッケル','艶ブラック','真鍮生地','アンティーク','ゴールド','シルバー','ニッケル','ブラック','真鍮','KC金','ブロンズ','クローム','ホワイト','ブラウン','ネイビー','レッド','グレー'];
 
 // ====== 状態 ======
-let S = { works: [], workById: {}, mats: [], matByKey: {}, links: {}, shelf: 'leather', filter: 'all', q: '', kanaguRows: [] };
+let S = { works: [], workById: {}, mats: [], matByKey: {}, links: {}, shelf: 'graph', filter: 'all', q: '', kanaguRows: [] };
 
 // ====== 小道具 ======
 const $ = id => document.getElementById(id);
@@ -193,11 +202,15 @@ function kanaguSpec(row) {
 // ====== 読み込み ======
 async function getText(u) { const r = await fetch(noStore(u), { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.text(); }
 async function loadAll() {
-  const [works, lstock, lcat, kan, ring, thread, links] = await Promise.all([
+  const [works, lstock, lcat, kan, ring, thread, links, lprice] = await Promise.all([
     getText('works-data.json'), getText('order_estimate/leather-stock.csv'), getText('order_estimate/leather-catalog.json'),
     getText('order_estimate/kanagu-stock.csv'), getText('order_estimate/ring-price-stock.csv'),
     getText('order_estimate/stitch-thread-stock.csv'), getText(LINKS_PATH).catch(() => '{"links":{}}'),
+    getText('order_estimate/leather-series-price.csv').catch(() => 'key,ds_price,note'),
   ]);
+  // 革の1ds（10cm角）あたりの単価。key は革の id（優先）か系列タグ
+  const dsMap = {}; parseCsv(lprice).rows.forEach(r => { const v = Number(r.ds_price); if (r.key && !r.key.startsWith('#') && v > 0) dsMap[r.key.trim()] = v; });
+  const dsOf = (id, tags) => dsMap[id] || (tags || []).map(t => dsMap[t]).find(Boolean) || 0;
   S.works = JSON.parse(works);
   S.workById = Object.fromEntries(S.works.map(w => [w.id, w]));
   S.links = (JSON.parse(links).links) || {};
@@ -209,7 +222,7 @@ async function loadAll() {
     mats.push({ key: 'leather:' + r.id, t: 'leather', id: r.id, name: r.name, shelf: 'leather',
       group: p > 0 ? r.name.slice(0, p) : r.name, color: p > 0 ? r.name.slice(p + 1) : '',
       stockText: pct === null ? '未入力' : '残り ' + pct + '%', low: pct !== null && pct <= 10,
-      img: cat[r.id] && cat[r.id].image ? cat[r.id].image : '', sub: cat[r.id] ? cat[r.id].sub || '' : '', note: r.note });
+      dsPrice: dsOf(r.id, cat[r.id] && cat[r.id].tags), img: cat[r.id] && cat[r.id].image ? cat[r.id].image : '', sub: cat[r.id] ? cat[r.id].sub || '' : '', note: r.note });
   });
   S.kanaguRows = parseCsv(kan).rows.filter(r => String(r.name || '').trim());
   S.kanaguRows.forEach(r => mats.push(kanaguMat(r)));
@@ -219,7 +232,7 @@ async function loadAll() {
     mats.push({ key: 'ring:' + [r.planner_type, r.ring_id, r.color_id].join('|'), t: 'ring', id: [r.planner_type, r.ring_id, r.color_id].join('|'),
       name: [r.planner_type, r.series_label, r.size_label, r.color_label].filter(Boolean).join(' '), shelf: 'ring',
       group: r.planner_type + ' ' + r.size_label + (r.series && r.series !== 'normal' ? '（' + r.series_label + '）' : ''), color: r.color_label,
-      stockText: qty === null ? (r.stock_status || '未入力') : '在庫 ' + qty + ' 個', low: qty !== null && qty <= 0, img: '', sub: r.maker || '', note: '' });
+      stockText: qty === null ? (r.stock_status || '未入力') : '在庫 ' + qty + ' 個', low: qty !== null && qty <= 0, price: Number(r.price_jpy) || 0, img: '', sub: r.maker || '', note: '' });
   });
   parseCsv(thread).rows.forEach(r => {
     if (!r.thread_id) return;
@@ -266,11 +279,16 @@ function linkState(wid) {
 // ====== 描画：棚 ======
 function renderTabs() {
   $('tabs').innerHTML = SHELVES.map(s => {
-    const n = s.key === 'works' ? S.works.length : S.mats.filter(m => m.shelf === s.key).length;
+    const n = s.key === 'graph' ? '' : s.key === 'works' ? S.works.length : S.mats.filter(m => m.shelf === s.key).length;
     return `<button data-shelf="${s.key}" class="${S.shelf === s.key ? 'on' : ''}">${esc(s.label)}<small>${n}</small></button>`;
   }).join('');
 }
 function renderChips() {
+  if (S.shelf === 'graph') {
+    $('chips').innerHTML = '';
+    $('legend').innerHTML = Object.entries(G_COLORS).map(([k, c]) => `<span><i style="background:${c};border:1px solid #9a8f80;border-radius:50%;width:9px;height:9px"></i>${G_LABELS[k]}</span>`).join('') + '<span>点を押すと、つながる先だけが光ります。指2本・ホイールで拡大</span>';
+    return;
+  }
   const list = S.shelf === 'works'
     ? [['all', 'すべて'], ['none', '材料が未登録'], ['part', '色・厚みが未確定'], ['done', '結び付け済み']]
     : [['all', 'すべて'], ['used', '使ったことがある'], ['unused', '未使用'], ['low', '在庫が少ない']];
@@ -287,6 +305,7 @@ function bookHtml(m) {
 }
 function renderShelf() {
   const q = S.q.trim().toLowerCase();
+  if (S.shelf === 'graph') return renderGraph(q);
   if (S.shelf === 'works') return renderWorks(q);
   let list = S.mats.filter(m => m.shelf === S.shelf && matHit(m, q));
   if (S.filter === 'used') list = list.filter(m => m.works.length);
@@ -317,6 +336,169 @@ function renderWorks(q) {
 }
 function render() { renderTabs(); renderChips(); renderShelf(); }
 
+// ====== つながりの図（材料・規格・作品を点と線で描く） ======
+const G_COLORS = { work: '#e8c66a', leather: '#c98a5a', kanagu: '#6fb3d9', ring: '#7fd1a8', thread: '#c59be0', group: '#f4f1ea' };
+const G_LABELS = { work: '作品', leather: '革', kanagu: '金具', ring: 'リング', thread: '糸', group: '規格・系統' };
+let G = null;
+function buildGraph() {
+  const nodes = [], idx = {}, edges = [];
+  const add = (id, o) => {
+    if (idx[id] === undefined) { idx[id] = nodes.length; const a = Math.random() * 6.283, r = 80 + Math.random() * 260; nodes.push(Object.assign({ id, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, nb: [] }, o)); }
+    return idx[id];
+  };
+  const link = (a, b) => { if (nodes[a].nb.includes(b)) return; edges.push([a, b]); nodes[a].nb.push(b); nodes[b].nb.push(a); };
+  Object.entries(S.links).forEach(([wid, items]) => {
+    const w = S.workById[wid]; if (!w || !items || !items.length) return;
+    const wi = add('w:' + wid, { kind: 'work', label: wid.replace('NF', '') + ' ' + (w.name || ''), wid });
+    items.forEach(it => {
+      if (it.t === 'leather' && !it.id && it.series) { link(wi, add('g:leather:' + it.series, { kind: 'group', label: it.series, shelf: 'leather', group: it.series })); return; }
+      const m = S.matByKey[it.t + ':' + it.id]; if (!m) return;
+      const mi = add('m:' + m.key, { kind: m.t, label: m.color ? m.group + ' ' + m.color : m.name, key: m.key });
+      link(wi, mi);
+      link(mi, add('g:' + m.shelf + ':' + m.group, { kind: 'group', label: m.group, shelf: m.shelf, group: m.group }));
+    });
+  });
+  nodes.forEach(n => { n.r = n.kind === 'work' ? 3 : n.kind === 'group' ? 6 + Math.sqrt(n.nb.length) : 4 + Math.sqrt(n.nb.length) * 0.9; });
+  return { nodes, edges, idx, sel: -1, scale: 0.9, tx: 0, ty: 0, ticks: 0, q: '' };
+}
+function graphTick() {              // ばねと反発の簡単な計算（点は数百なので総当たりで足りる）
+  const N = G.nodes, cool = Math.max(0.02, 1 - G.ticks / 320);
+  for (let i = 0; i < N.length; i++) {
+    const a = N[i];
+    for (let j = i + 1; j < N.length; j++) {
+      const b = N[j]; let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01;
+      if (d2 > 90000) continue;
+      const f = 150 / d2; dx *= f; dy *= f; a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy;
+    }
+    a.vx -= a.x * 0.012; a.vy -= a.y * 0.012;
+  }
+  G.edges.forEach(([i, j]) => {
+    const a = N[i], b = N[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) + 0.01;
+    const want = (a.kind === 'group' || b.kind === 'group') && a.kind !== 'work' && b.kind !== 'work' ? 46 : 30, f = (d - want) * 0.03;
+    a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
+  });
+  N.forEach(n => { if (n === G.drag) return; n.vx *= 0.82; n.vy *= 0.82; n.x += Math.max(-12, Math.min(12, n.vx)) * cool; n.y += Math.max(-12, Math.min(12, n.vy)) * cool; });
+  G.ticks++;
+}
+function graphDraw() {
+  const cv = $('gcv'); if (!cv || !G) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  c.translate(W / 2 + G.tx, H / 2 + G.ty); c.scale(G.scale, G.scale);
+  const N = G.nodes, sel = G.sel, hot = new Set(); let on = false;
+  if (sel >= 0) { on = true; hot.add(sel); N[sel].nb.forEach(i => { hot.add(i); if (N[sel].kind === 'group' || N[i].kind === 'group') N[i].nb.forEach(k => { if (N[sel].kind === 'group' ? N[k].kind === 'work' : false) hot.add(k); }); }); }
+  else if (G.q) { on = true; N.forEach((n, i) => { if (n.label.toLowerCase().includes(G.q)) hot.add(i); }); }
+  c.lineWidth = 1 / G.scale;
+  G.edges.forEach(([i, j]) => {
+    const h = on && hot.has(i) && hot.has(j);
+    c.strokeStyle = h ? 'rgba(232,198,106,.85)' : on ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.13)';
+    c.beginPath(); c.moveTo(N[i].x, N[i].y); c.lineTo(N[j].x, N[j].y); c.stroke();
+  });
+  N.forEach((n, i) => {
+    c.globalAlpha = on && !hot.has(i) ? 0.16 : 1;
+    c.beginPath(); c.arc(n.x, n.y, n.r, 0, 6.283);
+    if (n.kind === 'group') { c.fillStyle = '#1e1b22'; c.fill(); c.lineWidth = 2 / G.scale; c.strokeStyle = G_COLORS[S.matByKey ? ({ leather: 'leather', ring: 'ring', thread: 'thread' }[n.shelf] || 'kanagu') : 'group']; c.stroke(); }
+    else { c.fillStyle = G_COLORS[n.kind]; c.fill(); }
+    if (i === sel) { c.lineWidth = 2.5 / G.scale; c.strokeStyle = '#fff'; c.stroke(); }
+  });
+  c.globalAlpha = 1; c.textAlign = 'center';
+  N.forEach((n, i) => {
+    const h = on && hot.has(i);
+    const show = n.kind === 'group' ? (G.scale > 0.55 || h) : n.kind === 'work' ? (h && (hot.size <= 40 || i === sel)) || G.scale > 2.6 : (h || G.scale > 1.25);
+    if (!show || (on && !h)) return;
+    const fs = (n.kind === 'group' ? 12 : 10.5) / G.scale; c.font = (n.kind === 'group' ? '700 ' : '') + fs + 'px sans-serif';
+    c.fillStyle = h ? '#fff' : 'rgba(244,241,234,.78)';
+    c.fillText(n.label.length > 22 ? n.label.slice(0, 21) + '…' : n.label, n.x, n.y + n.r + fs + 1 / G.scale);
+  });
+}
+function graphLoop() {
+  if (!G || S.shelf !== 'graph' || !$('gcv')) { if (G) G.running = false; return; }
+  if (G.ticks < 320 || G.drag) { graphTick(); if (G.ticks < 320) graphTick(); }
+  graphDraw();
+  if (G.ticks < 320 || G.drag) requestAnimationFrame(graphLoop); else G.running = false;
+}
+function graphKick() { if (G && !G.running) { G.running = true; requestAnimationFrame(graphLoop); } }
+function graphPos(e) {              // 画面の座標 → 図の座標
+  const cv = $('gcv'), r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left - r.width / 2 - G.tx) / G.scale, y: (e.clientY - r.top - r.height / 2 - G.ty) / G.scale };
+}
+function graphHit(p) {
+  let best = -1, bd = 1e9;
+  G.nodes.forEach((n, i) => { const d = Math.hypot(n.x - p.x, n.y - p.y) - n.r; if (d < bd) { bd = d; best = i; } });
+  return bd <= 12 / G.scale ? best : -1;
+}
+function graphZoom(f, cx, cy) {     // (cx,cy) は canvas 中心からの画面座標。そこを動かさずに拡大
+  const s = Math.max(0.25, Math.min(6, G.scale * f)), k = s / G.scale;
+  G.tx = cx - (cx - G.tx) * k; G.ty = cy - (cy - G.ty) * k; G.scale = s;
+}
+function graphFit() {               // 全体が入る倍率にそろえる
+  const cv = $('gcv'); if (!cv || !G || !G.nodes.length) return;
+  const xs = G.nodes.map(n => n.x), ys = G.nodes.map(n => n.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  G.scale = Math.max(0.25, Math.min(2, Math.min(cv.clientWidth / (x1 - x0 + 80), cv.clientHeight / (y1 - y0 + 80))));
+  G.tx = -(x0 + x1) / 2 * G.scale; G.ty = -(y0 + y1) / 2 * G.scale;
+}
+function graphSelect(i) { G.sel = i; graphInfo(); graphDraw(); }
+function unitPrice(m) {             // まとめ買いの材料の1個あたり（金具＝購入単価÷入数）／革＝1ds あたり
+  if (!m) return '';
+  if (m.t === 'kanagu') { const p = Number(m.row.unit_price) || 0, q = Math.max(Number(m.row.pack_qty) || 1, 1); return p ? '1個あたり ¥' + (Math.round(p / q * 10) / 10).toLocaleString('ja-JP') + (q > 1 ? '（¥' + p.toLocaleString('ja-JP') + '／' + q + '個入）' : '') : ''; }
+  if (m.t === 'leather' && m.dsPrice) return '1ds（10cm角）あたり ¥' + m.dsPrice.toLocaleString('ja-JP');
+  if (m.t === 'ring' && m.price) return '1個 ¥' + m.price.toLocaleString('ja-JP');
+  return '';
+}
+function graphInfo() {
+  const box = $('ginfo'); if (!box) return;
+  if (!G || G.sel < 0) { box.innerHTML = '<div class="kv">作品の点（黄色）を押すと、必要な資材が出ます。材料の点を押すと、その材料で作った作品が出ます。上の欄で名前から探せます。</div>'; return; }
+  const n = G.nodes[G.sel];
+  if (n.kind === 'work') {
+    const w = S.workById[n.wid], items = S.links[n.wid] || [];
+    box.innerHTML = `<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2><div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div></div></div>
+      <div class="sec">必要な資材（${items.length}）</div>` + items.map(it => { const l = itemLabel(it), m = l.key ? S.matByKey[l.key] : null, u = unitPrice(m);
+        return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${u ? '　' + esc(u) : ''}</small></div></div>`; }).join('') +
+      `<div class="row"><button class="btn sub" data-work="${esc(n.wid)}">資材を足す・直す</button></div>`;
+  } else if (n.kind === 'group') {
+    const ws = new Set(); n.nb.forEach(i => { const b = G.nodes[i]; if (b.kind === 'work') ws.add(b.wid); else b.nb.forEach(k => { if (G.nodes[k].kind === 'work') ws.add(G.nodes[k].wid); }); });
+    box.innerHTML = `<h2>${esc(n.label)}</h2><div class="kv">この規格・系統を使った作品 ${ws.size}点</div><div class="works">${[...ws].slice(0, 60).map(id => workHtml(S.workById[id])).join('')}</div>`;
+  } else {
+    const m = S.matByKey[n.key], u = unitPrice(m);
+    box.innerHTML = `<div class="top">${m.img ? `<img src="${esc(m.img)}" alt="">` : ''}<div><h2>${esc(m.name)}</h2><div class="kv">在庫：<b>${esc(m.stockText)}</b>${u ? '　' + esc(u) : ''}</div><div class="kv">この材料で作った作品 ${m.works.length}点</div></div></div>
+      <div class="works">${m.works.slice(0, 60).map(id => workHtml(S.workById[id])).join('')}</div><div class="row"><button class="btn sub" data-mat="${esc(m.key)}">材料をくわしく見る</button></div>`;
+  }
+}
+function renderGraph(q) {
+  if (!G) { G = buildGraph(); for (let i = 0; i < 260; i++) graphTick(); }   // 先に配置を済ませる（裏のタブでは動画の更新が止まるため）
+  G.q = q || '';
+  if (!$('gcv')) {
+    $('main').innerHTML = `<div class="gwrap"><canvas id="gcv"></canvas><div class="gbtn"><button data-act="gin" aria-label="拡大">＋</button><button data-act="gout" aria-label="縮小">－</button><button data-act="gfit" aria-label="全体">全体</button></div></div><div id="gfound" class="chips" style="padding:6px 2px"></div><div id="ginfo" class="ginfo"></div>`;
+    graphBind(); graphInfo(); if (!G.fitted) { graphFit(); G.fitted = true; }
+  }
+  const hits = G.q ? G.nodes.map((n, i) => [n, i]).filter(([n]) => n.label.toLowerCase().includes(G.q)).slice(0, 12) : [];
+  $('gfound').innerHTML = hits.map(([n, i]) => `<button data-gsel="${i}">${esc(n.label.slice(0, 26))}</button>`).join('');
+  graphKick(); graphDraw();
+}
+function graphBind() {
+  const cv = $('gcv'), pts = new Map(); let moved = 0, pinch = 0, downNode = -1;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0;
+    if (pts.size === 1) { downNode = graphHit(graphPos(e)); } else { downNode = -1; G.drag = null; const a = [...pts.values()]; pinch = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); } });
+  cv.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    if (pts.size === 2) { const a = [...pts.values()], d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), r = cv.getBoundingClientRect();
+      if (pinch) graphZoom(d / pinch, (a[0].x + a[1].x) / 2 - r.left - r.width / 2, (a[0].y + a[1].y) / 2 - r.top - r.height / 2); pinch = d; }
+    else if (downNode >= 0 && moved > 6) { const n = G.nodes[downNode]; G.drag = n; const q = graphPos(e); n.x = q.x; n.y = q.y; n.vx = n.vy = 0; graphKick(); }
+    else if (moved > 4) { G.tx += dx; G.ty += dy; }
+    graphDraw();
+  });
+  const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); pinch = 0;
+    if (G.drag) { G.drag = null; G.ticks = Math.min(G.ticks, 260); graphKick(); }
+    else if (moved <= 6 && pts.size === 0) graphSelect(downNode);
+    downNode = -1; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); graphZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2); graphDraw(); }, { passive: false });
+  window.addEventListener('resize', () => { if ($('gcv')) graphDraw(); });
+}
+
 // ====== 詳細：材料 ======
 function pills(m) {
   const k = m.marks, a = [];
@@ -343,6 +525,7 @@ function openMat(key) {
   openSheet(`<div class="top">${m.img ? `<img src="${esc(m.img)}" alt="">` : ''}<div><h2>${esc(m.name)}</h2>
     <div class="kv">${esc(SHELVES.find(s => s.key === m.shelf).label)} ＞ ${esc(m.group)}${m.color ? ' ＞ ' + esc(m.color) : ''}</div>
     <div class="kv">在庫：<b>${esc(m.stockText)}</b>${m.sub ? '　' + esc(m.sub) : ''}</div>
+    ${unitPrice(m) ? `<div class="kv">単価：<b>${esc(unitPrice(m))}</b></div>` : ''}
     <div class="kv">最後に使った日：<b>${m.last ? m.last.toLocaleDateString('ja-JP') : '—'}</b></div>
     <div>${pills(m)}</div>${m.url ? `<div class="kv"><a class="link" href="${esc(m.url)}" target="_blank" rel="noopener">購入先のページを開く</a></div>` : ''}</div>
     <button class="x" data-act="close" aria-label="閉じる">×</button></div>${edit}
@@ -447,7 +630,7 @@ async function saveWork() {
     return JSON.stringify(data, null, 1) + '\n';
   });
   S.links = JSON.parse(text).links;
-  computeUsage(); draft.items = JSON.parse(JSON.stringify(S.links[wid] || [])); draft.dirty = false;
+  computeUsage(); G = null; draft.items = JSON.parse(JSON.stringify(S.links[wid] || [])); draft.dirty = false;
   render(); drawWork(); toast('保存しました（' + wid + '）');
 }
 async function saveKanagu(id, patch, isNew) {
@@ -473,7 +656,7 @@ async function saveKanagu(id, patch, isNew) {
   const old = S.mats.filter(m => m.t !== 'kanagu');
   S.mats = old.concat(S.kanaguRows.map(kanaguMat));
   S.matByKey = Object.fromEntries(S.mats.map(m => [m.key, m]));
-  computeUsage(); render();
+  computeUsage(); G = null; render();
   toast('保存しました（' + saved.id + '）');
   return saved;
 }
@@ -490,10 +673,14 @@ function openNewKanagu() {
 // ====== 操作 ======
 const numOrBlank = v => { v = String(v ?? '').trim(); if (v === '') return ''; const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 0 ? String(n) : ''; };
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-shelf],[data-filter],[data-mat],[data-work],[data-group],[data-act]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
+  const el = e.target.closest('[data-shelf],[data-filter],[data-mat],[data-work],[data-group],[data-act],[data-gsel]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
   try {
     if (el.dataset.shelf) { S.shelf = el.dataset.shelf; S.filter = 'all'; render(); window.scrollTo(0, 0); }
     else if (el.dataset.filter) { S.filter = el.dataset.filter; render(); }
+    else if (el.dataset.gsel) { const i = +el.dataset.gsel, n = G.nodes[i]; G.scale = Math.max(G.scale, 1.1); G.tx = -n.x * G.scale; G.ty = -n.y * G.scale; graphSelect(i); }
+    else if (el.dataset.act === 'gin') { graphZoom(1.3, 0, 0); graphDraw(); }
+    else if (el.dataset.act === 'gout') { graphZoom(1 / 1.3, 0, 0); graphDraw(); }
+    else if (el.dataset.act === 'gfit') { G.sel = -1; graphFit(); graphInfo(); graphDraw(); }
     else if (el.dataset.mat) { e.preventDefault(); if (draft && draft.dirty && !confirm('保存していない変更があります。破棄して移りますか？')) return; draft = null; openMat(el.dataset.mat); }
     else if (el.dataset.work) { openWork(el.dataset.work); }
     else if (el.dataset.group) { openGroup(el.dataset.group); }
