@@ -1,0 +1,2620 @@
+{
+ "_comment": "作品と材料の結び付け。t=leather/ring/thread/kanagu・id=在庫表の行（ring は 型|リング|色）・series=色まで決まらない革の系統・src=alloc(引当の履歴)/name(名前の照合)/manual(棚の画面)。作り直しは tools/build_work_materials.py（manual のある作品は触らない）",
+ "version": 1,
+ "links": {
+  "NF2026_001": [
+   {
+    "t": "leather",
+    "id": "mano06",
+    "src": "name"
+   }
+  ],
+  "NF2026_002": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_003": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_004": [
+   {
+    "t": "leather",
+    "id": "mano06",
+    "src": "name"
+   }
+  ],
+  "NF2026_006": [
+   {
+    "t": "leather",
+    "id": "mano18",
+    "src": "name"
+   }
+  ],
+  "NF2026_007": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_009": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_010": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_015": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_016": [
+   {
+    "t": "leather",
+    "id": "ska31",
+    "src": "name"
+   }
+  ],
+  "NF2026_017": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "ALASKA",
+    "src": "name"
+   }
+  ],
+  "NF2026_018": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "ALASKA",
+    "src": "name"
+   }
+  ],
+  "NF2026_019": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_020": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_021": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "ALASKA",
+    "src": "name"
+   }
+  ],
+  "NF2026_022": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "ALASKA",
+    "src": "name"
+   }
+  ],
+  "NF2026_023": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_024": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_025": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_026": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_027": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_028": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_029": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_030": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_031": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_032": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_033": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_034": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_035": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_036": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_037": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_038": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_039": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_040": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_041": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_042": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "MARGOT FOG",
+    "src": "name"
+   }
+  ],
+  "NF2026_047": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_049": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_051": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_052": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_053": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_054": [
+   {
+    "t": "leather",
+    "id": "ska46",
+    "src": "name"
+   }
+  ],
+  "NF2026_055": [
+   {
+    "t": "leather",
+    "id": "mfog_gir",
+    "src": "name"
+   }
+  ],
+  "NF2026_057": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_058": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_059": [
+   {
+    "t": "leather",
+    "id": "ska31",
+    "src": "name"
+   }
+  ],
+  "NF2026_061": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_062": [
+   {
+    "t": "leather",
+    "id": "ska05",
+    "src": "name"
+   }
+  ],
+  "NF2026_063": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_064": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_065": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_066": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_067": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "ALASKA",
+    "src": "name"
+   }
+  ],
+  "NF2026_069": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_070": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "LINEA VASCA Liscio",
+    "src": "name"
+   }
+  ],
+  "NF2026_071": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_072": [
+   {
+    "t": "leather",
+    "id": "lvb_fra",
+    "src": "name"
+   }
+  ],
+  "NF2026_073": [
+   {
+    "t": "leather",
+    "id": "kw155784895",
+    "src": "name"
+   }
+  ],
+  "NF2026_074": [
+   {
+    "t": "leather",
+    "id": "kw155784895",
+    "src": "name"
+   }
+  ],
+  "NF2026_075": [
+   {
+    "t": "leather",
+    "id": "kw155784895",
+    "src": "name"
+   }
+  ],
+  "NF2026_076": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_077": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_079": [
+   {
+    "t": "leather",
+    "id": "ska06",
+    "src": "name"
+   }
+  ],
+  "NF2026_080": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_082": [
+   {
+    "t": "leather",
+    "id": "ska31",
+    "src": "name"
+   }
+  ],
+  "NF2026_083": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_084": [
+   {
+    "t": "leather",
+    "id": "ska16",
+    "src": "name"
+   }
+  ],
+  "NF2026_085": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_086": [
+   {
+    "t": "leather",
+    "id": "mfog_gir",
+    "src": "name"
+   }
+  ],
+  "NF2026_087": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_089": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_092": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_100": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_101": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_102": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_105": [
+   {
+    "t": "leather",
+    "id": "mfog_all",
+    "src": "name"
+   }
+  ],
+  "NF2026_106": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_107": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_108": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_109": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_111": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_113": [
+   {
+    "t": "leather",
+    "id": "mfog_nat",
+    "src": "name"
+   }
+  ],
+  "NF2026_114": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_115": [
+   {
+    "t": "leather",
+    "id": "mano18",
+    "src": "name"
+   }
+  ],
+  "NF2026_116": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_117": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_118": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_119": [
+   {
+    "t": "leather",
+    "id": "kw177973956",
+    "src": "name"
+   }
+  ],
+  "NF2026_120": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_121": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_122": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_123": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_124": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_125": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_126": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_127": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_128": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_129": [
+   {
+    "t": "leather",
+    "id": "mfog_all",
+    "src": "name"
+   }
+  ],
+  "NF2026_130": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_137": [
+   {
+    "t": "leather",
+    "id": "ska05",
+    "src": "name"
+   }
+  ],
+  "NF2026_138": [
+   {
+    "t": "leather",
+    "id": "kw177973956",
+    "src": "name"
+   }
+  ],
+  "NF2026_142": [
+   {
+    "t": "leather",
+    "id": "lvb_fra",
+    "src": "name"
+   }
+  ],
+  "NF2026_144": [
+   {
+    "t": "leather",
+    "id": "mfog_all",
+    "src": "name"
+   }
+  ],
+  "NF2026_145": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_146": [
+   {
+    "t": "leather",
+    "id": "mfog_all",
+    "src": "name"
+   }
+  ],
+  "NF2026_147": [
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "name"
+   }
+  ],
+  "NF2026_148": [
+   {
+    "t": "leather",
+    "id": "kw188691587",
+    "src": "name"
+   }
+  ],
+  "NF2026_149": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_150": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_151": [
+   {
+    "t": "leather",
+    "id": "mano08",
+    "src": "name"
+   }
+  ],
+  "NF2026_152": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_153": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_154": [
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "name"
+   }
+  ],
+  "NF2026_156": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_157": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_158": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_159": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_160": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_161": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_169": [
+   {
+    "t": "leather",
+    "id": "ska08",
+    "src": "name"
+   }
+  ],
+  "NF2026_172": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_192": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_193": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_194": [
+   {
+    "t": "leather",
+    "id": "mano08",
+    "src": "name"
+   }
+  ],
+  "NF2026_200": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_213": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_214": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_215": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_218": [
+   {
+    "t": "leather",
+    "id": "lvb_fra",
+    "src": "name"
+   }
+  ],
+  "NF2026_220": [
+   {
+    "t": "leather",
+    "id": "ska05",
+    "src": "name"
+   }
+  ],
+  "NF2026_221": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_229": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_230": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_240": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_243": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_244": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_249": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_252": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_260": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_261": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_264": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_266": [
+   {
+    "t": "leather",
+    "id": "kw155784895",
+    "src": "name"
+   }
+  ],
+  "NF2026_267": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_269": [
+   {
+    "t": "leather",
+    "id": "kw177973956",
+    "src": "name"
+   }
+  ],
+  "NF2026_281": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_282": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_283": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_291": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_298": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_299": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_300": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_302": [
+   {
+    "t": "leather",
+    "id": "ska08",
+    "src": "name"
+   }
+  ],
+  "NF2026_306": [
+   {
+    "t": "leather",
+    "id": "ska06",
+    "src": "name"
+   }
+  ],
+  "NF2026_313": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_314": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_326": [
+   {
+    "t": "leather",
+    "id": "mfog_nat",
+    "src": "name"
+   }
+  ],
+  "NF2026_337": [
+   {
+    "t": "leather",
+    "id": "ska06",
+    "src": "name"
+   }
+  ],
+  "NF2026_360": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_361": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_362": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_364": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_365": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_366": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_367": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_369": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_371": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_374": [
+   {
+    "t": "leather",
+    "id": "ska06",
+    "src": "name"
+   }
+  ],
+  "NF2026_376": [
+   {
+    "t": "leather",
+    "id": "lvb_fra",
+    "src": "name"
+   }
+  ],
+  "NF2026_377": [
+   {
+    "t": "leather",
+    "id": "lvb_fra",
+    "src": "name"
+   }
+  ],
+  "NF2026_380": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_386": [
+   {
+    "t": "leather",
+    "id": "mano08",
+    "src": "name"
+   }
+  ],
+  "NF2026_387": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_388": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_390": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_393": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_394": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_395": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_399": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_402": [
+   {
+    "t": "leather",
+    "id": "mfog_nat",
+    "src": "name"
+   }
+  ],
+  "NF2026_403": [
+   {
+    "t": "leather",
+    "id": "mano08",
+    "src": "name"
+   }
+  ],
+  "NF2026_407": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_408": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_443": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_467": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "name"
+   }
+  ],
+  "NF2026_472": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_482": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_485": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_486": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_487": [
+   {
+    "t": "leather",
+    "id": "mfog_all",
+    "src": "name"
+   }
+  ],
+  "NF2026_488": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_489": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_490": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_491": [
+   {
+    "t": "leather",
+    "id": "ska06",
+    "src": "name"
+   }
+  ],
+  "NF2026_492": [
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "name"
+   }
+  ],
+  "NF2026_493": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_494": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_500": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_501": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_502": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "ALASKA",
+    "src": "name"
+   }
+  ],
+  "NF2026_503": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_504": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_505": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_506": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "ALASKA",
+    "src": "name"
+   }
+  ],
+  "NF2026_507": [
+   {
+    "t": "leather",
+    "id": "ska08",
+    "src": "name"
+   }
+  ],
+  "NF2026_508": [
+   {
+    "t": "leather",
+    "id": "ska08",
+    "src": "name"
+   }
+  ],
+  "NF2026_509": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_510": [
+   {
+    "t": "leather",
+    "id": "mfog_all",
+    "src": "name"
+   }
+  ],
+  "NF2026_512": [
+   {
+    "t": "leather",
+    "id": "mfog_all",
+    "src": "name"
+   }
+  ],
+  "NF2026_514": [
+   {
+    "t": "leather",
+    "id": "mfog_nat",
+    "src": "name"
+   }
+  ],
+  "NF2026_515": [
+   {
+    "t": "leather",
+    "id": "mfog_nat",
+    "src": "name"
+   }
+  ],
+  "NF2026_520": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_526": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_527": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_529": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_530": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_531": [
+   {
+    "t": "leather",
+    "id": "kw177973960",
+    "src": "name"
+   }
+  ],
+  "NF2026_532": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "ALASKA",
+    "src": "name"
+   }
+  ],
+  "NF2026_533": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_534": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_535": [
+   {
+    "t": "leather",
+    "id": "mano01",
+    "src": "name"
+   }
+  ],
+  "NF2026_536": [
+   {
+    "t": "leather",
+    "id": "mano18",
+    "src": "name"
+   }
+  ],
+  "NF2026_537": [
+   {
+    "t": "leather",
+    "id": "mano06",
+    "src": "name"
+   }
+  ],
+  "NF2026_538": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_539": [
+   {
+    "t": "leather",
+    "id": "kw188691587",
+    "src": "name"
+   }
+  ],
+  "NF2026_540": [
+   {
+    "t": "leather",
+    "id": "kw188691587",
+    "src": "name"
+   }
+  ],
+  "NF2026_542": [
+   {
+    "t": "leather",
+    "id": "mano01",
+    "src": "name"
+   }
+  ],
+  "NF2026_543": [
+   {
+    "t": "leather",
+    "id": "mano01",
+    "src": "name"
+   }
+  ],
+  "NF2026_544": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_545": [
+   {
+    "t": "leather",
+    "id": "kw176618381",
+    "src": "name"
+   }
+  ],
+  "NF2026_546": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_548": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_549": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_550": [
+   {
+    "t": "leather",
+    "id": "ska06",
+    "src": "name"
+   }
+  ],
+  "NF2026_551": [
+   {
+    "t": "leather",
+    "id": "ska06",
+    "src": "name"
+   }
+  ],
+  "NF2026_552": [
+   {
+    "t": "leather",
+    "id": "mfog_nat",
+    "src": "name"
+   }
+  ],
+  "NF2026_556": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_557": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_558": [
+   {
+    "t": "leather",
+    "id": "mano06",
+    "src": "name"
+   }
+  ],
+  "NF2026_559": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_561": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "MARGOT FOG",
+    "src": "name"
+   }
+  ],
+  "NF2026_564": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_565": [
+   {
+    "t": "leather",
+    "id": "ska16",
+    "src": "name"
+   }
+  ],
+  "NF2026_566": [
+   {
+    "t": "leather",
+    "id": "ska16",
+    "src": "name"
+   }
+  ],
+  "NF2026_567": [
+   {
+    "t": "leather",
+    "id": "ska31",
+    "src": "name"
+   }
+  ],
+  "NF2026_568": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_569": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_570": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_571": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_572": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_573": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_574": [
+   {
+    "t": "leather",
+    "id": "kw188691587",
+    "src": "name"
+   }
+  ],
+  "NF2026_575": [
+   {
+    "t": "leather",
+    "id": "ska08",
+    "src": "name"
+   }
+  ],
+  "NF2026_576": [
+   {
+    "t": "leather",
+    "id": "kw188691587",
+    "src": "name"
+   }
+  ],
+  "NF2026_577": [
+   {
+    "t": "leather",
+    "id": "ska08",
+    "src": "name"
+   }
+  ],
+  "NF2026_578": [
+   {
+    "t": "leather",
+    "id": "mano06",
+    "src": "name"
+   }
+  ],
+  "NF2026_579": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_580": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_581": [
+   {
+    "t": "leather",
+    "id": "mano06",
+    "src": "name"
+   }
+  ],
+  "NF2026_582": [
+   {
+    "t": "leather",
+    "id": "mfog_cob",
+    "src": "name"
+   }
+  ],
+  "NF2026_583": [
+   {
+    "t": "leather",
+    "id": "mano18",
+    "src": "name"
+   }
+  ],
+  "NF2026_584": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "name"
+   }
+  ],
+  "NF2026_585": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_586": [
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "name"
+   }
+  ],
+  "NF2026_587": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "name"
+   }
+  ],
+  "NF2026_588": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_589": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_590": [
+   {
+    "t": "leather",
+    "id": "mano01",
+    "src": "name"
+   }
+  ],
+  "NF2026_591": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_592": [
+   {
+    "t": "leather",
+    "id": "ska05",
+    "src": "name"
+   }
+  ],
+  "NF2026_593": [
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "name"
+   }
+  ],
+  "NF2026_594": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_595": [
+   {
+    "t": "leather",
+    "id": "kw155784895",
+    "src": "name"
+   }
+  ],
+  "NF2026_596": [
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "name"
+   }
+  ],
+  "NF2026_597": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_598": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_599": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_600": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_601": [
+   {
+    "t": "leather",
+    "id": "ska05",
+    "src": "name"
+   }
+  ],
+  "NF2026_602": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_603": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_604": [
+   {
+    "t": "leather",
+    "id": "kw155784895",
+    "src": "name"
+   }
+  ],
+  "NF2026_605": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_606": [
+   {
+    "t": "leather",
+    "id": "ska31",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_607": [
+   {
+    "t": "leather",
+    "id": "ska31",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_608": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_609": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_610": [
+   {
+    "t": "leather",
+    "id": "mfog_cob",
+    "src": "name"
+   }
+  ],
+  "NF2026_611": [
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_612": [
+   {
+    "t": "leather",
+    "id": "mfog_brn",
+    "src": "name"
+   }
+  ],
+  "NF2026_613": [
+   {
+    "t": "leather",
+    "id": "mfog_all",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_614": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_615": [
+   {
+    "t": "leather",
+    "id": "kw155784895",
+    "src": "name"
+   }
+  ],
+  "NF2026_616": [
+   {
+    "t": "leather",
+    "id": "ska31",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_617": [
+   {
+    "t": "leather",
+    "id": "ska31",
+    "src": "name"
+   }
+  ],
+  "NF2026_618": [
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "name"
+   }
+  ],
+  "NF2026_619": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_620": [
+   {
+    "t": "leather",
+    "id": "ska08",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_621": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_629": [
+   {
+    "t": "leather",
+    "id": "lvb_fra",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_630": [
+   {
+    "t": "ring",
+    "id": "Micro5|kl11|silver",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "lvb_top",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_631": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_632": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_633": [
+   {
+    "t": "leather",
+    "id": "mfog_gir",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_635": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_636": [
+   {
+    "t": "ring",
+    "id": "Bible|kl25|gold",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_637": [
+   {
+    "t": "leather",
+    "id": "mano18",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_638": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_639": [
+   {
+    "t": "leather",
+    "id": "ska16",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_640": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_641": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_642": [
+   {
+    "t": "leather",
+    "id": "ska16",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_643": [
+   {
+    "t": "leather",
+    "id": "mano08",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_644": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "LINEA VASCA Box",
+    "src": "name"
+   }
+  ],
+  "NF2026_645": [
+   {
+    "t": "leather",
+    "id": "kw155784895",
+    "src": "name"
+   }
+  ],
+  "NF2026_646": [
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_647": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_648": [
+   {
+    "t": "leather",
+    "id": "mg_bur",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_650": [
+   {
+    "t": "ring",
+    "id": "A5|r30|silver",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_651": [
+   {
+    "t": "ring",
+    "id": "A5|a5n26|silver",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_652": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_653": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_656": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_657": [
+   {
+    "t": "ring",
+    "id": "Micro5|m5n20|gold",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_658": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "name"
+   }
+  ],
+  "NF2026_659": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_660": [
+   {
+    "t": "leather",
+    "id": "",
+    "series": "生成りヌメ革",
+    "src": "name"
+   }
+  ],
+  "NF2026_661": [
+   {
+    "t": "leather",
+    "id": "ska41",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_662": [
+   {
+    "t": "leather",
+    "id": "mano01",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_663": [
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "name"
+   }
+  ],
+  "NF2026_664": [
+   {
+    "t": "ring",
+    "id": "Mini6|m6n10|silver",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "ska12",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_665": [
+   {
+    "t": "ring",
+    "id": "Micro5|m5n20|silver",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_666": [
+   {
+    "t": "leather",
+    "id": "mfog_nat",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_667": [
+   {
+    "t": "leather",
+    "id": "kw142151566",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_668": [
+   {
+    "t": "ring",
+    "id": "Micro5|m5n20|gold",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_669": [
+   {
+    "t": "ring",
+    "id": "Mini6|m6n30|gold",
+    "src": "alloc"
+   },
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_670": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_671": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_672": [
+   {
+    "t": "leather",
+    "id": "kw177973956",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_673": [
+   {
+    "t": "leather",
+    "id": "kw152579135",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_674": [
+   {
+    "t": "leather",
+    "id": "kw188691587",
+    "src": "name"
+   }
+  ],
+  "NF2026_675": [
+   {
+    "t": "leather",
+    "id": "lvb_ner",
+    "src": "name"
+   }
+  ],
+  "NF2026_676": [
+   {
+    "t": "leather",
+    "id": "mg_lil",
+    "src": "name"
+   }
+  ],
+  "NF2026_679": [
+   {
+    "t": "leather",
+    "id": "mano18",
+    "src": "name"
+   }
+  ],
+  "NF2026_680": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_681": [
+   {
+    "t": "leather",
+    "id": "lvb_fra",
+    "src": "name"
+   }
+  ],
+  "NF2026_682": [
+   {
+    "t": "leather",
+    "id": "kw159561041",
+    "src": "name"
+   }
+  ],
+  "NF2026_683": [
+   {
+    "t": "leather",
+    "id": "numer_25",
+    "src": "alloc"
+   }
+  ],
+  "NF2026_684": [
+   {
+    "t": "leather",
+    "id": "mfog_fux",
+    "src": "name"
+   }
+  ],
+  "NF2026_685": [
+   {
+    "t": "leather",
+    "id": "mfog_tur",
+    "src": "name"
+   }
+  ],
+  "NF2026_686": [
+   {
+    "t": "leather",
+    "id": "mfog_gir",
+    "src": "name"
+   }
+  ],
+  "NF2026_688": [
+   {
+    "t": "leather",
+    "id": "mfog_nat",
+    "src": "name"
+   }
+  ],
+  "NF2026_689": [
+   {
+    "t": "leather",
+    "id": "mfog_brn",
+    "src": "name"
+   }
+  ],
+  "NF2026_690": [
+   {
+    "t": "leather",
+    "id": "mfog_all",
+    "src": "name"
+   }
+  ],
+  "NF2026_691": [
+   {
+    "t": "leather",
+    "id": "mfog_cob",
+    "src": "name"
+   }
+  ],
+  "NF2026_692": [
+   {
+    "t": "leather",
+    "id": "mfog_ner",
+    "src": "name"
+   }
+  ]
+ }
+}
