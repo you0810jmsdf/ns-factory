@@ -135,7 +135,15 @@ td.name{white-space:normal;overflow-wrap:anywhere;min-width:150px;max-width:340p
 td.l{text-align:left}
 td.hot{color:#ffb38a}
 td.mute{color:#8b949e}
-.table-scroll{overflow-x:auto}
+.table-scroll{overflow:auto;max-height:70vh}
+/* 見出しは下へ送っても表の上に残す */
+.table-scroll thead th{position:sticky;top:0;z-index:2;background:#161b22;box-shadow:0 1px 0 #30363d}
+td.adv{white-space:normal;text-align:left;min-width:190px;max-width:300px;font-size:12px;line-height:1.5;color:#c9d1d9}
+td.adv b{color:#ffb38a}
+.harm td{white-space:normal;text-align:left;vertical-align:top;line-height:1.6;font-size:12px}
+.harm th{text-align:left}
+.harm td:first-child{white-space:nowrap;color:#fff;font-weight:bold}
+.advbox{margin-top:6px;padding:6px 10px;border-left:3px solid #f0883e;background:#1c1410;border-radius:0 6px 6px 0}
 .bar{display:flex;height:16px;border-radius:4px;overflow:hidden;margin:6px 0 4px;gap:2px}
 .bar i{display:block;height:100%}
 .notes{margin:0;padding-left:18px;font-size:12px;color:#9aa4af;line-height:1.8}
@@ -185,6 +193,20 @@ td.mute{color:#8b949e}
   </div>
 
   <div class="panel">
+    <h2>そのままにすると困ること <span class="sub">種類ごとに、読み込まれる場面が違います</span></h2>
+    <div class="table-scroll"><table class="harm">
+      <thead><tr><th>種類</th><th>いつ読み込まれるか</th><th>肥大化すると</th><th>古い・未読のままだと</th><th>整え方</th></tr></thead>
+      <tbody>
+        <tr><td>スキル</td><td>説明文は会話のたびに全部。本体は使うときだけ</td><td>使うたびに会話の残り枠を大きく使い、長い作業が途中で要約されやすくなる。指示が多すぎて一部が守られにくくなる</td><td>使わなくても説明文は毎回読まれる。似た名前のスキルが多いと、違うスキルが選ばれることがある</td><td>自作：手順を別ファイルへ分ける／似たものへ統合／削除。配布・プラグイン：書き換えられないので、プラグインごと外す</td></tr>
+        <tr><td>担当（幕僚など）</td><td>説明文は会話のたびに全部。定義は担当を呼ぶたびに全部</td><td>呼ぶたびに毎回その分を使う。長い定義は後ろの決まりが守られにくくなる</td><td>呼ばれない担当の説明文も毎回読まれ、振り分けの迷いが増える</td><td>細かい手順は引き継ぎ書へ移して定義を短くする／使わない担当は近い担当へ統合か削除</td></tr>
+        <tr><td>コマンド</td><td>呼んだときだけ</td><td>呼ぶたびにその分を使う（影響は小さい）</td><td>害はほぼ無い。一覧が長くなるだけ</td><td>使わないなら削除</td></tr>
+        <tr><td>メモリ（個別）</td><td>目次を見て必要と判断したときだけ</td><td>1回開くだけで大きく使う。今の決まりが昔の経過に埋もれて見落とされる</td><td>今と合わない古い決まりに従ってしまうことがある</td><td>「いまの決まり」と「経過」に分ける／同じ話題のメモへ統合／用済みは削除</td></tr>
+        <tr><td>メモリの目次</td><td>会話のたびに全部</td><td>約25KB・200行を超えると後ろが切れて読まれない（確信度：中）。毎回の負担にもなる</td><td>—</td><td>開かれていない行をハブ（話題ごとの索引）へ寄せる</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="panel">
     <h2>本棚 <span class="sub">本の太さ＝大きさ。本を押すと中身の数字が出ます</span></h2>
     <div class="chips" id="chips"></div>
     <div class="legend">
@@ -194,7 +216,7 @@ td.mute{color:#8b949e}
       <span><i class="lg dust"></i>ほこり＝しばらく使っていない（濃いほど長い）</span>
       <span><i class="lg bloat"></i>オレンジの枠＝肥大化</span>
     </div>
-    <div class="detail" id="detail">本を押すと、ここに「大きさ・使った回数・最後に使った日」が出ます。</div>
+    <div class="detail" id="detail">本を押すと、ここに「大きさ・使った回数・最後に使った日・おすすめの処置」が出ます。</div>
     <div id="shelves"><div class="empty">読み込み中…</div></div>
   </div>
 
@@ -309,6 +331,27 @@ function unpack(d) {
     score: ((r[9] & 1) ? 4 : 0) + ((r[9] & 2) ? 2 : 0) + ((r[9] & 4) ? 1 : 0),
   }));
 }
+// おすすめの処置：印と種類から決める（決めるのは事業主。ここは案内だけ）
+function advice(it) {
+  const editable = it.k !== 's' || String(it.g).indexOf('自作') === 0;
+  const bloat = has(it, 'bloat'), idle = has(it, 'stale') || has(it, 'unread'), used = it.u > 0;
+  const th = DATA.thresholds, lim = (th.bloat || {})[{s: 'skill', a: 'agent', c: 'command'}[it.k]];
+  const descOnly = bloat && it.b <= lim;   // 本体は基準内で、説明文だけが長い
+  if (!bloat && !idle) return '';
+  if (!editable) {
+    const app = String(it.g).indexOf('配布') === 0;   // アプリに付いてくるスキル
+    const how = app ? 'アプリのスキル設定で切れるものは切ります（切れないものはそのまま）' : 'プラグインごと外すと説明文の読み込みが減ります';
+    if (idle) return '<b>外す候補</b>：使っていません。書き換えられないので、' + how;
+    return '<b>そのまま</b>：大きいですが使っています。書き換えられません';
+  }
+  if (it.k === 'c') return idle ? '<b>削除の候補</b>：使っていません' : '<b>そのまま</b>：呼んだときだけ読まれるので影響は小さい';
+  if (idle && !used) return '<b>削除か統合</b>：一度も使っていません。近い' + (it.k === 'a' ? '担当' : 'スキル') + 'へまとめるか、消します';
+  if (idle) return '<b>統合の候補</b>：しばらく使っていません。今も要る部分だけ、近い' + (it.k === 'a' ? '担当' : 'スキル') + 'へ移します';
+  if (descOnly) return '<b>説明文を短くする</b>：説明文は会話のたびに読まれます';
+  return it.k === 'a'
+    ? '<b>分ける</b>：細かい手順を引き継ぎ書へ移し、定義を短くします'
+    : '<b>分ける</b>：手順の細部を別ファイルへ移し、本体を短くします';
+}
 function match(it) { return filter === 'all' || has(it, filter); }
 function shortName(n) { const p = n.indexOf(':'); return p >= 0 ? n.slice(p + 1) : n; }
 function tags(it) {
@@ -368,12 +411,13 @@ function renderShelves() {
 function renderDetail() {
   const el = document.getElementById('detail');
   const it = ITEMS.find(x => x.i === selected);
-  if (!it) { el.textContent = '本を押すと、ここに「大きさ・使った回数・最後に使った日」が出ます。'; return; }
+  if (!it) { el.textContent = '本を押すと、ここに「大きさ・使った回数・最後に使った日・おすすめの処置」が出ます。'; return; }
   const th = DATA.thresholds;
   const lim = (th.bloat || {})[{s: 'skill', a: 'agent', c: 'command'}[it.k]];
   el.innerHTML = '<b>' + esc(it.n) + '</b>　' + esc(KIND_LABEL[it.k]) + '｜' + esc(it.g) + '<br>' + tags(it)
     + '<br>大きさ ' + kb(it.b) + '（' + it.l + '行・基準 ' + kb(lim) + '）／説明文 ' + it.d + '字（基準 ' + th.bloatDesc + '字）'
-    + '／使った回数 ' + it.u + '回／最後に使った ' + days(it.lu) + '／最後に書き換えた ' + days(it.m);
+    + '／使った回数 ' + it.u + '回／最後に使った ' + days(it.lu) + '／最後に書き換えた ' + days(it.m)
+    + (advice(it) ? '<div class="advbox">' + advice(it) + '</div>' : '');
 }
 
 function renderChips() {
@@ -385,11 +429,12 @@ function renderChips() {
 }
 
 const COLS = [
-  ['n', '名前'], ['k', '種類'], ['g', '棚'], ['score', '印'], ['b', '大きさ'], ['l', '行数'], ['d', '説明文'],
+  ['n', '名前'], ['k', '種類'], ['g', '棚'], ['score', '印'], ['adv', 'おすすめの処置'], ['b', '大きさ'], ['l', '行数'], ['d', '説明文'],
   ['u', '使った回数'], ['lu', '最後に使った'], ['m', '書き換えから'],
 ];
 function renderTable() {
   document.getElementById('tblHead').innerHTML = COLS.map(([k, l]) =>
+    k === 'adv' ? '<th style="text-align:left">' + l + '</th>' :
     '<th class="sortable' + (sortKey === k ? ' sorted' : '') + '" data-s="' + k + '">' + l + (sortKey === k ? (sortDir < 0 ? ' ▼' : ' ▲') : '') + '</th>').join('');
   const list = ITEMS.filter(match).sort((a, b) => {
     let x = a[sortKey], y = b[sortKey];
@@ -402,6 +447,7 @@ function renderTable() {
     const lim = (th.bloat || {})[{s: 'skill', a: 'agent', c: 'command'}[it.k]];
     return '<tr><td class="name">' + esc(it.n) + '</td><td class="l">' + KIND_LABEL[it.k] + '</td><td class="l mute">' + esc(it.g) + '</td>'
       + '<td class="l">' + (tags(it) || '<span class="mute">—</span>') + '</td>'
+      + '<td class="adv">' + (advice(it) || '<span class="mute">—</span>') + '</td>'
       + '<td class="' + (it.b > lim ? 'hot' : '') + '">' + kb(it.b) + '</td><td>' + it.l + '</td>'
       + '<td class="' + (it.d > th.bloatDesc ? 'hot' : '') + '">' + it.d + '字</td>'
       + '<td class="' + (it.u ? '' : 'mute') + '">' + it.u + '</td><td class="' + (it.lu < 0 ? 'mute' : '') + '">' + days(it.lu) + '</td><td>' + days(it.m) + '</td></tr>';
