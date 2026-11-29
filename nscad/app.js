@@ -12071,7 +12071,7 @@ canvas.addEventListener('pointerdown', drawOnce(e => {
     let hole = doc.holes.filter(h => holeEditable(h) && !markHidden(h)).map(h => ({ h, d: holeHitDistance(h, cursor) })).filter(c => c.d <= Math.max(12 / scale, holeAppearance(c.h, doc)?.kind === 'dot' ? 0 : (holeAppearance(c.h, doc)?.width || 0) / 2)).sort((p, q) => p.d - q.d)[0];
     if (hole) { const ln = pickShapeAt(cursor); if (ln && distTo(ln, cursor) < 4 / scale && hole.d > 7 / scale) hole = undefined; }
     hole = hole?.h;
-    if(hole){ if(e.shiftKey){if(selected.has(hole.id))selected.delete(hole.id);else selected.add(hole.id);}else if(selected.has(hole.id)&&selectedShapeIds().size){ /* 線などの図形といっしょに選んだ菱目をつかんだら、その菱目だけを滑らせず、選んだ全体を動かす（不具合記録 2026-10-17：菱目の近くをつかむと、選んだ図形が移動できなかった） */ gesture={kind:'move',start:cursor,screen:p,ids:selectedShapeIds()}; beginMoveSnap(gesture);} else {if(!selected.has(hole.id))selected=new Set([hole.id]);gesture={kind:'hole',id:hole.id,start:cursor,screen:p};} draw();return;}
+    if(hole){ if(e.shiftKey){if(selected.has(hole.id))selected.delete(hole.id);else selected.add(hole.id);}else if(selected.has(hole.id)&&selectedShapeIds().size){ /* 線などの図形といっしょに選んだ菱目をつかんだら、その菱目だけを滑らせず、選んだ全体を動かす（不具合記録 2026-10-17：菱目の近くをつかむと、選んだ図形が移動できなかった） */ gesture={kind:'move',start:cursor,screen:p,ids:selectedShapeIds()}; beginMoveSnap(gesture);} else if(!(selected.has(hole.id)&&selected.size===1)){ /* その菱目だけを選んでいるとき以外は、ドラッグで動かさない（選んでいない菱目・打った直後などまとめて選ばれている菱目）：押して離せばその菱目だけを選び、引けば囲み選択になる。動かすのは、選んでからもう一度つかんで引いたとき（事業主 2026-11-29 決定 A・記録 1019：囲むつもりのドラッグが菱目のそばから始まり、菱目が1個、線に沿って角まで動いた） */ gesture={kind:'select',start:cursor,screen:p,additive:false,clickHole:hole.id}; nodeSel=null; } else {gesture={kind:'hole',id:hole.id,start:cursor,screen:p};} draw();return;}
     /* 選んでいない曲線（ペンの線）の端を押して引く：その曲線だけを選び、端の節点をつかむ＝端だけ動き、反対側は動かない（事業主 2026-11-19「片方の端部だけ操作したいのに全体が固定される」：選ぶ前に端を引くと、曲線全体が動いていた）。線の途中をつかめば、今までどおり全体が動く。Shift・Ctrl・Alt を押しているとき、グループの曲線、選択中の曲線は、今までどおり */
     if (e.button === 0 && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { const ce = curveEndAt(cursor); if (ce) { cancelSpanClick(); selected = new Set([ce.shape.id]); nodeSel = { id: ce.shape.id, index: ce.index }; rangeOff = true; gesture = ce.shape.type === 'bezier' ? { kind: 'lineEnd', id: ce.shape.id, h: shapeHandles(ce.shape)[ce.index], screen: p, fixed: null, dir: null, orig: null, holed: false } : { kind: 'node', id: ce.shape.id, index: ce.index, part: 'anchor', alt: false, screen: p, preview: null }; $('hint').textContent = t('curveEndGrab'); draw(); return; } }
     const hit = pickShapeAt(cursor);
@@ -12477,7 +12477,8 @@ canvas.addEventListener('pointerup', drawOnce(e => {
     if (distance(p, g.screen) >= 4) applyStretch(stretchRectOf(g.start, cursor)); else { $('hint').textContent = t('moveStretchStart'); stretchArmed = true; }   /* 動かさずに離した：もう一度、範囲を選べる */
   } else if (g.kind === 'select') {
     if (!g.additive) selected.clear();
-    if (distance(p, g.screen) < 4) {
+    if (distance(p, g.screen) < 4 && g.clickHole && doc.holes.some(h => h.id === g.clickHole)) { selected.add(g.clickHole); rangeOff = true; $('hint').textContent = t('holePicked'); }   /* 選んでいない菱目を押して離した：その菱目を選ぶ */
+    else if (distance(p, g.screen) < 4) {
       const hit = pickShapeAt(cursor);
       if (hit) { rangeOff = true; const grp = expandToGroupsWithHoles(doc.shapes, doc.holes, new Set([hit.id])); if (g.additive && selected.has(hit.id)) for (const id of grp) selected.delete(id); else for (const id of grp) selected.add(id); }
     } else {
