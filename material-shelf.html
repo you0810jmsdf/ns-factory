@@ -549,6 +549,15 @@ function areaTotals() {              // 革（下書きの行）ごとの合計
 const areaBase = (t, k) => AR.basis === 'rect' ? t.byRect[k] : t.by[k];
 const pct = (a, b) => b > 0 ? Math.round((a / b - 1) * 100) : 0;
 const areaUse = mm => Math.ceil(mm / 10000 * (1 + AR.loss / 100) * 10) / 10;   // 割り増し後の使用量（0.1ds 単位に切り上げ）
+function areaYen(t, x) {             // 革ごとの材料費：実際に使う分（輪郭×単価）とロス込み（使用量×単価）。単価が無ければ null
+  const u = unitYen(S.matByKey[x.it.t + ':' + x.it.id]);
+  return u > 0 ? { u, net: t.by[x.i] / 10000 * u, loss: areaUse(areaBase(t, x.i)) * u } : null;
+}
+function areaYenSum(t, ls) {         // 単価のある革の合計。1件でも単価が無ければ null
+  let net = 0, loss = 0, n = 0;
+  for (const x of ls) { const y = areaYen(t, x); if (!y) return null; net += y.net; loss += y.loss; n++; }
+  return n ? { net, loss, n } : null;
+}
 function areaRows(forPrint) {
   const ls = areaLeathers();
   return AR.res.parts.map((pt, i) => { const col = pt.inner ? '#dddddd' : AREA_COLORS[(pt.no - 1) % AREA_COLORS.length], name = pt.inner ? '内' + (i + 1) : pt.no;
@@ -559,8 +568,8 @@ function areaRows(forPrint) {
 }
 function areaSummaryHtml() {
   const t = areaTotals(), ls = areaLeathers();
-  const lines = ls.filter(x => t.by[x.i]).map(x => `<div style="margin-top:4px">${esc(itemLabel(x.it).name)}：実際に使う面積 ${dsFmt(t.by[x.i] / 10000)}ds／四角く切ると ${dsFmt(t.byRect[x.i] / 10000)}ds（端切れ ＋${pct(t.byRect[x.i], t.by[x.i])}％）<br>使用量に入れる数字：${AR.basis === 'rect' ? '四角形' : '輪郭'} ${dsFmt(areaBase(t, x.i) / 10000)}ds × ${(1 + AR.loss / 100).toFixed(2)} ＝ <b>${areaUse(areaBase(t, x.i)).toFixed(1)}ds</b></div>`).join('');
-  return `<div class="cost">数える部品の合計：実際に使う面積（輪郭） <b>${dsFmt(t.all / 10000)}ds</b>（${mm2(t.all)}mm²）／四角く切り出す面積 <b>${dsFmt(t.allRect / 10000)}ds</b>（${mm2(t.allRect)}mm²・端切れ ＋${pct(t.allRect, t.all)}％）${lines || '<small>革の行が無いか、どの革にも入れていません。先に右の列から革を「＋足す」で足してください。</small>'}</div>`;
+  const lines = ls.filter(x => t.by[x.i]).map(x => `<div style="margin-top:4px">${esc(itemLabel(x.it).name)}：実際に使う面積 ${dsFmt(t.by[x.i] / 10000)}ds／四角く切ると ${dsFmt(t.byRect[x.i] / 10000)}ds（端切れ ＋${pct(t.byRect[x.i], t.by[x.i])}％）<br>使用量に入れる数字：${AR.basis === 'rect' ? '四角形' : '輪郭'} ${dsFmt(areaBase(t, x.i) / 10000)}ds × ${(1 + AR.loss / 100).toFixed(2)} ＝ <b>${areaUse(areaBase(t, x.i)).toFixed(1)}ds</b><br>${(y => y ? `材料費：実際に使う分 <b>${yen(y.net)}</b>／ロス込み <b>${yen(y.loss)}</b>（1ds ${yen(y.u)}）` : '材料費：この革の ds 単価が未登録のため出せません')(areaYen(t, x))}</div>`).join('');
+  return `<div class="cost">数える部品の合計：実際に使う面積（輪郭） <b>${dsFmt(t.all / 10000)}ds</b>（${mm2(t.all)}mm²）／四角く切り出す面積 <b>${dsFmt(t.allRect / 10000)}ds</b>（${mm2(t.allRect)}mm²・端切れ ＋${pct(t.allRect, t.all)}％）${lines || '<small>革の行が無いか、どの革にも入れていません。先に右の列から革を「＋足す」で足してください。</small>'}${(y => y && y.n > 1 ? `<div style="margin-top:6px">材料費の合計（革 ${y.n} 件）：実際に使う分 <b>${yen(y.net)}</b>／ロス込み <b>${yen(y.loss)}</b></div>` : '')(areaYenSum(t, ls.filter(x => t.by[x.i])))}</div>`;
 }
 function areaNotes() {
   const r = AR.res, a = [];
@@ -604,13 +613,13 @@ function areaApply() {
 function areaPdf() {                 // 根拠シートを印刷用に組み、ブラウザの「PDFに保存」で保存してもらう
   const w = S.workById[draft.wid], t = areaTotals(), ls = areaLeathers(), today = new Date().toISOString().slice(0, 10);
   const bn = AR.basis === 'rect' ? '四角形' : '輪郭';
-  const sums = ls.filter(x => t.by[x.i]).map(x => `<tr><td colspan="2" style="text-align:left">${esc(itemLabel(x.it).name)}</td><td>${dsFmt(t.by[x.i] / 10000)} ds<br>（${mm2(t.by[x.i])} mm²）</td><td>${dsFmt(t.byRect[x.i] / 10000)} ds<br>（端切れ ＋${pct(t.byRect[x.i], t.by[x.i])}％）</td><td>${bn} ${dsFmt(areaBase(t, x.i) / 10000)} × ${(1 + AR.loss / 100).toFixed(2)}</td><td><b>${areaUse(areaBase(t, x.i)).toFixed(1)} ds</b></td></tr>`).join('');
+  const sums = ls.filter(x => t.by[x.i]).map(x => `<tr><td colspan="2" style="text-align:left">${esc(itemLabel(x.it).name)}</td><td>${dsFmt(t.by[x.i] / 10000)} ds<br>（${mm2(t.by[x.i])} mm²）</td><td>${dsFmt(t.byRect[x.i] / 10000)} ds<br>（端切れ ＋${pct(t.byRect[x.i], t.by[x.i])}％）</td><td>${bn} ${dsFmt(areaBase(t, x.i) / 10000)} × ${(1 + AR.loss / 100).toFixed(2)}</td><td><b>${areaUse(areaBase(t, x.i)).toFixed(1)} ds</b></td><td>${(y => y ? `実際に使う分 ${yen(y.net)}<br>ロス込み <b>${yen(y.loss)}</b><br>（1ds ${yen(y.u)}）` : '単価が未登録')(areaYen(t, x))}</td></tr>`).join('');
   $('printArea').innerHTML = `<h1>革の面積の算出根拠</h1>
     <div class="pmeta">作品：${esc(w.name || '')}（${esc(w.id)}）<br>図面：${esc(AR.file)}　／　算出日：${today}　／　N's factory 材料の棚</div>
     ${areaSvg(true)}
     <table><thead><tr><th></th><th>番号</th><th>幅×高さ mm</th><th>輪郭 mm²</th><th>輪郭 ds</th><th>四角形 ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(true)}</tbody></table>
-    <table style="margin-top:6pt"><thead><tr><th colspan="2" style="text-align:left">革</th><th>実際に使う面積（輪郭）</th><th>四角く切り出す面積</th><th>使用量の計算（割り増し ${AR.loss}％）</th><th>使用量</th></tr></thead><tbody>${sums || '<tr><td colspan="6" style="text-align:left">革への割り当てなし</td></tr>'}<tr><td colspan="2" style="text-align:left">数えた部品の合計</td><td>${dsFmt(t.all / 10000)} ds<br>（${mm2(t.all)} mm²）</td><td>${dsFmt(t.allRect / 10000)} ds<br>（端切れ ＋${pct(t.allRect, t.all)}％）</td><td></td><td></td></tr></tbody></table>
-    <div class="pnote">${areaNotes().map(x => '・' + esc(x)).join('<br>')}<br>・図の番号と色は、表の番号と対応しています。使用量は 0.1ds 単位に切り上げています。</div>`;
+    <table style="margin-top:6pt"><thead><tr><th colspan="2" style="text-align:left">革</th><th>実際に使う面積（輪郭）</th><th>四角く切り出す面積</th><th>使用量の計算（割り増し ${AR.loss}％）</th><th>使用量</th><th>材料費</th></tr></thead><tbody>${sums || '<tr><td colspan="7" style="text-align:left">革への割り当てなし</td></tr>'}<tr><td colspan="2" style="text-align:left">数えた部品の合計</td><td>${dsFmt(t.all / 10000)} ds<br>（${mm2(t.all)} mm²）</td><td>${dsFmt(t.allRect / 10000)} ds<br>（端切れ ＋${pct(t.allRect, t.all)}％）</td><td></td><td></td><td>${(y => y ? `実際に使う分 ${yen(y.net)}<br>ロス込み <b>${yen(y.loss)}</b>` : '')(areaYenSum(t, ls.filter(x => t.by[x.i])))}</td></tr></tbody></table>
+    <div class="pnote">${areaNotes().map(x => '・' + esc(x)).join('<br>')}<br>・図の番号と色は、表の番号と対応しています。使用量は 0.1ds 単位に切り上げています。<br>・材料費の「実際に使う分」は輪郭の面積×ds 単価、「ロス込み」は使用量×ds 単価です（単価は算出日時点の材料の棚の値）。</div>`;
   const old = document.title; document.title = w.id + '_面積根拠_' + today;     // 保存するときのファイル名になる
   const back = () => { document.title = old; window.removeEventListener('afterprint', back); };
   window.addEventListener('afterprint', back);
