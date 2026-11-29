@@ -716,6 +716,10 @@ footer {
   display:grid; grid-template-columns:200px 1fr; gap:40px;
   align-items:center; max-width:820px; margin:0 auto;
 }
+.book-card--text {
+  grid-template-columns:1fr; margin-top:40px; padding-top:32px;
+  border-top:1px solid var(--leather-pale);
+}
 .book-cover img {
   width:100%; height:auto; display:block;
   border-radius:6px; box-shadow:0 8px 28px rgba(0,0,0,0.18);
@@ -1219,7 +1223,7 @@ footer {
 <!-- ── Book（著書） ───────────────────────────── -->
 <section class="book" id="book">
   <div class="section-inner">
-    <p class="section-eyebrow reveal">Book</p>
+    <p class="section-eyebrow reveal">Books</p>
     <h2 class="section-heading reveal" data-i18n="book.heading">著書</h2>
     <div class="book-card reveal">
       <div class="book-cover">
@@ -1238,6 +1242,17 @@ footer {
         </div>
       </div>
     </div>
+    <article class="book-card book-card--text reveal" aria-labelledby="book-kojiki-title">
+      <div class="book-body">
+        <h3 class="book-title" id="book-kojiki-title" data-i18n="book.kojikiTitle">古事記の神さまに会いに行く</h3>
+        <p class="book-subtitle" data-i18n="book.kojikiSubtitle">全国50社、参拝前の下調べノート</p>
+        <p class="book-desc" data-i18n="book.kojikiDesc">古事記の神さまたちと、そのゆかりの神社を訪ねる前に読んでおきたい一冊です。</p>
+        <p class="book-status" data-i18n="book.kojikiStatus">Amazon で発売中（Kindle 版・紙の本）</p>
+        <div class="book-links">
+          <a href="https://www.amazon.co.jp/dp/B0HT2Z12S2" class="btn-primary" target="_blank" rel="noopener" data-i18n="book.kojikiPaper">紙の本を Amazon で見る</a>
+        </div>
+      </div>
+    </article>
   </div>
 </section>
 
@@ -1420,7 +1435,7 @@ window.NSF_I18N_DICT = {
   'comm.c1': '27th Inzai Citizens Academy',
   'comm.c1d': 'Participating as a student in a local learning community, engaging with the issues of Chiba and Inzai while broadening a citizen’s perspective.',
   'comm.c2d': 'A civic group behind the Inzai “Konoyubi Tomare” project (Inzai City registration no. 08-001). As a member, helping discover and nurture local talent and create places where citizens can thrive.',
-  'book.heading': 'Book',
+  'book.heading': 'Books',
   'book.coverNote': 'The cover illustration was created with AI',
   'book.title': 'From Civil Servant to Leather Craftsman?',
   'book.subtitle': 'A record of how I turned what I love into my work, after 25 years in the Japan Maritime Self-Defense Force',
@@ -1429,6 +1444,11 @@ window.NSF_I18N_DICT = {
   'book.kindle': 'Kindle edition ¥1,250',
   'book.paper': 'Paperback ¥1,980',
   'book.note': 'Read on note (Japanese)',
+  'book.kojikiTitle': 'Visiting the Gods of the Kojiki',
+  'book.kojikiSubtitle': 'A pre-visit guide to 50 shrines across Japan',
+  'book.kojikiDesc': 'Get to know the gods of the Kojiki and the shrines associated with them before your visit.',
+  'book.kojikiStatus': 'Now on Amazon (Kindle and paperback, in Japanese)',
+  'book.kojikiPaper': 'View paperback on Amazon',
   'contact.heading': 'Contact',
   'contact.body': 'Order consultations, collaboration proposals, teaching requests — feel free to get in touch.',
   'contact.base': '<strong>Base</strong>\nInzai City, Chiba, Japan',
