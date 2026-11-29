@@ -370,38 +370,6 @@
    "amount": 48829,
    "leatherId": "kw159561041",
    "status": "pending"
-  },
-  {
-   "key": "kawamura:208849088:163705094:1",
-   "vendor": "カワムラレザー",
-   "orderNo": "208849088",
-   "date": "2025-10-31",
-   "productId": "163705094",
-   "name": "◆『MARGOT / マルゴー』(カラー:【新色】#Avio(アヴィオ))",
-   "ds": 153.0,
-   "est": false,
-   "qty": 153.0,
-   "unit": "ds",
-   "unitPrice": 171,
-   "amount": 26163,
-   "leatherId": "kw188691587",
-   "status": "pending"
-  },
-  {
-   "key": "kawamura:208849088:163707243:1",
-   "vendor": "カワムラレザー",
-   "orderNo": "208849088",
-   "date": "2025-10-31",
-   "productId": "163707243",
-   "name": "◆『HORSE BUTT / ホースバット』(カラー:#茶芯ブラック)",
-   "ds": 193.0,
-   "est": false,
-   "qty": 193.0,
-   "unit": "ds",
-   "unitPrice": 253,
-   "amount": 48829,
-   "leatherId": "kw159561041",
-   "status": "pending"
   }
  ]
 }
