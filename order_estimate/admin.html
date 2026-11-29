@@ -870,6 +870,7 @@ tr.row-out-stock td{
       <button class="admin-tab-btn" type="button" data-admin-tab="api-costs" data-admin-cat="keiei" role="tab" aria-selected="false">💴 API費用</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="backup-monitor" data-admin-cat="keiei" role="tab" aria-selected="false">💾 バックアップ</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="youtube-stats" data-admin-cat="keiei" role="tab" aria-selected="false">🎬 講座動画</button>
+      <button class="admin-tab-btn" type="button" data-admin-tab="skill-shelf" data-admin-cat="keiei" role="tab" aria-selected="false">📚 スキル本棚</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="sns-queue" data-admin-cat="keiei" role="tab" aria-selected="false">📮 SNS予約</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="sns-trend" data-admin-cat="keiei" role="tab" aria-selected="false">📈 SNSトレンド</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="side-analytics" data-admin-cat="keiei" role="tab" aria-selected="false">📊 副業サイト</button>
@@ -1043,6 +1044,25 @@ tr.row-out-stock td{
         src="about:blank"
         style="width:100%;height:80vh;min-height:600px;border:1px solid #eadccf;border-radius:8px;background:#0d1117"
         title="講座動画の視聴数"
+        loading="lazy"></iframe>
+    </div>
+
+    <!-- スキル本棚タブ（2026-11-29 事業主決定A）: Claude Code のスキル・担当・コマンド・メモリの大きさと使用状況。肥大化・古いものを一目で見つける。名前や数字は公開リポジトリに置かず、GAS（キー確認）経由で受け取る -->
+    <div class="panel skill-shelf-section admin-section-hidden" id="skillShelfPanel">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+        <div style="font-size:11px;color:#8a6a4a">Claude Code のスキル・担当（幕僚）・コマンド・メモリを本棚に並べ、肥大化したもの・古いもの・一度も使っていないものに印を付けます。毎朝1回集計。見るだけで、ここからは消しません。認証は本画面と共通・自動ログイン</div>
+        <a href="../skill-shelf.html" target="_blank" rel="noopener"
+           style="margin-left:auto;background:#fff3e0;border:1px solid #eadccf;border-radius:999px;padding:6px 12px;font-size:12px;color:#8B5E3C;text-decoration:none">
+          🔗 別タブで開く
+        </a>
+      </div>
+      <!-- 初回タブ表示時に setAdminTab() が src を遅延セット -->
+      <iframe
+        id="skillShelfFrame"
+        data-src="../skill-shelf.html"
+        src="about:blank"
+        style="width:100%;height:80vh;min-height:600px;border:1px solid #eadccf;border-radius:8px;background:#0d1117"
+        title="スキル本棚"
         loading="lazy"></iframe>
     </div>
 
@@ -2452,6 +2472,7 @@ function unlockAdmin() {
     sessionStorage.setItem('nsfactory-automations-auth', 'ok');
     sessionStorage.setItem('nsfactory-api-costs-auth', 'ok');
     sessionStorage.setItem('nsfactory-youtube-stats-auth', 'ok');
+    sessionStorage.setItem('nsfactory-skill-shelf-auth', 'ok');
     sessionStorage.setItem('nsfactory-sns-queue-auth', 'ok');
     sessionStorage.setItem('nsfactory-sns-trend-auth', 'ok');
     sessionStorage.setItem('nsfactory-side-analytics-auth', 'ok');
@@ -7149,7 +7170,7 @@ async function saveJhcsStudent() {
 }
 
 const ADMIN_TAB_TO_CAT = {
-  'calendar': 'keiei', 'sales': 'keiei', 'customers': 'keiei', 'favorites': 'keiei', 'waitlist': 'keiei', 'receipt-checklist': 'keiei', 'merge': 'keiei', 'staff-monitor': 'keiei', 'automations': 'keiei', 'api-costs': 'keiei', 'backup-monitor': 'keiei', 'youtube-stats': 'keiei', 'sns-trend': 'keiei', 'side-analytics': 'keiei', 'sns-queue': 'keiei', 'jhcs-dl': 'keiei', 'structure-map': 'keiei',
+  'calendar': 'keiei', 'sales': 'keiei', 'customers': 'keiei', 'favorites': 'keiei', 'waitlist': 'keiei', 'receipt-checklist': 'keiei', 'merge': 'keiei', 'staff-monitor': 'keiei', 'automations': 'keiei', 'api-costs': 'keiei', 'backup-monitor': 'keiei', 'youtube-stats': 'keiei', 'skill-shelf': 'keiei', 'sns-trend': 'keiei', 'side-analytics': 'keiei', 'sns-queue': 'keiei', 'jhcs-dl': 'keiei', 'structure-map': 'keiei',
   'ring': 'stock', 'leather': 'stock', 'thread': 'stock', 'kanagu': 'stock',
   'dashboard': 'price', 'settings': 'price', 'size': 'price', 'brand': 'price',
   'analytics': 'analytics', 'stats': 'analytics', 'toolstats': 'analytics', 'ncad-live': 'analytics', 'refill-usage': 'analytics', 'ncad-gallery': 'analytics',
@@ -7183,6 +7204,7 @@ function setAdminTab(tab) {
   const isApiCosts = tab === 'api-costs';
   const isBackupMonitor = tab === 'backup-monitor';
   const isYoutubeStats = tab === 'youtube-stats';
+  const isSkillShelf = tab === 'skill-shelf';
   const isSnsTrend = tab === 'sns-trend';
   const isSideAnalytics = tab === 'side-analytics';
   const isSnsQueue = tab === 'sns-queue';
@@ -7192,7 +7214,7 @@ function setAdminTab(tab) {
   const isFavorites = tab === 'favorites';
   const isStructureMap = tab === 'structure-map';
   const isKanagu = tab === 'kanagu';
-  const isRing = !isCalendar && !isThread && !isAnalytics && !isStats && !isToolstats && !isNcadLive && !isRefillUsage && !isNcadGallery && !isThreadsSns && !isCustomers && !isBrand && !isSize && !isSettings && !isHearing && !isLeather && !isSales && !isReceiptChecklist && !isDashboard && !isStaffMonitor && !isChatlog && !isJhcsDl && !isWaitlist && !isFavorites && !isAutomations && !isApiCosts && !isBackupMonitor && !isYoutubeStats && !isSnsTrend && !isSideAnalytics && !isStructureMap && !isKanagu && !isMerge;
+  const isRing = !isSkillShelf && !isCalendar && !isThread && !isAnalytics && !isStats && !isToolstats && !isNcadLive && !isRefillUsage && !isNcadGallery && !isThreadsSns && !isCustomers && !isBrand && !isSize && !isSettings && !isHearing && !isLeather && !isSales && !isReceiptChecklist && !isDashboard && !isStaffMonitor && !isChatlog && !isJhcsDl && !isWaitlist && !isFavorites && !isAutomations && !isApiCosts && !isBackupMonitor && !isYoutubeStats && !isSnsTrend && !isSideAnalytics && !isStructureMap && !isKanagu && !isMerge;
   document.querySelectorAll('.calendar-section').forEach(el => {
     el.classList.toggle('admin-section-hidden', !isCalendar);
   });
@@ -7274,6 +7296,9 @@ function setAdminTab(tab) {
   document.querySelectorAll('.youtube-stats-section').forEach(el => {
     el.classList.toggle('admin-section-hidden', !isYoutubeStats);
   });
+  document.querySelectorAll('.skill-shelf-section').forEach(el => {
+    el.classList.toggle('admin-section-hidden', !isSkillShelf);
+  });
   document.querySelectorAll('.sns-queue-section').forEach(el => {
     el.classList.toggle('admin-section-hidden', !isSnsQueue);
   });
@@ -7299,7 +7324,7 @@ function setAdminTab(tab) {
     el.classList.toggle('admin-section-hidden', !isFavorites);
   });
   document.querySelectorAll('.github-publish-panel').forEach(el => {
-    el.classList.toggle('admin-section-hidden', isCalendar || isAnalytics || isStats || isToolstats || isThreadsSns || isCustomers || isSales || isReceiptChecklist || isStaffMonitor || isJhcsDl || isWaitlist || isFavorites || isApiCosts || isBackupMonitor || isSnsTrend);
+    el.classList.toggle('admin-section-hidden', isCalendar || isAnalytics || isStats || isToolstats || isThreadsSns || isCustomers || isSales || isReceiptChecklist || isStaffMonitor || isJhcsDl || isWaitlist || isFavorites || isApiCosts || isBackupMonitor || isSnsTrend || isSkillShelf);
   });
   document.querySelectorAll('.ring-publish-action').forEach(el => {
     el.classList.toggle('admin-section-hidden', !isRing);
@@ -7484,6 +7509,13 @@ function setAdminTab(tab) {
     const bmFrame = document.getElementById('backupMonitorFrame');
     if (bmFrame && bmFrame.src.indexOf('backup-monitor') === -1 && bmFrame.dataset.src) {
       bmFrame.src = bmFrame.dataset.src;
+    }
+  }
+  if (isSkillShelf) {
+    // 初回表示時のみ src をセット（認証は unlockAdmin() が skill-shelf 側のセッションキーを付与済み）
+    const skFrame = document.getElementById('skillShelfFrame');
+    if (skFrame && skFrame.src.indexOf('skill-shelf.html') === -1 && skFrame.dataset.src) {
+      skFrame.src = skFrame.dataset.src;
     }
   }
   if (isYoutubeStats) {

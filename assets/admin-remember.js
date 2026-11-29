@@ -45,6 +45,7 @@
     ['nsfactory-api-costs-auth', 'ok'],            // api-costs.html
     ['nsfactory-staff-monitor-auth', 'ok'],        // staff-monitor.html
     ['nsfactory-youtube-stats-auth', 'ok'],        // youtube-stats.html
+    ['nsfactory-skill-shelf-auth', 'ok'],          // skill-shelf.html
     ['nsfactory-sns-queue-auth', 'ok'],            // sns-queue.html
     ['nsfactory-ring-admin-auth', 'ok']            // order_estimate/admin.html
   ];
