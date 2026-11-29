@@ -2105,10 +2105,18 @@ $('restoreApply').onclick = restoreAutosave; $('restoreDiscard').onclick = disca
 /** 起動時の「はじめに」（6枚）。6枚目は操作ガイドの案内：目玉の機能のガイドを「見る」か、見ずに「始める」か（事業主 2026-11-17「見たい人は見る・そうでない人はスキップの形で」「だれがどのくらい見たか統計を撮りたい」）。
  *  数えるのは、見た枚数・スキップした枚数・選んだガイドだけ（匿名・ncad_use の kind。公開版以外・作家の端末では何もしない）：tour_s1〜s6＝その枚まで進んだ／tour_skip1〜6＝その枚で「スキップ」／tour_done＝最後の「始める」／tg_<ガイド>＝ツアーから選んだ。ガイド自体の再生は playTutorial が tut_・tutend_・tutleft_ で数える。 */
 const TOUR_GUIDES = ['basics', 'stitch', 'library', 'hardware', 'recipe', 'rpatch', 'view3d'];   /* 目玉の機能のガイド（TUTORIALS の id）。足す・替えるときはここだけ */
-function showTour() {
-  let done = false; try { done = localStorage.getItem('leather-cad.tourDone') === '1'; } catch { done = true; }
-  if (done) return; let i = 0; const N = 6;
-  const close = () => { $('tourDialog').close(); if ($('tourSkipAlways').checked) { try { localStorage.setItem('leather-cad.tourDone', '1'); } catch { /* 省略 */ } } };
+const tourIsDone = () => { try { return localStorage.getItem('leather-cad.tourDone') === '1'; } catch { return true; } };
+const tourSetDone = () => { try { localStorage.setItem('leather-cad.tourDone', '1'); } catch { /* 省略 */ } };
+/** 最初に開いたとき：窓は出さず、画面の端に小さな「使い方を見る」を出すだけ（2026-11-30 事業主決定A。前は「はじめに」の窓が画面をふさぎ、押さないと何も触れなかった）。
+ *  押すと「はじめに」が開く。× は「もう出さない」。数えるのはボタンの名前（tourHintOpen・tourHintClose）だけ。 */
+function offerTour() {
+  const box = $('tourHint'); if (!box) return; box.hidden = tourIsDone();
+  $('tourHintOpen').onclick = () => { box.hidden = true; showTour(true); };
+  $('tourHintClose').onclick = () => { box.hidden = true; tourSetDone(); };
+}
+function showTour(force = false) {
+  if (!force && tourIsDone()) return; let i = 0; const N = 6;
+  const close = () => { $('tourDialog').close(); if ($('tourSkipAlways').checked) tourSetDone(); else if ($('tourHint')) $('tourHint').hidden = false; };
   const host = $('tourGuides'); host.textContent = ''; host.style.flexWrap = 'wrap'; let built = 0;
   for (const id of TOUR_GUIDES) {
     const s = TUTORIALS.find(x => x.id === id); if (!s) continue;
@@ -4377,7 +4385,7 @@ function initDesign() {
     download(name, text, 'application/json', false); $('hint').textContent = t('bugLogSaved', { n: r.log.length }) + (res.status === 'cancelled' || res.status === 'error' ? ' ' + t('bugLogFallback') : ''); if (!repick) openFeedback(true);
   };
   $('regSend').onclick = doRegister; $('regCheck').onclick = doRegCheck; $('regClose').onclick = () => $('regDialog').close(); registration.refresh();
-  $('regLater').onclick = () => { $('regDialog').close(); $('hint').textContent = t('regLaterHint'); };   /* 最初の登録で、サーバーにつながらないときだけ出る「今は使う」（次に開いたとき、また聞く） */
+  $('regLater').onclick = () => { $('regDialog').close(); regGateOn = false; $('hint').textContent = t('regLaterHint'); };   /* 今回だけ通す（このページを開いている間。次に開いたら、また聞く） */   /* 最初の登録で、サーバーにつながらないときだけ出る「今は使う」（次に開いたとき、また聞く） */
   $('regDialog').addEventListener?.('cancel', e => { if ($('regDialog').dataset.first === '1') e.preventDefault?.(); });   /* 最初の登録は Esc で閉じない（2026-11-24 事業主決定：最初に開いたとき必須） */
   $('feedbackBtn').onclick = () => openFeedback(false); $('fbClose').onclick = () => $('feedbackDialog').close(); $('fbSend').onclick = submitFeedback; $('fbCtxOn').addEventListener('change', fbShowCtx);
   $('fbMsg').addEventListener('input', () => { $('fbCount').textContent = `${$('fbMsg').value.length} / 500`; }); /* 改善要望：入力中の文字数 */
@@ -4434,6 +4442,7 @@ const regFeatureOf = name => REG_EXT[String(name).split('.').pop().toLowerCase()
 let regGateOn = REG_GATE_ON; /* false の間は、未登録でも保存・書き出し・印刷を通す（一時解除。registration.js の REG_GATE_ON） */
 function regGuard(feature, kind = '') {
   if (!registration.enabled()) return true;
+  if (regGateOn && registration.needsProfile?.()) { openRegistration(); return false; }   /* 未登録・前の登録で名前や区分が無い人：保存・書き出し・印刷のときに聞く（2026-11-30 最初に開いたときには聞かない） */
   if (registration.allowed()) { registration.track(feature, kind); registration.refresh(); return true; }
   if (!regGateOn) return true;
   openRegistration(); return false;
@@ -4493,7 +4502,7 @@ async function doRegister() {
   if (r.ok && r.status === 'ok') { regMsg('regOk', {}, 'ok'); syncLockMarks(); showRegNow(); presenceApi?.setReg?.(regPresenceInfo()); if ($('regDialog').dataset.first === '1') { $('regDialog').close(); $('hint').textContent = t('regOk'); } else $('regClose').hidden = false; return; }
   if (r.ok) { $('regCheck').hidden = false; $('regClose').hidden = false; regMsg('regSent', { email: registration.state().email }, 'ok'); showRegNow(); return; }   /* オーナーのメールだけ：確認メール待ち */
   regMsg({ email: 'regErrEmail', name: 'regErrName', kind: 'regErrKind', consent: 'regErrConsent', limit: 'regErrLimit', network: 'regErrNet' }[r.error] || 'regErrServer', {}, 'ng');
-  if ($('regDialog').dataset.first === '1' && (r.error === 'network' || r.error === 'server' || r.error === 'limit')) $('regLater').hidden = false;   /* つながらないときに使えなくならないように */
+  if (r.error === 'network' || r.error === 'server' || r.error === 'limit') $('regLater').hidden = false;   /* つながらないときに使えなくならないように */
 }
 async function doRegCheck() {
   const r = await registration.check();
@@ -12901,9 +12910,8 @@ initCounting(); initPresence();
 tabLock?.check(); syncMultiTabBar(); if (tabIsPrimary()) offerRestore(); else { restoreSkipped = true; offerRestore([AUTOSAVE_SUB_KEY]); }   /* 別のタブが主なら、前回の続きは出さない（主のタブの保存を、副が消さない）。「このタブで続ける」か、主のタブが閉じたら出す */
 autosaveReady = true; startTabWatch();
 window.addEventListener?.('beforeunload', e => { flushPendingAutosave(); if (unsavedNotAutosaved()) { e.preventDefault(); e.returnValue = ''; } });   /* 自動保存に乗っていない未保存の変更（大きすぎ・保存できない）があるときだけ、閉じる・更新・再読み込みの前にブラウザの確認を出す。自動保存が効いていれば出さない */
-showTour();
-if (registration.needsProfile?.()) openRegistration(true);   /* 最初に開いたとき：利用登録（名前・メール・区分）を1回だけ（2026-11-24 事業主決定）。登録済みの端末では出ない */
-registration.refresh?.()?.then?.(() => { presenceApi?.setReg?.(regPresenceInfo()); if (registration.needsProfile?.() && !$('regDialog').open) openRegistration(true); });   /* 取り消された登録は、1日1回の確認で未登録に戻る→また聞く */
+offerTour();   /* 最初に開いたとき、窓は何も出さない：案内は小さなボタン、利用登録は保存・書き出し・印刷のとき（regGuard）。2026-11-30 事業主決定A（11-24 の「最初に開いたとき必須」を上書き） */
+registration.refresh?.()?.then?.(() => { presenceApi?.setReg?.(regPresenceInfo()); });   /* 取り消された登録は、1日1回の確認で未登録に戻る→次の保存・書き出し・印刷のときに聞く */
 /* 起動の見張り（index.html の boot-watch）を終え、起動にかかった時間の区分だけを匿名で数える（5秒未満・5〜20秒・20〜60秒・60秒以上・見張りの知らせが出たか） */
 try { const bd = globalThis.__ncadBootDone?.(); if (bd) { countUse(bd.ms < 5000 ? 'boot_lt5s' : bd.ms < 20000 ? 'boot_5to20s' : bd.ms < 60000 ? 'boot_20to60s' : 'boot_gt60s'); if (bd.warned) countUse('boot_warned'); } } catch { /* 数えられなくても起動は続ける */ }
 }
