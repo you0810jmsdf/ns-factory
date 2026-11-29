@@ -7009,9 +7009,10 @@ function pitchFitTarget() {
  *  まとめる相手の経路に、輪の上にない穴が残るときは、対象にしない（ほかの線の穴を壊さない）。 */
 function pitchFitLooseTarget() {
   const sel = doc.shapes.filter(sh => selected.has(sh.id) && editable(sh) && stitchable(sh) && !sh.holeLink); if (sel.length < 1) return null;
-  const loops = chainShapes(sel).filter(c => c.closed); if (loops.length !== 1) return loops.length > 1 ? { many: loops.length } : null;
-  const chain = loops[0], shapes = chain.shapeIds.map(id => doc.shapes.find(sh => sh.id === id)), nearLoop = nearShapeFn(shapes, 0.5, distToShape);
-  const holes = doc.holes.filter(h => holeEditable(h) && nearLoop(h)); if (holes.length < 3) return null;
+  /* 選んだ中の閉じた輪のうち、穴が 3 個以上乗っている輪だけを数える（部品をまとめて選ぶと、外形やパッチの四角も閉じた輪になる。それらは縫い線ではない・事業主 2026-11-29「まだピッチ変わっていない」） */
+  const loops = chainShapes(sel).filter(c => c.closed).map(c => { const near = nearShapeFn(c.shapeIds.map(id => doc.shapes.find(sh => sh.id === id)), 0.5, distToShape); return { chain: c, holes: doc.holes.filter(h => holeEditable(h) && near(h)) }; }).filter(x => x.holes.length >= 3);
+  if (loops.length !== 1) return loops.length > 1 ? { many: loops.length } : null;
+  const chain = loops[0].chain, holes = loops[0].holes;
   const holeIds = new Set(holes.map(h => h.id)), inLoop = new Set(chain.shapeIds), dropPaths = doc.paths.filter(pp => pp.shapeIds.some(id => inLoop.has(id)) || holes.some(h => h.pathId === pp.id));
   if (doc.holes.some(h => !holeIds.has(h.id) && dropPaths.some(pp => pp.id === h.pathId))) return null;
   const saved = { id: freshId(doc.paths, 'p'), shapeIds: [...chain.shapeIds], reversed: false, closed: true, segments: [], mark: 'tool' }, route = resolvePath(doc, saved); if (!route?.closed) return null;
@@ -7032,13 +7033,16 @@ function pitchFit() {
   const ids = new Set([...tg.saved.shapeIds, ...doc.shapes.filter(sh => selected.has(sh.id)).map(sh => sh.id)]);
   const own = new Set(tg.saved.shapeIds), regions = closedRegions(doc.shapes.filter(sh => visible(sh) && stitchable(sh) && !sh.holeLink && !own.has(sh.id)), 0.01), samples = [0.1, 0.35, 0.6, 0.85].map(f => pointAtLength(tg.route, L * f));
   const outer = regions.filter(r => samples.every(q => insidePolygon(q, r.points))).sort((x, y) => x.area - y.area)[0]; if (outer) for (const id of outer.shapeIds) ids.add(id);
+  const outerIds = new Set(outer ? outer.shapeIds.filter(id => !own.has(id)) : []);
   const list = doc.shapes.filter(sh => ids.has(sh.id) && editable(sh)), b = bboxOfDoc({ shapes: list, holes: [] }), o = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
   if (Math.abs(k - 1) < 1e-9) { $('hint').textContent = t('pitchFitAlready', { n, p: circleNum(pitch) }); return; }
   const off = ((h0.angleDeg - pointAtLength(tg.route, h0.s).angleDeg) % 360 + 360) % 360, s0 = h0.s * k, keep = { toolId: h0.toolId, mark: h0.mark || 'tool', ...(h0.depth ? { depth: h0.depth } : {}) };
   const before = selected; selected = new Set(list.map(sh => sh.id));
+  const kept = new Map(list.filter(sh => outerIds.has(sh.id)).map(sh => [sh.id, scaleKeepOffset(sh, k, o, tg.route)]));   /* 外形の新しい形は、動かす前の縫い線から測って先に決めておく */
+  const offMm = outer ? pitchFitOffsetOf(doc.shapes.filter(sh => outerIds.has(sh.id)), tg.route) : null;
   commit(() => {
     if (tg.loose) { doc.holes = doc.holes.filter(h => !tg.loose.holeIds.has(h.id)); doc.paths = doc.paths.filter(pp => !tg.loose.dropPathIds.has(pp.id)); doc.shapes = doc.shapes.filter(sh => !tg.loose.dropShapeIds.has(sh.id)); doc.paths.push(tg.saved); }   /* 輪の穴の付き先を、輪1本の経路にまとめる（穴は、このあと全周で打ち直す） */
-    for (const sh of list) { const m = scaleGeometry(sh, k, k, o); for (const key of Object.keys(sh)) delete sh[key]; Object.assign(sh, m); }
+    for (const sh of list) { const m = kept.get(sh.id) || scaleGeometry(sh, k, k, o); for (const key of Object.keys(sh)) delete sh[key]; Object.assign(sh, m); }
     for (const h of doc.holes) if (doc.paths.some(pp => pp.id === h.pathId && pp.shapeIds.every(id => ids.has(id)))) { h.x = o.x + (h.x - o.x) * k; h.y = o.y + (h.y - o.y) * k; if (Number.isFinite(h.s)) h.s *= k; }   /* 一緒に動く線の穴は、同じ倍率で動かす */
     const route = resolvePath(doc, tg.saved), L2 = arcLength(route);
     doc.holes = doc.holes.filter(h => h.pathId !== tg.saved.id);
@@ -7046,7 +7050,26 @@ function pitchFit() {
     tg.saved.segments = [{ from: 0, to: L2, toolId: keep.toolId, pitch, mode: 'variable' }];
   });
   selected = before.size ? before : selected;
-  $('hint').textContent = t('pitchFitDone', { n, p: circleNum(pitch), pct: (k * 100).toFixed(2), d: ((k - 1) * L >= 0 ? '+' : '') + ((k - 1) * L).toFixed(2), L: (L * k).toFixed(2) });
+  $('hint').textContent = t('pitchFitDone', { n, p: circleNum(pitch), pct: (k * 100).toFixed(2), d: ((k - 1) * L >= 0 ? '+' : '') + ((k - 1) * L).toFixed(2), L: (L * k).toFixed(2) }) + (offMm !== null ? t('pitchFitOffsetKept', { d: circleNum(offMm) }) : '');
+}
+/** 外形（縫い線を囲む線）を、縫い線からの距離（オフセット量）を保ったまま、縫い線の拡大縮小に合わせて動かした形にする（事業主 2026-11-29「周囲のオフセットラインも一緒にオフセット量を維持して拡大できますか？」）。
+ *  同じ倍率で広げると、縫い線からの距離も倍率ぶん変わってしまう（2.5mm → 2.5035mm）。そこで、外形の点 P は「倍率で動かした位置」から「縫い線からのずれ（P − 縫い線上のいちばん近い点）の伸びた分」を引く。
+ *  直線・折れ線は端の点ごと。円弧・円は、中心を倍率で動かし、半径を「倍率×半径 ∓ 伸びた分」にする（縫い線の円弧と中心が同じ角の丸み）。曲線などは、今までどおり同じ倍率。 */
+function scaleKeepOffset(sh, k, o, route) {
+  const near = p => projectOnPath(route, p), q = p => { const n = near(p); return { x: o.x + k * (p.x - o.x) - (k - 1) * (p.x - n.x), y: o.y + k * (p.y - o.y) - (k - 1) * (p.y - n.y) }; };
+  if (sh.type === 'line') { const a = q({ x: sh.x1, y: sh.y1 }), b = q({ x: sh.x2, y: sh.y2 }); return { ...sh, x1: a.x, y1: a.y, x2: b.x, y2: b.y }; }
+  if (sh.type === 'polyline') return { ...sh, points: sh.points.map(p => ({ ...p, ...q(p) })) };
+  if (sh.type === 'arc' || sh.type === 'circle') {
+    const mid = sh.type === 'arc' ? (sh.startDeg + sh.endDeg) / 2 : 0, P = { x: sh.cx + sh.r * Math.cos(mid * Math.PI / 180), y: sh.cy + sh.r * Math.sin(mid * Math.PI / 180) }, n = near(P), d = Math.hypot(P.x - n.x, P.y - n.y), outside = Math.hypot(n.x - sh.cx, n.y - sh.cy) <= sh.r;   /* outside：縫い線が、この円弧より中心側にある（ふつうの角の丸み） */
+    return { ...sh, cx: o.x + k * (sh.cx - o.x), cy: o.y + k * (sh.cy - o.y), r: Math.max(0.01, k * sh.r + (outside ? -1 : 1) * (k - 1) * d) };
+  }
+  return scaleGeometry(sh, k, k, o);
+}
+/** 外形と縫い線の距離（案内に出す値）：外形の直線・折れ線の辺のまん中から、縫い線までの距離のまん中の値。測れなければ null。 */
+function pitchFitOffsetOf(shapes, route) {
+  const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });   /* 辺のまん中で測る（角の点は、斜めに測ることになり長く出る） */
+  const ds = shapes.flatMap(sh => sh.type === 'line' ? [mid({ x: sh.x1, y: sh.y1 }, { x: sh.x2, y: sh.y2 })] : sh.type === 'polyline' ? sh.points.slice(1).map((p, i) => mid(sh.points[i], p)) : []).map(p => { const n = projectOnPath(route, p); return Math.hypot(p.x - n.x, p.y - n.y); }).sort((a, b) => a - b);
+  return ds.length ? Math.round(ds[ds.length >> 1] * 100) / 100 : null;
 }
 function applyScale() {
   const b = selectionBox(), px = Number($('scaleX').value), py = Number($('scaleY').value), angleText = String($('scaleAngle')?.value ?? '').trim(), angle = angleText === '' ? 0 : Number(angleText);   /* 角度（°）：空欄は 0（事業主の希望 2026-10-20「拡大縮小回転」＝拡大縮小のあと、同じ基準点のまわりに回す） */
