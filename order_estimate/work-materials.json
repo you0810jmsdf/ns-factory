@@ -2585,7 +2585,8 @@
    {
     "t": "leather",
     "id": "mfog_nat",
-    "src": "name"
+    "q": 4.1,
+    "src": "manual"
    }
   ],
   "NF2026_689": [
