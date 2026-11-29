@@ -407,10 +407,13 @@ function areaSvg(forPrint) {
 }
 function insidePoly(pt, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
 function areaTotals() {              // 革（下書きの行）ごとの合計
-  const by = {}; let all = 0;
-  AR.res.parts.forEach((pt, i) => { if (!AR.on[i]) return; all += pt.areaMm2; const k = AR.to[i]; if (k === '' || k == null) return; by[k] = (by[k] || 0) + pt.areaMm2; });
-  return { by, all };
+  const by = {}, byRect = {}; let all = 0, allRect = 0;
+  AR.res.parts.forEach((pt, i) => { if (!AR.on[i]) return; const rc = pt.w * pt.h; all += pt.areaMm2; allRect += rc; const k = AR.to[i]; if (k === '' || k == null) return; by[k] = (by[k] || 0) + pt.areaMm2; byRect[k] = (byRect[k] || 0) + rc; });
+  return { by, byRect, all, allRect };
 }
+// 使用量に入れる元の面積：'outline'＝輪郭そのもの（実際に使う面積）／'rect'＝部品を囲む四角形（四角く切り出すときの端切れ込み）
+const areaBase = (t, k) => AR.basis === 'rect' ? t.byRect[k] : t.by[k];
+const pct = (a, b) => b > 0 ? Math.round((a / b - 1) * 100) : 0;
 const areaUse = mm => Math.ceil(mm / 10000 * (1 + AR.loss / 100) * 10) / 10;   // 割り増し後の使用量（0.1ds 単位に切り上げ）
 function areaRows(forPrint) {
   const ls = areaLeathers();
@@ -418,16 +421,17 @@ function areaRows(forPrint) {
     const target = forPrint ? (AR.on[i] && AR.to[i] !== '' && AR.to[i] != null && draft.items[AR.to[i]] ? esc(itemLabel(draft.items[AR.to[i]]).name) : '—')
       : `<select data-ato="${i}"${AR.on[i] ? '' : ' disabled'}><option value="">（入れない）</option>${ls.map(x => `<option value="${x.i}"${String(AR.to[i]) === String(x.i) ? ' selected' : ''}>${esc(itemLabel(x.it).name)}</option>`).join('')}</select>`;
     if (forPrint && !AR.on[i]) return '';
-    return `<tr class="${pt.inner ? 'in' : ''}"><td>${forPrint ? '' : `<input type="checkbox" data-aon="${i}"${AR.on[i] ? ' checked' : ''} aria-label="数える">`}</td><td><span class="sw" style="background:${col}"></span>${name}</td><td>${pt.w.toFixed(1)} × ${pt.h.toFixed(1)}</td><td>${mm2(pt.areaMm2)}</td><td>${dsFmt(pt.ds)}</td><td style="text-align:left">${target}</td></tr>`; }).join('');
+    return `<tr class="${pt.inner ? 'in' : ''}"><td>${forPrint ? '' : `<input type="checkbox" data-aon="${i}"${AR.on[i] ? ' checked' : ''} aria-label="数える">`}</td><td><span class="sw" style="background:${col}"></span>${name}</td><td>${pt.w.toFixed(1)} × ${pt.h.toFixed(1)}</td><td>${mm2(pt.areaMm2)}</td><td>${dsFmt(pt.ds)}</td><td>${dsFmt(pt.w * pt.h / 10000)}</td><td style="text-align:left">${target}</td></tr>`; }).join('');
 }
 function areaSummaryHtml() {
   const t = areaTotals(), ls = areaLeathers();
-  const lines = ls.filter(x => t.by[x.i]).map(x => `<div>${esc(itemLabel(x.it).name)}：面積 ${dsFmt(t.by[x.i] / 10000)}ds × ${(1 + AR.loss / 100).toFixed(2)} ＝ 使用量 <b>${areaUse(t.by[x.i]).toFixed(1)}ds</b></div>`).join('');
-  return `<div class="cost">数える部品の面積の合計：<b>${mm2(t.all)}mm²（${dsFmt(t.all / 10000)}ds）</b>${lines || '<small>革の行が無いか、どの革にも入れていません。先に右の列から革を「＋足す」で足してください。</small>'}</div>`;
+  const lines = ls.filter(x => t.by[x.i]).map(x => `<div style="margin-top:4px">${esc(itemLabel(x.it).name)}：実際に使う面積 ${dsFmt(t.by[x.i] / 10000)}ds／四角く切ると ${dsFmt(t.byRect[x.i] / 10000)}ds（端切れ ＋${pct(t.byRect[x.i], t.by[x.i])}％）<br>使用量に入れる数字：${AR.basis === 'rect' ? '四角形' : '輪郭'} ${dsFmt(areaBase(t, x.i) / 10000)}ds × ${(1 + AR.loss / 100).toFixed(2)} ＝ <b>${areaUse(areaBase(t, x.i)).toFixed(1)}ds</b></div>`).join('');
+  return `<div class="cost">数える部品の合計：実際に使う面積（輪郭） <b>${dsFmt(t.all / 10000)}ds</b>（${mm2(t.all)}mm²）／四角く切り出す面積 <b>${dsFmt(t.allRect / 10000)}ds</b>（${mm2(t.allRect)}mm²・端切れ ＋${pct(t.allRect, t.all)}％）${lines || '<small>革の行が無いか、どの革にも入れていません。先に右の列から革を「＋足す」で足してください。</small>'}</div>`;
 }
 function areaNotes() {
   const r = AR.res, a = [];
-  a.push('1ds＝10cm×10cm＝10,000mm²。端どうしが ' + r.tol + 'mm 以内の線をつなぎ、外側の輪郭の面積を出しています。');
+  a.push('1ds＝10cm×10cm＝10,000mm²。端どうしが ' + r.tol + 'mm 以内の線をつなぎ、外側の輪郭の面積を出しています（曲線やくびれも形どおり）。');
+  a.push('「四角形」は、部品を囲む四角形（図面の縦横に沿った 幅×高さ）の面積です。四角く切り出したときの端切れを含む目安で、斜めに置いた部品では大きめに出ます。');
   a.push('輪郭の内側の形（窓・穴・飾り）は革の量を減らさないので、初めは数えていません（表の「内」）。');
   if (r.open) a.push('閉じた輪郭にならなかった線が ' + r.open + ' 本あります（縫い線・目印・途中で切れた線など）。面積には入っていません。');
   if (r.small) a.push('1cm² 未満の小さい形 ' + r.small + ' 個（縫い穴など）は数えていません。');
@@ -438,7 +442,8 @@ function drawArea() {
   const r = AR.res;
   openSheet(`<div class="top"><div><h2>CADの図面から革の面積を出す</h2><div class="kv">${esc(AR.file)}　部品 ${r.outerCount}・内側の形 ${r.innerCount}</div></div><button class="x" data-act="areaClose" aria-label="閉じる">×</button></div>
     <div class="adraw">${areaSvg(false)}</div>
-    <table class="atbl"><thead><tr><th>数える</th><th>番号</th><th>幅×高さ mm</th><th>面積 mm²</th><th>ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(false)}</tbody></table>
+    <table class="atbl"><thead><tr><th>数える</th><th>番号</th><th>幅×高さ mm</th><th>輪郭 mm²</th><th>輪郭 ds</th><th>四角形 ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(false)}</tbody></table>
+    <div class="row"><span class="kv" style="margin:0">使用量に入れる数字：</span><label><input type="radio" name="aBasis" value="outline"${AR.basis === 'rect' ? '' : ' checked'}> 輪郭（実際に使う面積）</label><label><input type="radio" name="aBasis" value="rect"${AR.basis === 'rect' ? ' checked' : ''}> 四角形（端切れ込み）</label></div>
     <div class="row"><label>裁断ロスの割り増し <input type="number" id="aLoss" min="0" max="300" step="5" inputmode="numeric" value="${AR.loss}">％</label></div>
     <div id="aSum">${areaSummaryHtml()}</div>
     <div class="row"><button class="btn" data-act="areaApply">この数字を使用量に入れる</button><button class="btn sub" data-act="areaPdf">面積の根拠をPDFで保存</button></div>
@@ -450,26 +455,27 @@ async function areaLoad(file) {
   const res = NSFCadArea.analyze(doc);
   if (!res.parts.length) throw new Error('閉じた輪郭が見つかりませんでした（線の端が 0.5mm より離れている可能性があります）');
   const first = areaLeathers()[0];
-  AR = { res, file: file.name, on: {}, to: {}, loss: AREA_LOSS_DEFAULT };
+  AR = { res, file: file.name, on: {}, to: {}, loss: AREA_LOSS_DEFAULT, basis: 'outline' };
   res.parts.forEach((pt, i) => { AR.on[i] = !pt.inner; AR.to[i] = first ? first.i : ''; });
   drawArea();
 }
 function areaApply() {
   const t = areaTotals(), keys = Object.keys(t.by);
   if (!keys.length) { toast('どの革にも入れていません。「どの革の分か」を選んでください'); return; }
-  keys.forEach(k => { const it = draft.items[k]; if (!it) return; it.q = areaUse(t.by[k]);
-    it.calc = { file: AR.file, mm2: Math.round(t.by[k]), ds: Math.round(t.by[k] / 100) / 100, loss: AR.loss, parts: AR.res.parts.filter((pt, i) => AR.on[i] && String(AR.to[i]) === String(k)).length, date: new Date().toISOString().slice(0, 10) }; });
+  keys.forEach(k => { const it = draft.items[k]; if (!it) return; it.q = areaUse(areaBase(t, k));
+    it.calc = { file: AR.file, mm2: Math.round(t.by[k]), ds: Math.round(t.by[k] / 100) / 100, rectMm2: Math.round(t.byRect[k]), rectDs: Math.round(t.byRect[k] / 100) / 100, basis: AR.basis, loss: AR.loss, parts: AR.res.parts.filter((pt, i) => AR.on[i] && String(AR.to[i]) === String(k)).length, date: new Date().toISOString().slice(0, 10) }; });
   draft.dirty = true; closeSheet(); renderPair(S.q.trim().toLowerCase());
   toast('使用量に入れました。「この作品の結び付けを保存」で保存してください', 6000);
 }
 function areaPdf() {                 // 根拠シートを印刷用に組み、ブラウザの「PDFに保存」で保存してもらう
   const w = S.workById[draft.wid], t = areaTotals(), ls = areaLeathers(), today = new Date().toISOString().slice(0, 10);
-  const sums = ls.filter(x => t.by[x.i]).map(x => `<tr><td colspan="2" style="text-align:left">${esc(itemLabel(x.it).name)}</td><td>${mm2(t.by[x.i])} mm²</td><td>${dsFmt(t.by[x.i] / 10000)} ds</td><td>× ${(1 + AR.loss / 100).toFixed(2)}</td><td><b>${areaUse(t.by[x.i]).toFixed(1)} ds</b></td></tr>`).join('');
+  const bn = AR.basis === 'rect' ? '四角形' : '輪郭';
+  const sums = ls.filter(x => t.by[x.i]).map(x => `<tr><td colspan="2" style="text-align:left">${esc(itemLabel(x.it).name)}</td><td>${dsFmt(t.by[x.i] / 10000)} ds<br>（${mm2(t.by[x.i])} mm²）</td><td>${dsFmt(t.byRect[x.i] / 10000)} ds<br>（端切れ ＋${pct(t.byRect[x.i], t.by[x.i])}％）</td><td>${bn} ${dsFmt(areaBase(t, x.i) / 10000)} × ${(1 + AR.loss / 100).toFixed(2)}</td><td><b>${areaUse(areaBase(t, x.i)).toFixed(1)} ds</b></td></tr>`).join('');
   $('printArea').innerHTML = `<h1>革の面積の算出根拠</h1>
     <div class="pmeta">作品：${esc(w.name || '')}（${esc(w.id)}）<br>図面：${esc(AR.file)}　／　算出日：${today}　／　N's factory 材料の棚</div>
     ${areaSvg(true)}
-    <table><thead><tr><th></th><th>番号</th><th>幅×高さ mm</th><th>面積 mm²</th><th>ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(true)}</tbody></table>
-    <table style="margin-top:6pt"><thead><tr><th colspan="2" style="text-align:left">革</th><th>面積</th><th>ds</th><th>裁断ロス ${AR.loss}％</th><th>使用量</th></tr></thead><tbody>${sums || '<tr><td colspan="6" style="text-align:left">革への割り当てなし</td></tr>'}<tr><td colspan="2" style="text-align:left">数えた部品の合計</td><td>${mm2(t.all)} mm²</td><td>${dsFmt(t.all / 10000)} ds</td><td></td><td></td></tr></tbody></table>
+    <table><thead><tr><th></th><th>番号</th><th>幅×高さ mm</th><th>輪郭 mm²</th><th>輪郭 ds</th><th>四角形 ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(true)}</tbody></table>
+    <table style="margin-top:6pt"><thead><tr><th colspan="2" style="text-align:left">革</th><th>実際に使う面積（輪郭）</th><th>四角く切り出す面積</th><th>使用量の計算（割り増し ${AR.loss}％）</th><th>使用量</th></tr></thead><tbody>${sums || '<tr><td colspan="6" style="text-align:left">革への割り当てなし</td></tr>'}<tr><td colspan="2" style="text-align:left">数えた部品の合計</td><td>${dsFmt(t.all / 10000)} ds<br>（${mm2(t.all)} mm²）</td><td>${dsFmt(t.allRect / 10000)} ds<br>（端切れ ＋${pct(t.allRect, t.all)}％）</td><td></td><td></td></tr></tbody></table>
     <div class="pnote">${areaNotes().map(x => '・' + esc(x)).join('<br>')}<br>・図の番号と色は、表の番号と対応しています。使用量は 0.1ds 単位に切り上げています。</div>`;
   const old = document.title; document.title = w.id + '_面積根拠_' + today;     // 保存するときのファイル名になる
   const back = () => { document.title = old; window.removeEventListener('afterprint', back); };
@@ -487,6 +493,7 @@ document.addEventListener('change', e => {
   if (!AR) return;
   if (d.aon !== undefined) { AR.on[+d.aon] = e.target.checked; drawArea(); }
   else if (d.ato !== undefined) { AR.to[+d.ato] = e.target.value; $('aSum').innerHTML = areaSummaryHtml(); }
+  else if (e.target.name === 'aBasis') { AR.basis = e.target.value; AR.loss = AR.basis === 'rect' ? 0 : AREA_LOSS_DEFAULT; drawArea(); }   // 四角形は端切れを含むので、割り増しは0から
   else if (e.target.id === 'aLoss') { const v = Number(e.target.value); AR.loss = v >= 0 && v <= 300 ? v : AREA_LOSS_DEFAULT; $('aSum').innerHTML = areaSummaryHtml(); }
 });
 
