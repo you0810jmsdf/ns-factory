@@ -2592,7 +2592,8 @@
    {
     "t": "leather",
     "id": "mfog_brn",
-    "src": "name"
+    "q": 4.1,
+    "src": "manual"
    }
   ],
   "NF2026_690": [
