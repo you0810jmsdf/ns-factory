@@ -7015,14 +7015,17 @@ function pitchFitLooseTarget() {
   const holeIds = new Set(holes.map(h => h.id)), inLoop = new Set(chain.shapeIds), dropPaths = doc.paths.filter(pp => pp.shapeIds.some(id => inLoop.has(id)) || holes.some(h => h.pathId === pp.id));
   if (doc.holes.some(h => !holeIds.has(h.id) && dropPaths.some(pp => pp.id === h.pathId))) return null;
   const saved = { id: freshId(doc.paths, 'p'), shapeIds: [...chain.shapeIds], reversed: false, closed: true, segments: [], mark: 'tool' }, route = resolvePath(doc, saved); if (!route?.closed) return null;
-  const first = holes.map(h => ({ h, s: projectOnPath(route, h).s })).sort((a, b) => a.s - b.s)[0];
+  const on = holes.map(h => ({ h, s: projectOnPath(route, h).s })).sort((a, b) => a.s - b.s), first = on[0];
+  /* ピッチは、いま並んでいる穴の実際の間隔（まん中の値・0.01mm 単位）。読み込んだ図面は、工具の登録値（例 4mm）と実際の間隔（例 3.95mm）が違うことがあり、登録値で合わせると穴の数が変わってしまう（事業主 2026-11-29「ピッチが合っていない」：3.95mm で並んだ輪に、帳尻合わせの 3.43mm が 2 か所あった） */
+  const gaps = on.slice(1).map((x, i) => x.s - on[i].s).filter(g => g > 0.05).sort((a, b) => a - b), measured = gaps.length ? Math.round(gaps[gaps.length >> 1] * 100) / 100 : 0;
   const dropShapeIds = new Set(dropPaths.flatMap(pp => pp.shapeIds).filter(id => !inLoop.has(id) && doc.shapes.find(sh => sh.id === id)?.holeLink));
-  return { saved, route, loose: { holeIds, dropPathIds: new Set(dropPaths.map(pp => pp.id)), dropShapeIds, h0: { ...first.h, s: first.s } } };
+  return { saved, route, loose: { holeIds, dropPathIds: new Set(dropPaths.map(pp => pp.id)), dropShapeIds, h0: { ...first.h, s: first.s }, pitch: measured } };
 }
 function pitchFit() {
   const tg = pitchFitTarget(); if (!tg) { $('hint').textContent = t('pitchFitNone'); return; } if (tg.many) { $('hint').textContent = t('pitchFitMany', { n: tg.many }); return; }
   const hs = doc.holes.filter(h => h.pathId === tg.saved.id).sort((a, b) => a.s - b.s), h0 = tg.loose ? tg.loose.h0 : hs[0], tool = doc.tools.find(x => x.id === h0.toolId) || stitchToolCurrent();
-  const pitch = tg.saved.segments?.[0]?.pitch > 0 && tg.saved.segments.every(sg => sg.pitch === tg.saved.segments[0].pitch) ? tg.saved.segments[0].pitch : tool?.pitch;
+  const pitch0 = tg.saved.segments?.[0]?.pitch > 0 && tg.saved.segments.every(sg => sg.pitch === tg.saved.segments[0].pitch) ? tg.saved.segments[0].pitch : tool?.pitch;
+  const pitch = tg.loose?.pitch > 0 ? tg.loose.pitch : pitch0;
   if (!(pitch > 0)) { $('hint').textContent = t('pitchFitNone'); return; }
   const L = arcLength(tg.route), n = Math.max(3, Math.round(L / pitch)), k = n * pitch / L;
   /* 拡大縮小する図形：縫い線・それを囲む革の外形（いちばん小さい囲み）・選んでいる図形。外形の中にある別の図形（参考の型など）は、選んでいなければ動かさない */
