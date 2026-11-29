@@ -664,7 +664,7 @@ function renderPair(q, jump) {
   let sum = '<span class="kv" style="margin:0">作品か材料を押してください。</span>';
   if (selWork) { const w = S.workById[selWork], items = S.links[selWork] || []; let c = 0, n = 0; items.forEach(it => { const v = itemCost(it); if (v !== null) { c += v; n++; } });
     const rows = draft.items.map((it, i) => { const l = itemLabel(it);
-      return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '右の列から正しい色を足して、これを外してください' : ''}<span data-ci="${i}">${itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : ''}</span></small></div>`
+      return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '右の列から正しい色を足して、これを外してください' : ''}<span data-ci="${i}">${costTxt(it)}</span></small></div>`
         + `${it.id && qtyUnit(it) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
     sum = `<b>${esc(w.name || selWork)}</b><span>${esc(selWork)}・使った材料 ${draft.items.length}件</span><div class="pedit">${rows || '<div class="kv">まだ材料がありません。右の列の「＋足す」で足してください。</div>'}<div id="costBox">${costLine(draft.items)}</div>
       <div class="row"><button class="btn" data-act="saveWork" ${draft.dirty ? '' : 'disabled'}>この作品の結び付けを保存</button><button class="btn sub" data-act="areaPick">CADの図面から革の面積を出す</button><span class="kv" id="saveNote">${draft.dirty ? '変更があります（未保存）' : '右の列の「＋足す」で材料を足せます'}</span></div></div>`; }
@@ -864,10 +864,25 @@ function itemCost(it) {             // 使用量×単価。どちらかが無け
   const q = Number(it.q) || 0, u = unitYen(S.matByKey[it.t + ':' + it.id]);
   return q > 0 && u > 0 ? q * u : null;
 }
+function itemNet(it) {              // 革の「実際に使う分」＝CADで出した輪郭の面積×単価。面積の根拠が無ければ null
+  const u = unitYen(S.matByKey[it.t + ':' + it.id]), mm = it.calc ? Number(it.calc.mm2) || 0 : 0;
+  return it.t === 'leather' && mm > 0 && u > 0 ? mm / 10000 * u : null;
+}
+function costTxt(it) {              // 行ごとの材料費。革は「実際に使う分／ロス込み」の2つを並べる
+  const c = itemCost(it); if (c === null) return '';
+  if (it.t !== 'leather') return '　材料費 ' + yen(c);
+  const n = itemNet(it);
+  return '　材料費 実際に使う分 ' + (n !== null ? yen(n) : '—') + '／ロス込み ' + yen(c);
+}
 function costLine(items) {
   if (!items.length) return '';
-  let sum = 0, n = 0; items.forEach(it => { const c = itemCost(it); if (c !== null) { sum += c; n++; } });
-  return `<div class="cost">材料費の合計：<b>${n ? yen(sum) : '—'}</b><small>使用量と単価がそろった ${n}／${items.length} 件の合計です${n < items.length ? '（残りは使用量か単価が未入力）' : ''}。革は面積そのままで、裁断のロスは入っていません。</small></div>`;
+  let sum = 0, net = 0, n = 0, lea = 0, noNet = 0;
+  items.forEach(it => { const c = itemCost(it); if (c === null) return; sum += c; n++;
+    if (it.t !== 'leather') { net += c; return; }
+    lea++; const v = itemNet(it); if (v === null) noNet++; else net += v; });
+  const rest = `使用量と単価がそろった ${n}／${items.length} 件の合計です${n < items.length ? '（残りは使用量か単価が未入力）' : ''}。`;
+  if (!lea) return `<div class="cost">材料費の合計：<b>${n ? yen(sum) : '—'}</b><small>${rest}</small></div>`;
+  return `<div class="cost">材料費の合計：実際に使う分 <b>${noNet ? '—' : yen(net)}</b>／ロス込み <b>${yen(sum)}</b><small>${rest}「実際に使う分」は革をCADの図面の輪郭の面積で、「ロス込み」は革を使用量（裁断の端切れを含めた量）で計算しています。${noNet ? 'CADから面積を出していない革が ' + noNet + ' 件あるため、「実際に使う分」は出せません。' : ''}</small></div>`;
 }
 function unitPrice(m) {             // まとめ買いの材料の1個あたり（金具＝購入単価÷入数）／革＝1ds あたり
   if (!m) return '';
@@ -884,7 +899,7 @@ function graphInfo() {
     const w = S.workById[n.wid], items = S.links[n.wid] || [];
     box.innerHTML = `<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2><div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div></div></div>
       <div class="sec">必要な資材（${items.length}）</div>` + items.map(it => { const l = itemLabel(it), m = l.key ? S.matByKey[l.key] : null, u = unitPrice(m);
-        return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${u ? '　' + esc(u) : ''}${Number(it.q) > 0 ? '<br>使用量 ' + esc(it.q) + qtyUnit(it) + (itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : '') : ''}</small></div></div>`; }).join('') +
+        return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${u ? '　' + esc(u) : ''}${Number(it.q) > 0 ? '<br>使用量 ' + esc(it.q) + qtyUnit(it) + costTxt(it) : ''}</small></div></div>`; }).join('') +
       costLine(items) + `<div class="row"><button class="btn sub" data-work="${esc(n.wid)}">資材・使用量を足す・直す</button></div>`;
   } else if (n.kind === 'group') {
     const ws = new Set(); n.nb.forEach(i => { const b = G.nodes[i]; if (b.kind === 'work') ws.add(b.wid); else b.nb.forEach(k => { if (G.nodes[k].kind === 'work') ws.add(G.nodes[k].wid); }); });
@@ -992,7 +1007,7 @@ function openWork(wid) {
 function drawWork() {
   const w = S.workById[draft.wid];
   const items = draft.items.map((it, i) => { const l = itemLabel(it);
-    return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '選び直してください' : ''}<span data-ci="${i}">${itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : ''}</span></small></div>${it.id && qtyUnit(it) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
+    return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '選び直してください' : ''}<span data-ci="${i}">${costTxt(it)}</span></small></div>${it.id && qtyUnit(it) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
   const shelfOpts = SHELVES.filter(s => s.key !== 'works' && s.key !== 'graph' && s.key !== 'pair' && s.key !== 'buy' && s.key !== 'inv').map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('');
   openSheet(`<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2>
     <div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div>
@@ -1171,7 +1186,7 @@ document.addEventListener('input', e => {
   const it = draft.items[+el.dataset.qi], v = Number(el.value);
   if (v > 0) it.q = v; else delete it.q;
   draft.dirty = true;
-  const c = document.querySelector('[data-ci="' + el.dataset.qi + '"]'); if (c) c.textContent = itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : '';
+  const c = document.querySelector('[data-ci="' + el.dataset.qi + '"]'); if (c) c.textContent = costTxt(it);
   $('costBox').innerHTML = costLine(draft.items);
   const b = document.querySelector('[data-act=saveWork]'); if (b) b.disabled = false;
   if ($('saveNote')) $('saveNote').textContent = '変更があります（未保存）';
