@@ -2172,17 +2172,17 @@
    {
     "t": "ring",
     "id": "Micro5|kl11|silver",
-    "src": "alloc"
+    "src": "manual"
    },
    {
     "t": "leather",
     "id": "kw159561041",
-    "src": "alloc"
+    "src": "manual"
    },
    {
-    "t": "leather",
-    "id": "lvb_top",
-    "src": "alloc"
+    "t": "kanagu",
+    "id": "K012",
+    "src": "manual"
    }
   ],
   "NF2026_631": [
