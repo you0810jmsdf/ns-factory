@@ -2,5 +2,54 @@
  "_comment": "革の ds の台帳。opening=棚卸しで合わせた量（革ID→ds・日付）／purchases=仕入れ（status: pending=未確認・ok=在庫に足した・skip=対象外）。在庫 ds = opening + 仕入れ(ok) − 作品の使用量。書くのは 後方部/automation/order_watch/kawamura_purchases.py と material-shelf.html",
  "version": 1,
  "opening": {},
- "purchases": []
+ "purchases": [
+  {
+   "key": "kawamura:224255343:153049066:1",
+   "vendor": "カワムラレザー",
+   "orderNo": "224255343",
+   "date": "2026-11-05",
+   "productId": "153049066",
+   "name": "A4カットレザー『MARGOT / マルゴー』(カラー:#Lilla(リラ))",
+   "ds": 12.48,
+   "est": true,
+   "qty": 2.0,
+   "unit": "枚",
+   "unitPrice": 2200,
+   "amount": 4400,
+   "leatherId": "mg_lil",
+   "status": "pending"
+  },
+  {
+   "key": "kawamura:224255343:174190299:1",
+   "vendor": "カワムラレザー",
+   "orderNo": "224255343",
+   "date": "2026-11-05",
+   "productId": "174190299",
+   "name": "◆『MARGOT FOG / マルゴー フォグ』(カラー:#Fuxia(フクシア))",
+   "ds": 127.0,
+   "est": false,
+   "qty": 127.0,
+   "unit": "ds",
+   "unitPrice": 178,
+   "amount": 22606,
+   "leatherId": "mfog_fux",
+   "status": "pending"
+  },
+  {
+   "key": "kawamura:224255343:163534281:1",
+   "vendor": "カワムラレザー",
+   "orderNo": "224255343",
+   "date": "2026-11-05",
+   "productId": "163534281",
+   "name": "◆『CRUST / クラスト』(カラー:#Ebano(エバノ))",
+   "ds": 149.0,
+   "est": false,
+   "qty": 149.0,
+   "unit": "ds",
+   "unitPrice": 187,
+   "amount": 27863,
+   "leatherId": "kw142151566",
+   "status": "pending"
+  }
+ ]
 }
