@@ -1418,6 +1418,20 @@ export function allIntersections(shapes, tol = 0.01) {
       if (!out.some(q => q.ids[0] === shapes[i].id && q.ids[1] === shapes[j].id && distance(p, q) < tol * 5)) out.push({ ...p, ids: [shapes[i].id, shapes[j].id] });
     }
   }
+  /* 接している所も交点に数える：開いた図形の端が、相手の図形の上（tol 以内）に乗っている所（角の丸みが線に接する所・ごくわずかに届いていない突き当たり）。
+     上の計算は「ぴったり交わる・重なる」所しか拾わない（線分どうしの判定の余裕は 10 億分の 1 mm）。円弧は短い線分に直して比べるうえ、読み込んだ図面の座標には 1 万分の数 mm の誤差があるので、
+     見た目は接していても交点が 0 個になり、トリムで線全体が消える・交点で分断できない・交点に吸い付かない、が起きていた（事業主 2026-11-29「なぜ接点が認識されていないのか？そこが根本の問題ではないか？」・記録 1207：円弧の端が線から 0.00024mm 手前）。 */
+  const open = s => (s.type === 'line' || s.type === 'arc' || s.type === 'bezier' || ((s.type === 'polyline' || s.type === 'path') && !s.closed)) && !(s.type === 'arc' && Math.abs(s.endDeg - s.startDeg) >= 360 - 1e-9);
+  const curve = s => ['line', 'circle', 'arc', 'bezier', 'polyline', 'path'].includes(s.type);
+  const ends = shapes.map(s => { if (!open(s)) return null; try { const L = arcLength(s); return L > EPS ? [pointAtLength(s, 0), pointAtLength(s, L)] : null; } catch { return null; } });
+  const boxes = shapes.map(s => { if (!curve(s)) return null; try { const b = bboxOf(s); return b && [b.minX, b.maxX, b.minY, b.maxY].every(Number.isFinite) ? b : null; } catch { return null; } });
+  for (let i = 0; i < shapes.length; i++) { if (!ends[i]) continue; for (let j = 0; j < shapes.length; j++) {
+    if (i === j || !boxes[j]) continue; const b = boxes[j], lo = Math.min(i, j), hi = Math.max(i, j);
+    for (const e of ends[i]) {
+      if (e.x < b.minX - tol || e.x > b.maxX + tol || e.y < b.minY - tol || e.y > b.maxY + tol || distToShape(shapes[j], e) > tol) continue;
+      if (!out.some(q => q.ids[0] === shapes[lo].id && q.ids[1] === shapes[hi].id && distance(e, q) < tol * 5)) out.push({ x: e.x, y: e.y, ids: [shapes[lo].id, shapes[hi].id] });
+    }
+  } }
   return out;
 }
 /** 図形・クリック点・他図形群から、交点と端点で区切った区間のうち点を含む区間を除いた図形配列を返す（トリム）。keep=true は点を含む区間だけ残す。 */
