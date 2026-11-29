@@ -2619,7 +2619,16 @@
    {
     "t": "leather",
     "id": "mfog_ner",
-    "src": "name"
+    "q": 4.1,
+    "calc": {
+     "file": "（JHCSテキスト）駒合わせ縫い名刺入れ　ver.20261119.json",
+     "mm2": 31147,
+     "ds": 3.11,
+     "loss": 30,
+     "parts": 6,
+     "date": "2026-11-29"
+    },
+    "src": "manual"
    }
   ]
  }
