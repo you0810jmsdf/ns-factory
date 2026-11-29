@@ -108,8 +108,14 @@ main{padding:0 10px 60px}
 .pc span{min-width:0;font-size:11.5px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .pc small{display:block;color:var(--sub);font-size:10.5px}
 .pc.sel{border-color:var(--wood);background:#f3dfb4}
+.padd{flex:0 0 auto;margin-left:auto;border:1px solid var(--wood);color:var(--wood2);background:#fff;border-radius:14px;padding:3px 8px;font-size:11.5px;font-weight:700;white-space:nowrap;cursor:pointer}
+.pedit{flex:1 1 100%;min-width:0}.pedit .mat{margin-top:5px}.pedit .cost{margin-top:6px}
+.pall{font-size:11px;font-weight:400;display:flex;align-items:center;gap:2px;white-space:nowrap}
+.pcol h3{flex-wrap:wrap}
+@media(max-width:699px){.pc{position:relative}.pc:has(.padd){padding-bottom:28px}.padd{position:absolute;right:4px;bottom:3px;margin:0}}
 .pc.hit{border-color:var(--gold);background:#fff6da}
 .pair.on .pc:not(.sel):not(.hit){opacity:.32}
+.pair.on .pc:not(.sel):not(.hit):has(.padd){opacity:.8}
 #plines{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 @media(min-width:700px){.pair{column-gap:90px}.pc img,.pc i{width:64px;height:64px}.pc span{font-size:12.5px}.pc small{font-size:11.5px}}
 .gwrap{position:relative;background:#1e1b22;border-radius:10px;margin-top:6px;overflow:hidden}
@@ -306,7 +312,7 @@ function renderTabs() {
   }).join('');
 }
 function renderChips() {
-  if (S.shelf === 'pair') { $('chips').innerHTML = ''; $('legend').innerHTML = '<span>作品を押すと、使った材料が右の上に集まって線でつながります。材料を押すと、作った作品が左の上に集まります。もう一度押すと解除</span>'; return; }
+  if (S.shelf === 'pair') { $('chips').innerHTML = ''; $('legend').innerHTML = '<span>作品を押すと、使った材料が右の上に集まって線でつながり、その場で材料と使用量を足せます（右の列の「＋足す」）。材料を押すと、作った作品が左の上に集まります。もう一度押すと解除</span>'; return; }
   if (S.shelf === 'graph') {
     $('chips').innerHTML = '';
     $('legend').innerHTML = Object.entries(G_COLORS).map(([k, c]) => `<span><i style="background:${c};border:1px solid #9a8f80;border-radius:50%;width:9px;height:9px"></i>${G_LABELS[k]}</span>`).join('') + '<span>点を押すと、つながる先だけが光ります。指2本・ホイールで拡大</span>';
@@ -362,17 +368,22 @@ function render() { renderTabs(); renderChips(); renderShelf(); }
 
 // ====== つなぐ（左に作品・右に材料を並べ、選んだものだけ線で結ぶ） ======
 const PAIR_TYPES = [['', 'すべて'], ['leather', '革'], ['kanagu', '金具'], ['ring', 'リング'], ['thread', '糸']];
-function pairMats() {               // 右に並べる材料：作品に結ばれた材料と、色・厚みが未確定の系統
-  const list = S.mats.filter(m => m.works.length).map(m => ({ key: m.key, t: m.t, name: m.color ? m.group + ' ' + m.color : m.name, img: m.img, sub: m.stockText, works: m.works }));
+function pairMats() {               // 右に並べる材料：すべての材料と、色・厚みが未確定の系統（使った作品が多い順）
+  const list = S.mats.map(m => ({ key: m.key, t: m.t, name: m.color ? m.group + ' ' + m.color : m.name, img: m.img, sub: m.stockText, works: m.works }));
   Object.entries(S.seriesWorks || {}).forEach(([g, ws]) => list.push({ key: 'series:' + g, t: 'leather', name: g + '（色・厚みが未確定）', img: '', sub: '', works: ws }));
   return list.sort((a, b) => b.works.length - a.works.length || a.name.localeCompare(b.name, 'ja'));
 }
 const pairItemKey = it => it.id ? it.t + ':' + it.id : 'series:' + it.series;
 function renderPair(q, jump) {
-  const P = S.pair, allMats = pairMats(), matByKey = Object.fromEntries(allMats.map(m => [m.key, m]));
+  const P = S.pair, full = pairMats(), matByKey = Object.fromEntries(full.map(m => [m.key, m]));
   if (P.sel && (P.sel.kind === 'work' ? !S.workById[P.sel.id] : !matByKey[P.sel.id])) P.sel = null;
   const selWork = P.sel && P.sel.kind === 'work' ? P.sel.id : '', selMat = P.sel && P.sel.kind === 'mat' ? P.sel.id : '';
-  const hitMats = new Set(selWork ? (S.links[selWork] || []).map(pairItemKey) : []);
+  // 作品を選んでいる間は、その場で材料と数量を直す（下書き draft。保存するまで公開側は変わらない）
+  if (selWork && (!draft || !draft.inPair || draft.wid !== selWork)) draft = { wid: selWork, items: JSON.parse(JSON.stringify(S.links[selWork] || [])), dirty: false, inPair: true };
+  if (!selWork && draft && draft.inPair) draft = null;
+  // 作品を選んでいる間と「未使用も」のときは全部の材料を出す。それ以外は作品に結ばれた材料だけ
+  const allMats = (selWork || P.all) ? full : full.filter(m => m.works.length);
+  const hitMats = new Set(selWork ? draft.items.map(pairItemKey) : []);
   const hitWorks = new Set(selMat ? matByKey[selMat].works : []);
   // 左：作品（新しい順）。絞り込みに外れても、選んだ物とつながる物は必ず出す
   let works = S.works.slice().reverse().filter(w => w.id === selWork || hitWorks.has(w.id) ||
@@ -382,12 +393,16 @@ function renderPair(q, jump) {
   if (hitMats.size) mats = mats.filter(m => hitMats.has(m.key)).concat(mats.filter(m => !hitMats.has(m.key)));
   const cats = [...new Set(S.works.map(w => w.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
   const wHtml = works.map(w => { const u = safeUrl(w.mainPhoto), n = (S.links[w.id] || []).length;
-    return `<button class="pc${w.id === selWork ? ' sel' : ''}${hitWorks.has(w.id) ? ' hit' : ''}" data-pw="${esc(w.id)}">${u ? `<img loading="lazy" src="${esc(u + (u.includes('?') ? '&' : '?') + 'sz=w160')}" alt="">` : '<i></i>'}<span>${esc((w.name || '').slice(0, 40))}<small>${esc(w.id.replace('NF', ''))}・材料 ${n}件</small></span></button>`; }).join('');
-  const mHtml = mats.map(m => `<button class="pc${m.key === selMat ? ' sel' : ''}${hitMats.has(m.key) ? ' hit' : ''}" data-pm="${esc(m.key)}">${m.img ? `<img loading="lazy" src="${esc(m.img)}" alt="">` : '<i></i>'}<span>${esc(m.name)}<small>${m.sub ? esc(m.sub) + '・' : ''}作品 ${m.works.length}点</small></span></button>`).join('');
+    return `<div role="button" tabindex="0" class="pc${w.id === selWork ? ' sel' : ''}${hitWorks.has(w.id) ? ' hit' : ''}" data-pw="${esc(w.id)}">${u ? `<img loading="lazy" src="${esc(u + (u.includes('?') ? '&' : '?') + 'sz=w160')}" alt="">` : '<i></i>'}<span>${esc((w.name || '').slice(0, 40))}<small>${esc(w.id.replace('NF', ''))}・材料 ${n}件</small></span></div>`; }).join('');
+  const mHtml = mats.map(m => `<div role="button" tabindex="0" class="pc${m.key === selMat ? ' sel' : ''}${hitMats.has(m.key) ? ' hit' : ''}" data-pm="${esc(m.key)}">${m.img ? `<img loading="lazy" src="${esc(m.img)}" alt="">` : '<i></i>'}<span>${esc(m.name)}<small>${m.sub ? esc(m.sub) + '・' : ''}作品 ${m.works.length}点</small></span>${selWork && !hitMats.has(m.key) && S.matByKey[m.key] ? `<b class="padd" data-padd="${esc(m.key)}">＋足す</b>` : ''}</div>`).join('');
   // 上の要約
   let sum = '<span class="kv" style="margin:0">作品か材料を押してください。</span>';
   if (selWork) { const w = S.workById[selWork], items = S.links[selWork] || []; let c = 0, n = 0; items.forEach(it => { const v = itemCost(it); if (v !== null) { c += v; n++; } });
-    sum = `<b>${esc(w.name || selWork)}</b><span>必要な資材 ${items.length}件${items.length ? '・材料費 ' + (n ? yen(c) + '（' + n + '／' + items.length + '件分）' : '未入力') : ''}</span><button class="btn" data-work="${esc(selWork)}">資材・使用量を見る・直す</button>`; }
+    const rows = draft.items.map((it, i) => { const l = itemLabel(it);
+      return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '右の列から正しい色を足して、これを外してください' : ''}<span data-ci="${i}">${itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : ''}</span></small></div>`
+        + `${it.id && qtyUnit(it.t) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it.t)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
+    sum = `<b>${esc(w.name || selWork)}</b><span>${esc(selWork)}・使った材料 ${draft.items.length}件</span><div class="pedit">${rows || '<div class="kv">まだ材料がありません。右の列の「＋足す」で足してください。</div>'}<div id="costBox">${costLine(draft.items)}</div>
+      <div class="row"><button class="btn" data-act="saveWork" ${draft.dirty ? '' : 'disabled'}>この作品の結び付けを保存</button><span class="kv" id="saveNote">${draft.dirty ? '変更があります（未保存）' : '右の列の「＋足す」で材料を足せます'}</span></div></div>`; }
   if (selMat) { const m = matByKey[selMat], real = S.matByKey[selMat], u = unitPrice(real);
     sum = `<b>${esc(m.name)}</b><span>${m.sub ? '在庫 ' + esc(m.sub.replace(/^在庫 /, '')) + '・' : ''}${u ? esc(u) + '・' : ''}作った作品 ${m.works.length}点</span>${real ? `<button class="btn" data-mat="${esc(selMat)}">材料をくわしく見る</button>` : ''}`; }
   const keep = jump ? null : { l: $('pl') ? $('pl').scrollTop : 0, r: $('pr') ? $('pr').scrollTop : 0 };
@@ -395,7 +410,7 @@ function renderPair(q, jump) {
   $('main').innerHTML = `<div class="psum" id="psum">${sum}</div>
     <div class="pair${P.sel ? ' on' : ''}" id="pair">
       <div class="pcol"><h3>作品 ${works.length}<select id="pairCat" aria-label="作品の種類"><option value="">すべての種類</option>${cats.map(c => `<option${c === P.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></h3><div class="plist" id="pl">${wHtml || '<div class="empty">当てはまる作品がありません。</div>'}</div></div>
-      <div class="pcol"><h3>材料 ${mats.length}<select id="pairType" aria-label="材料の種類">${PAIR_TYPES.map(([k, l]) => `<option value="${k}"${k === P.type ? ' selected' : ''}>${l}</option>`).join('')}</select></h3><div class="plist" id="pr">${mHtml || '<div class="empty">作品に結ばれた材料がありません。</div>'}</div></div>
+      <div class="pcol"><h3>材料 ${mats.length}${selWork ? '' : `<label class="pall"><input type="checkbox" id="pairAll"${P.all ? ' checked' : ''}>未使用も</label>`}<select id="pairType" aria-label="材料の種類">${PAIR_TYPES.map(([k, l]) => `<option value="${k}"${k === P.type ? ' selected' : ''}>${l}</option>`).join('')}</select></h3><div class="plist" id="pr">${mHtml || '<div class="empty">作品に結ばれた材料がありません。</div>'}</div></div>
       <svg id="plines" aria-hidden="true"></svg></div>`;
   if (keep) { $('pl').scrollTop = keep.l; $('pr').scrollTop = keep.r; }
   if (keepSel) $(keepSel.id).scrollTop = keepSel.top;     // 押した側は動かさず、相手の側だけ上へ戻す
@@ -770,7 +785,7 @@ async function saveWork() {
   });
   S.links = JSON.parse(text).links;
   computeUsage(); G = null; draft.items = JSON.parse(JSON.stringify(S.links[wid] || [])); draft.dirty = false;
-  render(); drawWork(); toast('保存しました（' + wid + '）');
+  render(); if (!draft.inPair) drawWork(); toast('保存しました（' + wid + '）');
 }
 async function saveKanagu(id, patch, isNew) {
   toast('保存中…', 20000);
@@ -812,12 +827,18 @@ function openNewKanagu() {
 // ====== 操作 ======
 const numOrBlank = v => { v = String(v ?? '').trim(); if (v === '') return ''; const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 0 ? String(n) : ''; };
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-shelf],[data-filter],[data-mat],[data-work],[data-group],[data-act],[data-gsel],[data-pw],[data-pm]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
+  const el = e.target.closest('[data-shelf],[data-filter],[data-mat],[data-work],[data-group],[data-act],[data-gsel],[data-pw],[data-pm],[data-padd]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
   try {
-    if (el.dataset.shelf) { S.shelf = el.dataset.shelf; S.filter = 'all'; render(); window.scrollTo(0, 0); }
+    if (el.dataset.padd) {            // 選んだ作品に、右の列の材料を足す（保存するまで下書き）
+      const m = S.matByKey[el.dataset.padd];
+      if (m && draft && draft.inPair && !draft.items.some(it => it.t === m.t && it.id === m.id)) { draft.items.push({ t: m.t, id: m.id, src: 'manual' }); draft.dirty = true; renderPair(S.q.trim().toLowerCase()); }
+    }
+    else if (el.dataset.shelf) { if (draft && draft.inPair && draft.dirty && !confirm('保存していない変更があります。破棄して移りますか？')) return; if (draft && draft.inPair) { draft = null; S.pair.sel = null; } S.shelf = el.dataset.shelf; S.filter = 'all'; render(); window.scrollTo(0, 0); }
     else if (el.dataset.filter) { S.filter = el.dataset.filter; render(); }
     else if (el.dataset.pw || el.dataset.pm) {
       const sel = el.dataset.pw ? { kind: 'work', id: el.dataset.pw } : { kind: 'mat', id: el.dataset.pm }, cur = S.pair.sel;
+      if (draft && draft.inPair && draft.dirty && !confirm('保存していない変更があります。破棄して移りますか？')) return;
+      if (draft && draft.inPair) draft = null;
       S.pair.sel = cur && cur.kind === sel.kind && cur.id === sel.id ? null : sel;
       renderPair(S.q.trim().toLowerCase(), true);
     }
@@ -829,7 +850,7 @@ document.addEventListener('click', async e => {
     else if (el.dataset.work) { openWork(el.dataset.work); }
     else if (el.dataset.group) { openGroup(el.dataset.group); }
     else if (el.dataset.act === 'close') { if (draft && draft.dirty && !confirm('保存していない変更があります。閉じますか？')) return; draft = null; closeSheet(); }
-    else if (el.dataset.act === 'rmItem') { draft.items.splice(+el.dataset.i, 1); draft.dirty = true; drawWork(); }
+    else if (el.dataset.act === 'rmItem') { draft.items.splice(+el.dataset.i, 1); draft.dirty = true; if (draft.inPair) renderPair(S.q.trim().toLowerCase()); else drawWork(); }
     else if (el.dataset.act === 'addItem') {
       const m = S.matByKey[$('pMat').value]; if (!m) return;
       const keep = { shelf: $('pShelf').value, group: $('pGroup').value };
@@ -859,6 +880,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'pairCat') { S.pair.cat = e.target.value; renderPair(S.q.trim().toLowerCase()); }
+  if (e.target.id === 'pairAll') { S.pair.all = e.target.checked; renderPair(S.q.trim().toLowerCase()); }
   if (e.target.id === 'pairType') { S.pair.type = e.target.value; renderPair(S.q.trim().toLowerCase()); }
   if (e.target.id === 'pShelf') fillPicker();
   if (e.target.id === 'pGroup') fillMats();
