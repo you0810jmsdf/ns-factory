@@ -1,0 +1,6 @@
+{
+ "_comment": "革の ds の台帳。opening=棚卸しで合わせた量（革ID→ds・日付）／purchases=仕入れ（status: pending=未確認・ok=在庫に足した・skip=対象外）。在庫 ds = opening + 仕入れ(ok) − 作品の使用量。書くのは 後方部/automation/order_watch/kawamura_purchases.py と material-shelf.html",
+ "version": 1,
+ "opening": {},
+ "purchases": []
+}

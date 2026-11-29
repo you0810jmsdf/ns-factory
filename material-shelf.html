@@ -167,6 +167,7 @@ main{padding:0 10px 60px}
 // ====== 設定 ======
 const GH = { owner: 'you0810jmsdf', repo: 'ns-factory', branch: 'main' };
 const LINKS_PATH = 'order_estimate/work-materials.json';
+const LEDGER_PATH = 'order_estimate/leather-ledger.json';   // 革の ds の台帳（棚卸しで合わせた量・仕入れ）
 const KANAGU_PATH = 'order_estimate/kanagu-stock.csv';
 const KANAGU_HEADERS = ['id','name','category','shop','url','image_url','unit_price','pack_qty','shipping','free_over','stock','reorder_point','order_qty','note'];
 const GOLD_MIN = 5;        // 金の帯：使った作品がこの数以上
@@ -183,6 +184,7 @@ const SHELVES = [          // 棚の並び（分類）。金具の分類は kana
   { key: 'thread', label: '糸' },
   { key: 'etc', label: 'ひも・その他' },
   { key: 'works', label: '作品' },
+  { key: 'buy', label: '仕入れ' },
 ];
 const KANAGU_SHELF = { 'ホック': 'hook', 'ボタン': 'hook', 'カシメ': 'hook', 'バックル': 'kan', 'ナスカン・カン類': 'kan', 'ファスナー・スライダー': 'zip', 'ひも・ロープ': 'etc', 'その他': 'etc' };
 const KANAGU_CATEGORIES = ['ホック','カシメ','ボタン','バックル','ファスナー・スライダー','ナスカン・カン類','ひも・ロープ','その他'];
@@ -190,7 +192,7 @@ const KANAGU_CATEGORIES = ['ホック','カシメ','ボタン','バックル','�
 const FINISHES = ['アンティークゴールド','ピンクゴールド','高級ゴールド','高級ニッケル','黒ニッケル','艶ブラック','真鍮生地','アンティーク','ゴールド','シルバー','ニッケル','ブラック','真鍮','KC金','ブロンズ','クローム','ホワイト','ブラウン','ネイビー','レッド','グレー'];
 
 // ====== 状態 ======
-let S = { works: [], workById: {}, mats: [], matByKey: {}, links: {}, shelf: 'pair', pair: { sel: null, cat: '', type: '' }, filter: 'all', q: '', kanaguRows: [] };
+let S = { works: [], workById: {}, mats: [], matByKey: {}, links: {}, ledger: { opening: {}, purchases: [] }, shelf: 'pair', pair: { sel: null, cat: '', type: '' }, filter: 'all', q: '', kanaguRows: [] };
 
 // ====== 小道具 ======
 const $ = id => document.getElementById(id);
@@ -248,12 +250,14 @@ function kanaguSpec(row) {
 // ====== 読み込み ======
 async function getText(u) { const r = await fetch(noStore(u), { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.text(); }
 async function loadAll() {
-  const [works, lstock, lcat, kan, ring, thread, links, lprice] = await Promise.all([
+  const [works, lstock, lcat, kan, ring, thread, links, lprice, ledger] = await Promise.all([
     getText('works-data.json'), getText('order_estimate/leather-stock.csv'), getText('order_estimate/leather-catalog.json'),
     getText('order_estimate/kanagu-stock.csv'), getText('order_estimate/ring-price-stock.csv'),
     getText('order_estimate/stitch-thread-stock.csv'), getText(LINKS_PATH).catch(() => '{"links":{}}'),
     getText('order_estimate/leather-series-price.csv').catch(() => 'key,ds_price,note'),
+    getText(LEDGER_PATH).catch(() => '{}'),
   ]);
+  setLedger(ledger);
   // 革の1ds（10cm角）あたりの単価。key は革の id（優先）か系列タグ
   const dsMap = {}; parseCsv(lprice).rows.forEach(r => { const v = Number(r.ds_price); if (r.key && !r.key.startsWith('#') && v > 0) dsMap[r.key.trim()] = v; });
   const dsOf = (id, tags) => dsMap[id] || (tags || []).map(t => dsMap[t]).find(Boolean) || 0;
@@ -267,7 +271,7 @@ async function loadAll() {
     const pct = r.stock_pct === '' ? null : Number(r.stock_pct);
     mats.push({ key: 'leather:' + r.id, t: 'leather', id: r.id, name: r.name, shelf: 'leather',
       group: p > 0 ? r.name.slice(0, p) : r.name, color: p > 0 ? r.name.slice(p + 1) : '',
-      stockText: pct === null ? '未入力' : '残り ' + pct + '%', low: pct !== null && pct <= 10,
+      stockText: pct === null ? '未入力' : '残り ' + pct + '%', pctText: pct === null ? '未入力' : '残り ' + pct + '%', low: pct !== null && pct <= 10,
       dsPrice: dsOf(r.id, cat[r.id] && cat[r.id].tags), img: cat[r.id] && cat[r.id].image ? cat[r.id].image : '', sub: cat[r.id] ? cat[r.id].sub || '' : '', note: r.note });
   });
   S.kanaguRows = parseCsv(kan).rows.filter(r => String(r.name || '').trim());
@@ -315,6 +319,7 @@ function computeUsage() {
     const ago = daysAgo(m.last);
     m.marks = { gold: m.works.length >= GOLD_MIN, fresh: ago !== null && ago <= FRESH_DAYS, unused: m.works.length === 0, dust: ago !== null && ago > DUST_DAYS };
   });
+  computeLeatherDs();
 }
 function linkState(wid) {
   const it = S.links[wid] || [];
@@ -325,11 +330,12 @@ function linkState(wid) {
 // ====== 描画：棚 ======
 function renderTabs() {
   $('tabs').innerHTML = SHELVES.map(s => {
-    const n = (s.key === 'graph' || s.key === 'pair') ? '' : s.key === 'works' ? S.works.length : S.mats.filter(m => m.shelf === s.key).length;
+    const n = (s.key === 'graph' || s.key === 'pair') ? '' : s.key === 'buy' ? (S.ledger.purchases.filter(x => x.status === 'pending').length || '') : s.key === 'works' ? S.works.length : S.mats.filter(m => m.shelf === s.key).length;
     return `<button data-shelf="${s.key}" class="${S.shelf === s.key ? 'on' : ''}">${esc(s.label)}<small>${n}</small></button>`;
   }).join('');
 }
 function renderChips() {
+  if (S.shelf === 'buy') { $('chips').innerHTML = ''; $('legend').innerHTML = '<span>発注メールから読んだ仕入れです。確認を押した分だけ、革の ds の在庫に足します。</span>'; return; }
   if (S.shelf === 'pair') { $('chips').innerHTML = ''; $('legend').innerHTML = '<span>作品を押すと、使った材料が右の上に集まって線でつながり、その場で材料と使用量を足せます（右の列の「＋足す」）。材料を押すと、作った作品が左の上に集まります。もう一度押すと解除</span>'; return; }
   if (S.shelf === 'graph') {
     $('chips').innerHTML = '';
@@ -352,6 +358,7 @@ function bookHtml(m) {
 }
 function renderShelf() {
   const q = S.q.trim().toLowerCase();
+  if (S.shelf === 'buy') return renderBuy(q);
   if (S.shelf === 'pair') return renderPair(q);
   if (S.shelf === 'graph') return renderGraph(q);
   if (S.shelf === 'works') return renderWorks(q);
@@ -383,6 +390,66 @@ function renderWorks(q) {
   $('main').innerHTML = `<div class="kv" style="padding:4px 4px 0">${list.length} 点（新しい順）</div><div class="works">${list.map(workHtml).join('')}</div>`;
 }
 function render() { renderTabs(); renderChips(); renderShelf(); }
+
+// ====== 革の ds の在庫（台帳）：在庫 ds ＝ 棚卸しで合わせた量 ＋ その後の仕入れ（確認済み） − その後に作品へ入れた使用量 ======
+function setLedger(text) {
+  let j = {}; try { j = JSON.parse(text) || {}; } catch (e) { j = {}; }
+  S.ledger = { version: 1, opening: j.opening || {}, purchases: Array.isArray(j.purchases) ? j.purchases : [] };
+}
+const isoDate = v => { const d = parseDate(v); return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : ''; };
+const todayIso = () => isoDate(new Date().toISOString().slice(0, 10).replace(/-/g, '/')) || new Date().toISOString().slice(0, 10);
+const dsNum = v => (Math.round(v * 10) / 10).toFixed(1);
+function leatherLedger(id) {          // 1つの革の内訳
+  const op = S.ledger.opening[id] || null, since = op ? op.date : '';
+  let bought = 0, boughtAll = 0, lastPrice = 0, lastDate = '';
+  S.ledger.purchases.forEach(x => { if (x.status !== 'ok' || x.leatherId !== id) return; boughtAll += Number(x.ds) || 0;
+    if (!since || x.date > since) bought += Number(x.ds) || 0;
+    if (x.date >= lastDate && Number(x.unitPrice) > 0 && !x.est) { lastDate = x.date; lastPrice = Number(x.unitPrice); } });
+  let used = 0;
+  Object.entries(S.links).forEach(([wid, items]) => (items || []).forEach(it => {
+    if (it.t !== 'leather' || it.id !== id || !(Number(it.q) > 0)) return;
+    const d = (it.calc && it.calc.date) || isoDate((S.workById[wid] || {}).date);
+    if (!since || d > since) used += Number(it.q); }));
+  return { op, bought, boughtAll, used, lastPrice, stock: op ? Number(op.ds) + bought - used : null };
+}
+function computeLeatherDs() {
+  S.mats.forEach(m => { if (m.t !== 'leather') return; const L = leatherLedger(m.id); m.ds = L;
+    m.stockText = m.pctText + (L.stock !== null ? '・' + dsNum(L.stock) + 'ds' : L.boughtAll ? '・仕入れ計 ' + dsNum(L.boughtAll) + 'ds' : ''); });
+}
+async function saveLedger(message, mutate) {
+  toast('保存中…', 20000);
+  const text = await ghUpdate(LEDGER_PATH, message, cur => {
+    let j = {}; try { j = cur ? JSON.parse(cur) : {}; } catch (e) { j = {}; }
+    j.version = 1; j.opening = j.opening || {}; j.purchases = j.purchases || [];
+    mutate(j);
+    return JSON.stringify(j, null, 1) + '\n';
+  });
+  setLedger(text); computeUsage(); G = null;
+}
+function leatherOptions(sel) {
+  const groups = new Map();
+  S.mats.filter(m => m.t === 'leather').forEach(m => { if (!groups.has(m.group)) groups.set(m.group, []); groups.get(m.group).push(m); });
+  return '<option value="">（革を選ぶ）</option>' + [...groups.entries()].map(([g, ms]) => `<optgroup label="${esc(g)}">${ms.map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
+}
+function renderBuy(q) {
+  const all = S.ledger.purchases.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const hit = x => !q || (x.name + ' ' + x.orderNo + ' ' + (S.matByKey['leather:' + x.leatherId] || {}).name).toLowerCase().includes(q);
+  const pend = all.filter(x => x.status === 'pending' && hit(x)), done = all.filter(x => x.status !== 'pending' && hit(x));
+  const ready = pend.filter(x => x.leatherId).length;
+  const pHtml = pend.map(x => `<div class="mat" style="align-items:flex-start"><div class="t"><b>${esc(x.name)}</b><small>${esc(x.vendor || '')}・注文日 ${esc(x.date)}・受注番号 ${esc(x.orderNo)}・単価 ${x.est ? '—' : yen(x.unitPrice) + '/ds'}・小計 ${yen(x.amount)}${x.est ? '・枚数からの換算（1枚 6.24ds）' : ''}</small>
+      <div class="row" style="margin-top:4px"><select data-blid="${esc(x.key)}" aria-label="在庫表の革" style="max-width:260px">${leatherOptions(x.leatherId)}</select><label class="qty"><input type="number" min="0" step="0.1" inputmode="decimal" data-bds="${esc(x.key)}" value="${esc(x.ds)}">ds</label>
+      <button class="btn" data-act="buyOk" data-k="${esc(x.key)}">在庫に足す</button><button class="btn sub" data-act="buySkip" data-k="${esc(x.key)}">対象外</button></div></div></div>`).join('');
+  const dHtml = done.length ? `<table class="atbl"><thead><tr><th>注文日</th><th>状態</th><th style="text-align:left">革</th><th>ds</th><th>単価</th><th></th></tr></thead><tbody>${done.map(x => { const m = S.matByKey['leather:' + x.leatherId];
+      return `<tr class="${x.status === 'skip' ? 'in' : ''}"><td>${esc(x.date)}</td><td>${x.status === 'ok' ? '足した' : '対象外'}</td><td style="text-align:left">${esc(m ? m.name : x.name)}</td><td>${dsNum(Number(x.ds) || 0)}</td><td>${x.est ? '—' : yen(x.unitPrice)}</td><td><button class="btn sub" style="padding:3px 8px;font-size:11px" data-act="buyUndo" data-k="${esc(x.key)}">未確認に戻す</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">まだありません。</div>';
+  $('main').innerHTML = `<div class="sec">未確認の仕入れ（${pend.length}件）</div>
+    ${pend.length ? `<div class="row"><button class="btn" data-act="buyAll"${ready ? '' : ' disabled'}>革が決まっている ${ready} 件をまとめて在庫に足す</button></div>` : ''}
+    ${pHtml || '<div class="empty">未確認の仕入れはありません。カワムラレザーの「ご注文最終受付と決済のお知らせ」が届くと、ここに出ます。</div>'}
+    <div class="anote">・在庫の ds は「棚卸しで合わせた量 ＋ その後の仕入れ − その後に作品へ入れた使用量」で出します。革の棚で革を開き、「いまの量に合わせる」で今ある量を1回入れると、その革の ds の在庫が出るようになります。<br>・合わせた日より前の仕入れは、足しても在庫には数えません（仕入れの記録としては残ります）。</div>
+    <div class="sec">確認済み（${done.length}件）</div>${dHtml}`;
+}
+function buyPatch(keys, fn, message) {
+  return saveLedger(message, j => { j.purchases.forEach(x => { if (keys.includes(x.key)) fn(x); }); }).then(() => { render(); toast('保存しました'); });
+}
 
 // ====== CAD の図面から革の面積を出す（N's CAD の保存ファイル → 部品ごとの面積 → ds → 使用量） ======
 const AREA_COLORS = ['#f6c177', '#9ccfd8', '#c4a7e7', '#a3d9a5', '#f2a7a0', '#f0e08a', '#8fb8e8', '#e8b4d8', '#b9d98a', '#d9b48a', '#9fd8c4', '#c9c9e8'];
@@ -810,6 +877,12 @@ function openMat(key) {
   const m = S.matByKey[key]; if (!m) return;
   const works = m.works.map(id => S.workById[id]).sort((a, b) => (parseDate(b.date) || 0) - (parseDate(a.date) || 0));
   let edit = '';
+  if (m.t === 'leather') { const L = m.ds || leatherLedger(m.id);
+    edit = `<div class="sec">ds の在庫</div>
+      <div class="kv">${L.op ? `${esc(L.op.date)} に合わせた量 <b>${dsNum(Number(L.op.ds))}ds</b> ＋ その後の仕入れ <b>${dsNum(L.bought)}ds</b> − その後の使用量 <b>${dsNum(L.used)}ds</b> ＝ 在庫 <b>${dsNum(L.stock)}ds</b>` : `まだ合わせていません（仕入れの記録 計 ${dsNum(L.boughtAll)}ds・使用量の記録 計 ${dsNum(L.used)}ds）`}${L.lastPrice ? `<br>最後の仕入れ単価：${yen(L.lastPrice)}/ds` : ''}</div>
+      <div class="row"><label>いまある量 <input type="number" id="opDs" min="0" step="0.1" inputmode="decimal" value="${L.stock !== null ? dsNum(Math.max(L.stock, 0)) : ''}"> ds</label><button class="btn" data-act="openingSet" data-id="${esc(m.id)}">いまの量に合わせる</button></div>
+      <div class="kv">実際に測った量を入れると、今日の日付で在庫をその量に合わせます（棚卸し）。</div>`;
+  }
   if (m.t === 'kanagu') {
     edit = `<div class="sec">在庫（この画面で直せます）</div>
       <div class="row"><label>在庫数 <input type="number" id="kStock" min="0" inputmode="numeric" value="${esc(m.row.stock)}"></label>
@@ -853,7 +926,7 @@ function drawWork() {
   const w = S.workById[draft.wid];
   const items = draft.items.map((it, i) => { const l = itemLabel(it);
     return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '選び直してください' : ''}<span data-ci="${i}">${itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : ''}</span></small></div>${it.id && qtyUnit(it) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
-  const shelfOpts = SHELVES.filter(s => s.key !== 'works' && s.key !== 'graph' && s.key !== 'pair').map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('');
+  const shelfOpts = SHELVES.filter(s => s.key !== 'works' && s.key !== 'graph' && s.key !== 'pair' && s.key !== 'buy').map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('');
   openSheet(`<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2>
     <div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div>
     <div class="kv">材料欄：<b>${esc(w.material || '（空）')}</b>　色：<b>${esc(w.color || '（空）')}</b></div>
@@ -985,6 +1058,16 @@ document.addEventListener('click', async e => {
       renderPair(S.q.trim().toLowerCase(), true);
     }
     else if (el.dataset.gsel) { const i = +el.dataset.gsel, n = G.nodes[i]; G.scale = Math.max(G.scale, 1.1); G.tx = -n.x * G.scale; G.ty = -n.y * G.scale; graphSelect(i); }
+    else if (el.dataset.act === 'buyOk') { const k = el.dataset.k, lid = document.querySelector('[data-blid="' + k + '"]').value, ds = Number(document.querySelector('[data-bds="' + k + '"]').value);
+      if (!lid) { toast('在庫表の革を選んでください'); return; } if (!(ds > 0)) { toast('ds を入れてください'); return; }
+      el.disabled = true; await buyPatch([k], x => { x.status = 'ok'; x.leatherId = lid; x.ds = ds; x.okDate = todayIso(); }, 'Leather ledger: 仕入れを在庫に足す ' + k); }
+    else if (el.dataset.act === 'buySkip') { el.disabled = true; await buyPatch([el.dataset.k], x => { x.status = 'skip'; }, 'Leather ledger: 仕入れを対象外にする ' + el.dataset.k); }
+    else if (el.dataset.act === 'buyUndo') { el.disabled = true; await buyPatch([el.dataset.k], x => { x.status = 'pending'; }, 'Leather ledger: 仕入れを未確認に戻す ' + el.dataset.k); }
+    else if (el.dataset.act === 'buyAll') { const keys = S.ledger.purchases.filter(x => x.status === 'pending' && x.leatherId).map(x => x.key);
+      if (!keys.length || !confirm('革が決まっている ' + keys.length + ' 件を、まとめて在庫に足します。よろしいですか？')) return;
+      el.disabled = true; await buyPatch(keys, x => { x.status = 'ok'; x.okDate = todayIso(); }, 'Leather ledger: 仕入れ ' + keys.length + ' 件を在庫に足す'); }
+    else if (el.dataset.act === 'openingSet') { const v = Number($('opDs').value), id = el.dataset.id; if (!($('opDs').value !== '' && v >= 0)) { toast('いまある量（ds）を入れてください'); return; }
+      el.disabled = true; await saveLedger('Leather ledger: 棚卸し ' + id + ' = ' + v + 'ds', j => { j.opening[id] = { ds: v, date: todayIso() }; }); render(); openMat('leather:' + id); toast('在庫を合わせました'); }
     else if (el.dataset.act === 'areaPick') { if (!window.NSFCadArea) { toast('面積の計算部品を読み込めていません。読み込み直してください'); return; } $('areaFile').click(); }
     else if (el.dataset.act === 'areaClose') { AR = null; closeSheet(); }
     else if (el.dataset.act === 'areaApply') { areaApply(); }
