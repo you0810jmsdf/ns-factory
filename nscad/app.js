@@ -640,7 +640,12 @@ function registerTool(replace) {
   refreshTools();$('stitchTool').value=tool.id;fillTool();manualNext=null;persistTools();
 }
 /** 新しく置く穴の刃の傾き（度）。既定は順目＝左から右の線で「／」（工具の傾きの符号を反転）。「逆目」にチェックすると「＼」（工具の傾きのまま）。 */
-function slantOf(tool) { return $('reverseSlant').checked ? tool.angleDeg : -tool.angleDeg; }
+/** 菱目の長い軸が「高さ」の工具か（幅より高さが長い＝穴の角度＋90° が長い軸。読み込んだ図面の 0.5×1.1 など）。 */
+const toolLongH = tool => !!tool && tool.kind !== 'round' && tool.holeH > tool.holeW;
+/** 線の向きに足す、穴の角度のずらし [順目, 逆目]。順目（／）・逆目（＼）は「見た目の長い軸」で決める：長い軸が、順目＝線の向き − 工具の傾き・逆目＝線の向き ＋ 工具の傾き。
+ *  幅が長い菱目（2×0.8 など）は穴の角度がそのまま長い軸、高さが長い菱目は 90° ずれるので、その分を引く（事業主 2026-11-29「向きをそろえるボタンを押したら、逆目となり修正不能」：縦長の菱目で順目と逆目が入れ替わって見えた）。 */
+function slantOffsets(tool) { const k = toolLongH(tool) ? -90 : 0; return [-tool.angleDeg + k, tool.angleDeg + k]; }
+function slantOf(tool) { const [fwd, rev] = slantOffsets(tool); return $('reverseSlant').checked ? rev : fwd; }
 function stitchOptions() {
   const start=Number($('offsetStart').value),end=Number($('offsetEnd').value),from=Number($('segmentFrom').value),raw=$('segmentTo').value,to=raw.trim()===''?Infinity:Number(raw);
   if(![start,end,from].every(n=>Number.isFinite(n)&&n>=0)||!(to>=from))throw new Error(t('invalidNumber'));
@@ -1447,7 +1452,7 @@ function holeSlantKind(h, tool, route) {
   const m180 = d => ((d % 180) + 180) % 180, near = (a, b) => { const d = m180(a - b); return Math.min(d, 180 - d) < 1; };
   if (!tool || !route || near(tool.angleDeg, -tool.angleDeg)) return 'other';
   const rel = h.angleDeg - pointAtLength(route, h.s).angleDeg;
-  return near(rel, -tool.angleDeg) ? 'fwd' : near(rel, tool.angleDeg) ? 'rev' : 'other';
+  const [fwd, rev] = slantOffsets(tool); return near(rel, fwd) ? 'fwd' : near(rel, rev) ? 'rev' : 'other';
 }
 /** 選んだ穴の傾きを数える（情報カード用）。数えるのは、入れ替えの対象（菱目・切れ目）だけ。 */
 function holeSlantCounts(hs) {
@@ -2571,12 +2576,8 @@ function holeShapeTool(src, shape, { w, h, d }, pending) {
   pending.push(tool); return tool;
 }
 /** 菱目の向き（事業主 2026-11-12「順目と逆目をボタンで切り替えたい」「進行方向に対する角度も指定されたもの以外は認めない」）：線の進行方向に対して、順目（／）か逆目（＼）のどちらかだけを認める。すでにどちらかの向きなら残し、それ以外（丸目だった穴・ずれた穴）は、スイッチ（順目⇔逆目）の向きにする。force＝全部を、スイッチの向きにそろえる。 */
-/** 菱目の向きが、順目・逆目から何度までずれていたら「近い方の向きのまま」とみなすか（それより大きくずれた穴は、スイッチの向きにする）。 */
-const SLANT_SNAP_DEG = 20;
-/** 線が折れている所（角）にある穴か：穴の手前の線の向きと、先の線の向きのあいだ（±1°）に、この穴が順目か逆目になる線の向きがあれば true。まっすぐな所（前後の向きが同じ）は false。
- *  経路の端の穴は、反対の端がすぐ隣（間隔の 1.5 倍以内）なら、輪としてつながっているとみなして、端どうしを結ぶ向きを使う（読み込んだ図面の一周の穴は、閉じていない線でつながれている）。 */
-function holeSlantFitsCorner(hl, tool, route) { return holeCornerTangents(hl, tool, route).length > 0; }
-/** 角にある穴の「本当の線の向き」の候補：穴の手前と先の線の向きのあいだにあって、この穴が順目か逆目になる向き（0〜2個）。角でない所・あてはまらない穴は空。 */
+/** 角にある穴の「本当の線の向き」の候補：穴の手前と先の線の向きのあいだ（±1°）にあって、この穴が順目か逆目になる向き（0〜2個）。角でない所（前後の向きが同じ）・あてはまらない穴は空。
+ *  穴をつなぐ線が折れている所では、線の向きを最大 30° ほど読み違えるので、「向きをそろえる」はこの向きを使う。経路の端の穴は、反対の端がすぐ隣（間隔の 1.5 倍以内）なら、輪としてつなげて見る。 */
 function holeCornerTangents(hl, tool, route) {
   const len = arcLength(route), eps = 1e-3, sgn = a => ((a + 540) % 360 + 360) % 360 - 180; if (!(len > eps * 4)) return [];
   let tin = pointAtLength(route, Math.max(0, hl.s - eps)).angleDeg, tout = pointAtLength(route, Math.min(len, hl.s + eps)).angleDeg;
@@ -2586,19 +2587,24 @@ function holeCornerTangents(hl, tool, route) {
   }
   const d = sgn(tout - tin); if (Math.abs(d) <= 1) return [];
   const inside = tau => [tau, tau + 180].some(v => { const x = sgn(v - tin); return d > 0 ? x >= -1 && x <= d + 1 : x <= 1 && x >= d - 1; });
-  return [hl.angleDeg - tool.angleDeg, hl.angleDeg + tool.angleDeg].filter(inside);
+  return slantOffsets(tool).map(off => hl.angleDeg - off).filter(inside);
 }
+/** 穴を、線の向きに対してスイッチの向き（順目か逆目）にしたときの角度。
+ *  force=false（丸目を菱目にするとき）：もう順目か逆目（±1°）なら、そのまま（もとが菱目だった丸目は、残してある向きに戻る）。それ以外はスイッチの向き。
+ *  force=true（「向きをそろえる」）：ぜんぶスイッチの向き。角の穴は、折れた線の向きではなく、穴が今もっている本当の線の向きに対して決める。 */
 function holeSlantAngle(hl, tool, route, force = false) {
-  if (!route) return hl.angleDeg; const tan = pointAtLength(route, hl.s).angleDeg, m180 = a => ((a % 180) + 180) % 180, rel = m180(hl.angleDeg - tan), want = [m180(tool.angleDeg), m180(-tool.angleDeg)];
-  if (!force && want.some(w => Math.abs(rel - w) < 1 || Math.abs(rel - w) > 179)) return hl.angleDeg;
-  if (!force && holeAppearance(hl, doc)?.kind === 'diamond' && holeSlantFitsCorner(hl, tool, route)) return hl.angleDeg;   /* 角の穴：穴をつなぐ線が折れている所では、線の向きを最大 30° ほど読み違える。手前と先の線の向きのあいだに、順目か逆目になる向きがあれば、正しい向きとみなして変えない（事業主 2026-11-29「また以前のように菱目を変換したら向きがおかしくなった」：角の丸みの穴 14 個だけ向きが変わった） */
-  const off = w => { const d = Math.abs(rel - w); return Math.min(d, 180 - d); }, near = off(want[0]) <= off(want[1]) ? 0 : 1;
-  if (!force && off(want[near]) <= SLANT_SNAP_DEG && holeAppearance(hl, doc)?.kind === 'diamond') return (((tan + (near === 0 ? tool.angleDeg : -tool.angleDeg)) % 360) + 360) % 360;   /* 少しだけずれた菱目（読み込んだ図面の角の丸み：線の向きに対して数度ずれて記録されている）は、近い方の向き（順目か逆目）に合わせる（丸目だった穴は向きが無いので、従来どおりスイッチの向き）。スイッチの向きにすると、角の所だけ向きが逆になる（事業主 2026-11-14「菱目をサイズが小さいものにおきかえたら向きがところどころ変わる」） */
-  if (force) {   /* 「向きをそろえる」：角の穴は、折れた線の向きではなく、穴が今もっている本当の線の向きに対して、スイッチの向きにする（折れ線の向きで計算すると、角だけ最大 30° ほど回ってしまう・2026-11-29） */
-    const n360 = a => ((a % 360) + 360) % 360, targets = holeCornerTangents(hl, tool, route).map(tau => n360(tau + slantOf(tool)));
-    if (targets.length) return targets.some(w => { const x = m180(w - hl.angleDeg); return x < 1e-6 || x > 180 - 1e-6; }) ? hl.angleDeg : targets[0];
-  }
-  return (((tan + slantOf(tool)) % 360) + 360) % 360;
+  if (!route) return hl.angleDeg; const tan = pointAtLength(route, hl.s).angleDeg, m180 = a => ((a % 180) + 180) % 180, n360 = a => ((a % 360) + 360) % 360, same = (a, b) => { const x = m180(a - b); return x < 1 || x > 179; };
+  if (!force && slantOffsets(tool).some(off => same(hl.angleDeg, tan + off))) return hl.angleDeg;
+  if (force) { const targets = holeCornerTangents(hl, tool, route).map(tau => n360(tau + slantOf(tool))); if (targets.length) return targets.some(w => { const x = m180(w - hl.angleDeg); return x < 1e-6 || x > 180 - 1e-6; }) ? hl.angleDeg : targets[0]; }
+  return n360(tan + slantOf(tool));
+}
+/** 形・大きさを変えたあとの穴の角度（事業主 2026-11-29「また菱目の向きがおかしくなった」→ 大きさを変えるときは、菱目の向きに一切さわらない）。
+ *  いま菱目に見えている穴：向きはそのまま。長い軸が 幅⇔高さ で入れ替わる工具へ替えるときだけ、見た目の向きが同じになるよう 90° 合わせる。
+ *  いま丸目の穴を菱目にするとき：丸には向きが無いので、順目か逆目（holeSlantAngle）。丸目にするとき：そのまま（向きは残しておく）。 */
+function holeAngleAfterRetool(hl, src, tool, route) {
+  if (tool.kind === 'round') return hl.angleDeg;
+  if (holeAppearance(hl, doc)?.kind === 'circle') return holeSlantAngle(hl, tool, route);
+  return toolLongH(src) === toolLongH(tool) ? hl.angleDeg : (((hl.angleDeg + (toolLongH(tool) ? -90 : 90)) % 360) + 360) % 360;
 }
 /** 窓の「向きをそろえる」：範囲の菱目ぜんぶの向きを、スイッチの向き（順目か逆目）にそろえる。位置・大きさは変えない。元に戻すは1回。 */
 function runHoleSlantAlign() {
@@ -2621,7 +2627,7 @@ function applyHoleShape({ shape, w, h, d, onlyDiamond = true, onlyRound = true, 
     const src = doc.tools.find(x => x.id === hl.toolId); if (!src) continue;
     if (!made.has(src.id)) made.set(src.id, holeShapeTool(src, shape, { w, h, d }, pending));
     const tool = made.get(src.id); let angle = hl.angleDeg;
-    if (shape === 'diamond') angle = holeSlantAngle(hl, tool, routeOf(hl.pathId));   /* 菱目の向きは、順目か逆目だけ */
+    if (shape === 'diamond') angle = holeAngleAfterRetool(hl, src, tool, routeOf(hl.pathId));   /* 菱目の向きには、さわらない（丸目からのときだけ、順目か逆目） */
     const mark = hl.mark === 'diamond' || hl.mark === 'circle' ? 'tool' : hl.mark;   /* 目印で形を固定していた穴は、工具の形に従わせる（そうしないと変わらない） */
     if (tool.id !== hl.toolId || angle !== hl.angleDeg || mark !== hl.mark) plan.push({ id: hl.id, tool, angle, mark });
   }
@@ -2646,7 +2652,7 @@ function applyHoleToolExisting({ toolId, scope } = {}) {
   const routeOf = pathId => { if (!routes.has(pathId)) { const p = doc.paths.find(q => q.id === pathId); routes.set(pathId, p ? resolvePath(doc, p) : null); } return routes.get(pathId); };
   for (const hl of list) {
     let angle = hl.angleDeg;
-    if (tool.kind === 'diamond') angle = holeSlantAngle(hl, tool, routeOf(hl.pathId));   /* 菱目の向きは、順目か逆目だけ */
+    if (tool.kind !== 'round') angle = holeAngleAfterRetool(hl, doc.tools.find(x => x.id === hl.toolId), tool, routeOf(hl.pathId));   /* 菱目の向きには、さわらない（丸目からのときだけ、順目か逆目） */
     const mark = hl.mark === 'diamond' || hl.mark === 'circle' ? 'tool' : hl.mark;   /* 目印で形を固定していた穴は、工具の形に従わせる */
     if (tool.id !== hl.toolId || angle !== hl.angleDeg || mark !== hl.mark) plan.push({ id: hl.id, angle, mark });
   }
