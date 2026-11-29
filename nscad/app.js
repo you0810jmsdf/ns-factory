@@ -2575,16 +2575,18 @@ function holeShapeTool(src, shape, { w, h, d }, pending) {
 const SLANT_SNAP_DEG = 20;
 /** 線が折れている所（角）にある穴か：穴の手前の線の向きと、先の線の向きのあいだ（±1°）に、この穴が順目か逆目になる線の向きがあれば true。まっすぐな所（前後の向きが同じ）は false。
  *  経路の端の穴は、反対の端がすぐ隣（間隔の 1.5 倍以内）なら、輪としてつながっているとみなして、端どうしを結ぶ向きを使う（読み込んだ図面の一周の穴は、閉じていない線でつながれている）。 */
-function holeSlantFitsCorner(hl, tool, route) {
-  const len = arcLength(route), eps = 1e-3, sgn = a => ((a + 540) % 360 + 360) % 360 - 180; if (!(len > eps * 4)) return false;
+function holeSlantFitsCorner(hl, tool, route) { return holeCornerTangents(hl, tool, route).length > 0; }
+/** 角にある穴の「本当の線の向き」の候補：穴の手前と先の線の向きのあいだにあって、この穴が順目か逆目になる向き（0〜2個）。角でない所・あてはまらない穴は空。 */
+function holeCornerTangents(hl, tool, route) {
+  const len = arcLength(route), eps = 1e-3, sgn = a => ((a + 540) % 360 + 360) % 360 - 180; if (!(len > eps * 4)) return [];
   let tin = pointAtLength(route, Math.max(0, hl.s - eps)).angleDeg, tout = pointAtLength(route, Math.min(len, hl.s + eps)).angleDeg;
   if (!route.closed && (hl.s < eps || hl.s > len - eps)) {
     const p0 = pointAtLength(route, 0), p1 = pointAtLength(route, len), gap = Math.hypot(p0.x - p1.x, p0.y - p1.y);
     if (gap > 1e-6 && gap <= 1.5 * tool.pitch) { const w = Math.atan2(p0.y - p1.y, p0.x - p1.x) * 180 / Math.PI; if (hl.s < eps) tin = w; else tout = w; }
   }
-  const d = sgn(tout - tin); if (Math.abs(d) <= 1) return false;
+  const d = sgn(tout - tin); if (Math.abs(d) <= 1) return [];
   const inside = tau => [tau, tau + 180].some(v => { const x = sgn(v - tin); return d > 0 ? x >= -1 && x <= d + 1 : x <= 1 && x >= d - 1; });
-  return inside(hl.angleDeg - tool.angleDeg) || inside(hl.angleDeg + tool.angleDeg);
+  return [hl.angleDeg - tool.angleDeg, hl.angleDeg + tool.angleDeg].filter(inside);
 }
 function holeSlantAngle(hl, tool, route, force = false) {
   if (!route) return hl.angleDeg; const tan = pointAtLength(route, hl.s).angleDeg, m180 = a => ((a % 180) + 180) % 180, rel = m180(hl.angleDeg - tan), want = [m180(tool.angleDeg), m180(-tool.angleDeg)];
@@ -2592,6 +2594,10 @@ function holeSlantAngle(hl, tool, route, force = false) {
   if (!force && holeAppearance(hl, doc)?.kind === 'diamond' && holeSlantFitsCorner(hl, tool, route)) return hl.angleDeg;   /* 角の穴：穴をつなぐ線が折れている所では、線の向きを最大 30° ほど読み違える。手前と先の線の向きのあいだに、順目か逆目になる向きがあれば、正しい向きとみなして変えない（事業主 2026-11-29「また以前のように菱目を変換したら向きがおかしくなった」：角の丸みの穴 14 個だけ向きが変わった） */
   const off = w => { const d = Math.abs(rel - w); return Math.min(d, 180 - d); }, near = off(want[0]) <= off(want[1]) ? 0 : 1;
   if (!force && off(want[near]) <= SLANT_SNAP_DEG && holeAppearance(hl, doc)?.kind === 'diamond') return (((tan + (near === 0 ? tool.angleDeg : -tool.angleDeg)) % 360) + 360) % 360;   /* 少しだけずれた菱目（読み込んだ図面の角の丸み：線の向きに対して数度ずれて記録されている）は、近い方の向き（順目か逆目）に合わせる（丸目だった穴は向きが無いので、従来どおりスイッチの向き）。スイッチの向きにすると、角の所だけ向きが逆になる（事業主 2026-11-14「菱目をサイズが小さいものにおきかえたら向きがところどころ変わる」） */
+  if (force) {   /* 「向きをそろえる」：角の穴は、折れた線の向きではなく、穴が今もっている本当の線の向きに対して、スイッチの向きにする（折れ線の向きで計算すると、角だけ最大 30° ほど回ってしまう・2026-11-29） */
+    const n360 = a => ((a % 360) + 360) % 360, targets = holeCornerTangents(hl, tool, route).map(tau => n360(tau + slantOf(tool)));
+    if (targets.length) return targets.some(w => { const x = m180(w - hl.angleDeg); return x < 1e-6 || x > 180 - 1e-6; }) ? hl.angleDeg : targets[0];
+  }
   return (((tan + slantOf(tool)) % 360) + 360) % 360;
 }
 /** 窓の「向きをそろえる」：範囲の菱目ぜんぶの向きを、スイッチの向き（順目か逆目）にそろえる。位置・大きさは変えない。元に戻すは1回。 */
@@ -4399,7 +4405,7 @@ function initInfo() {
   $('vmShapeMenu').onclick = () => { const at = vertexMenuAt, s = vertexMenuShape(); hideVertexMenu(); if (!s) return; selected = new Set([s.id]); nodeSel = null; showCtxMenu({ clientX: at.clientX, clientY: at.clientY }); };   /* 図形のメニュー（線種など）を同じ場所に */
   $('removeNode').onclick = () => { const s = infoShape(); if (!s || s.type !== 'path' || !nodeSel || nodeSel.id !== s.id || !editable(s)) return; const next = pathRemoveNode(s, nodeSel.index); if (!next) { $('hint').textContent = t('impossible'); return; } nodeSel = null; transformSelectedTo(next); };
   $('unroll').onclick = unrollSelection; $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
-  $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('offsetSel').onclick = offsetSelectedShapes;
+  $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('alignTextsCard').onclick = alignSelectedTexts; $('alignTextPitch').onchange = saveAlignTextPitch; loadAlignTextPitch(); $('offsetSel').onclick = offsetSelectedShapes;
   $('toPath').onclick = () => { const ids = selectedShapeIds(); cancel(); commit(() => { doc.shapes = doc.shapes.map(s => ids.has(s.id) && ['line','bezier','polyline'].includes(s.type) ? toPath(s) : s); }); };
 }
 
@@ -6926,7 +6932,7 @@ function selectedAlignUnits() {
   for (const s of shapes) { const key = root(s.id); if (!units.has(key)) units.set(key, { ids: [], box: { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity } }); const u = units.get(key), b = bboxOf(s); u.ids.push(s.id); for (const k of ['minX', 'minY']) u.box[k] = Math.min(u.box[k], b[k]); for (const k of ['maxX', 'maxY']) u.box[k] = Math.max(u.box[k], b[k]); }
   return [...units.values()];
 }
-function refreshAlignCard() { const n = selectedAlignUnits().length; $('alignCard').hidden = n < 2; $('distributeX').disabled = $('distributeY').disabled = n < 3; }
+function refreshAlignCard() { const n = selectedAlignUnits().length; $('alignCard').hidden = n < 2; $('distributeX').disabled = $('distributeY').disabled = n < 3; $('alignTextsCard').disabled = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text').length < 2; }
 function applyAlign(kind) {
   const units = selectedAlignUnits(); if (units.length < 2) return;
   applyAlignOffsets(units, alignOffsets(units.map(u => u.box), kind), 'aligned');
@@ -11358,16 +11364,21 @@ function alignTextsPlan() {
   const list = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text' && !((((s.angleDeg || 0) % 360) + 360) % 360)); if (list.length < 2) return null;
   const size = s => s.sizeMm > 0 ? s.sizeMm : 5, rows = [];
   for (const s of [...list].sort((a, b) => a.y - b.y || a.x - b.x)) { const r = rows.at(-1); if (r && s.y - r[0].y <= 0.5 * Math.min(size(s), size(r[0]))) r.push(s); else rows.push([s]); }
-  const lead = rows.map(r => r.reduce((m, s) => s.x < m.x ? s : m)), left = Math.min(...lead.map(s => s.x)), n = rows.length, y0 = lead[0].y, y1 = lead[n - 1].y, moves = new Map();
-  rows.forEach((r, i) => { const dx = left - lead[i].x, y = n > 2 ? y0 + (y1 - y0) * i / (n - 1) : lead[i].y; for (const s of r) { const dy = y - s.y; if (Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9) moves.set(s.id, { dx, dy }); } });
-  return { n: list.length, rows: n, moves };
+  const lead = rows.map(r => r.reduce((m, s) => s.x < m.x ? s : m)), left = Math.min(...lead.map(s => s.x)), n = rows.length, y0 = lead[0].y, y1 = lead[n - 1].y, moves = new Map(), pitch = alignTextPitch();
+  rows.forEach((r, i) => { const dx = left - lead[i].x, y = pitch ? y0 + pitch * i : n > 2 ? y0 + (y1 - y0) * i / (n - 1) : lead[i].y;   /* 行間の欄に数字があれば、いちばん上の行から、その行間で並べる（2行でも） */ for (const s of r) { const dy = y - s.y; if (Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9) moves.set(s.id, { dx, dy }); } });
+  return { n: list.length, rows: n, moves, pitch };
 }
+/** 「整列」カードの「文字の行間 (mm)」：0.1〜500 の数字ならその値、空欄・それ以外は 0（＝上と下の行のあいだを等分）。値はブラウザが覚える（ほかの図面でも同じ行間にそろえるため・事業主 2026-11-29）。 */
+const ALIGN_TEXT_PITCH_KEY = 'leather-cad.alignTextPitch';
+function alignTextPitch() { const v = Number($('alignTextPitch')?.value); return v >= 0.1 && v <= 500 ? v : 0; }
+function saveAlignTextPitch() { try { localStorage.setItem(ALIGN_TEXT_PITCH_KEY, alignTextPitch() ? String(alignTextPitch()) : ''); } catch { /* 覚えられなくても続ける */ } }
+function loadAlignTextPitch() { try { const v = Number(localStorage.getItem(ALIGN_TEXT_PITCH_KEY)); if (v >= 0.1 && v <= 500 && $('alignTextPitch')) $('alignTextPitch').value = String(v); } catch { /* 読めなくても続ける */ } }
 /** ボタン「文字をそろえる」：選んだ文字の左端と行の間隔をそろえる。文字以外の図形は動かさない。戻り値は動かした文字の数。元に戻すは1回。 */
 function alignSelectedTexts() {
   const plan = alignTextsPlan(); if (!plan) { $('hint').textContent = t('alignTextsNone'); return 0; }
   if (!plan.moves.size) { $('hint').textContent = t('alignTextsSame', { n: plan.n }); return 0; }
   cancel(); commit(() => { doc.shapes = doc.shapes.map(s => { const m = plan.moves.get(s.id); return m ? translate(s, m.dx, m.dy) : s; }); });
-  $('hint').textContent = t('alignTextsDone', { n: plan.n, rows: plan.rows }); rebuildSnaps(); draw(); return plan.moves.size;
+  $('hint').textContent = plan.pitch ? t('alignTextsDonePitch', { n: plan.n, rows: plan.rows, p: plan.pitch }) : t('alignTextsDone', { n: plan.n, rows: plan.rows }); rebuildSnaps(); draw(); return plan.moves.size;
 }
 function smoothSelectedPolylines() {
   const ids = selectedShapeIds(), made = new Map(); let before = 0, after = 0;
