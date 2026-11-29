@@ -7000,11 +7000,28 @@ function syncScaleInput(id) {
 function pitchFitTarget() {
   const holePaths = new Set(doc.holes.filter(h => selected.has(h.id)).map(h => h.pathId));
   const cand = doc.paths.filter(pp => (pp.shapeIds.some(id => selected.has(id)) || holePaths.has(pp.id)) && doc.holes.some(h => h.pathId === pp.id)).map(pp => ({ saved: pp, route: resolvePath(doc, pp) })).filter(x => x.route?.closed);
-  return cand.length === 1 ? cand[0] : cand.length ? { many: cand.length } : null;
+  if (cand.length) return cand.length === 1 ? cand[0] : { many: cand.length };
+  return pitchFitLooseTarget();
+}
+/** 穴が「閉じた1本の経路」に付いていない輪でも、対象にする（事業主 2026-11-29「ピッチに合わせて作図しなおしたが、大きさが変わっていない」決定 A・記録 1051）。
+ *  読み込んだ図面では、輪の上の穴が、輪の一部だけの開いた経路と、穴をつなぐ見えない線（holeLink）の経路に分かれて付いている。
+ *  選んだ図形が閉じた輪を1つだけ作り、その輪の上（0.5mm 以内）に穴が3個以上あれば、輪を1本の閉じた経路にして、穴の付き先をそこへまとめる（実行するときに図面を書き換える）。
+ *  まとめる相手の経路に、輪の上にない穴が残るときは、対象にしない（ほかの線の穴を壊さない）。 */
+function pitchFitLooseTarget() {
+  const sel = doc.shapes.filter(sh => selected.has(sh.id) && editable(sh) && stitchable(sh) && !sh.holeLink); if (sel.length < 1) return null;
+  const loops = chainShapes(sel).filter(c => c.closed); if (loops.length !== 1) return loops.length > 1 ? { many: loops.length } : null;
+  const chain = loops[0], shapes = chain.shapeIds.map(id => doc.shapes.find(sh => sh.id === id)), nearLoop = nearShapeFn(shapes, 0.5, distToShape);
+  const holes = doc.holes.filter(h => holeEditable(h) && nearLoop(h)); if (holes.length < 3) return null;
+  const holeIds = new Set(holes.map(h => h.id)), inLoop = new Set(chain.shapeIds), dropPaths = doc.paths.filter(pp => pp.shapeIds.some(id => inLoop.has(id)) || holes.some(h => h.pathId === pp.id));
+  if (doc.holes.some(h => !holeIds.has(h.id) && dropPaths.some(pp => pp.id === h.pathId))) return null;
+  const saved = { id: freshId(doc.paths, 'p'), shapeIds: [...chain.shapeIds], reversed: false, closed: true, segments: [], mark: 'tool' }, route = resolvePath(doc, saved); if (!route?.closed) return null;
+  const first = holes.map(h => ({ h, s: projectOnPath(route, h).s })).sort((a, b) => a.s - b.s)[0];
+  const dropShapeIds = new Set(dropPaths.flatMap(pp => pp.shapeIds).filter(id => !inLoop.has(id) && doc.shapes.find(sh => sh.id === id)?.holeLink));
+  return { saved, route, loose: { holeIds, dropPathIds: new Set(dropPaths.map(pp => pp.id)), dropShapeIds, h0: { ...first.h, s: first.s } } };
 }
 function pitchFit() {
   const tg = pitchFitTarget(); if (!tg) { $('hint').textContent = t('pitchFitNone'); return; } if (tg.many) { $('hint').textContent = t('pitchFitMany', { n: tg.many }); return; }
-  const hs = doc.holes.filter(h => h.pathId === tg.saved.id).sort((a, b) => a.s - b.s), h0 = hs[0], tool = doc.tools.find(x => x.id === h0.toolId) || stitchToolCurrent();
+  const hs = doc.holes.filter(h => h.pathId === tg.saved.id).sort((a, b) => a.s - b.s), h0 = tg.loose ? tg.loose.h0 : hs[0], tool = doc.tools.find(x => x.id === h0.toolId) || stitchToolCurrent();
   const pitch = tg.saved.segments?.[0]?.pitch > 0 && tg.saved.segments.every(sg => sg.pitch === tg.saved.segments[0].pitch) ? tg.saved.segments[0].pitch : tool?.pitch;
   if (!(pitch > 0)) { $('hint').textContent = t('pitchFitNone'); return; }
   const L = arcLength(tg.route), n = Math.max(3, Math.round(L / pitch)), k = n * pitch / L;
@@ -7017,6 +7034,7 @@ function pitchFit() {
   const off = ((h0.angleDeg - pointAtLength(tg.route, h0.s).angleDeg) % 360 + 360) % 360, s0 = h0.s * k, keep = { toolId: h0.toolId, mark: h0.mark || 'tool', ...(h0.depth ? { depth: h0.depth } : {}) };
   const before = selected; selected = new Set(list.map(sh => sh.id));
   commit(() => {
+    if (tg.loose) { doc.holes = doc.holes.filter(h => !tg.loose.holeIds.has(h.id)); doc.paths = doc.paths.filter(pp => !tg.loose.dropPathIds.has(pp.id)); doc.shapes = doc.shapes.filter(sh => !tg.loose.dropShapeIds.has(sh.id)); doc.paths.push(tg.saved); }   /* 輪の穴の付き先を、輪1本の経路にまとめる（穴は、このあと全周で打ち直す） */
     for (const sh of list) { const m = scaleGeometry(sh, k, k, o); for (const key of Object.keys(sh)) delete sh[key]; Object.assign(sh, m); }
     for (const h of doc.holes) if (doc.paths.some(pp => pp.id === h.pathId && pp.shapeIds.every(id => ids.has(id)))) { h.x = o.x + (h.x - o.x) * k; h.y = o.y + (h.y - o.y) * k; if (Number.isFinite(h.s)) h.s *= k; }   /* 一緒に動く線の穴は、同じ倍率で動かす */
     const route = resolvePath(doc, tg.saved), L2 = arcLength(route);
