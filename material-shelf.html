@@ -8,6 +8,7 @@
 <title>材料の棚｜N's factory</title>
 <script src="admin-gate.js"></script>
 <script src="assets/js/github-token.js"></script>
+<script src="assets/js/cad-area.js"></script>
 <!--
   材料の棚（2026-11-29 新設）— 材料と作品を写真でつなぐ管理用ページ。
   読むもの: works-data.json ／ order_estimate/ の leather-stock.csv・leather-catalog.json・kanagu-stock.csv・
@@ -118,6 +119,21 @@ main{padding:0 10px 60px}
 .pair.on .pc:not(.sel):not(.hit):has(.padd){opacity:.8}
 #plines{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 @media(min-width:700px){.pair{column-gap:90px}.pc img,.pc i{width:64px;height:64px}.pc span{font-size:12.5px}.pc small{font-size:11.5px}}
+.adraw{background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.adraw svg{display:block;width:100%;height:auto;max-height:46vh}
+.atbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+.atbl th,.atbl td{border-bottom:1px solid var(--line);padding:4px 3px;text-align:right;vertical-align:middle}
+.atbl th:nth-child(-n+2),.atbl td:nth-child(-n+2){text-align:center}
+.atbl select{max-width:120px;font-size:12px;padding:3px}
+.atbl .sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #777;vertical-align:middle;margin-right:3px}
+.atbl tr.in td{color:var(--sub)}
+.anote{font-size:11.5px;color:var(--sub);margin-top:6px;line-height:1.5}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}body{background:#fff}#printArea{display:block;color:#000;font-size:11pt;padding:0}
+  #printArea h1{font-size:15pt;margin:0 0 4pt}#printArea .pmeta{font-size:9.5pt;line-height:1.5}#printArea svg{width:100%;height:auto;max-height:120mm;border:0.5pt solid #999;margin:6pt 0}
+  #printArea table{width:100%;border-collapse:collapse;font-size:9.5pt}#printArea th,#printArea td{border:0.5pt solid #999;padding:2pt 4pt;text-align:right}#printArea th:nth-child(-n+2),#printArea td:nth-child(-n+2){text-align:center}
+  #printArea .sw{display:inline-block;width:9pt;height:9pt;border:0.5pt solid #555;vertical-align:middle;margin-right:2pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printArea svg *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#printArea .pnote{font-size:8.5pt;margin-top:6pt;line-height:1.5}@page{size:A4;margin:12mm}}
 .gwrap{position:relative;background:#1e1b22;border-radius:10px;margin-top:6px;overflow:hidden}
 #gcv{display:block;width:100%;height:min(62vh,560px);touch-action:none;cursor:grab}
 .gbtn{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
@@ -143,6 +159,8 @@ main{padding:0 10px 60px}
 <main id="main"><div id="load">読み込み中…</div></main>
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <div id="msg"></div>
+<div id="printArea"></div>
+<input type="file" id="areaFile" accept=".json,application/json" hidden>
 
 <script>
 'use strict';
@@ -366,6 +384,112 @@ function renderWorks(q) {
 }
 function render() { renderTabs(); renderChips(); renderShelf(); }
 
+// ====== CAD の図面から革の面積を出す（N's CAD の保存ファイル → 部品ごとの面積 → ds → 使用量） ======
+const AREA_COLORS = ['#f6c177', '#9ccfd8', '#c4a7e7', '#a3d9a5', '#f2a7a0', '#f0e08a', '#8fb8e8', '#e8b4d8', '#b9d98a', '#d9b48a', '#9fd8c4', '#c9c9e8'];
+const AREA_LOSS_DEFAULT = 30;       // 裁断ロスの割り増し（％）の初期値。画面で作品ごとに変えられる
+let AR = null;                      // { res, file, on:{}, to:{}, loss }
+const mm2 = v => Math.round(v).toLocaleString('ja-JP');
+const dsFmt = v => (Math.round(v * 100) / 100).toFixed(2);
+function areaLeathers() { return draft ? draft.items.map((it, i) => ({ i, it })).filter(x => x.it.t === 'leather' && x.it.id) : []; }
+function areaSvg(forPrint) {
+  const r = AR.res, b = r.bbox, pad = Math.max(b.maxX - b.minX, b.maxY - b.minY) * 0.03 + 2, W = b.maxX - b.minX + pad * 2, H = b.maxY - b.minY + pad * 2;
+  const fs = Math.max(W, H) / 38, path = pts => 'M' + pts.map(q => q.x.toFixed(2) + ' ' + q.y.toFixed(2)).join('L') + 'Z';
+  let body = '';
+  r.parts.forEach((pt, i) => {           // 大きい順に並んでいるので、小さい形が上に重なる
+    const on = !!AR.on[i], col = pt.inner ? '#dddddd' : AREA_COLORS[(pt.no - 1) % AREA_COLORS.length];
+    body += `<path d="${path(pt.pts)}" fill="${on ? col : 'none'}" fill-opacity="${pt.inner ? 0.9 : 0.75}" stroke="${on ? '#333' : '#aaa'}" stroke-width="${(fs / 14).toFixed(2)}"${on ? '' : ` stroke-dasharray="${(fs / 4).toFixed(1)}"`}/>`;
+  });
+  r.parts.forEach((pt, i) => { if (pt.inner && !AR.on[i]) return;
+    const label = pt.inner ? '内' + (i + 1) : String(pt.no), x = pt.probe.x, y = pt.probe.y;
+    const cx = (pt.bbox.minX + pt.bbox.maxX) / 2, cy = (pt.bbox.minY + pt.bbox.maxY) / 2, c = insidePoly({ x: cx, y: cy }, pt.pts) ? { x: cx, y: cy } : { x, y };
+    body += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${(fs * 0.75).toFixed(1)}" fill="#fff" stroke="#333" stroke-width="${(fs / 16).toFixed(2)}"/><text x="${c.x.toFixed(1)}" y="${(c.y + fs * 0.34).toFixed(1)}" font-size="${fs.toFixed(1)}" text-anchor="middle" font-family="sans-serif" font-weight="700" fill="#111">${label}</text>`; });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(b.minX - pad).toFixed(1)} ${(b.minY - pad).toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}" preserveAspectRatio="xMidYMid meet"${forPrint ? '' : ' role="img" aria-label="面積を計算した部品の図"'}>${body}</svg>`;
+}
+function insidePoly(pt, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
+function areaTotals() {              // 革（下書きの行）ごとの合計
+  const by = {}; let all = 0;
+  AR.res.parts.forEach((pt, i) => { if (!AR.on[i]) return; all += pt.areaMm2; const k = AR.to[i]; if (k === '' || k == null) return; by[k] = (by[k] || 0) + pt.areaMm2; });
+  return { by, all };
+}
+const areaUse = mm => Math.ceil(mm / 10000 * (1 + AR.loss / 100) * 10) / 10;   // 割り増し後の使用量（0.1ds 単位に切り上げ）
+function areaRows(forPrint) {
+  const ls = areaLeathers();
+  return AR.res.parts.map((pt, i) => { const col = pt.inner ? '#dddddd' : AREA_COLORS[(pt.no - 1) % AREA_COLORS.length], name = pt.inner ? '内' + (i + 1) : pt.no;
+    const target = forPrint ? (AR.on[i] && AR.to[i] !== '' && AR.to[i] != null && draft.items[AR.to[i]] ? esc(itemLabel(draft.items[AR.to[i]]).name) : '—')
+      : `<select data-ato="${i}"${AR.on[i] ? '' : ' disabled'}><option value="">（入れない）</option>${ls.map(x => `<option value="${x.i}"${String(AR.to[i]) === String(x.i) ? ' selected' : ''}>${esc(itemLabel(x.it).name)}</option>`).join('')}</select>`;
+    if (forPrint && !AR.on[i]) return '';
+    return `<tr class="${pt.inner ? 'in' : ''}"><td>${forPrint ? '' : `<input type="checkbox" data-aon="${i}"${AR.on[i] ? ' checked' : ''} aria-label="数える">`}</td><td><span class="sw" style="background:${col}"></span>${name}</td><td>${pt.w.toFixed(1)} × ${pt.h.toFixed(1)}</td><td>${mm2(pt.areaMm2)}</td><td>${dsFmt(pt.ds)}</td><td style="text-align:left">${target}</td></tr>`; }).join('');
+}
+function areaSummaryHtml() {
+  const t = areaTotals(), ls = areaLeathers();
+  const lines = ls.filter(x => t.by[x.i]).map(x => `<div>${esc(itemLabel(x.it).name)}：面積 ${dsFmt(t.by[x.i] / 10000)}ds × ${(1 + AR.loss / 100).toFixed(2)} ＝ 使用量 <b>${areaUse(t.by[x.i]).toFixed(1)}ds</b></div>`).join('');
+  return `<div class="cost">数える部品の面積の合計：<b>${mm2(t.all)}mm²（${dsFmt(t.all / 10000)}ds）</b>${lines || '<small>革の行が無いか、どの革にも入れていません。先に右の列から革を「＋足す」で足してください。</small>'}</div>`;
+}
+function areaNotes() {
+  const r = AR.res, a = [];
+  a.push('1ds＝10cm×10cm＝10,000mm²。端どうしが ' + r.tol + 'mm 以内の線をつなぎ、外側の輪郭の面積を出しています。');
+  a.push('輪郭の内側の形（窓・穴・飾り）は革の量を減らさないので、初めは数えていません（表の「内」）。');
+  if (r.open) a.push('閉じた輪郭にならなかった線が ' + r.open + ' 本あります（縫い線・目印・途中で切れた線など）。面積には入っていません。');
+  if (r.small) a.push('1cm² 未満の小さい形 ' + r.small + ' 個（縫い穴など）は数えていません。');
+  a.push('部品どうしを重ねて描いた図面は、重なった全体を1つの輪郭として数えます。縫い代や折り返しは、図面に描いた分だけ入ります。');
+  return a;
+}
+function drawArea() {
+  const r = AR.res;
+  openSheet(`<div class="top"><div><h2>CADの図面から革の面積を出す</h2><div class="kv">${esc(AR.file)}　部品 ${r.outerCount}・内側の形 ${r.innerCount}</div></div><button class="x" data-act="areaClose" aria-label="閉じる">×</button></div>
+    <div class="adraw">${areaSvg(false)}</div>
+    <table class="atbl"><thead><tr><th>数える</th><th>番号</th><th>幅×高さ mm</th><th>面積 mm²</th><th>ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(false)}</tbody></table>
+    <div class="row"><label>裁断ロスの割り増し <input type="number" id="aLoss" min="0" max="300" step="5" inputmode="numeric" value="${AR.loss}">％</label></div>
+    <div id="aSum">${areaSummaryHtml()}</div>
+    <div class="row"><button class="btn" data-act="areaApply">この数字を使用量に入れる</button><button class="btn sub" data-act="areaPdf">面積の根拠をPDFで保存</button></div>
+    <div class="anote">${areaNotes().map(x => '・' + esc(x)).join('<br>')}<br>・「使用量に入れる」の後、「この作品の結び付けを保存」を押すと、図面の名前と面積も一緒に記録されます。</div>`);
+}
+async function areaLoad(file) {
+  const text = await file.text(); let doc;
+  try { doc = JSON.parse(text); } catch (e) { throw new Error("N's CAD の保存ファイル（.json）を選んでください"); }
+  const res = NSFCadArea.analyze(doc);
+  if (!res.parts.length) throw new Error('閉じた輪郭が見つかりませんでした（線の端が 0.5mm より離れている可能性があります）');
+  const first = areaLeathers()[0];
+  AR = { res, file: file.name, on: {}, to: {}, loss: AREA_LOSS_DEFAULT };
+  res.parts.forEach((pt, i) => { AR.on[i] = !pt.inner; AR.to[i] = first ? first.i : ''; });
+  drawArea();
+}
+function areaApply() {
+  const t = areaTotals(), keys = Object.keys(t.by);
+  if (!keys.length) { toast('どの革にも入れていません。「どの革の分か」を選んでください'); return; }
+  keys.forEach(k => { const it = draft.items[k]; if (!it) return; it.q = areaUse(t.by[k]);
+    it.calc = { file: AR.file, mm2: Math.round(t.by[k]), ds: Math.round(t.by[k] / 100) / 100, loss: AR.loss, parts: AR.res.parts.filter((pt, i) => AR.on[i] && String(AR.to[i]) === String(k)).length, date: new Date().toISOString().slice(0, 10) }; });
+  draft.dirty = true; closeSheet(); renderPair(S.q.trim().toLowerCase());
+  toast('使用量に入れました。「この作品の結び付けを保存」で保存してください', 6000);
+}
+function areaPdf() {                 // 根拠シートを印刷用に組み、ブラウザの「PDFに保存」で保存してもらう
+  const w = S.workById[draft.wid], t = areaTotals(), ls = areaLeathers(), today = new Date().toISOString().slice(0, 10);
+  const sums = ls.filter(x => t.by[x.i]).map(x => `<tr><td colspan="2" style="text-align:left">${esc(itemLabel(x.it).name)}</td><td>${mm2(t.by[x.i])} mm²</td><td>${dsFmt(t.by[x.i] / 10000)} ds</td><td>× ${(1 + AR.loss / 100).toFixed(2)}</td><td><b>${areaUse(t.by[x.i]).toFixed(1)} ds</b></td></tr>`).join('');
+  $('printArea').innerHTML = `<h1>革の面積の算出根拠</h1>
+    <div class="pmeta">作品：${esc(w.name || '')}（${esc(w.id)}）<br>図面：${esc(AR.file)}　／　算出日：${today}　／　N's factory 材料の棚</div>
+    ${areaSvg(true)}
+    <table><thead><tr><th></th><th>番号</th><th>幅×高さ mm</th><th>面積 mm²</th><th>ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(true)}</tbody></table>
+    <table style="margin-top:6pt"><thead><tr><th colspan="2" style="text-align:left">革</th><th>面積</th><th>ds</th><th>裁断ロス ${AR.loss}％</th><th>使用量</th></tr></thead><tbody>${sums || '<tr><td colspan="6" style="text-align:left">革への割り当てなし</td></tr>'}<tr><td colspan="2" style="text-align:left">数えた部品の合計</td><td>${mm2(t.all)} mm²</td><td>${dsFmt(t.all / 10000)} ds</td><td></td><td></td></tr></tbody></table>
+    <div class="pnote">${areaNotes().map(x => '・' + esc(x)).join('<br>')}<br>・図の番号と色は、表の番号と対応しています。使用量は 0.1ds 単位に切り上げています。</div>`;
+  const old = document.title; document.title = w.id + '_面積根拠_' + today;     // 保存するときのファイル名になる
+  const back = () => { document.title = old; window.removeEventListener('afterprint', back); };
+  window.addEventListener('afterprint', back);
+  window.print();
+}
+$('areaFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { toast('面積を計算しています…', 60000); await new Promise(r => setTimeout(r, 30)); await areaLoad(f); toast('計算しました'); }
+  catch (err) { console.error(err); toast('うまくいきませんでした：' + err.message, 8000); }
+});
+document.addEventListener('change', e => {
+  const d = e.target.dataset || {};
+  if (!AR) return;
+  if (d.aon !== undefined) { AR.on[+d.aon] = e.target.checked; drawArea(); }
+  else if (d.ato !== undefined) { AR.to[+d.ato] = e.target.value; $('aSum').innerHTML = areaSummaryHtml(); }
+  else if (e.target.id === 'aLoss') { const v = Number(e.target.value); AR.loss = v >= 0 && v <= 300 ? v : AREA_LOSS_DEFAULT; $('aSum').innerHTML = areaSummaryHtml(); }
+});
+
 // ====== つなぐ（左に作品・右に材料を並べ、選んだものだけ線で結ぶ） ======
 const PAIR_TYPES = [['', 'すべて'], ['leather', '革'], ['kanagu', '金具'], ['ring', 'リング'], ['thread', '糸']];
 function pairMats() {               // 右に並べる材料：すべての材料と、色・厚みが未確定の系統（使った作品が多い順）
@@ -402,7 +526,7 @@ function renderPair(q, jump) {
       return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '右の列から正しい色を足して、これを外してください' : ''}<span data-ci="${i}">${itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : ''}</span></small></div>`
         + `${it.id && qtyUnit(it) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
     sum = `<b>${esc(w.name || selWork)}</b><span>${esc(selWork)}・使った材料 ${draft.items.length}件</span><div class="pedit">${rows || '<div class="kv">まだ材料がありません。右の列の「＋足す」で足してください。</div>'}<div id="costBox">${costLine(draft.items)}</div>
-      <div class="row"><button class="btn" data-act="saveWork" ${draft.dirty ? '' : 'disabled'}>この作品の結び付けを保存</button><span class="kv" id="saveNote">${draft.dirty ? '変更があります（未保存）' : '右の列の「＋足す」で材料を足せます'}</span></div></div>`; }
+      <div class="row"><button class="btn" data-act="saveWork" ${draft.dirty ? '' : 'disabled'}>この作品の結び付けを保存</button><button class="btn sub" data-act="areaPick">CADの図面から革の面積を出す</button><span class="kv" id="saveNote">${draft.dirty ? '変更があります（未保存）' : '右の列の「＋足す」で材料を足せます'}</span></div></div>`; }
   if (selMat) { const m = matByKey[selMat], real = S.matByKey[selMat], u = unitPrice(real);
     sum = `<b>${esc(m.name)}</b><span>${m.sub ? '在庫 ' + esc(m.sub.replace(/^在庫 /, '')) + '・' : ''}${u ? esc(u) + '・' : ''}作った作品 ${m.works.length}点</span>${real ? `<button class="btn" data-mat="${esc(selMat)}">材料をくわしく見る</button>` : ''}`; }
   const keep = jump ? null : { l: $('pl') ? $('pl').scrollTop : 0, r: $('pr') ? $('pr').scrollTop : 0 };
@@ -784,7 +908,7 @@ async function ghUpdate(path, message, mutate) {
   }
 }
 async function saveWork() {
-  const wid = draft.wid, items = draft.items.map(it => { const o = { t: it.t, id: it.id || '' }; if (it.series) o.series = it.series; if (Number(it.q) > 0) o.q = Number(it.q); o.src = it.src || 'manual'; return o; });
+  const wid = draft.wid, items = draft.items.map(it => { const o = { t: it.t, id: it.id || '' }; if (it.series) o.series = it.series; if (Number(it.q) > 0) o.q = Number(it.q); if (it.calc) o.calc = it.calc; o.src = it.src || 'manual'; return o; });
   // 手で触った作品は、作り直し（build_work_materials.py）で上書きされないよう、全行を manual にする
   items.forEach(o => { o.src = 'manual'; });
   toast('保存中…', 20000);
@@ -854,6 +978,10 @@ document.addEventListener('click', async e => {
       renderPair(S.q.trim().toLowerCase(), true);
     }
     else if (el.dataset.gsel) { const i = +el.dataset.gsel, n = G.nodes[i]; G.scale = Math.max(G.scale, 1.1); G.tx = -n.x * G.scale; G.ty = -n.y * G.scale; graphSelect(i); }
+    else if (el.dataset.act === 'areaPick') { if (!window.NSFCadArea) { toast('面積の計算部品を読み込めていません。読み込み直してください'); return; } $('areaFile').click(); }
+    else if (el.dataset.act === 'areaClose') { AR = null; closeSheet(); }
+    else if (el.dataset.act === 'areaApply') { areaApply(); }
+    else if (el.dataset.act === 'areaPdf') { areaPdf(); }
     else if (el.dataset.act === 'gin') { graphZoom(1.3, 0, 0); graphDraw(); }
     else if (el.dataset.act === 'gout') { graphZoom(1 / 1.3, 0, 0); graphDraw(); }
     else if (el.dataset.act === 'gfit') { G.sel = -1; graphFit(); graphInfo(); graphDraw(); }
