@@ -143,6 +143,27 @@ td.adv b{color:#ffb38a}
 .harm td{white-space:normal;text-align:left;vertical-align:top;line-height:1.6;font-size:12px}
 .harm th{text-align:left}
 .harm td:first-child{white-space:nowrap;color:#fff;font-weight:bold}
+button.open{background:none;border:0;padding:0;margin:0;color:#79c0ff;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+button.open:hover{text-decoration:underline}
+tr.gone td{opacity:.45;text-decoration:line-through}
+.act{font-size:12px;padding:6px 12px;border-radius:6px;cursor:pointer;border:1px solid #30363d;background:#21262d;color:#e6edf3}
+.act:hover{border-color:#8b949e}
+.act.danger{border-color:#f0883e;color:#ffb38a}
+.act:disabled{opacity:.5;cursor:default}
+.helper-state{font-size:12px;line-height:1.7;margin:0 0 10px;padding:8px 12px;border-radius:8px;border:1px solid #30363d;background:#0d1117;color:#c9d1d9}
+.helper-state.on{border-color:#2ea043}
+.helper-state.off{border-color:#9e6a03}
+.viewer{position:fixed;inset:0;z-index:50;background:rgba(1,4,9,.8);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
+.viewer[hidden]{display:none}
+.viewer-card{width:min(900px,100%);background:#161b22;border:1px solid #30363d;border-radius:12px;padding:14px 16px}
+.viewer-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
+.viewer-head b{font-size:15px;color:#fff;overflow-wrap:anywhere}
+.viewer-meta{font-size:12px;color:#9aa4af;line-height:1.7;overflow-wrap:anywhere}
+.viewer-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.viewer-actions input{flex:1 1 220px;min-width:0;font-size:12px;padding:6px 8px;border-radius:6px;border:1px solid #30363d;background:#0d1117;color:#e6edf3}
+.viewer-msg{font-size:12px;line-height:1.7;margin:6px 0;color:#f6d77a}
+.viewer pre{margin:0;padding:12px;border-radius:8px;background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-size:12px;line-height:1.6;
+  white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto}
 .advbox{margin-top:6px;padding:6px 10px;border-left:3px solid #f0883e;background:#1c1410;border-radius:0 6px 6px 0}
 .bar{display:flex;height:16px;border-radius:4px;overflow:hidden;margin:6px 0 4px;gap:2px}
 .bar i{display:block;height:100%}
@@ -251,8 +272,34 @@ td.adv b{color:#ffb38a}
   </div>
 
   <div class="panel">
+    <h2>控えと依頼 <span class="sub">このPCで開いたときだけ使えます</span></h2>
+    <div class="helper-state" id="helperState">このPCの窓口を確かめています…</div>
+    <div class="shelf-title">控えへ移したもの<small>消してはいません。「戻す」で元の場所へ戻ります</small></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>名前</th><th>種類</th><th>置き場所</th><th>移した日時</th><th></th></tr></thead>
+      <tbody id="trashBody"><tr><td colspan="5" class="empty">—</td></tr></tbody>
+    </table></div>
+    <div class="shelf-title" style="margin-top:16px">Claude への依頼<small>統合・分割は、Claude が案を出してから実行します</small></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>名前</th><th>依頼</th><th>ひとこと</th><th>入れた日時</th><th></th></tr></thead>
+      <tbody id="reqBody"><tr><td colspan="5" class="empty">—</td></tr></tbody>
+    </table></div>
+  </div>
+
+  <div class="panel">
     <h2>数字の前提</h2>
     <ul class="notes" id="notes"><li>読み込み中…</li></ul>
+  </div>
+</div>
+
+<div class="viewer" id="viewer" hidden>
+  <div class="viewer-card" role="dialog" aria-modal="true" aria-labelledby="vTitle">
+    <div class="viewer-head"><b id="vTitle"></b><button type="button" class="act" data-vclose>閉じる</button></div>
+    <div class="viewer-meta" id="vMeta"></div>
+    <div id="vAdvice"></div>
+    <div class="viewer-actions" id="vActions"></div>
+    <div class="viewer-msg" id="vMsg"></div>
+    <pre id="vText"></pre>
   </div>
 </div>
 
@@ -417,7 +464,8 @@ function renderDetail() {
   el.innerHTML = '<b>' + esc(it.n) + '</b>　' + esc(KIND_LABEL[it.k]) + '｜' + esc(it.g) + '<br>' + tags(it)
     + '<br>大きさ ' + kb(it.b) + '（' + it.l + '行・基準 ' + kb(lim) + '）／説明文 ' + it.d + '字（基準 ' + th.bloatDesc + '字）'
     + '／使った回数 ' + it.u + '回／最後に使った ' + days(it.lu) + '／最後に書き換えた ' + days(it.m)
-    + (advice(it) ? '<div class="advbox">' + advice(it) + '</div>' : '');
+    + (advice(it) ? '<div class="advbox">' + advice(it) + '</div>' : '')
+    + '<div style="margin-top:8px"><button type="button" class="act" data-open="i" data-i="' + it.i + '">中身を見る</button></div>';
 }
 
 function renderChips() {
@@ -445,7 +493,7 @@ function renderTable() {
   const th = DATA.thresholds;
   document.getElementById('tblBody').innerHTML = list.length ? list.map(it => {
     const lim = (th.bloat || {})[{s: 'skill', a: 'agent', c: 'command'}[it.k]];
-    return '<tr><td class="name">' + esc(it.n) + '</td><td class="l">' + KIND_LABEL[it.k] + '</td><td class="l mute">' + esc(it.g) + '</td>'
+    return '<tr class="' + (gone.has(refKey(itemRef(it))) ? 'gone' : '') + '"><td class="name"><button type="button" class="open" data-open="i" data-i="' + it.i + '">' + esc(it.n) + '</button></td><td class="l">' + KIND_LABEL[it.k] + '</td><td class="l mute">' + esc(it.g) + '</td>'
       + '<td class="l">' + (tags(it) || '<span class="mute">—</span>') + '</td>'
       + '<td class="adv">' + (advice(it) || '<span class="mute">—</span>') + '</td>'
       + '<td class="' + (it.b > lim ? 'hot' : '') + '">' + kb(it.b) + '</td><td>' + it.l + '</td>'
@@ -456,7 +504,7 @@ function renderTable() {
 
 function memRows(rows, projects) {
   return (rows || []).length ? rows.map(r =>
-    '<tr><td class="name">' + esc(r[0]) + '</td><td class="l mute">' + esc((projects[r[1]] || {}).name || '') + '</td>'
+    '<tr class="' + (gone.has(refKey({ kind: 'm', name: r[0], project: (projects[r[1]] || {}).name || '' })) ? 'gone' : '') + '"><td class="name"><button type="button" class="open" data-open="m" data-n="' + esc(r[0]) + '" data-p="' + esc((projects[r[1]] || {}).name || '') + '">' + esc(r[0]) + '</button></td><td class="l mute">' + esc((projects[r[1]] || {}).name || '') + '</td>'
     + '<td class="' + ((r[6] & 1) ? 'hot' : '') + '">' + kb(r[2]) + '</td><td>' + days(r[3]) + '</td>'
     + '<td class="' + (r[4] ? '' : 'mute') + '">' + r[4] + '</td><td class="' + (r[5] < 0 ? 'mute' : '') + '">' + days(r[5]) + '</td></tr>').join('')
     : '<tr><td colspan="6" class="empty">ありません</td></tr>';
@@ -504,15 +552,136 @@ function renderNotes() {
     '<b>使った回数は、このPCの会話記録（' + (t.files || 0) + '本）から数えています。</b>ほかのPCで使った分、会話記録が消えた分は入りません。スキルが説明文だけで役に立った場合（中身を開かなかった場合）も数えません。',
     '<b>プラグインと配布のスキルは、こちらで中身を書き換えられません。</b>使わないものは、プラグインごと外すのが整理の方法です。',
     '<b>メモリの「開いた回数」は、中身を読みに行った回数です。</b>目次（MEMORY.md）の1行は毎回読み込まれているので、開いていなくても役に立っていることがあります。消す前に中身を確かめてください。',
-    '<b>数字は毎朝6時以降に1回だけ更新されます。</b>自宅PCが止まっている間は更新されません。この画面からは消したり直したりしません（見るだけ）。',
+    '<b>数字は毎朝6時以降に1回だけ更新されます。</b>自宅PCが止まっている間は更新されません。中身の表示・控えへ移す・Claude への依頼は、自宅PCでこの画面を開いたときだけ使えます（ファイルは外へ送りません）。',
   ].map(x => '<li>' + x + '</li>').join('');
+}
+
+// ================================================================
+// このPCの窓口（skill_shelf_helper.py）。自宅PCで開いたときだけつながる
+// ================================================================
+let HELPER = null, VIEW = null;
+const gone = new Set();
+const ACTION_LABEL = { merge: '統合', split: '分割', shorten: '短くする', other: 'その他' };
+const itemRef = it => ({ kind: it.k, name: it.n, group: it.g });
+const refKey = r => r.kind + '|' + r.name + '|' + (r.group || r.project || '');
+const when = s => String(s || '').replace('T', ' ').slice(0, 16);
+
+async function hcall(path, body) {
+  const r = await fetch(HELPER.base + path, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(Object.assign({ token: HELPER.token }, body || {})) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || '窓口で失敗しました');
+  return j;
+}
+async function helperPing() {
+  const h = DATA && DATA.helper;
+  HELPER = null;
+  if (h && h.token) {
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 2500);
+      const r = await fetch('http://127.0.0.1:' + h.port + '/ping', { signal: c.signal, cache: 'no-store' });
+      clearTimeout(t);
+      if ((await r.json()).ok) HELPER = { base: 'http://127.0.0.1:' + h.port, token: h.token };
+    } catch (e) { /* つながらない＝このPCではない、または窓口が止まっている */ }
+  }
+  const el = document.getElementById('helperState');
+  el.className = 'helper-state ' + (HELPER ? 'on' : 'off');
+  el.textContent = HELPER
+    ? '● このPCの窓口につながっています。名前を押すと中身が見られ、控えへ移す・Claude への依頼ができます。'
+    : '○ このPCの窓口につながっていません。中身の表示と実行は、自宅PCでこの画面を開いたときだけ使えます（ブラウザーが「このデバイス上のアプリへの接続」を聞いてきたら、許可してください）。';
+  renderLists();
+}
+async function renderLists() {
+  const tb = document.getElementById('trashBody'), rb = document.getElementById('reqBody');
+  if (!HELPER) { tb.innerHTML = rb.innerHTML = '<tr><td colspan="5" class="empty">このPCで開くと表示されます</td></tr>'; return; }
+  try {
+    const [t, q] = await Promise.all([hcall('/trashlist'), hcall('/requests')]);
+    const kindJa = { skill: 'スキル', agent: '担当', command: 'コマンド', memory: 'メモリ' };
+    tb.innerHTML = t.items.length ? t.items.map(x => '<tr><td class="name">' + esc(x.name) + '</td><td class="l">' + esc(kindJa[x.kind] || x.kind)
+      + '</td><td class="l mute">' + esc(x.group) + '</td><td>' + esc(when(x.at)) + '</td><td><button type="button" class="act" data-restore="' + esc(x.id) + '">戻す</button></td></tr>').join('')
+      : '<tr><td colspan="5" class="empty">ありません</td></tr>';
+    rb.innerHTML = q.items.length ? q.items.map(x => '<tr><td class="name">' + esc(x.name) + '</td><td class="l">' + esc(ACTION_LABEL[x.action] || x.action)
+      + '</td><td class="adv">' + (esc(x.note) || '<span class="mute">—</span>') + '</td><td>' + esc(when(x.at)) + '</td><td><button type="button" class="act" data-reqcancel="' + esc(x.id) + '">取り消す</button></td></tr>').join('')
+      : '<tr><td colspan="5" class="empty">ありません</td></tr>';
+  } catch (e) {
+    tb.innerHTML = rb.innerHTML = '<tr><td colspan="5" class="empty">' + esc(e.message) + '</td></tr>';
+  }
+}
+function viewerMsg(s) { document.getElementById('vMsg').textContent = s || ''; }
+function closeViewer() { document.getElementById('viewer').hidden = true; VIEW = null; }
+async function openViewer(ref, adviceHtml) {
+  VIEW = { ref };
+  const $ = id => document.getElementById(id);
+  $('viewer').hidden = false;
+  $('vTitle').textContent = ref.name;
+  $('vMeta').textContent = ''; $('vActions').innerHTML = ''; $('vText').textContent = ''; viewerMsg('');
+  $('vAdvice').innerHTML = adviceHtml ? '<div class="advbox">' + adviceHtml + '</div>' : '';
+  if (!HELPER) {
+    $('vText').textContent = 'このPCの窓口につながっていないので、中身は表示できません。\n自宅PCでこの画面を開いてください（ファイルは自宅PCにしか無く、外へは送っていません）。';
+    return;
+  }
+  $('vText').textContent = '読み込み中…';
+  try {
+    const d = await hcall('/read', ref);
+    VIEW.movable = d.movable;
+    $('vMeta').textContent = d.path + '　／　' + kb(d.bytes) + (d.files && d.files.length > 1 ? '　／　フォルダ内 ' + d.files.length + ' ファイル' : '');
+    $('vText').textContent = d.text + (d.truncated ? '\n\n…（長いので途中まで）' : '');
+    $('vActions').innerHTML = (d.movable
+        ? '<button type="button" class="act danger" data-vact="trash">控えへ移す（削除）</button>'
+        : '<span class="viewer-meta">' + esc(d.why) + '</span>')
+      + (d.movable ? '<input type="text" id="vNote" maxlength="200" placeholder="Claude へのひとこと（任意。例：〇〇のメモへまとめて）">'
+        + '<button type="button" class="act" data-vact="merge">統合を依頼</button>'
+        + '<button type="button" class="act" data-vact="split">分割を依頼</button>' : '');
+  } catch (e) { $('vText').textContent = ''; viewerMsg('⚠ ' + e.message); }
+}
+async function viewerAct(act) {
+  if (!VIEW || !HELPER) return;
+  const ref = VIEW.ref;
+  try {
+    if (act === 'trash') {
+      if (!confirm('「' + ref.name + '」を控えへ移します。\n消しはしません。「控えと依頼」の「戻す」で元に戻せます。\n\n移しますか？')) return;
+      const r = await hcall('/trash', ref);
+      gone.add(refKey(ref));
+      viewerMsg('控えへ移しました' + (r.indexLinesRemoved ? '（目次・ハブの行も ' + r.indexLinesRemoved + ' 行外しました。戻すと行も戻ります）' : '') + '。数字は次の集計で変わります。');
+      document.getElementById('vActions').innerHTML = '';
+      renderTable(); renderMemory();
+    } else {
+      const note = (document.getElementById('vNote') || {}).value || '';
+      await hcall('/request', Object.assign({ action: act, note }, ref));
+      viewerMsg('Claude への依頼箱に入れました（' + ACTION_LABEL[act] + '）。Claude が案を出し、確認してから実行します。');
+    }
+    renderLists();
+  } catch (e) { viewerMsg('⚠ ' + e.message); }
 }
 
 function renderAll() {
   renderCards(); renderChips(); renderShelves(); renderDetail(); renderTable(); renderMemory(); renderNotes();
 }
 
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
+  const op = e.target.closest('[data-open]');
+  if (op) {
+    if (op.dataset.open === 'i') {
+      const it = ITEMS.find(x => x.i === Number(op.dataset.i));
+      if (it) openViewer(itemRef(it), advice(it));
+    } else {
+      openViewer({ kind: 'm', name: op.dataset.n, project: op.dataset.p }, '');
+    }
+    return;
+  }
+  if (e.target.closest('[data-vclose]') || e.target.id === 'viewer') { closeViewer(); return; }
+  const va = e.target.closest('[data-vact]');
+  if (va) { va.disabled = true; await viewerAct(va.dataset.vact); va.disabled = false; return; }
+  const rs = e.target.closest('[data-restore]');
+  if (rs && HELPER) {
+    try { await hcall('/restore', { id: rs.dataset.restore }); gone.clear(); renderTable(); renderMemory(); } catch (err) { alert(err.message); }
+    renderLists(); return;
+  }
+  const rc = e.target.closest('[data-reqcancel]');
+  if (rc && HELPER) {
+    try { await hcall('/request_cancel', { id: rc.dataset.reqcancel }); } catch (err) { alert(err.message); }
+    renderLists(); return;
+  }
   const chip = e.target.closest('.chip');
   if (chip) { filter = chip.dataset.f; renderChips(); renderShelves(); renderTable(); return; }
   const book = e.target.closest('.book');
@@ -570,6 +739,7 @@ async function load() {
     document.getElementById('loadErr').style.display = 'none';
     DATA = a; ITEMS = unpack(a);
     renderAll();
+    helperPing();
     const ageH = (Date.now() - new Date(a.generatedAt).getTime()) / 3600000;
     document.getElementById('updatedAt').textContent = '集計: ' + new Date(a.generatedAt).toLocaleString('ja-JP') + (a.host ? '（' + a.host + '）' : '');
     const stale = ageH > STALE_HOURS;
