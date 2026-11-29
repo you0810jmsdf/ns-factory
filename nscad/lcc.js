@@ -1,6 +1,6 @@
 // Leathercraft CAD の保存形式 .lcc（UTF-8 JSON：meta／layers／shapes／backdrops／printareas）を N's CAD 文書へ変換する。
 // 座標は mm・Y 下向き・角度は時計回り正（N's CAD と同じ）。S_HOLE（縫い穴）は PrevStId/NextStId の連結ごとに経路へ付け直す。
-import { newDoc, distToShape, chainShapes, projectOnPath, arcLength, bboxOf } from './geometry.js';
+import { newDoc, distToShape, chainShapes, projectOnPath, arcLength, bboxOf, pathSegments, flattenShape, holeAppearance } from './geometry.js';
 import { parsePathD } from './importers.js';
 const normDeg = a => ((a % 360) + 360) % 360;
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -186,4 +186,81 @@ export function styleSummary(style, lang = 'ja') {
   return lang === 'ja'
     ? `事業主の過去設計 ${style.files} 件の傾向：縫い穴ピッチ ${p ?? '?'}mm（${tk ?? '?'}・穴 ${hs ?? '?'}mm）、よく使う角R ${r || '?'}、文字 ${ts ?? '?'}mm ${f || ''}、部品外形の中央値 ${b ? `${b.w}×${b.h}mm` : '?'}。`
     : `Owner's past ${style.files} designs: stitch pitch ${p ?? '?'} mm (${tk ?? '?'}, hole ${hs ?? '?'} mm), common corner radii ${r || '?'}, text ${ts ?? '?'} mm ${f || ''}, median part size ${b ? `${b.w}×${b.h} mm` : '?'}.`;
+}
+
+/* ---- N's CAD 文書 → .lcc（書き出し）----
+   事業主 2026-11-29「lcc ファイルで出力できるの？」→ 決定 A：.lcc 書き出しを作る。
+   項目の並び・値の書き方は、実ファイル（版 4.2.0・2,838 要素）に合わせる：数値は文字列（"20.0"）・座標は数の配列・全要素が同じ項目を持つ・輪郭の点列 path を付ける。
+   出すもの：直線・円弧・円・曲線（ペンの線は区間ごと）・折れ線（辺ごと）・文字・縫い穴（菱目・丸目・スリット）。出さないもの：寸法線・折り線・下絵の画像・塗り・革の色・穴の経路だけの見えない線・点の目印。 */
+const LCC_KIND_TOOL = { diamond: 'D', round: 'R', european: 'E', flat: 'F' };
+const LCC_OUT_COLOR = { blue: 'Aqua', green: 'Lime', yellow: 'Yellow' };
+const LCC_OUT_LOOK = { Aqua: { thk: 1.8, plidx: 0 }, Lime: { thk: 1.8, plidx: 0 }, Yellow: { thk: 1.1, plidx: 3 }, Orange: { thk: 1.5, plidx: 7 } };
+const lccNum = v => { const n = +(+v || 0).toFixed(6); return Number.isInteger(n) ? n.toFixed(1) : String(n); };
+const lccPt = p => [+(+p.x).toFixed(6), +(+p.y).toFixed(6)];
+const lccXY = p => +(+p.x).toFixed(6) + ',' + +(+p.y).toFixed(6);
+const lccPath = pts => pts.length ? 'M' + lccXY(pts[0]) + ' ' + pts.slice(1).map(p => 'L' + lccXY(p) + ' ').join('') : '';
+const lccGuid = n => '{00000000-0000-4000-8000-' + n.toString(16).toUpperCase().padStart(12, '0') + '}';
+const lccSigned = a => { const r = normDeg(a); return r > 180 ? r - 360 : r; };
+/** N's CAD 文書を .lcc の文字列にする。戻り値 { text, shapes（図形の要素数）, holes（縫い穴の数）, skipped: { 種類: 数 } }。includeHoles=false で縫い穴を出さない。 */
+export function docToLcc(doc, { includeHoles = true } = {}) {
+  const out = [], skipped = {}, skip = k => { skipped[k] = (skipped[k] || 0) + 1; }; let n = 0;
+  const base = (type, o, src) => {
+    const color = o.color || (src && LCC_OUT_COLOR[src.color]) || (src && src.layer === 'lcc-dim' ? 'Orange' : 'Aqua'), look = LCC_OUT_LOOK[color] || { thk: 1, plidx: 36 }, id = String(++n);
+    const e = { id, type, sp: o.sp || [0, 0], ep: o.ep || [0, 0], ct: o.ct || [0, 0], w: lccNum(o.w), h: lccNum(o.h), color, dash: src && src.lineStyle === 'dashed' ? 'Dash' : 'Solid', opc: '0.5', path: o.path || '', rt: lccNum(o.rt), st: o.st || '', inv: '0', bz1: o.bz1 || [0, 0], bz2: o.bz2 || [0, 0], thk: lccNum(o.thk ?? look.thk), la: lccNum(o.la), lb: lccNum(o.lb), iv: o.iv || '0', ih: o.ih || '0', sta: lccNum(o.sta), swa: lccNum(o.swa) };
+    if (o.pr) e.pr = o.pr;
+    Object.assign(e, { tx: o.tx || '', fs: lccNum(o.fs ?? 10), ff: 'Meiryo UI', txst: '1.0', txrd: '0.0', txls: '1.0', guid: lccGuid(n), nm: '', gid: '0', dim: '0', fang: '0', arst: '0', ared: '0' });
+    if (o.hole) Object.assign(e, o.hole);
+    Object.assign(e, { layer: '0', plidx: String(o.plidx ?? look.plidx) }); if (o.hole) e.asss = '0';
+    out.push(e); return e;
+  };
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const line = (a, b, src) => {
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 1e-9) return;
+    const dx = b.x - a.x, dy = b.y - a.y, vert = Math.abs(dx) < 1e-9, horiz = Math.abs(dy) < 1e-9, la = vert ? 2147483648 : dy / dx;
+    base('LINE', { sp: lccPt(a), ep: lccPt(b), ct: lccPt(mid(a, b)), path: lccPath([a, b]), la, lb: vert ? 0 : a.y - la * a.x, iv: vert ? '-1' : '0', ih: horiz ? '-1' : '0' }, src);
+  };
+  const one = (s, src = s) => {
+    if (s.type === 'line') return line({ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }, src);
+    if (s.type === 'circle' || (s.type === 'arc' && Math.abs(s.endDeg - s.startDeg) >= 360 - 1e-9)) {
+      const r = s.r, k = Math.max(16, Math.min(180, Math.ceil(2 * Math.PI * r / 0.3))), pts = Array.from({ length: k + 1 }, (_, i) => { const a = Math.PI + 2 * Math.PI * i / k; return { x: s.cx + r * Math.cos(a), y: s.cy + r * Math.sin(a) }; }), left = { x: s.cx - r, y: s.cy };
+      return base('ELLIPSE', { sp: lccPt(left), ep: lccPt(left), ct: lccPt({ x: s.cx, y: s.cy }), w: 2 * r, h: 2 * r, path: 'M' + lccXY({ x: s.cx, y: s.cy }) + ' ' + lccPath(pts) }, src);
+    }
+    if (s.type === 'arc') {
+      const sweep = s.endDeg - s.startDeg, at = d => ({ x: s.cx + s.r * Math.cos(d * Math.PI / 180), y: s.cy + s.r * Math.sin(d * Math.PI / 180) }), k = Math.max(8, Math.min(360, Math.ceil(Math.abs(sweep) * Math.PI / 180 * s.r / 0.3)));
+      const pts = Array.from({ length: k + 1 }, (_, i) => at(s.startDeg + sweep * i / k));
+      return base('ARC', { sp: lccPt(pts[0]), ep: lccPt(pts[k]), ct: lccPt({ x: s.cx, y: s.cy }), w: s.r, h: s.r, path: lccPath([pts[0], ...pts]), sta: normDeg(s.startDeg), swa: sweep }, src);
+    }
+    if (s.type === 'bezier') { const a = { x: s.x1, y: s.y1 }, b = { x: s.x2, y: s.y2 }, pts = flattenShape(s, 0.02); return base('BEZIER', { sp: lccPt(a), ep: lccPt(b), ct: lccPt(mid(a, b)), bz1: lccPt({ x: s.c1x, y: s.c1y }), bz2: lccPt({ x: s.c2x, y: s.c2y }), path: lccPath([pts[0], ...pts]) }, src); }
+    if (s.type === 'path') { for (const seg of pathSegments(s)) one(seg, src); return; }
+    if (s.type === 'polyline') { const p = s.points || []; for (let i = 1; i < p.length; i++) line(p[i - 1], p[i], src); if (s.closed && p.length > 2) line(p[p.length - 1], p[0], src); return; }
+    if (s.type === 'text') {
+      const text = String(s.text || ''); if (!text.trim()) return; const size = s.sizeMm > 0 ? s.sizeMm : 5, b = bboxOf(s), w = Math.max(size * 0.5, b.maxX - b.minX), sp = { x: s.x, y: s.y - size * 0.9 }, ep = { x: sp.x + w, y: sp.y + size * 0.9 };
+      return base('TEXT', { sp: lccPt(sp), ep: lccPt(ep), ct: lccPt(mid(sp, ep)), rt: lccSigned(s.angleDeg || 0), tx: text, fs: size }, src);
+    }
+    skip(s.type);
+  };
+  for (const s of doc.shapes || []) { if (!s || s.holeLink) continue; if (['dimension', 'fold', 'image'].includes(s.type)) { skip(s.type); continue; } one(s); }
+  const shapes = out.length; let holes = 0;
+  if (includeHoles) {
+    const byPath = new Map(); for (const h of doc.holes || []) { if (!byPath.has(h.pathId)) byPath.set(h.pathId, []); byPath.get(h.pathId).push(h); }
+    for (const list of byPath.values()) {
+      const made = [];
+      for (const h of [...list].sort((a, b) => a.s - b.s)) {
+        const look = holeAppearance(h, doc), tool = (doc.tools || []).find(t => t.id === h.toolId); if (!look || !tool || look.kind === 'dot') { skip('mark'); continue; }
+        const c = { x: h.x, y: h.y }, round = look.kind === 'circle', bt = round ? 'R' : LCC_KIND_TOOL[tool.kind] || 'D';
+        let w, hh, rt = 0, pts, stc;
+        if (round) { w = hh = look.width; pts = Array.from({ length: 17 }, (_, i) => ({ x: c.x + w / 2 * Math.cos(2 * Math.PI * i / 16), y: c.y + w / 2 * Math.sin(2 * Math.PI * i / 16) })); stc = [lccPt(c), lccPt(c)]; }
+        else {   /* 菱目・スリット：h＝長い方・w＝短い方。長い軸の向き＝rt＋45°（実ファイルの決まり）。輪郭は 長い軸の先 → 短い軸の先 → 反対 → 反対 → 元 の 5 点 */
+          const longDeg = look.height > look.width ? h.angleDeg + 90 : h.angleDeg, L = longDeg * Math.PI / 180, lx = Math.cos(L), ly = Math.sin(L); hh = Math.max(look.width, look.height); w = Math.min(look.width, look.height);
+          const a = { x: c.x + lx * hh / 2, y: c.y + ly * hh / 2 }, b = { x: c.x - ly * w / 2, y: c.y + lx * w / 2 }, a2 = { x: 2 * c.x - a.x, y: 2 * c.y - a.y }, b2 = { x: 2 * c.x - b.x, y: 2 * c.y - b.y }; pts = [a, b, a2, b2, a];
+          rt = lccSigned(longDeg - 45); const S = (rt + 58) * Math.PI / 180, k = hh * 0.665 / 2; stc = [lccPt({ x: c.x - Math.cos(S) * k, y: c.y - Math.sin(S) * k }), lccPt({ x: c.x + Math.cos(S) * k, y: c.y + Math.sin(S) * k })];
+        }
+        made.push(base('S_HOLE', { sp: lccPt(c), ct: lccPt(c), w, h: hh, color: '#FFDDDDDD', path: lccPath(pts), rt, st: bt, thk: 1, plidx: 36, pr: { bt, p: lccNum(tool.pitch) }, hole: { StcIn: stc[0], StcOut: stc[1], PrevStId: '-1', NextStId: '-1' } }));
+      }
+      made.forEach((e, i) => { if (i > 0) e.PrevStId = made[i - 1].id; if (i < made.length - 1) e.NextStId = made[i + 1].id; }); holes += made.length;
+    }
+  }
+  const file = { meta: { file_type: 'LeathercraftCAD', version: '4.2.0', unit_for_view: 'mm', memo: '' }, layers: [{ id: 0, chk: '-1', nam: 'レイヤー 1', indp: '0' }], shapes: out, backdrops: [], printareas: [{ offset: [0, 0], target: true, scalepos: 0 }] };
+  const text = '﻿' + JSON.stringify(file).replace(/[\u0080-￿]/g, ch => '\\u' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
+  return { text, shapes, holes, skipped };
 }

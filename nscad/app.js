@@ -83,7 +83,7 @@ import { TUTORIALS_LASER } from './tutorials/laser.js';
 import { TUTORIALS_SUPPORT } from './tutorials/support.js';
 import { createPlayer } from './tutorial.js';
 import { parseVoice, labelOf, voiceIsDraw } from './voice.js';
-import { lccToDoc, styleSummary } from './lcc.js';
+import { lccToDoc, docToLcc, styleSummary } from './lcc.js';
 import { galleryPost, GALLERY_LICENSES, galleryPayloadDoc, galleryTitleFrom, galleryCopyright, galleryStats, galleryPiiScan, galleryDocTexts, galleryCheck, galleryEntry } from './gallery.js';
 import { loadDesign, filterDesigns, rankLocalDesigns, localDesignRequest, designTerms, learnLocalFiles, localReferenceDoc, localDesignStore } from './designs.js';
 import { DATA_DESIGNS } from './data/designs.js';
@@ -4422,7 +4422,7 @@ function showCalibration() { $('calibInfo').textContent = calibration.fx === 1 &
 function saveCalibration(next) { calibration = next; try { localStorage.setItem('leather-cad.calibration', JSON.stringify(next)); } catch { $('hint').textContent = t('storageUnavailable'); } showCalibration(); }
 // ---- 利用登録（印刷・ファイル保存・書き出しの前に必要。サーバーの宛先が空のあいだは、今までどおり誰でも使える。事業主指示 2026-10-14） ----
 let registration = createRegistration({ storage: (() => { try { return localStorage; } catch { return null; } })(), fetchFn: typeof globalThis.fetch === 'function' && typeof location !== 'undefined' && location.protocol === 'https:' ? globalThis.fetch.bind(globalThis) : null, version: document.getElementById('buildVer')?.textContent ?? '' });
-const REG_EXT = { svg: 'svg', dxf: 'dxf', pdf: 'pdf', png: 'png', json: 'json', csv: 'csv' };
+const REG_EXT = { svg: 'svg', dxf: 'dxf', pdf: 'pdf', png: 'png', json: 'json', csv: 'csv', lcc: 'lcc' };
 const regFeatureOf = name => REG_EXT[String(name).split('.').pop().toLowerCase()] || 'file';
 /** 印刷・保存・書き出しの入口で呼ぶ。使ってよければ true（登録済みなら利用を記録する）。未登録なら登録の小窓を開いて false。 */
 let regGateOn = REG_GATE_ON; /* false の間は、未登録でも保存・書き出し・印刷を通す（一時解除。registration.js の REG_GATE_ON） */
@@ -4692,6 +4692,14 @@ function exportDxf() {
   if (!regGuard('dxf', 'dl')) return;
   exportFile(preset === 'leathercraft' ? 'leather-pattern-lc.dxf' : 'leather-pattern.dxf', dxf, 'application/dxf', saved => { $('hint').textContent = t('exported', { name: preset === 'leathercraft' ? 'DXF (Leathercraft CAD)' : 'DXF' }) + outScopeNote() + dedupeNote() + savedTo(saved); });
 }
+/** .lcc で書き出す（事業主 2026-11-29「lcc ファイルで出力できるの？」決定 A）。出す範囲・重なりの整理・縫い穴の入切は、DXF と同じ（出力カードの設定）。寸法線・折り線・画像などは入らないので、案内に数を出す。 */
+function exportLcc() {
+  const r = docToLcc(zipperOutDoc(vectorOutDoc()), { includeHoles: $('outHoles').checked });
+  if (!r.shapes && !r.holes) { $('hint').textContent = t('nothingToExport', { tab: tabs[activeTab]?.name ?? '' }); return; }
+  if (!regGuard('lcc', 'dl')) return;
+  const left = Object.values(r.skipped).reduce((a, b) => a + b, 0);
+  exportFile('leather-pattern.lcc', r.text, 'application/json', saved => { $('hint').textContent = t('exportedLcc', { n: r.shapes, h: r.holes }) + (left ? t('exportedLccSkipped', { n: left }) : '') + outScopeNote() + dedupeNote() + savedTo(saved); });
+}
 /** 現在の用紙設定（paper・重なり10mm）で割付を計算し、ページ境界とページ番号を薄い赤破線で重ねる。表示専用（draw() 内のみ・出力には含めない）。選択・編集の対象にはしない。 */
 function drawPrintOverlay() {
   const shapes = doc.shapes.filter(visible), overlapMm = 10, pageMm = PAGES[$('paper').value] || PAGES.a4;
@@ -4736,7 +4744,7 @@ function applyMeasured() {
   saveCalibration({ fx: measuredCalibration.fx * fx, fy: measuredCalibration.fy * fy }); $('outCalib').checked = true; $('hint').textContent = t('calibSaved');
 }
 function initOutput() {
-  $('exportSvg').onclick = exportSvg; $('exportDxf').onclick = exportDxf; $('exportPdf').onclick = exportPdf; $('exportPng').onclick = exportPng; $('print').onclick = () => printPages(); if ($('printFitDims')) $('printFitDims').onclick = () => { fitDimsToOnePage(); draw(); };
+  $('exportSvg').onclick = exportSvg; $('exportDxf').onclick = exportDxf; $('exportLcc').onclick = exportLcc; $('exportPdf').onclick = exportPdf; $('exportPng').onclick = exportPng; $('print').onclick = () => printPages(); if ($('printFitDims')) $('printFitDims').onclick = () => { fitDimsToOnePage(); draw(); };
   restorePrintLines();   /* 印刷・PDF の線の太さの欄（覚えた値を戻す） */
   for (const id of ['printGuide', 'paper', 'outHoles']) $(id)?.addEventListener('change', () => draw());   /* 印刷ガイドの出し入れ・用紙・縫い穴のチェックで、ガイドを描き直す */
   canvas.addEventListener('dragover', e => { e.preventDefault(); });
