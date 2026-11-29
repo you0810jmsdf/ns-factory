@@ -156,7 +156,29 @@
     "泣きわめく速須佐之男命",
     "須佐之男命を追い払う"
    ],
-   "figs": [],
+   "figs": [
+    {
+     "after": 2,
+     "img": "misogi-1.jpg",
+     "shape": "tall",
+     "cap": "首飾りの玉を授けられた天照大御神",
+     "cap_en": "Amaterasu-Ōmikami, given the necklace of jewels"
+    },
+    {
+     "after": 2,
+     "img": "misogi-2.jpg",
+     "shape": "tall",
+     "cap": "夜の食国を任された月読命",
+     "cap_en": "Tsukuyomi-no-Mikoto, entrusted with the realm of the night"
+    },
+    {
+     "after": 3,
+     "img": "misogi-3.jpg",
+     "shape": "tall",
+     "cap": "泣きわめく速須佐之男命",
+     "cap_en": "Susanoo-no-Mikoto weeps and wails"
+    }
+   ],
    "heads_en": [
     "Yasomagatsuhi-no-Kami and Ōmagatsuhi-no-Kami",
     "The births of 綿津見神 (reading unconfirmed) and 筒之男命 (reading unconfirmed)",
