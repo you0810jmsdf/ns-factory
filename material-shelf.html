@@ -96,6 +96,22 @@ main{padding:0 10px 60px}
 .qty input{width:70px;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff}
 .cost{margin-top:10px;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:13px}
 .cost b{font-size:16px}.cost small{display:block;color:var(--sub);font-size:11.5px}
+.psum{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.psum b{font-size:13.5px;overflow-wrap:anywhere}.psum .btn{padding:6px 12px}
+.pair{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:34px;margin-top:6px}
+.pcol{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pcol h3{margin:0;padding:6px 8px;font-size:12.5px;display:flex;gap:6px;align-items:center;justify-content:space-between;background:#efe6d6}
+.pcol select{font-size:12px;max-width:62%;min-width:0;padding:3px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.plist{height:min(64vh,620px);overflow-y:auto;padding:4px;overscroll-behavior:contain}
+.pc{display:flex;gap:6px;align-items:center;width:100%;border:1.5px solid transparent;background:none;padding:3px;border-radius:8px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.pc img,.pc i{width:48px;height:48px;border-radius:6px;object-fit:cover;flex:0 0 auto;background:#e9dfcd;display:block}
+.pc span{min-width:0;font-size:11.5px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pc small{display:block;color:var(--sub);font-size:10.5px}
+.pc.sel{border-color:var(--wood);background:#f3dfb4}
+.pc.hit{border-color:var(--gold);background:#fff6da}
+.pair.on .pc:not(.sel):not(.hit){opacity:.32}
+#plines{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+@media(min-width:700px){.pair{column-gap:90px}.pc img,.pc i{width:64px;height:64px}.pc span{font-size:12.5px}.pc small{font-size:11.5px}}
 .gwrap{position:relative;background:#1e1b22;border-radius:10px;margin-top:6px;overflow:hidden}
 #gcv{display:block;width:100%;height:min(62vh,560px);touch-action:none;cursor:grab}
 .gbtn{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
@@ -133,6 +149,7 @@ const GOLD_MIN = 5;        // 金の帯：使った作品がこの数以上
 const FRESH_DAYS = 30;     // 赤いしおり：最後に使ってからこの日数以内
 const DUST_DAYS = 180;     // ほこり：最後に使ってからこの日数を超えた
 const SHELVES = [          // 棚の並び（分類）。金具の分類は kanagu-stock.csv の category から決める
+  { key: 'pair', label: 'つなぐ' },
   { key: 'graph', label: 'つながり' },
   { key: 'leather', label: '革' },
   { key: 'hook', label: 'ホック・ボタン' },
@@ -149,7 +166,7 @@ const KANAGU_CATEGORIES = ['ホック','カシメ','ボタン','バックル','�
 const FINISHES = ['アンティークゴールド','ピンクゴールド','高級ゴールド','高級ニッケル','黒ニッケル','艶ブラック','真鍮生地','アンティーク','ゴールド','シルバー','ニッケル','ブラック','真鍮','KC金','ブロンズ','クローム','ホワイト','ブラウン','ネイビー','レッド','グレー'];
 
 // ====== 状態 ======
-let S = { works: [], workById: {}, mats: [], matByKey: {}, links: {}, shelf: 'graph', filter: 'all', q: '', kanaguRows: [] };
+let S = { works: [], workById: {}, mats: [], matByKey: {}, links: {}, shelf: 'pair', pair: { sel: null, cat: '', type: '' }, filter: 'all', q: '', kanaguRows: [] };
 
 // ====== 小道具 ======
 const $ = id => document.getElementById(id);
@@ -284,11 +301,12 @@ function linkState(wid) {
 // ====== 描画：棚 ======
 function renderTabs() {
   $('tabs').innerHTML = SHELVES.map(s => {
-    const n = s.key === 'graph' ? '' : s.key === 'works' ? S.works.length : S.mats.filter(m => m.shelf === s.key).length;
+    const n = (s.key === 'graph' || s.key === 'pair') ? '' : s.key === 'works' ? S.works.length : S.mats.filter(m => m.shelf === s.key).length;
     return `<button data-shelf="${s.key}" class="${S.shelf === s.key ? 'on' : ''}">${esc(s.label)}<small>${n}</small></button>`;
   }).join('');
 }
 function renderChips() {
+  if (S.shelf === 'pair') { $('chips').innerHTML = ''; $('legend').innerHTML = '<span>作品を押すと、使った材料が右の上に集まって線でつながります。材料を押すと、作った作品が左の上に集まります。もう一度押すと解除</span>'; return; }
   if (S.shelf === 'graph') {
     $('chips').innerHTML = '';
     $('legend').innerHTML = Object.entries(G_COLORS).map(([k, c]) => `<span><i style="background:${c};border:1px solid #9a8f80;border-radius:50%;width:9px;height:9px"></i>${G_LABELS[k]}</span>`).join('') + '<span>点を押すと、つながる先だけが光ります。指2本・ホイールで拡大</span>';
@@ -310,6 +328,7 @@ function bookHtml(m) {
 }
 function renderShelf() {
   const q = S.q.trim().toLowerCase();
+  if (S.shelf === 'pair') return renderPair(q);
   if (S.shelf === 'graph') return renderGraph(q);
   if (S.shelf === 'works') return renderWorks(q);
   let list = S.mats.filter(m => m.shelf === S.shelf && matHit(m, q));
@@ -340,6 +359,71 @@ function renderWorks(q) {
   $('main').innerHTML = `<div class="kv" style="padding:4px 4px 0">${list.length} 点（新しい順）</div><div class="works">${list.map(workHtml).join('')}</div>`;
 }
 function render() { renderTabs(); renderChips(); renderShelf(); }
+
+// ====== つなぐ（左に作品・右に材料を並べ、選んだものだけ線で結ぶ） ======
+const PAIR_TYPES = [['', 'すべて'], ['leather', '革'], ['kanagu', '金具'], ['ring', 'リング'], ['thread', '糸']];
+function pairMats() {               // 右に並べる材料：作品に結ばれた材料と、色・厚みが未確定の系統
+  const list = S.mats.filter(m => m.works.length).map(m => ({ key: m.key, t: m.t, name: m.color ? m.group + ' ' + m.color : m.name, img: m.img, sub: m.stockText, works: m.works }));
+  Object.entries(S.seriesWorks || {}).forEach(([g, ws]) => list.push({ key: 'series:' + g, t: 'leather', name: g + '（色・厚みが未確定）', img: '', sub: '', works: ws }));
+  return list.sort((a, b) => b.works.length - a.works.length || a.name.localeCompare(b.name, 'ja'));
+}
+const pairItemKey = it => it.id ? it.t + ':' + it.id : 'series:' + it.series;
+function renderPair(q, jump) {
+  const P = S.pair, allMats = pairMats(), matByKey = Object.fromEntries(allMats.map(m => [m.key, m]));
+  if (P.sel && (P.sel.kind === 'work' ? !S.workById[P.sel.id] : !matByKey[P.sel.id])) P.sel = null;
+  const selWork = P.sel && P.sel.kind === 'work' ? P.sel.id : '', selMat = P.sel && P.sel.kind === 'mat' ? P.sel.id : '';
+  const hitMats = new Set(selWork ? (S.links[selWork] || []).map(pairItemKey) : []);
+  const hitWorks = new Set(selMat ? matByKey[selMat].works : []);
+  // 左：作品（新しい順）。絞り込みに外れても、選んだ物とつながる物は必ず出す
+  let works = S.works.slice().reverse().filter(w => w.id === selWork || hitWorks.has(w.id) ||
+    ((!P.cat || w.category === P.cat) && (!q || (w.id + ' ' + w.name + ' ' + (w.material || '') + ' ' + (w.color || '')).toLowerCase().includes(q))));
+  if (hitWorks.size) works = works.filter(w => hitWorks.has(w.id)).concat(works.filter(w => !hitWorks.has(w.id)));
+  let mats = allMats.filter(m => m.key === selMat || hitMats.has(m.key) || ((!P.type || m.t === P.type) && (!q || m.name.toLowerCase().includes(q))));
+  if (hitMats.size) mats = mats.filter(m => hitMats.has(m.key)).concat(mats.filter(m => !hitMats.has(m.key)));
+  const cats = [...new Set(S.works.map(w => w.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
+  const wHtml = works.map(w => { const u = safeUrl(w.mainPhoto), n = (S.links[w.id] || []).length;
+    return `<button class="pc${w.id === selWork ? ' sel' : ''}${hitWorks.has(w.id) ? ' hit' : ''}" data-pw="${esc(w.id)}">${u ? `<img loading="lazy" src="${esc(u + (u.includes('?') ? '&' : '?') + 'sz=w160')}" alt="">` : '<i></i>'}<span>${esc((w.name || '').slice(0, 40))}<small>${esc(w.id.replace('NF', ''))}・材料 ${n}件</small></span></button>`; }).join('');
+  const mHtml = mats.map(m => `<button class="pc${m.key === selMat ? ' sel' : ''}${hitMats.has(m.key) ? ' hit' : ''}" data-pm="${esc(m.key)}">${m.img ? `<img loading="lazy" src="${esc(m.img)}" alt="">` : '<i></i>'}<span>${esc(m.name)}<small>${m.sub ? esc(m.sub) + '・' : ''}作品 ${m.works.length}点</small></span></button>`).join('');
+  // 上の要約
+  let sum = '<span class="kv" style="margin:0">作品か材料を押してください。</span>';
+  if (selWork) { const w = S.workById[selWork], items = S.links[selWork] || []; let c = 0, n = 0; items.forEach(it => { const v = itemCost(it); if (v !== null) { c += v; n++; } });
+    sum = `<b>${esc(w.name || selWork)}</b><span>必要な資材 ${items.length}件${items.length ? '・材料費 ' + (n ? yen(c) + '（' + n + '／' + items.length + '件分）' : '未入力') : ''}</span><button class="btn" data-work="${esc(selWork)}">資材・使用量を見る・直す</button>`; }
+  if (selMat) { const m = matByKey[selMat], real = S.matByKey[selMat], u = unitPrice(real);
+    sum = `<b>${esc(m.name)}</b><span>${m.sub ? '在庫 ' + esc(m.sub.replace(/^在庫 /, '')) + '・' : ''}${u ? esc(u) + '・' : ''}作った作品 ${m.works.length}点</span>${real ? `<button class="btn" data-mat="${esc(selMat)}">材料をくわしく見る</button>` : ''}`; }
+  const keep = jump ? null : { l: $('pl') ? $('pl').scrollTop : 0, r: $('pr') ? $('pr').scrollTop : 0 };
+  const keepSel = jump && P.sel ? { id: P.sel.kind === 'work' ? 'pl' : 'pr', top: $(P.sel.kind === 'work' ? 'pl' : 'pr') ? $(P.sel.kind === 'work' ? 'pl' : 'pr').scrollTop : 0 } : null;
+  $('main').innerHTML = `<div class="psum" id="psum">${sum}</div>
+    <div class="pair${P.sel ? ' on' : ''}" id="pair">
+      <div class="pcol"><h3>作品 ${works.length}<select id="pairCat" aria-label="作品の種類"><option value="">すべての種類</option>${cats.map(c => `<option${c === P.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></h3><div class="plist" id="pl">${wHtml || '<div class="empty">当てはまる作品がありません。</div>'}</div></div>
+      <div class="pcol"><h3>材料 ${mats.length}<select id="pairType" aria-label="材料の種類">${PAIR_TYPES.map(([k, l]) => `<option value="${k}"${k === P.type ? ' selected' : ''}>${l}</option>`).join('')}</select></h3><div class="plist" id="pr">${mHtml || '<div class="empty">作品に結ばれた材料がありません。</div>'}</div></div>
+      <svg id="plines" aria-hidden="true"></svg></div>`;
+  if (keep) { $('pl').scrollTop = keep.l; $('pr').scrollTop = keep.r; }
+  if (keepSel) $(keepSel.id).scrollTop = keepSel.top;     // 押した側は動かさず、相手の側だけ上へ戻す
+  // 選んだ1枚が列の外へ出ていたら、列の中ほどへ寄せる（並べ替えで位置が変わるため）
+  const selEl = $('pair').querySelector('.pc.sel');
+  if (selEl) { const list = selEl.parentElement, r = selEl.getBoundingClientRect(), L = list.getBoundingClientRect();
+    if (r.top < L.top || r.bottom > L.bottom) list.scrollTop += r.top - L.top - L.height / 2 + r.height / 2; }
+  $('pl').addEventListener('scroll', pairLinesSoon, { passive: true });
+  $('pr').addEventListener('scroll', pairLinesSoon, { passive: true });
+  pairLines();
+}
+let pairRaf = 0;
+function pairLinesSoon() { if (!pairRaf) pairRaf = requestAnimationFrame(() => { pairRaf = 0; pairLines(); }); }
+function pairLines() {              // 選んだ1枚から、相手の列で見えているつながり先へ曲線を引く
+  const svg = $('plines'), box = $('pair'); if (!svg || !box) return;
+  const from = box.querySelector('.pc.sel'); if (!from) { svg.innerHTML = ''; return; }
+  const B = box.getBoundingClientRect(), fromLeft = !!from.dataset.pw;
+  const inView = (el, list) => { const r = el.getBoundingClientRect(), L = list.getBoundingClientRect(), y = r.top + r.height / 2; return y > L.top + 2 && y < L.bottom - 2 ? r : null; };
+  const fr = inView(from, $(fromLeft ? 'pl' : 'pr'));
+  const targets = [...$(fromLeft ? 'pr' : 'pl').querySelectorAll('.pc.hit')].map(el => inView(el, $(fromLeft ? 'pr' : 'pl'))).filter(Boolean);
+  if (!fr) { svg.innerHTML = ''; return; }
+  const x1 = (fromLeft ? fr.right : fr.left) - B.left, y1 = fr.top + fr.height / 2 - B.top;
+  svg.innerHTML = targets.map(r => { const x2 = (fromLeft ? r.left : r.right) - B.left, y2 = r.top + r.height / 2 - B.top, mx = (x1 + x2) / 2;
+    return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} C${mx.toFixed(1)} ${y1.toFixed(1)},${mx.toFixed(1)} ${y2.toFixed(1)},${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="#c9a046" stroke-width="2.2" stroke-linecap="round" opacity=".9"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4" fill="#c9a046"/>`; }).join('') +
+    (targets.length ? `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="5" fill="#8a5a33"/>` : '');
+}
+window.addEventListener('resize', pairLinesSoon);
+window.addEventListener('scroll', pairLinesSoon, { passive: true });
 
 // ====== つながりの図（材料・規格・作品を点と線で描く） ======
 const G_COLORS = { work: '#e8c66a', leather: '#c98a5a', kanagu: '#6fb3d9', ring: '#7fd1a8', thread: '#c59be0', group: '#f4f1ea' };
@@ -612,7 +696,7 @@ function drawWork() {
   const w = S.workById[draft.wid];
   const items = draft.items.map((it, i) => { const l = itemLabel(it);
     return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '選び直してください' : ''}<span data-ci="${i}">${itemCost(it) !== null ? '　材料費 ' + yen(itemCost(it)) : ''}</span></small></div>${it.id && qtyUnit(it.t) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it.t)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
-  const shelfOpts = SHELVES.filter(s => s.key !== 'works' && s.key !== 'graph').map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('');
+  const shelfOpts = SHELVES.filter(s => s.key !== 'works' && s.key !== 'graph' && s.key !== 'pair').map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('');
   openSheet(`<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2>
     <div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div>
     <div class="kv">材料欄：<b>${esc(w.material || '（空）')}</b>　色：<b>${esc(w.color || '（空）')}</b></div>
@@ -728,10 +812,15 @@ function openNewKanagu() {
 // ====== 操作 ======
 const numOrBlank = v => { v = String(v ?? '').trim(); if (v === '') return ''; const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 0 ? String(n) : ''; };
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-shelf],[data-filter],[data-mat],[data-work],[data-group],[data-act],[data-gsel]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
+  const el = e.target.closest('[data-shelf],[data-filter],[data-mat],[data-work],[data-group],[data-act],[data-gsel],[data-pw],[data-pm]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
   try {
     if (el.dataset.shelf) { S.shelf = el.dataset.shelf; S.filter = 'all'; render(); window.scrollTo(0, 0); }
     else if (el.dataset.filter) { S.filter = el.dataset.filter; render(); }
+    else if (el.dataset.pw || el.dataset.pm) {
+      const sel = el.dataset.pw ? { kind: 'work', id: el.dataset.pw } : { kind: 'mat', id: el.dataset.pm }, cur = S.pair.sel;
+      S.pair.sel = cur && cur.kind === sel.kind && cur.id === sel.id ? null : sel;
+      renderPair(S.q.trim().toLowerCase(), true);
+    }
     else if (el.dataset.gsel) { const i = +el.dataset.gsel, n = G.nodes[i]; G.scale = Math.max(G.scale, 1.1); G.tx = -n.x * G.scale; G.ty = -n.y * G.scale; graphSelect(i); }
     else if (el.dataset.act === 'gin') { graphZoom(1.3, 0, 0); graphDraw(); }
     else if (el.dataset.act === 'gout') { graphZoom(1 / 1.3, 0, 0); graphDraw(); }
@@ -769,6 +858,8 @@ document.addEventListener('input', e => {
   if ($('saveNote')) $('saveNote').textContent = '変更があります（未保存）';
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'pairCat') { S.pair.cat = e.target.value; renderPair(S.q.trim().toLowerCase()); }
+  if (e.target.id === 'pairType') { S.pair.type = e.target.value; renderPair(S.q.trim().toLowerCase()); }
   if (e.target.id === 'pShelf') fillPicker();
   if (e.target.id === 'pGroup') fillMats();
 });
