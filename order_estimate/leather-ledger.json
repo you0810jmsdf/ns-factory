@@ -12,12 +12,13 @@
    "name": "A4カットレザー『MARGOT / マルゴー』(カラー:#Lilla(リラ))",
    "ds": 12.48,
    "est": true,
-   "qty": 2.0,
+   "qty": 2,
    "unit": "枚",
    "unitPrice": 2200,
    "amount": 4400,
    "leatherId": "mg_lil",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:224255343:174190299:1",
@@ -26,14 +27,15 @@
    "date": "2026-11-05",
    "productId": "174190299",
    "name": "◆『MARGOT FOG / マルゴー フォグ』(カラー:#Fuxia(フクシア))",
-   "ds": 127.0,
+   "ds": 127,
    "est": false,
-   "qty": 127.0,
+   "qty": 127,
    "unit": "ds",
    "unitPrice": 178,
    "amount": 22606,
    "leatherId": "mfog_fux",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:224255343:163534281:1",
@@ -42,14 +44,15 @@
    "date": "2026-11-05",
    "productId": "163534281",
    "name": "◆『CRUST / クラスト』(カラー:#Ebano(エバノ))",
-   "ds": 149.0,
+   "ds": 149,
    "est": false,
-   "qty": 149.0,
+   "qty": 149,
    "unit": "ds",
    "unitPrice": 187,
    "amount": 27863,
    "leatherId": "kw142151566",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:219415226:168652490:1",
@@ -60,12 +63,13 @@
    "name": "A4カットレザー『SIBILLA Liscio / シビラ リスシオ』(カラー:#mustard(マスタード))",
    "ds": 6.24,
    "est": true,
-   "qty": 1.0,
+   "qty": 1,
    "unit": "枚",
    "unitPrice": 1980,
    "amount": 1980,
    "leatherId": "kw168532457",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:219415226:163707243:1",
@@ -74,14 +78,15 @@
    "date": "2026-07-31",
    "productId": "163707243",
    "name": "◆『HORSE BUTT / ホースバット』(カラー:#茶芯ブラック)",
-   "ds": 165.0,
+   "ds": 165,
    "est": false,
-   "qty": 165.0,
+   "qty": 165,
    "unit": "ds",
    "unitPrice": 270,
    "amount": 44550,
    "leatherId": "kw159561041",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:218327738:174219785:1",
@@ -90,14 +95,15 @@
    "date": "2026-07-01",
    "productId": "174219785",
    "name": "◆『LINEA VASCA Box / リネア ヴァスカ ボックス』(カラー:#Fragola(フラゴラ))",
-   "ds": 144.0,
+   "ds": 144,
    "est": false,
-   "qty": 144.0,
+   "qty": 144,
    "unit": "ds",
    "unitPrice": 196,
    "amount": 28224,
    "leatherId": "lvb_fra",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:218327738:174219785:2",
@@ -106,14 +112,15 @@
    "date": "2026-07-01",
    "productId": "174219785",
    "name": "◆『LINEA VASCA Box / リネア ヴァスカ ボックス』(カラー:#Nero(ネロ))",
-   "ds": 140.0,
+   "ds": 140,
    "est": false,
-   "qty": 140.0,
+   "qty": 140,
    "unit": "ds",
    "unitPrice": 196,
    "amount": 27440,
    "leatherId": "lvb_ner",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:217542817:163707332:1",
@@ -122,14 +129,15 @@
    "date": "2026-06-10",
    "productId": "163707332",
    "name": "◆生成りヌメ革 2.5~3.0mm厚",
-   "ds": 226.0,
+   "ds": 226,
    "est": false,
-   "qty": 226.0,
+   "qty": 226,
    "unit": "ds",
    "unitPrice": 105,
    "amount": 23730,
    "leatherId": "numer_25",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:217542817:163707332:2",
@@ -138,14 +146,15 @@
    "date": "2026-06-10",
    "productId": "163707332",
    "name": "◆生成りヌメ革 2.5~3.0mm厚",
-   "ds": 234.0,
+   "ds": 234,
    "est": false,
-   "qty": 234.0,
+   "qty": 234,
    "unit": "ds",
    "unitPrice": 105,
    "amount": 24570,
    "leatherId": "numer_25",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:217284771:163534161:1",
@@ -154,14 +163,15 @@
    "date": "2026-06-03",
    "productId": "163534161",
    "name": "◆『ALASKA / アラスカ』(カラー:#SKA-41(ピンク))",
-   "ds": 147.0,
+   "ds": 147,
    "est": false,
-   "qty": 147.0,
+   "qty": 147,
    "unit": "ds",
    "unitPrice": 179,
    "amount": 26313,
    "leatherId": "ska41",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:217284771:174219785:1",
@@ -170,14 +180,15 @@
    "date": "2026-06-03",
    "productId": "174219785",
    "name": "◆『LINEA VASCA Box / リネア ヴァスカ ボックス』(カラー:#60(セサンタ))",
-   "ds": 149.0,
+   "ds": 149,
    "est": false,
-   "qty": 149.0,
+   "qty": 149,
    "unit": "ds",
    "unitPrice": 196,
    "amount": 29204,
    "leatherId": "lvb_ses",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:213837357:174190299:1",
@@ -186,14 +197,15 @@
    "date": "2026-03-03",
    "productId": "174190299",
    "name": "◆『MARGOT FOG / マルゴー フォグ』(カラー:#Navy(ネイビー))",
-   "ds": 152.0,
+   "ds": 152,
    "est": false,
-   "qty": 152.0,
+   "qty": 152,
    "unit": "ds",
    "unitPrice": 176,
    "amount": 26752,
    "leatherId": "mfog_nav",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:213837357:174190299:2",
@@ -202,14 +214,15 @@
    "date": "2026-03-03",
    "productId": "174190299",
    "name": "◆『MARGOT FOG / マルゴー フォグ』(カラー:#Brown(ブラウン))",
-   "ds": 150.0,
+   "ds": 150,
    "est": false,
-   "qty": 150.0,
+   "qty": 150,
    "unit": "ds",
    "unitPrice": 176,
    "amount": 26400,
    "leatherId": "mfog_brn",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:213837357:176109070:1",
@@ -218,14 +231,15 @@
    "date": "2026-03-03",
    "productId": "176109070",
    "name": "◆『TEXAS / テキサス』(カラー:#verde(ヴェルデ))",
-   "ds": 89.0,
+   "ds": 89,
    "est": false,
-   "qty": 89.0,
+   "qty": 89,
    "unit": "ds",
    "unitPrice": 149,
    "amount": 13261,
    "leatherId": "kw176618381",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:213837357:188777031:1",
@@ -234,14 +248,15 @@
    "date": "2026-03-03",
    "productId": "188777031",
    "name": "◆『MARIANO / マリアーノ』(カラー:#MANO-06(ブラウン))",
-   "ds": 162.0,
+   "ds": 162,
    "est": false,
-   "qty": 162.0,
+   "qty": 162,
    "unit": "ds",
    "unitPrice": 182,
    "amount": 29484,
    "leatherId": "mano06",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:213409640:163707332:1",
@@ -250,14 +265,15 @@
    "date": "2026-02-20",
    "productId": "163707332",
    "name": "◆生成りヌメ革 2.5~3.0mm厚",
-   "ds": 214.0,
+   "ds": 214,
    "est": false,
-   "qty": 214.0,
+   "qty": 214,
    "unit": "ds",
    "unitPrice": 105,
    "amount": 22470,
    "leatherId": "numer_25",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:213409640:188777031:1",
@@ -266,14 +282,15 @@
    "date": "2026-02-20",
    "productId": "188777031",
    "name": "◆『MARIANO / マリアーノ』(カラー:#MANO-18(ネイビー))",
-   "ds": 141.0,
+   "ds": 141,
    "est": false,
-   "qty": 141.0,
+   "qty": 141,
    "unit": "ds",
    "unitPrice": 182,
    "amount": 25662,
    "leatherId": "mano18",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:212647692:175305532:1",
@@ -282,14 +299,15 @@
    "date": "2026-01-31",
    "productId": "175305532",
    "name": "◆ROCADO シェルコードバン【MUSEUM】(カラー:#Black / ブラック)",
-   "ds": 29.0,
+   "ds": 29,
    "est": false,
-   "qty": 29.0,
+   "qty": 29,
    "unit": "ds",
    "unitPrice": 1320,
    "amount": 38280,
    "leatherId": "kw186275867",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:212647692:188777031:1",
@@ -298,14 +316,15 @@
    "date": "2026-01-31",
    "productId": "188777031",
    "name": "◆『MARIANO / マリアーノ』(カラー:#MANO-01(ナチュラル))",
-   "ds": 163.0,
+   "ds": 163,
    "est": false,
-   "qty": 163.0,
+   "qty": 163,
    "unit": "ds",
    "unitPrice": 182,
    "amount": 29666,
    "leatherId": "mano01",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:210232922:174190299:1",
@@ -314,14 +333,15 @@
    "date": "2025-12-04",
    "productId": "174190299",
    "name": "◆『MARGOT FOG / マルゴー フォグ』(カラー:#Nero(ネロ))",
-   "ds": 153.0,
+   "ds": 153,
    "est": false,
-   "qty": 153.0,
+   "qty": 153,
    "unit": "ds",
    "unitPrice": 176,
    "amount": 26928,
    "leatherId": "mfog_ner",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:210232922:188777031:1",
@@ -330,14 +350,15 @@
    "date": "2025-12-04",
    "productId": "188777031",
    "name": "◆『MARIANO / マリアーノ』(カラー:#MANO-08(オリーブ))",
-   "ds": 169.0,
+   "ds": 169,
    "est": false,
-   "qty": 169.0,
+   "qty": 169,
    "unit": "ds",
    "unitPrice": 182,
    "amount": 30758,
    "leatherId": "mano08",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:208849088:163705094:1",
@@ -346,14 +367,15 @@
    "date": "2025-10-31",
    "productId": "163705094",
    "name": "◆『MARGOT / マルゴー』(カラー:【新色】#Avio(アヴィオ))",
-   "ds": 153.0,
+   "ds": 153,
    "est": false,
-   "qty": 153.0,
+   "qty": 153,
    "unit": "ds",
    "unitPrice": 171,
    "amount": 26163,
    "leatherId": "kw188691587",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   },
   {
    "key": "kawamura:208849088:163707243:1",
@@ -362,14 +384,15 @@
    "date": "2025-10-31",
    "productId": "163707243",
    "name": "◆『HORSE BUTT / ホースバット』(カラー:#茶芯ブラック)",
-   "ds": 193.0,
+   "ds": 193,
    "est": false,
-   "qty": 193.0,
+   "qty": 193,
    "unit": "ds",
    "unitPrice": 253,
    "amount": 48829,
    "leatherId": "kw159561041",
-   "status": "pending"
+   "status": "ok",
+   "okDate": "2026-11-29"
   }
  ]
 }
