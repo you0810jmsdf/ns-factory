@@ -589,7 +589,7 @@ function defaultToolId() { let id = 'diamond-3.95-2'; try { id = localStorage.ge
 /** 3.95mm（2本刃）の工具が無い古い図面には足す（元の工具は変えない）。開いた図面でも、新しく打つ穴の既定が 3.95mm になるように。 */
 function withDefaultTool(d) { if (Array.isArray(d.tools) && !d.tools.some(t => t.id === 'diamond-3.95-2')) { const add = defaultTools().find(t => t.id === 'diamond-3.95-2'); if (add) d.tools = [...d.tools, add]; } return d; }
 /** 順目・逆目：押した側を選ぶ（いま選んでいる側を押しても反対にはならない）。 */
-function slantPick(rev) { const el = $('reverseSlant'); if (el.checked === rev) return; el.checked = rev; el.dispatchEvent?.(new Event('change', { bubbles: true })); }
+function slantPick(rev) { const el = $('reverseSlant'); if (el.checked === rev) return; el.checked = rev; try { localStorage.setItem('leather-cad.reverseSlant', rev ? '1' : '0'); } catch { /* 保存できなくても続ける */ } el.dispatchEvent?.(new Event('change', { bubbles: true })); }
 function refreshTools() {
   $('defaultMark').value=doc.mark; $('dotD').value=doc.dotD;
   const current=$('stitchTool').value; $('stitchTool').textContent='';
@@ -2190,6 +2190,7 @@ function initStitch() {
   for(const [id,value]of Object.entries(values))$(id).value=value;
   for(const id of ['chain','followTangent','constrainHole'])$(id).checked=true;
   for(const id of ['reversePath','reverseSlant'])$(id).checked=false;
+  try { $('reverseSlant').checked = localStorage.getItem('leather-cad.reverseSlant') === '1'; } catch { /* 読めなければ順目のまま */ }   /* 菱目の向き（順目／逆目）は、前回の向きを覚える（事業主 2026-11-30「菱目の向きも覚えさせて」） */
   $('stitchTool').addEventListener('change',()=>{manualNext=null;fillTool();syncPatchPitch();});
   $('toolFitDiamond').onclick=()=>fitToolsToDiamondLines(); $('toolStrip').onclick=()=>printToolStrip(); $('toolReassign').onclick=()=>reassignTool($('stitchTool').value,$('toolReassignTo').value,false); $('toolReassignSel').onclick=()=>reassignTool($('stitchTool').value,$('toolReassignTo').value,true); $('addTool').onclick=()=>registerTool(false);$('updateTool').onclick=()=>registerTool(true);
   $('resetManual').onclick=()=>{manualNext=null;draw();};
@@ -4382,7 +4383,7 @@ function initDesign() {
   $('ctx-textfont').onclick = () => { countUse('ctx_textfont'); hideCtxMenu(); openTextFontWin(); }; wireTextFontLive();   /* 右クリック → 文字のフォントと大きさ（選んだ文字を、まとめて・事業主指示 2026-10-26） */
   $('ctx-nest').onclick = () => { countUse('ctx_nest'); hideCtxMenu(); openNestWin(); };   /* 右クリック → 用紙に並べる（A4・余白を少なく・事業主指示 2026-10-29） */
   $('ctx-holeshape').onclick = () => { countUse('ctx_holeshape'); hideCtxMenu(); openHoleShapeWin(); };   /* 右クリック → 菱目・丸目をまとめて変える（選んだ範囲の穴の形と大きさ・事業主指示 2026-10-26） */
-  $('holeShapeKind').addEventListener('change', () => { holeShapeKindDefaults(); syncHoleShapeRows(); }); $('holeShapeRevSlant').addEventListener('change', () => slantPick($('holeShapeRevSlant').checked)); $('reverseSlant').addEventListener('change', () => { $('holeShapeRevSlant').checked = $('reverseSlant').checked; }); $('holeShapeSlantApply').onclick = () => { runHoleSlantAlign(); refreshHoleShapeCard(true); }; $('holeShapeApply').onclick = runHoleShapeApply; $('holeShapeErase').onclick = runHoleShapeErase; $('holeToolExistingApply').onclick = runHoleToolExisting; $('holeShapeScope').addEventListener('change', () => refreshHoleShapeCard(true)); $('holeShapeRecent').addEventListener('change', pickHoleShapeRecent);
+  $('holeShapeKind').addEventListener('change', () => { holeShapeKindDefaults(); syncHoleShapeRows(); }); $('holeShapeRevSlant').addEventListener('change', () => slantPick($('holeShapeRevSlant').checked)); $('reverseSlant').addEventListener('change', () => { $('holeShapeRevSlant').checked = $('reverseSlant').checked; try { localStorage.setItem('leather-cad.reverseSlant', $('reverseSlant').checked ? '1' : '0'); } catch { /* 保存できなくても続ける */ } }); $('holeShapeSlantApply').onclick = () => { runHoleSlantAlign(); refreshHoleShapeCard(true); }; $('holeShapeApply').onclick = runHoleShapeApply; $('holeShapeErase').onclick = runHoleShapeErase; $('holeToolExistingApply').onclick = runHoleToolExisting; $('holeShapeScope').addEventListener('change', () => refreshHoleShapeCard(true)); $('holeShapeRecent').addEventListener('change', pickHoleShapeRecent);
   $('ctx-mark').onclick = () => { countUse('ctx_mark'); hideCtxMenu(); setMode('mark'); }; $('ctx-divide').onclick = () => { countUse('ctx_divide'); hideCtxMenu(); setMode('divide'); }; $('ctx-rsplit').onclick = () => { countUse('ctx_rsplit'); hideCtxMenu(); setMode('rsplit'); }; $('ctx-rcolor').onclick = () => { countUse('ctx_rcolor'); hideCtxMenu(); setMode('rcolor'); }; $('ctx-rpatch').onclick = () => { countUse('ctx_rpatch'); hideCtxMenu(); setMode('rpatch'); };   /* 右クリック → 目印・分割線（左のツール列から移した・機能の整理・事業主指示 2026-10-26。キー Shift+M・W は今までどおり） */
   $('ctx-stitch').onclick = () => { countUse('ctx_stitch'); hideCtxMenu(); setMode('stitch'); };   /* 右クリック → 目打ち（左のツール列から移した・機能の整理・事業主指示 2026-10-26。キー Shift+S は今までどおり。駒合わせ・柄と同じ） */
   $('ctx-zipper').onclick = () => { countUse('ctx_zipper'); hideCtxMenu(); makeZipper(); }; wireZipperBar();
