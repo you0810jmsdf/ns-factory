@@ -17,7 +17,7 @@
   var TOL = 0.5;          // 端どうしをつなぐ許容（mm）
   var MIN_AREA = 100;     // これより小さい形（1cm² 未満）は部品に数えない（縫い穴・小さい印）
   var DS_MM2 = 10000;
-  var SKIP_LAYERS = { guide: 1, marks: 1 };
+  var SKIP_LAYERS = { guide: 1, marks: 1, section: 1 };   // section＝断面図（革の量に入らない）
 
   function P(x, y) { return { x: Number(x), y: Number(y) }; }
   function bez(s) {
@@ -100,7 +100,7 @@
     var tol = opt.tol || TOL, minArea = opt.minArea == null ? MIN_AREA : opt.minArea;
     if (!doc || !Array.isArray(doc.shapes)) throw new Error("N's CAD の保存ファイルではありません（shapes がありません）");
     if (doc.unit && doc.unit !== 'mm') throw new Error('単位が mm ではありません: ' + doc.unit);
-    var hidden = {}; (doc.layers || []).forEach(function (l) { if (l && l.visible === false) hidden[l.id] = 1; });
+    var hidden = {}; (doc.layers || []).forEach(function (l) { if (l && (l.visible === false || String(l.name || '').indexOf('断面図') >= 0)) hidden[l.id] = 1; });   // 非表示の層と、名前に「断面図」を含む層は数えない
     var loops = [], pieces = [], skipped = {}, usedShapes = 0;
     doc.shapes.forEach(function (s) {
       if (!s || SKIP_LAYERS[s.layer] || hidden[s.layer]) { skipped['層:' + (s && s.layer)] = (skipped['層:' + (s && s.layer)] || 0) + 1; return; }
