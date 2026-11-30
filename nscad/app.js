@@ -2687,6 +2687,32 @@ function holeShapeNowText(range) {
   return t('holeShapeNow', { a: range.diamond.length, as: sizes(range.diamond, a => f(a.width) + '×' + f(a.height)), b: range.round.length, bs: sizes(range.round, a => 'φ' + f(a.width)) });
 }
 let holeShapeKey = '';
+/* 前に「変える」を押した大きさを、この端末に覚える（新しい順に8件）。窓を開いたときの欄と「前に使った大きさ」の一覧に使う（事業主 2026-11-30「置き換える菱目情報を前回のものを記録するか、リストから選べるようにしてほしい」→ A：一覧＋前回も覚える） */
+const HOLE_RECENT_KEY = 'leather-cad.holeShapeRecent';
+function holeShapeRecentList() {
+  try {
+    const l = JSON.parse(localStorage.getItem(HOLE_RECENT_KEY) || '[]'), ok = v => typeof v === 'number' && v >= 0.1 && v <= 50;
+    return Array.isArray(l) ? l.filter(e => e && (e.shape === 'round' ? ok(e.d) : e.shape === 'diamond' && ok(e.w) && ok(e.h))).map(e => e.shape === 'round' ? { shape: 'round', d: e.d } : { shape: 'diamond', w: e.w, h: e.h }).slice(0, 8) : [];
+  } catch { return []; }
+}
+function rememberHoleShape({ shape, w, h, d }) {
+  const f = v => +(+v).toFixed(2), e = shape === 'round' ? { shape: 'round', d: f(d) } : { shape: 'diamond', w: f(w), h: f(h) }, k = x => JSON.stringify(x);
+  try { localStorage.setItem(HOLE_RECENT_KEY, JSON.stringify([e, ...holeShapeRecentList().filter(x => k(x) !== k(e))].slice(0, 8))); } catch {}
+  fillHoleShapeRecent();
+}
+const holeShapeRecentText = e => e.shape === 'round' ? t('round') + ' φ' + e.d : t('diamond') + ' ' + e.w + '×' + e.h;
+/** 「前に使った大きさ」の一覧を作り直す。まだ1つも無いときは、行ごと隠す。 */
+function fillHoleShapeRecent() {
+  const sel = $('holeShapeRecent'), row = $('holeShapeRecentRow'); if (!sel || !row) return; const list = holeShapeRecentList(); row.hidden = !list.length; sel.textContent = '';
+  const add = (v, text) => { const o = document.createElement('option'); o.value = v; o.textContent = text; sel.appendChild(o); };
+  add('', t('holeShapeRecentPick')); list.forEach((e, i) => add(String(i), holeShapeRecentText(e))); sel.value = '';
+}
+/** 一覧から選んだ大きさを、形と大きさの欄に入れる（まだ図面は変えない。「変える」を押したときに変わる）。 */
+function pickHoleShapeRecent() {
+  const sel = $('holeShapeRecent'), e = sel.value === '' ? null : holeShapeRecentList()[Number(sel.value)]; if (!e) return;
+  $('holeShapeKind').value = e.shape; if (e.shape === 'round') $('holeShapeD').value = String(e.d); else { $('holeShapeW').value = String(e.w); $('holeShapeH').value = String(e.h); }
+  holeShapeKindDefaults(); syncHoleShapeRows(); sel.value = ''; $('hint').textContent = t('holeShapeRecentSet', { size: holeShapeRecentText(e) });
+}
 /** 窓の中身を、選んだ範囲に合わせる。窓が出ていないときは何もしない（描くたびに呼ぶので軽く：選択・穴・工具の数が変わったときだけ数え直す）。force＝数え直し／fill＝欄の初期値を、選んだ範囲の穴の大きさにする（窓を開いたとき）。 */
 function refreshHoleShapeCard(force = false, fill = false) {
   const c = $('holeShapeCard'); if (!c || c.hidden || c.dataset.win !== '1') return;
@@ -2699,6 +2725,9 @@ function refreshHoleShapeCard(force = false, fill = false) {
   const ad = range.diamond[0] && holeAppearance(range.diamond[0], doc), ar = range.round[0] && holeAppearance(range.round[0], doc), f = v => String(+(+v).toFixed(2));
   $('holeShapeKind').value = !range.diamond.length && range.round.length ? 'round' : 'diamond';
   $('holeShapeW').value = ad ? f(ad.width) : '2'; $('holeShapeH').value = ad ? f(ad.height) : '0.8'; $('holeShapeD').value = ar ? f(ar.width) : '1';
+  const recent = holeShapeRecentList(), lastD = recent.find(e => e.shape === 'diamond'), lastR = recent.find(e => e.shape === 'round');   /* 前に「変える」を押した大きさがあれば、それを欄に入れる（形は、選んだ範囲の穴に合わせたまま） */
+  if (lastD) { $('holeShapeW').value = String(lastD.w); $('holeShapeH').value = String(lastD.h); } if (lastR) $('holeShapeD').value = String(lastR.d);
+  fillHoleShapeRecent();
   holeShapeKindDefaults(); syncHoleShapeRows();   /* 図面全体のときは、丸目を巻き込まない（菱目の大きさだけ変えたい使い方が多い・丸目も変えたいときは「丸目」にも印を入れる） */
 }
 /** 窓の「登録済みの工具」の一覧を、図面の工具（doc.tools）で作り直す。選んでいた工具は残す。 */
@@ -2719,7 +2748,7 @@ function runHoleShapeApply() {
   const num = id => { const v = $(id).value; return v === '' || v === null ? NaN : Number(v); }, ok = v => v >= 0.1 && v <= 50, shape = $('holeShapeKind').value === 'round' ? 'round' : 'diamond', w = num('holeShapeW'), h = num('holeShapeH'), d = num('holeShapeD');
   if (shape === 'round' ? !ok(d) : !(ok(w) && ok(h))) { $('hint').textContent = t('holeShapeInvalid'); return; }
   const onlyDiamond = $('holeShapeOnlyDiamond').checked, onlyRound = $('holeShapeOnlyRound').checked; if (!onlyDiamond && !onlyRound) { $('hint').textContent = t('holeShapeNoKind'); return; }
-  applyHoleShape({ shape, w, h, d, onlyDiamond, onlyRound }); refreshHoleShapeCard(true);
+  rememberHoleShape({ shape, w, h, d }); applyHoleShape({ shape, w, h, d, onlyDiamond, onlyRound }); refreshHoleShapeCard(true);
 }
 function refreshInfo() { try { refreshInfoCore(); } finally { syncPropPanel(); syncLineBar(); } }   /* 右列のカードを直したあと、左の3つの欄へ写す */
 function refreshInfoCore() {
@@ -4353,7 +4382,7 @@ function initDesign() {
   $('ctx-textfont').onclick = () => { countUse('ctx_textfont'); hideCtxMenu(); openTextFontWin(); }; wireTextFontLive();   /* 右クリック → 文字のフォントと大きさ（選んだ文字を、まとめて・事業主指示 2026-10-26） */
   $('ctx-nest').onclick = () => { countUse('ctx_nest'); hideCtxMenu(); openNestWin(); };   /* 右クリック → 用紙に並べる（A4・余白を少なく・事業主指示 2026-10-29） */
   $('ctx-holeshape').onclick = () => { countUse('ctx_holeshape'); hideCtxMenu(); openHoleShapeWin(); };   /* 右クリック → 菱目・丸目をまとめて変える（選んだ範囲の穴の形と大きさ・事業主指示 2026-10-26） */
-  $('holeShapeKind').addEventListener('change', () => { holeShapeKindDefaults(); syncHoleShapeRows(); }); $('holeShapeRevSlant').addEventListener('change', () => slantPick($('holeShapeRevSlant').checked)); $('reverseSlant').addEventListener('change', () => { $('holeShapeRevSlant').checked = $('reverseSlant').checked; }); $('holeShapeSlantApply').onclick = () => { runHoleSlantAlign(); refreshHoleShapeCard(true); }; $('holeShapeApply').onclick = runHoleShapeApply; $('holeShapeErase').onclick = runHoleShapeErase; $('holeToolExistingApply').onclick = runHoleToolExisting; $('holeShapeScope').addEventListener('change', () => refreshHoleShapeCard(true));
+  $('holeShapeKind').addEventListener('change', () => { holeShapeKindDefaults(); syncHoleShapeRows(); }); $('holeShapeRevSlant').addEventListener('change', () => slantPick($('holeShapeRevSlant').checked)); $('reverseSlant').addEventListener('change', () => { $('holeShapeRevSlant').checked = $('reverseSlant').checked; }); $('holeShapeSlantApply').onclick = () => { runHoleSlantAlign(); refreshHoleShapeCard(true); }; $('holeShapeApply').onclick = runHoleShapeApply; $('holeShapeErase').onclick = runHoleShapeErase; $('holeToolExistingApply').onclick = runHoleToolExisting; $('holeShapeScope').addEventListener('change', () => refreshHoleShapeCard(true)); $('holeShapeRecent').addEventListener('change', pickHoleShapeRecent);
   $('ctx-mark').onclick = () => { countUse('ctx_mark'); hideCtxMenu(); setMode('mark'); }; $('ctx-divide').onclick = () => { countUse('ctx_divide'); hideCtxMenu(); setMode('divide'); }; $('ctx-rsplit').onclick = () => { countUse('ctx_rsplit'); hideCtxMenu(); setMode('rsplit'); }; $('ctx-rcolor').onclick = () => { countUse('ctx_rcolor'); hideCtxMenu(); setMode('rcolor'); }; $('ctx-rpatch').onclick = () => { countUse('ctx_rpatch'); hideCtxMenu(); setMode('rpatch'); };   /* 右クリック → 目印・分割線（左のツール列から移した・機能の整理・事業主指示 2026-10-26。キー Shift+M・W は今までどおり） */
   $('ctx-stitch').onclick = () => { countUse('ctx_stitch'); hideCtxMenu(); setMode('stitch'); };   /* 右クリック → 目打ち（左のツール列から移した・機能の整理・事業主指示 2026-10-26。キー Shift+S は今までどおり。駒合わせ・柄と同じ） */
   $('ctx-zipper').onclick = () => { countUse('ctx_zipper'); hideCtxMenu(); makeZipper(); }; wireZipperBar();
@@ -6616,6 +6645,7 @@ function nestCandidates() {
 function nestRun() {
   const num = id => Number($(id).value), margin = num('nestMargin'), gap = num('nestGap'), [pw, ph] = NEST_PAPERS[$('nestSize').value] || NEST_PAPERS.a4;
   if (!(margin >= 0) || !(gap >= 0) || margin * 2 >= Math.min(pw, ph)) { $('hint').textContent = t('invalidNumber'); return; }
+  rememberNestOpts();
   const cands = nestCandidates(), clusters = adPieces(cands), pcs = clusters.filter(c => c.piece && c.points); nestOpen = nestOpenOf(clusters, cands);
   if (!pcs.length) { nestPreview = null; $('nestApply').disabled = true; $('nestResult').textContent = t('nestNone') + nestOpenText(); $('hint').textContent = $('nestResult').textContent; draw(); return; }
   /* 型紙といっしょに動かすもの：型紙の外形の中に中心がある、見えて動かせる図形（菱目の線・スロット・ガイド・寸法・文字ほか）。いちばん小さい外形に入れる */
@@ -6681,6 +6711,7 @@ function nestSyncPaper(res, sizeName, before = null) {   /* before：「配置�
 }
 function nestApply() {
   if (!nestPreview || !nestPreview.res.sheets.length) return;
+  rememberNestOpts();
   if ($('nestCopy').checked) { nestApplyCopies(); return; }
   const { res, pieces, origin, sizeName } = nestPreview, n0 = undo.length, moved = new Set();
   cancel();
@@ -6822,6 +6853,20 @@ function drawNestPreview() {
   ctx.restore();
 }
 $('nestRun').onclick = nestRun; $('nestApply').onclick = nestApply;
+/* 「用紙に並べる」の設定（用紙・向き・余白・間隔・4つの印）を、この端末に覚える。「シミュレーションする」「配置する」を押したときの値を覚え、次に開いたときに戻す（事業主 2026-11-30「これも同じ、前回のを覚えさせて」） */
+const NEST_OPTS_KEY = 'leather-cad.nestOpts', NEST_OPT_CHECKS = { rotate: 'nestRotate', balance: 'nestBalance', copy: 'nestCopy', merge: 'nestMerge' };
+function rememberNestOpts() {
+  const o = { size: $('nestSize').value, orient: $('nestOrient').value, margin: Number($('nestMargin').value), gap: Number($('nestGap').value) };
+  for (const [k, id] of Object.entries(NEST_OPT_CHECKS)) o[k] = !!$(id).checked;
+  try { localStorage.setItem(NEST_OPTS_KEY, JSON.stringify(o)); } catch {}
+}
+function restoreNestOpts() {
+  let o = null; try { o = JSON.parse(localStorage.getItem(NEST_OPTS_KEY) || 'null'); } catch {} if (!o || typeof o !== 'object') return;
+  if (typeof o.size === 'string' && NEST_PAPERS[o.size]) $('nestSize').value = o.size; if (['auto', 'portrait', 'landscape'].includes(o.orient)) $('nestOrient').value = o.orient;
+  for (const [k, id] of [['margin', 'nestMargin'], ['gap', 'nestGap']]) if (typeof o[k] === 'number' && o[k] >= 0 && o[k] <= 100) $(id).value = String(o[k]);
+  for (const [k, id] of Object.entries(NEST_OPT_CHECKS)) if (typeof o[k] === 'boolean') $(id).checked = o[k];
+}
+restoreNestOpts();
 $('adRun').onclick = () => runAutoDims(); $('adClear').onclick = clearAutoDims; for (const id of ['adSize', 'adEdges', 'adCircles', 'adRadius', 'adHoles']) $(id).onchange = () => toggleAutoDimKind(id);   /* チェックの入れ外しで、その種類の自動寸法が出入りする */
 /** 金具を本体の線に着ける（事業主の希望 2026-10-18「金具をしっかり本体にくっつけたいが、隙間ができる」）：金具を選んで「線に着ける」→ 本体の線をクリックすると、金具の線に近い辺が線にぴったり着くよう、金具全体を動かす。「向きも合わせる」なら、辺が線と平行になるよう回してから。計算は geometry.js の attachToLine。 */
 function attachStart() {
