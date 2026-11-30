@@ -545,6 +545,8 @@
       const j = await r.json().catch(() => null); wait.remove();
       if (r.status === 401 || r.status === 403) { $("settings").open = true; say("note", "合言葉が違うようです。「AIの設定」を確認してください。"); }
       else if (r.status === 404) say("note", "AIサーバー側に、このアプリ用の受付口がまだありません(PC側の準備待ち)。");
+      else if (r.status === 429 && j && j.error === "month-cap") say("note", `今月のAI相談は、上限(${Number(j.cap || 0).toLocaleString("ja-JP")}円)に届いたので止めています。来月1日にまた使えます。`);   /* サーバー側の上限（2026-12-01） */
+      else if (r.status === 429) say("note", "AI相談が続いたので、少し止めています。1分ほど待ってから試してください。");
       else if (!r.ok || !j || typeof j.reply !== "string") say("note", "うまく答えられませんでした。時間をおいて試してください。");
       else {
         say("ai", j.reply); msgs.push({ role: "user", content: question }, { role: "assistant", content: j.reply });
