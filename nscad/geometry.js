@@ -1435,9 +1435,22 @@ export function allIntersections(shapes, tol = 0.01) {
   return out;
 }
 /** 図形・クリック点・他図形群から、交点と端点で区切った区間のうち点を含む区間を除いた図形配列を返す（トリム）。keep=true は点を含む区間だけ残す。 */
-export function trimAt(s, p, others, { keep = false, tol = 0.01 } = {}) {
+/** ペンの線（path）の「角になっている節点」の位置（線に沿った長さ）。入ってくる向きと出ていく向きが 1 度より大きく折れている節点。開いた線の両端は数えない（事業主 2026-11-30「トリムで直線と曲線両方が消える」→ A：角の節点でも区切る）。 */
+export function pathCornerLengths(s) {
+  const N = s?.type === 'path' ? s.nodes : null, out = []; if (!N || N.length < 2) return out; const n = N.length, len = arcLength(s);
+  const dir = (ax, ay, bx, by) => { const L = Math.hypot(bx - ax, by - ay); return L > 1e-9 ? { x: (bx - ax) / L, y: (by - ay) / L } : null; };
+  for (let i = s.closed ? 0 : 1; i < (s.closed ? n : n - 1); i++) {
+    const c = N[i], a = N[(i - 1 + n) % n], b = N[(i + 1) % n];
+    const din = dir(c.inX, c.inY, c.x, c.y) || dir(a.outX, a.outY, c.x, c.y) || dir(a.x, a.y, c.x, c.y), dout = dir(c.x, c.y, c.outX, c.outY) || dir(c.x, c.y, b.inX, b.inY) || dir(c.x, c.y, b.x, b.y);
+    if (!din || !dout || din.x * dout.x + din.y * dout.y > Math.cos(Math.PI / 180)) continue;
+    const at = projectOnPath(s, c).s; if (s.closed || (at > 1e-6 && at < len - 1e-6)) out.push(at);
+  }
+  return out;
+}
+export function trimAt(s, p, others, { keep = false, tol = 0.01, corners = false } = {}) {
   const len = arcLength(s); if (len < EPS || s.type === 'text' || s.type === 'dimension') return null;
   const cuts = allIntersections([s, ...others.filter(o => o.id !== s.id)], tol).filter(q => q.ids.includes(s.id)).map(q => projectOnPath(s, q).s);
+  if (corners) cuts.push(...pathCornerLengths(s));   /* トリム：ペンの線は、角の節点でも区切る */
   const parts = splitShapeAt(s, cuts);
   if (parts.length < 2 && s.type !== 'circle') { /* 端だけが他の図形に接している線（飛び出した線）：交点の外側は線全体なので、切り取ると線ごと消える */
     const open = !s.closed, atEnd = cuts.some(c => c < 1e-6 + tol || c > len - tol - 1e-6);
@@ -1460,6 +1473,23 @@ export const holeIsOwn = (h, ownPaths) => !!h.ownVisible || ownPaths.has(h.pathI
 /** 2本の曲線（直線・円弧・円・ベジェ・ペン・折れ線）の交点のそばを、半径 r の円弧でなめらかにつなぐ。pA・pB は、それぞれ残したい側（腕）の上でクリックした点。
  *  戻り値 { arc, a, b }（arc＝つなぎの円弧、a・b＝切って残した曲線）か、成り立たないとき null。曲線は細かい折れ線で計算するので、接する点は 0.01mm 程度の誤差。 */
 export function filletCurves(sA, pA, sB, pB, r) {
+  /* 円は、接点で切るだけにして欠けさせない（一周ぶんの円弧にする）。以前は 0 度の位置でも切れて、円の大半が消えた。2本目の線も丸めると、2つの接点の間（クリックしなかった側）だけが消える（事業主 2026-11-30「直線と円を滑らかに丸めて結合したい」） */
+  const whole = (src, part, q) => { if (src?.type !== 'circle' || !part) return part; const deg = Math.atan2(q.y - src.cy, q.x - src.cx) * 180 / Math.PI; return { ...src, type: 'arc', startDeg: deg, endDeg: deg + 360 }; };
+  const done = res => res ? { arc: res.arc, a: whole(sA, res.a, res.qa), b: whole(sB, res.b, res.qb) } : null;
+  const first = filletCurvesRaw(sA, pA, sB, pB, r); if (first) return done(first);
+  /* 交わっていない直線（円に届いていない・端が触れているだけ）は、直線をのばして丸める。残すのは、もとの直線のクリックした側の端から接点まで（接点がその端より手前に来るときは作らない） */
+  if (sA?.type !== 'line' && sB?.type !== 'line') return null;
+  const size = s => { try { const b = bboxOf(s); return Math.hypot(b.maxX - b.minX, b.maxY - b.minY); } catch { return 0; } }, reach = size(sA) + size(sB) + distance(pA, pB) + 4 * r + 10;
+  const longer = s => { if (s.type !== 'line') return s; const L = Math.hypot(s.x2 - s.x1, s.y2 - s.y1); if (L < EPS) return s; const ux = (s.x2 - s.x1) / L, uy = (s.y2 - s.y1) / L; return { ...s, x1: s.x1 - ux * reach, y1: s.y1 - uy * reach, x2: s.x2 + ux * reach, y2: s.y2 + uy * reach }; };
+  const res = filletCurvesRaw(longer(sA), pA, longer(sB), pB, r); if (!res) return null;
+  const back = (src, q, click) => {   /* のばした直線の結果を、もとの直線の端からに戻す */
+    if (src.type !== 'line') return true; const L = Math.hypot(src.x2 - src.x1, src.y2 - src.y1), ux = (src.x2 - src.x1) / L, uy = (src.y2 - src.y1) / L, at = p => (p.x - src.x1) * ux + (p.y - src.y1) * uy, tq = at(q), tc = Math.max(0, Math.min(L, at(click)));
+    if (tc < tq) return tq > 1e-6 ? { ...src, x2: q.x, y2: q.y } : null; return tq < L - 1e-6 ? { ...src, x1: q.x, y1: q.y } : null;
+  };
+  const a = back(sA, res.qa, pA), b = back(sB, res.qb, pB); if (!a || !b) return null;
+  return done({ arc: res.arc, a: a === true ? res.a : a, b: b === true ? res.b : b, qa: res.qa, qb: res.qb });
+}
+function filletCurvesRaw(sA, pA, sB, pB, r) {
   const okType = s => ['line', 'polyline', 'arc', 'bezier', 'path', 'circle'].includes(s?.type) && !(s.closed && s.type !== 'circle');
   if (!(r > 0) || !okType(sA) || !okType(sB)) return null;
   const asArc = s => s.type === 'circle' ? { ...s, type: 'arc', startDeg: 0, endDeg: 360 } : s, A = asArc(sA), B = asArc(sB);
@@ -1481,7 +1511,7 @@ export function filletCurves(sA, pA, sB, pB, r) {
   const a = keep(A, PA, cA, qa, sa, pA), b = keep(B, PB, cB, qb, sb, pB); if (!a || !b) return null;
   const ang = q => norm(Math.atan2(q.y - center.y, q.x - center.x) * 180 / Math.PI), a1 = ang(qa.pt), a2 = ang(qb.pt), d = norm(a2 - a1);
   const arc = d <= 180 ? { type: 'arc', cx: center.x, cy: center.y, r, startDeg: a1, endDeg: a1 + d } : { type: 'arc', cx: center.x, cy: center.y, r, startDeg: a2, endDeg: a2 + norm(a1 - a2) };
-  return { arc, a, b };
+  return { arc, a, b, qa: qa.pt, qb: qb.pt };
 }
 
 /** 2本の直線の角を丸める（kind='fillet'）／面取りする（'chamfer'）。端がつながっていなくても、交わっていなくても、2本をのばした交点を角にする（のばす・切り詰める）。
@@ -1598,4 +1628,19 @@ export function chainStrokes(shapes, { tol = 0.02, keepIds = null } = {}) {
   if (!made.size) return { shapes, merged: 0, made: 0 };
   const out = []; shapes.forEach((s, at) => { if (made.has(at)) out.push(made.get(at)); else if (!drop.has(at)) out.push(s); });
   return { shapes: out, merged, made: made.size };
+}
+
+/** 点 p から円（円弧）c へ引いた接線の接点（0〜2個）。p が円の中・円の上なら空。円弧は、弧の上にある接点だけ（事業主 2026-11-30「接線を引く機能も欲しい」）。 */
+export function tangentPointsFrom(c, p) {
+  const d = Math.hypot(p.x - c.cx, p.y - c.cy); if (!(c.r > 0) || !(d > c.r + 1e-9)) return [];
+  const base = Math.atan2(p.y - c.cy, p.x - c.cx), al = Math.acos(c.r / d);
+  return [base + al, base - al].filter(a => c.type !== 'arc' || onArc(c, a * 180 / Math.PI)).map(a => ({ x: c.cx + c.r * Math.cos(a), y: c.cy + c.r * Math.sin(a) }));
+}
+/** 2つの円（円弧）の共通の接線。外側2本（重なっていても、片方がもう片方の中に入り込んでいなければある）と、内側2本（離れているときだけ）。戻り値は { a, b }＝それぞれの円の上の接点 の配列。円弧は、弧の上にある接点だけ。 */
+export function commonTangents(c1, c2) {
+  const d = Math.hypot(c2.cx - c1.cx, c2.cy - c1.cy), out = []; if (!(c1.r > 0) || !(c2.r > 0) || d < 1e-9) return out;
+  const base = Math.atan2(c2.cy - c1.cy, c2.cx - c1.cx), on = (c, a) => c.type !== 'arc' || onArc(c, a * 180 / Math.PI), pt = (c, a) => ({ x: c.cx + c.r * Math.cos(a), y: c.cy + c.r * Math.sin(a) });
+  const add = (cos, inner) => { if (!(Math.abs(cos) < 1 - 1e-12)) return; const be = Math.acos(cos); for (const a of [base + be, base - be]) { const a2 = inner ? a + Math.PI : a; if (on(c1, a) && on(c2, a2)) out.push({ a: pt(c1, a), b: pt(c2, a2) }); } };
+  add((c1.r - c2.r) / d, false); add((c1.r + c2.r) / d, true);
+  return out;
 }

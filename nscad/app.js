@@ -4,7 +4,7 @@ import { alignOffsets, distributeOffsets } from './align.js';
 import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadiusDimension, adPieces } from './autodim.js';
 import { nestPieces } from './nest.js';
 import { packSets } from './pack.js';
-import { dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
+import { tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
 import { stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
@@ -4398,7 +4398,7 @@ function initDesign() {
   $('ctx-offset').onclick = () => { countUse('ctx_offset'); hideCtxMenu(); openOffsetSelBar(false); }; $('ctx-offset-solid').onclick = () => { countUse('ctx_offset_solid'); hideCtxMenu(); openOffsetSelBar(true); };   /* 右クリックで選んだら、すぐ実行せず、距離を入れる小窓を出す（事業主 2026-10-26「右クリック直後のオフセットコマンド選択後に数値を入れる」）。実線は、元の図形と同じ層・同じ色 */
   $('ctx-chamfer').onclick = e => { e?.stopPropagation?.(); const sub = $('ctxChamferSub'); sub.hidden = !sub.hidden; };   /* 右クリック → 面取り（丸・角）：押すと、丸め・面取りの2つが、その下に開く（左の「編集」から移した・事業主指示 2026-10-26「面取り（丸、角）として統合」。キー F・Shift+C は今までどおり） */
   $('ctx-fillet').onclick = () => { countUse('ctx_fillet'); hideCtxMenu(); setMode('fillet'); }; $('ctx-chamferc').onclick = () => { countUse('ctx_chamfer'); hideCtxMenu(); setMode('chamfer'); };
-  $('ctx-offsettool').onclick = () => { countUse('ctx_offsettool'); hideCtxMenu(); setMode('offset'); }; $('ctx-trim').onclick = () => { countUse('ctx_trim'); hideCtxMenu(); setMode('trim'); }; $('ctx-mirror').onclick = () => { countUse('ctx_mirror'); hideCtxMenu(); setMode('mirror'); };   /* オフセット・トリム・線対称：左の「編集」「選択中」から移した（キー O・Shift+T・M は今までどおり）。線対称は、図形を選んでいるときだけ出る（左のボタンが押せない条件と同じ） */
+  $('ctx-offsettool').onclick = () => { countUse('ctx_offsettool'); hideCtxMenu(); setMode('offset'); }; $('ctx-trim').onclick = () => { countUse('ctx_trim'); hideCtxMenu(); setMode('trim'); }; $('ctx-tangent').onclick = () => { countUse('ctx_tangent'); hideCtxMenu(); setMode('tangent'); }; $('ctx-mirror').onclick = () => { countUse('ctx_mirror'); hideCtxMenu(); setMode('mirror'); };   /* オフセット・トリム・線対称：左の「編集」「選択中」から移した（キー O・Shift+T・M は今までどおり）。線対称は、図形を選んでいるときだけ出る（左のボタンが押せない条件と同じ） */
   $('ctx-center').onclick = () => { hideCtxMenu(); centerOnStart('xy'); };
   $('ctx-center-y').onclick = () => { hideCtxMenu(); centerOnStart('y'); };   /* 上下だけ・左右だけ（事業主 2026-11-07「中心を合わせる際、図形全体の中心に合わせる場合、上下、左右に合わせたい場合にそれぞれ対応できるようにしたい」）。移動の窓の「縦だけ・横だけ」と同じ動き */
   $('ctx-center-x').onclick = () => { hideCtxMenu(); centerOnStart('x'); };
@@ -6233,7 +6233,11 @@ function selectAllShapes() {
 }
 /** 選んでいる穴（箱で囲む・全選択で選ばれる）の番号。コピーで、縫い線が隠したガイドの層にある穴も運ぶため。 */
 function selectedHoleIdSet() { return new Set(doc.holes.filter(h => isSelHole(h) && holeEditable(h)).map(h => h.id)); }
-function clipboardText() { const ids = selectedShapeIds(); if (!ids.size) return null; return encodeClipboard(extractSelection(doc, ids, { holeIds: selectedHoleIdSet(), asIs: asIsWithin(ids) }), tabs[activeTab]?.name || 'untitled'); }
+function clipboardText() {
+  const ids = selectedShapeIds(), holeIds = selectedHoleIdSet(); if (!ids.size && !holeIds.size) return null;   /* 菱目だけを選んだときもコピーできる（線は、見えない補助の線として運ぶ）。以前は、線を1本も選んでいないと何もコピーされず、前にコピーした図形が貼り付いた（事業主 2026-11-30「菱目がコピーできない」） */
+  const payload = extractSelection(doc, ids, { holeIds, asIs: asIsWithin(ids) }); if (!payload.shapes.length) return null;
+  return encodeClipboard(payload, tabs[activeTab]?.name || 'untitled');
+}
 /** 貼り付ける図形全体の中心を、マウスの位置に置くときの、置き場所。マウスの位置は磁石・スナップを効かせる（事業主指示 2026-10-17：中心に貼り付けられない・スナップが効いていない） */
 function pasteTarget(data) { const bb = bboxOfDoc({ shapes: data.payload.shapes || [], holes: [] }), k = Number($('pasteScale').value) || 1, p = snapped(cursor, false, anchor()); snap = null; return { x: p.x - (bb ? (bb.minX + bb.maxX) / 2 : 0) * k, y: p.y - (bb ? (bb.minY + bb.maxY) / 2 : 0) * k }; }
 /** 貼り付け待ち（事業主 2026-10-25「コピーした図形が他の図形と重なったところで貼り付けられてしまう。カーソル位置で移動後に貼り付けられるように」）：Ctrl+V では、すぐに置かず、貼る図形が半透明でカーソルについて動く。クリックした所に貼る（Esc でやめる）。 */
@@ -6250,8 +6254,11 @@ function pasteText(text, at = null) {
   const data = decodeClipboard(text); if (!data) return false;
   let target = at; if (!target) target = pasteTarget(data);
   let ids = [];
+  const holes0 = new Set(doc.holes.map(h => h.id));
   cancel(); commit(() => { ids = mergePayload(doc, data.payload, { at: target, scale: Number($('pasteScale').value) || 1, freshId, source: 'clip:' + data.source }); selected = new Set(ids); });
-  renderLayers(); $('hint').textContent = t('pasted', { n: ids.length, from: data.source }); return true;
+  const onlyHoles = (data.payload.shapes || []).length > 0 && data.payload.shapes.every(s => s.holeLink), newHoles = doc.holes.filter(h => !holes0.has(h.id));
+  if (onlyHoles && newHoles.length) { selected = new Set(newHoles.map(h => h.id)); draw(); }   /* 菱目だけの貼り付け：貼った菱目を選んだ状態にする */
+  renderLayers(); $('hint').textContent = onlyHoles && newHoles.length ? t('pastedHoles', { n: newHoles.length, from: data.source }) : t('pasted', { n: ids.length, from: data.source }); return true;
 }
 // タブ：文書ごとに undo/redo/選択を持つ
 function snapshotTab() { if (tabs[activeTab]) Object.assign(tabs[activeTab], { doc, undo, redo, selected, activeLayer, scale, origin }); }
@@ -9183,7 +9190,7 @@ function trimClick(p, keep, byHoles = false) {
     const sc = projectOnPath(hit, p).s, lo = Math.max(...cuts.filter(c => c <= sc), -Infinity), hi = Math.min(...cuts.filter(c => c > sc), Infinity), near2 = [lo, hi].filter(Number.isFinite); /* クリックをはさむ両どなりの菱目の位置だけで切る */
     const all = splitShapeAt(hit, near2); if (all.length < 2) { $('hint').textContent = t('noIntersection'); return; }
     const clicked = all.reduce((b, x) => distTo(x, p) < distTo(b, p) ? x : b); parts = keep ? [clicked] : all.filter(x => x !== clicked);
-  } else parts = trimAt(hit, p, doc.shapes.filter(s => visible(s) && stitchable(s)), { keep });
+  } else parts = trimAt(hit, p, doc.shapes.filter(s => visible(s) && stitchable(s)), { keep, corners: true });   /* ペンの線は、角の節点でも区切る（直線と曲線がまとめて消えない） */
   if (!parts) { $('hint').textContent = t('noIntersection'); return; }
   if (seamsOn(hit) && !window.confirm(t('holeTrimConfirm'))) return; /* 縫い合わせ設定だけは、切ると解除になる（菱目は残る部分に引き継ぐ） */
   cancel();
@@ -10576,11 +10583,24 @@ function reroundArc(arc) {
 }
 const curveType = x => ['arc', 'bezier', 'path', 'circle'].includes(x?.type);
 /** 曲線（円弧・円・ベジェ・ペン）と、曲線または線の交点を、半径を入れた円弧でなめらかにつなぐ。first・hit は、それぞれ残したい側でクリックした図形（pFirst・p はそのクリック位置）。 */
+/* 接線を引く（事業主 2026-11-30「接線を引く機能も欲しい」）：円・円弧をクリック → 通したい点、または もう1つの円・円弧をクリック。接線が2本以上あるときは、クリックした位置に近いほうを引く。 */
+function tangentTarget(p) { let hit = null, hitD = Infinity; for (const s of doc.shapes.filter(s => visible(s) && (s.type === 'circle' || s.type === 'arc')).reverse()) { const d = distTo(s, p); if (d <= 7 / scale && d < hitD - 1e-9) { hit = s; hitD = d; } } return hit; }
+function tangentLineFor(first, click1, raw, pt) {
+  const other = tangentTarget(raw);
+  if (other && other.id !== first.id) { const best = commonTangents(first, other).map(l => ({ l, d: distance(l.a, click1) + distance(l.b, raw) })).sort((x, y) => x.d - y.d)[0]; return best ? { type: 'line', x1: best.l.a.x, y1: best.l.a.y, x2: best.l.b.x, y2: best.l.b.y } : null; }
+  const q = tangentPointsFrom(first, pt).sort((a, b) => distance(a, click1) - distance(b, click1))[0]; return q ? { type: 'line', x1: q.x, y1: q.y, x2: pt.x, y2: pt.y } : null;
+}
+function tangentClick(raw, pt) {
+  const first = stage?.kind === 'tangent' ? doc.shapes.find(s => s.id === stage.id) : null;
+  if (!first) { const hit = tangentTarget(raw); if (!hit) { $('hint').textContent = t('tangentPickCircle'); return; } stage = { kind: 'tangent', id: hit.id, click: raw }; selected = new Set([hit.id]); draw(); $('hint').textContent = t('tangentSecond'); return; }
+  const line = tangentLineFor(first, stage.click, raw, pt); if (!line) { $('hint').textContent = t('tangentNone'); return; }
+  stage = null; addShape(line); $('hint').textContent = t('tangentDone');
+}
 function curveFillet(first, pFirst, hit, p) {
   const affected = new Set(doc.paths.filter(q => q.shapeIds.some(id => id === first.id || id === hit.id)).map(q => q.id));
   if (roundPrepare(affected, () => curveFillet(first, pFirst, hit, p))) return;
   const r = askNumber('radius', 3, 'fillet'); if (r === null) { cancel(); return; }
-  const res = filletCurves(first, pFirst, hit, p, r); if (!res) { $('hint').textContent = t('impossible'); cancel(); return; }
+  const res = filletCurves(first, pFirst, hit, p, r); if (!res) { $('hint').textContent = t([first, hit].some(x => x.type === 'polyline' && (x.closed || x.points.length > 2)) ? 'filletCurveNeedLines' : 'filletCurveNone'); cancel(); return; }
   cancel();
   commit(() => {
     const id = freshId(doc.shapes, 's');
@@ -10656,13 +10676,13 @@ function editAt(p) {
   if (hit.type === 'arc' && !stage && reroundArc(hit)) return; /* 丸めた角（円弧）をもう一度クリック：半径を入れなおして丸めなおす */
   if (mode === 'fillet') { /* 曲線と曲線（または線）の交点を丸める：残したい側を1本ずつクリック */
     const f0 = stage ? doc.shapes.find(x => x.id === stage.id && editable(x)) : null;
-    if (!stage && curveType(hit)) { stage = { kind: 'chamfer', id: hit.id, click: p }; selected = new Set([hit.id]); draw(); $('hint').textContent = t('secondLine'); return; }
+    if (!stage && curveType(hit)) { stage = { kind: 'chamfer', id: hit.id, click: p }; selected = new Set([hit.id]); draw(); $('hint').textContent = t('secondCurve'); return; }
     if (f0 && stage.id !== hit.id && (curveType(f0) || curveType(hit)) && stage.click) { curveFillet(f0, stage.click, hit, p); return; }
   }
   const twoPt = x => x.type === 'polyline' && !x.closed && x.points.length === 2; /* 2点だけの折れ線は、1本の線として2本の線の丸め・面取りに使う */
   if (stage?.click && stage.id !== hit.id && hit.type === 'polyline' && !twoPt(hit) && (mode === 'fillet' || mode === 'chamfer')) { const f0 = doc.shapes.find(x => x.id === stage.id && editable(x)); if (f0 && (f0.type === 'line' || twoPt(f0)) && roundLineToPolylineRun(f0, hit, p)) return; }   /* 1本目が直線で、2本目に折れ線をクリック：折れ線の辺に向けて、1本目の端を丸める */
   if (hit.type === 'polyline' && !twoPt(hit)) { roundPolylineAt(hit, p); return; }
-  if (!stage) { stage = { kind: 'chamfer', id: hit.id, click: p }; selected = new Set([hit.id]); draw(); $('hint').textContent = t('secondLine'); return; }
+  if (!stage) { stage = { kind: 'chamfer', id: hit.id, click: p }; selected = new Set([hit.id]); draw(); $('hint').textContent = t(mode === 'fillet' ? 'secondCurve' : 'secondLine'); return; }
   if (stage.id === hit.id) return;
   const first0 = doc.shapes.find(s => s.id === stage.id && editable(s)), lineOf = x => twoPt(x) ? { ...x, type: 'line', x1: x.points[0].x, y1: x.points[0].y, x2: x.points[1].x, y2: x.points[1].y } : x, first = first0 && lineOf(first0), backOf = (orig, ln) => twoPt(orig) ? { ...orig, points: [{ x: ln.x1, y: ln.y1 }, { x: ln.x2, y: ln.y2 }] } : ln;
   if (!first) { cancel(); return; }
@@ -10861,7 +10881,11 @@ function snapped(p, shift, anchor) {
   else if (shift && anchor) { if (Math.abs(p.x - anchor.x) >= Math.abs(p.y - anchor.y)) result.y = anchor.y; else result.x = anchor.x; snap = result; }
   return result;
 }
+/* ペンの線のハンドルが、節点から見て水平（'h'）か垂直（'v'）か。どちらでもなければ ''（事業主 2026-11-30「ハンドルを水平垂直に伸ばしたいけど、水平垂直かどうかわからない」） */
+const handleAxis = (n, hx, hy) => Math.hypot(hx - n.x, hy - n.y) < 1e-9 ? '' : Math.abs(hy - n.y) < 1e-6 ? 'h' : Math.abs(hx - n.x) < 1e-6 ? 'v' : '';
+const HANDLE_HV_COLOR = '#4fd1c5';
 function anchor() {
+  if (gesture?.kind === 'node' && (gesture.part === 'in' || gesture.part === 'out')) { const n = doc.shapes.find(x => x.id === gesture.id)?.nodes?.[gesture.index]; if (n) return { x: n.x, y: n.y }; }   /* ハンドルを Shift＋ドラッグ：節点から水平・垂直に固定 */
   if (gesture?.kind === 'draw' || gesture?.kind === 'move' || gesture?.kind === 'pen') return gesture.start;
   if (gesture?.kind === 'lineEnd') return gesture.fixed; /* Shift で、動かさない側の端から水平・垂直に固定 */
   if (stage?.points) return stage.points.at(-1);
@@ -11583,7 +11607,7 @@ function drawNodes(s) {
     const current = !!nodeSel && nodeSel.id === s.id && nodeSel.index === i;
     /* ハンドルは全部の節点ぶん見せる（選んだ節点は濃く）。節点と同じ位置のハンドル（角）は描かない */
     const hs = [[n.inX, n.inY], [n.outX, n.outY]].filter(h => Math.hypot(h[0] - n.x, h[1] - n.y) > r);
-    if (hs.length) { ctx.strokeStyle = current ? '#888' : '#666'; ctx.beginPath(); for (const h of hs) { ctx.moveTo(n.x, n.y); ctx.lineTo(h[0], h[1]); } ctx.stroke(); for (const h of hs) { ctx.beginPath(); ctx.arc(h[0], h[1], r * 0.8, 0, Math.PI * 2); ctx.fillStyle = current ? '#c9a96e' : '#8a7a50'; ctx.fill(); } }
+    for (const h of hs) { const hv = !!handleAxis(n, h[0], h[1]); ctx.strokeStyle = hv ? HANDLE_HV_COLOR : current ? '#888' : '#666'; ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(h[0], h[1]); ctx.stroke(); ctx.beginPath(); ctx.arc(h[0], h[1], r * 0.8, 0, Math.PI * 2); ctx.fillStyle = hv ? HANDLE_HV_COLOR : current ? '#c9a96e' : '#8a7a50'; ctx.fill(); }   /* 水平・垂直のハンドルは水色で見せる */
     ctx.fillStyle = current ? '#c9a96e' : '#111'; ctx.strokeStyle = '#c9a96e';
     if (n.smooth) { ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } else { ctx.fillRect(n.x - r, n.y - r, 2 * r, 2 * r); ctx.strokeRect(n.x - r, n.y - r, 2 * r, 2 * r); }
   });
@@ -11839,6 +11863,7 @@ function drawSheetBody(lo, hi) {
   if (stage?.kind === 'dim') strokeShape({ type: 'dimension', x1: stage.a.x, y1: stage.a.y, x2: cursor.x, y2: cursor.y, offset: Number($('dimOffset').value) || 8 }, '#c9a96e');
   else if (mode === 'dimension' && stage?.kind === 'radius') { strokeShape({ type: 'polyline', points: stage.f.pts, closed: false }, '#4fd0ff'); if (radiusHover) strokeShape(radiusHover.dim, radiusHover.outside ? '#ff9f43' : '#4fd0ff'); }   /* 角を選んだあと：選んだ角の曲線と、できる R（内側＝水色・外側＝だいだい色） */
   else if (mode === 'dimension' && !stage && radiusCorner) strokeShape({ type: 'polyline', points: radiusCorner.pts, closed: false }, '#4fd0ff');   /* 1回目の前：選ばれる角の曲線を強調 */
+  if (stage?.kind === 'tangent') { const f = doc.shapes.find(s => s.id === stage.id), l = f && tangentLineFor(f, stage.click, cursor, cursor); if (l) strokeShape(l, '#c9a96e'); }   /* 接線：引かれる線を薄く見せる */
   if (stage?.kind === 'mirror') strokeShape({ type: 'line', x1: stage.a.x, y1: stage.a.y, x2: cursor.x, y2: cursor.y }, '#c9a96e');
   if (stage?.kind === 'cmd' && stage.start && (mode === 'rect' || mode === 'cushion')) strokeShape(shapeFromDrag(stage.start, cursor), '#c9a96e');
   else if (stage?.kind === 'cmd' && stage.start) { const e = mode === 'line' ? lineEndFor(stage.start, cursor) : cursor; strokeShape({ type: 'line', x1: stage.start.x, y1: stage.start.y, x2: e.x, y2: e.y }, '#c9a96e'); }
@@ -12097,6 +12122,7 @@ canvas.addEventListener('pointerdown', drawOnce(e => {
   if (mode === 'mark') { if (markDivisions()) markByDivision(world(p)); else if (markDistance() > 0) markByDistance(world(p)); else stampAt(markSnapPoint(world(p)), true, 'dot'); return; }
   if (mode === 'detour') { detourClick(world(p)); return; }
   if (mode === 'patchfill') { gridAtPoint(world(p)); return; }
+  if (mode === 'tangent') { tangentClick(world(p), cursor); return; }   /* 接線を引く：円 → 点（磁石で吸い付いた点）または もう1つの円 */
   if (mode === 'trim') { trimClick(world(p), e.shiftKey, e.altKey); return; } /* Shift＝残す側・Alt＝菱目と菱目の間だけ */
   if (mode === 'koma') { komaClick(world(p)); return; }
   if (mode === 'hardware') { placeOnce(placeHardware, cursor, e.shiftKey); return; }   /* 金具は1回置いたら選択に戻る（Shift＋クリックで続けて置ける） */
@@ -12215,7 +12241,7 @@ canvas.addEventListener('pointermove', e => {
   if (mode === 'offset') offsetCursor = world(p); /* 向き「カーソルの側」：カーソル位置を覚えて、ずらした結果をプレビュー */
   updateRadiusHover(world(p));
   if (gesture?.kind === 'lineEnd' || (gesture?.kind === 'node' && gesture.dir)) cursor = lineEndCursor(gesture, world(p), e.shiftKey || !!gesture.holed); if (curveEndFreeAlt(e)) { cursor = world(p); snap = null; snapAlign = null; } if (gesture?.kind === 'lineEnd') markArcEndFree(gesture, world(p), e.shiftKey);
-  if (gesture?.kind === 'node') { const s = doc.shapes.find(s => s.id === gesture.id); gesture.alt = gesture.alt || e.altKey; if (s) gesture.preview = editedNodePath(s, gesture, cursor); }
+  if (gesture?.kind === 'node') { const s = doc.shapes.find(s => s.id === gesture.id); gesture.alt = gesture.alt || e.altKey; if (s) gesture.preview = editedNodePath(s, gesture, cursor); if (s && (gesture.part === 'in' || gesture.part === 'out')) { const n = gesture.preview.nodes[gesture.index], ax = handleAxis(n, n[gesture.part + 'X'], n[gesture.part + 'Y']); $('hint').textContent = t(ax === 'h' ? 'handleHoriz' : ax === 'v' ? 'handleVert' : 'handleFree'); } }
   if (gesture?.kind === 'bzctrl') { const s = doc.shapes.find(s => s.id === gesture.id); if (s) gesture.preview = editedBezierCtrl(s, gesture, cursor); }
   if (gesture?.kind === 'dimOff') gesture.preview = dimOffPreview(gesture, cursor);
   draw();
@@ -12401,7 +12427,7 @@ function fillCtxCards() {
 /** 右クリックメニューの階層化（事業主 2026-10-26「右クリックメニューはこれから膨れ上がるので、…単語ベースのカテゴリとし」「カテゴリをクリックするとどんどん詳細なメニューが出るイメージ」「いっそのこと全部右クリックでもいい」）。
  *  メニューは、カテゴリの一覧（HTML の ctxTree）。カテゴリを押すと、その中の項目が横に開く（スマホ幅は下に開く）。項目のボタン・id・処理・キーは、いままでどおり（起動時に、入れ物の中へ移すだけ）。
  *  カード（右列の窓）の項目は、fillCtxCards が ctxCards に作ってから、分類ごとに、カテゴリの入れ物（ctxCards-カテゴリ）へ配る。項目が1つも見えないカテゴリは出さない。 */
-const CTX_CATS = [['sel', ['ctxSel', 'ctx-move', 'ctx-center', 'ctx-center-y', 'ctx-center-x', 'ctx-dedupe', 'ctx-unpaint', 'ctx-guides', 'ctx-textfont']], ['layer', ['ctxLayersTitle', 'ctxLayers']], ['stitch', ['ctx-stitch', 'ctx-mark', 'ctx-koma', 'ctx-holes-back', 'ctx-lines-to-holes', 'ctx-unlink-lines', 'ctx-lattice', 'ctx-round', 'ctx-diamond', 'ctx-lattice-round', 'ctxSelStitch', 'ctx-holeshape']], ['patch', ['ctx-patch', 'ctx-rpatch', 'ctx-rcolor', 'ctx-rsplit', 'ctx-outline']], ['sim', []], ['parts', ['ctx-lib', 'ctx-zipper']], ['draw', ['ctx-chamfer', 'ctxChamferSub', 'ctx-offsettool', 'ctx-offset', 'ctx-offset-solid', 'ctx-mirror', 'ctx-trim', 'ctx-divide']], ['out', ['ctx-nest']]];   /* 編集の道具（面取り・オフセット・線対称・トリム）は作図オプションへ、外周の線だけ選ぶはパッチワークへ（事業主 2026-10-26） */
+const CTX_CATS = [['sel', ['ctxSel', 'ctx-move', 'ctx-center', 'ctx-center-y', 'ctx-center-x', 'ctx-dedupe', 'ctx-unpaint', 'ctx-guides', 'ctx-textfont']], ['layer', ['ctxLayersTitle', 'ctxLayers']], ['stitch', ['ctx-stitch', 'ctx-mark', 'ctx-koma', 'ctx-holes-back', 'ctx-lines-to-holes', 'ctx-unlink-lines', 'ctx-lattice', 'ctx-round', 'ctx-diamond', 'ctx-lattice-round', 'ctxSelStitch', 'ctx-holeshape']], ['patch', ['ctx-patch', 'ctx-rpatch', 'ctx-rcolor', 'ctx-rsplit', 'ctx-outline']], ['sim', []], ['parts', ['ctx-lib', 'ctx-zipper']], ['draw', ['ctx-chamfer', 'ctxChamferSub', 'ctx-offsettool', 'ctx-offset', 'ctx-offset-solid', 'ctx-mirror', 'ctx-trim', 'ctx-divide', 'ctx-tangent']], ['out', ['ctx-nest']]];   /* 編集の道具（面取り・オフセット・線対称・トリム）は作図オプションへ、外周の線だけ選ぶはパッチワークへ（事業主 2026-10-26） */
 const CTX_CARD_CAT = { infoCard: 'sel', hwEditCard: 'parts', layerCard: 'layer' },   /* 分類「レイヤー」＝選んだ図形の移動先（層の一覧）＋レイヤーの窓（事業主 2026-10-28「図形選択→右クリック→レイヤー→移動→移動先レイヤー選択」） */ CTX_SIDE_CAT = { shape: 'draw', stitch: 'stitch', color: 'sim', fold: 'sim', parts: 'parts', out: 'out' };   /* 「色」「2つ折り」「3つ折り」は、1つのカテゴリ「シミュレーション」（事業主 2026-10-26「シミュレーションの中に「色」「２つ折り」「３つ折り」を入れる」） */
 const ctxCatOfCard = c => CTX_CARD_CAT[c?.id] || CTX_SIDE_CAT[sideGroupOf(c)] || 'draw';
 function initCtxTree() {
