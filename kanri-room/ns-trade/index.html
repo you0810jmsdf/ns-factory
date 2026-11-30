@@ -187,7 +187,8 @@
 
 <footer id="foot">価格はbitbankの公開データ(現物BTC/JPY、約20秒ごとに更新)。GMOコインの暗号資産FXとは数千円ほど差が出ます。ラインは値動きから機械的に計算した参考情報で、売買の判断はご自身で行ってください。</footer>
 
-<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<!-- integrity＝中身の指紋。配布元で書き換えられたら読み込まない（版を上げるときは指紋も取り直す・2026-12-01） -->
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-stKllnUqA9AD0gsKCuUtf5XlqAW7PwIgDagoNsTWkjkBmJ/GZ/uHTgEBxdLV2VSK" crossorigin="anonymous"></script>
 <script>
 (() => {
   const JST = 9 * 3600;
