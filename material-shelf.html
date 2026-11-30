@@ -594,10 +594,16 @@ function areaNotes() {
   a.push('部品どうしを重ねて描いた図面は、重なった全体を1つの輪郭として数えます。縫い代や折り返しは、図面に描いた分だけ入ります。');
   return a;
 }
+function areaSkippedHtml() {         // 面積の計算から除外した層（補助線・目印・断面図・非表示の層）を、層の名前と形の数で見せる
+  const sk = AR.res.skipped || {}, ks = Object.keys(sk).filter(k => k.indexOf('層:') === 0);
+  if (!ks.length) return '';
+  return `<div class="kv" id="aSkip">数えていない層：${ks.map(k => { const id = k.slice(2); return esc((AR.layerNames || {})[id] || id) + '（形 ' + sk[k] + '個）'; }).join('・')}</div>`;
+}
 function drawArea() {
   const r = AR.res;
   openSheet(`<div class="top"><div><h2>CADの図面から革の面積を出す</h2><div class="kv">${esc(AR.file)}　部品 ${r.outerCount}・内側の形 ${r.innerCount}</div></div><button class="x" data-act="areaClose" aria-label="閉じる">×</button></div>
     <div class="adraw">${areaSvg(false)}</div>
+    ${areaSkippedHtml()}
     ${areaLayerHtml()}
     <table class="atbl"><thead><tr><th>数える</th><th>番号</th><th>幅×高さ mm</th><th>輪郭 mm²</th><th>輪郭 ds</th><th>四角形 ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(false)}</tbody></table>
     <div class="row"><span class="kv" style="margin:0">使用量に入れる数字：</span><label><input type="radio" name="aBasis" value="outline"${AR.basis === 'rect' ? '' : ' checked'}> 輪郭（実際に使う面積）</label><label><input type="radio" name="aBasis" value="rect"${AR.basis === 'rect' ? ' checked' : ''}> 四角形（端切れ込み）</label></div>
