@@ -2433,6 +2433,20 @@ function infoShape() { if (selected.size !== 1) return null; const id = [...sele
 function totalLengthOf(shapes) { return shapes.filter(stitchable).reduce((sum, s) => sum + arcLength(s), 0); }
 /** 選んだ線（曲線・円弧を含む）の全体の長さと同じ長さの、水平な直線を 1 本、選んだ図形の右横（10mm 離す）に足して選ぶ。元の線は残す。元に戻すは 1 回。 */
 const UNROLL_JOIN_MAX_MM = 10;   /* 直線に展開するとき、線と線のつなぎ目の隙間が、これ以下なら「同じ曲がりの続き」として、隙間の距離も長さに入れる */
+/** 帯をまっすぐに展開（事業主 2026-12-01「丸めた部分を水平に展開して型紙を作りたい」「上から見た図です。そのまままっすぐ伸ばすだけ。外と内はそのままの長さで、両端のカット面は斜めになるはず」）：
+ *  丸めた帯の、外側の線と内側の線（それぞれ、つながった線）を選んで押す。長いほうを外側として、外側の長さの辺・内側の長さの辺・帯の幅（2本の間の距離）の、水平な台形を、右横（10mm 離す）に足して選ぶ。
+ *  両端は同じだけ斜め（内側の辺を真ん中にそろえる）。元の線は残す。元に戻すは 1 回。 */
+function unrollBandSelection() {
+  const list = doc.shapes.filter(s => selected.has(s.id) && editable(s) && stitchable(s)); if (!list.length) { $('hint').textContent = t('selectFirst'); return; }
+  const chains = chainShapes(list); if (chains.length !== 2) { $('hint').textContent = t('unrollBandNeedTwo', { n: chains.length }); return; }
+  const [outer, inner] = arcLength(chains[0]) >= arcLength(chains[1]) ? chains : [chains[1], chains[0]], lo = arcLength(outer), li = arcLength(inner); if (!(li > 1e-6)) { $('hint').textContent = t('unrollNone'); return; }
+  /* 帯の幅：内側の線の上の 9 点から、外側の線までのいちばん近い距離の、真ん中の値（端の形のちがいに左右されにくい） */
+  const gaps = []; for (let i = 1; i <= 9; i++) { const p = pointAtLength(inner, li * i / 10), c = pointAtLength(outer, projectOnPath(outer, p).s); gaps.push(Math.hypot(c.x - p.x, c.y - p.y)); }
+  gaps.sort((a, c) => a - c); const w = gaps[4]; if (!(w > 1e-6)) { $('hint').textContent = t('unrollBandNoGap'); return; }
+  const b = bboxOfDoc({ shapes: list, holes: [] }), yc = (b.minY + b.maxY) / 2, x1 = b.maxX + 10, d = (lo - li) / 2, f = v => +v.toFixed(4);
+  cancel(); commit(() => { const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, layer: list[0].layer, type: 'polyline', closed: true, points: [{ x: f(x1), y: f(yc - w / 2) }, { x: f(x1 + lo), y: f(yc - w / 2) }, { x: f(x1 + lo - d), y: f(yc + w / 2) }, { x: f(x1 + d), y: f(yc + w / 2) }] }); selected = new Set([id]); nodeSel = null; });
+  $('hint').textContent = t('unrollBandDone', { lo: lo.toFixed(2), li: li.toFixed(2), mid: ((lo + li) / 2).toFixed(2), w: w.toFixed(2), d: d.toFixed(2) });
+}
 function unrollSelection() {
   const list = doc.shapes.filter(s => selected.has(s.id) && editable(s) && stitchable(s)); if (!list.length) { $('hint').textContent = t('selectFirst'); return; }
   const len = totalLengthOf(list); if (!(len > 1e-6)) { $('hint').textContent = t('unrollNone'); return; }
@@ -4448,7 +4462,7 @@ function initInfo() {
   $('vmAdd').onclick = () => { const s = vertexMenuShape(), i = vertexMenuAt?.index; hideVertexMenu(); if (s) vertexAddAfter(s, i); };
   $('vmShapeMenu').onclick = () => { const at = vertexMenuAt, s = vertexMenuShape(); hideVertexMenu(); if (!s) return; selected = new Set([s.id]); nodeSel = null; showCtxMenu({ clientX: at.clientX, clientY: at.clientY }); };   /* 図形のメニュー（線種など）を同じ場所に */
   $('removeNode').onclick = () => { const s = infoShape(); if (!s || s.type !== 'path' || !nodeSel || nodeSel.id !== s.id || !editable(s)) return; const next = pathRemoveNode(s, nodeSel.index); if (!next) { $('hint').textContent = t('impossible'); return; } nodeSel = null; transformSelectedTo(next); };
-  $('unroll').onclick = unrollSelection; $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
+  $('unroll').onclick = unrollSelection; $('unrollBand').onclick = unrollBandSelection; $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
   $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('alignTextsCard').onclick = alignSelectedTexts; $('alignTextPitch').onchange = saveAlignTextPitch; loadAlignTextPitch(); $('offsetSel').onclick = offsetSelectedShapes;
   $('toPath').onclick = () => { const ids = selectedShapeIds(); cancel(); commit(() => { doc.shapes = doc.shapes.map(s => ids.has(s.id) && ['line','bezier','polyline'].includes(s.type) ? toPath(s) : s); }); };
 }
@@ -6224,6 +6238,7 @@ function onClipCopy(e, cut) {
   if (isTextEntry(e.target) || isTextEntry(document.activeElement) || globalThis.getSelection?.()?.toString()) return;
   const text = clipboardText(); if (!text) return;
   e.clipboardData?.setData('text/plain', text); e.preventDefault();
+  { const pl = decodeClipboard(text)?.payload; if (pl && !cut) $('hint').textContent = t('copiedCount', { n: pl.shapes.filter(s => !s.holeLink).length, h: (pl.holes || []).length }); }   /* 何がコピーされたか（図形・菱目の数）を、その場で見せる。菱目が入っていないコピーに、貼り付ける前に気づける */
   if (cut) removeSelected();
 }
 /** 全選択（Ctrl+A）：見えていて編集できる図形をすべて選ぶ。 */
@@ -6243,12 +6258,14 @@ function pasteTarget(data) { const bb = bboxOfDoc({ shapes: data.payload.shapes 
 /** 貼り付け待ち（事業主 2026-10-25「コピーした図形が他の図形と重なったところで貼り付けられてしまう。カーソル位置で移動後に貼り付けられるように」）：Ctrl+V では、すぐに置かず、貼る図形が半透明でカーソルについて動く。クリックした所に貼る（Esc でやめる）。 */
 function beginPaste(text) {
   const data = decodeClipboard(text); if (!data) return false;
-  cancel(); pasteGhost = { text, data }; $('hint').textContent = t('pasteHold', { n: (data.payload.shapes || []).length }); draw(); return true;
+  cancel(); pasteGhost = { text, data }; { const nh = (data.payload.holes || []).length; $('hint').textContent = nh ? t('pasteHoldHoles', { n: (data.payload.shapes || []).filter(s => !s.holeLink).length, h: nh }) : t('pasteHold', { n: (data.payload.shapes || []).length }); } draw(); return true;
 }
 function placePasteGhost() { const g = pasteGhost; pasteGhost = null; if (g) pasteText(g.text, pasteTarget(g.data)); }
 function drawPasteGhost() {
-  if (!pasteGhost) return; const k = Number($('pasteScale').value) || 1, moved = transformPayload({ shapes: (pasteGhost.data.payload.shapes || []).filter(s => s.type !== 'image' && s.type !== 'dimension') }, pasteTarget(pasteGhost.data), k);
-  ctx.save(); ctx.setLineDash([]); ctx.globalAlpha = 0.75; ctx.lineWidth = 1.4 / scale; for (const s of moved.shapes) { try { strokeShape(s, '#5ad0ff'); } catch { /* 描けない図形は、見えなくてよい */ } } ctx.restore();
+  if (!pasteGhost) return; const k = Number($('pasteScale').value) || 1, moved = transformPayload({ shapes: (pasteGhost.data.payload.shapes || []).filter(s => s.type !== 'image' && s.type !== 'dimension'), holes: pasteGhost.data.payload.holes || [] }, pasteTarget(pasteGhost.data), k);
+  ctx.save(); ctx.setLineDash([]); ctx.globalAlpha = 0.75; ctx.lineWidth = 1.4 / scale; for (const s of moved.shapes) { if (s.holeLink) continue; try { strokeShape(s, '#5ad0ff'); } catch { /* 描けない図形は、見えなくてよい */ } }
+  ctx.strokeStyle = '#5ad0ff'; for (const h of moved.holes || []) { if (!Number.isFinite(h.x) || !Number.isFinite(h.y)) continue; ctx.beginPath(); ctx.arc(h.x, h.y, 0.8 * k, 0, Math.PI * 2); ctx.stroke(); }   /* 菱目・丸目の位置を小さな丸で見せる（菱目だけの貼り付けでは、これまで何も見えなかった）。見えない補助の線は描かない */
+  ctx.restore();
 }
 function pasteText(text, at = null) {
   const data = decodeClipboard(text); if (!data) return false;
@@ -9662,7 +9679,7 @@ function updateUI() {
   for (const id of ['copy', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen', 'attachLeft']) $(id).disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s));
   { const mt = document.querySelector?.('button[data-tool="mirror"]'); if (mt) mt.disabled = mode !== 'mirror' && !doc.shapes.some(s => selected.has(s.id) && editable(s)); }   /* 線対称は選んだ図形に作用する操作（選択中の並び）。何も選んでいないと押せない（作図中の線対称モードは続けられる） */
   $('delHoles').disabled = !(affectedHoles().length || (selected.size && doc.holes.length));   /* 線の上の穴は、押したときに数える（描くたびに全穴×選択を測らない） */ $('checkHoles').disabled = !affectedHoles().length; $('flipHoleSlant').disabled = !selected.size; $('slantFlipNow').disabled = !selected.size; refreshGapCount();
-  $('unroll').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && stitchable(s));
+  $('unroll').disabled = $('unrollBand').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && stitchable(s));
   $('mergeLines').disabled = !selectedShapeIds().size; $('selOutline').disabled = !selectedShapeIds().size; $('selDedupe').disabled = !selectedShapeIds().size; $('splitLines').disabled = !selectedShapeIds().size; $('smoothJoints').disabled = $('smoothJointsEven').disabled = !selectedShapeIds().size; $('smoothPoly').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && s.type === 'polyline' && s.points.length >= 3); $('alignTexts').disabled = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text').length < 2; $('offsetSel').disabled = !selectedShapeIds().size; $('closeGaps').disabled = !selectedShapeIds().size; $('group').disabled = selectedShapeIds().size < 2; $('ungroup').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && (groupIdOf(s) || s.type === 'polyline')); /* グループの解除、または矩形・折れ線の分解 */
   $('toPath').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && ['line','bezier','polyline'].includes(s.type));
   syncGridSettingsToSelection();   /* 格子のパッチの線・枠を選んだら、その格子の設定を欄に出す */
@@ -12627,7 +12644,7 @@ canvas.addEventListener('pointerup', drawOnce(e => {
       const wholeGroups = new Set(doc.shapes.filter(s => groupIdOf(s) && (isHardwareShape(s) || s.hwSection || s.hwFor || s.foldSec || s.layer === 'section')).map(groupIdOf));
       if (wholeGroups.size) { const hit = new Set(doc.shapes.filter(s => selected.has(s.id) && wholeGroups.has(groupIdOf(s))).map(groupIdOf)); for (const s of doc.shapes) if (hit.has(groupIdOf(s))) selected.add(s.id); }
       const pathInBox = new Map(), lineInBox = pid => { if (!pathInBox.has(pid)) { const q = doc.paths.find(x => x.id === pid), sh = q ? q.shapeIds.map(id => doc.shapes.find(x => x.id === id)).filter(Boolean) : []; pathInBox.set(pid, sh.every(x => { const b = bboxOf(x); return b.minX >= minX - 1e-6 && b.maxX <= maxX + 1e-6 && b.minY >= minY - 1e-6 && b.maxY <= maxY + 1e-6; })); } return pathInBox.get(pid); };
-      for (const h of doc.holes) if (holeVisible(h) && holeEditable(h) && !markHidden(h) && h.x >= minX && h.x <= maxX && h.y >= minY && h.y <= maxY && (!boxShapes || lineInBox(h.pathId))) selected.add(h.id); /* 囲んだ範囲の穴（菱目）も選ぶ（事業主指示 2026-10-16）。中心が範囲の中にあるもの。ただし、範囲の中に図形が入っているときは、その穴の縫い線がぜんぶ範囲に入っているものだけ（事業主 2026-10-30「選択したい図形だけ動かしたり、コピーしたいのに関係ない菱目がついてくる」：スロットなど一部の図形だけを囲んでも、まわりの縫い穴が付いてきた）。穴だけを囲んだとき（図形が入っていない）は、今までどおり範囲の穴を選ぶ */
+      for (const h of doc.holes) if (holeVisible(h) && holeEditable(h) && !markHidden(h) && h.x >= minX && h.x <= maxX && h.y >= minY && h.y <= maxY && (!boxShapes || lineInBox(h.pathId) || holeIsOwn(h, ownPaths()))) selected.add(h.id);   /* 独立した菱目（取り込んだ図面の菱目＝持ち主の線が見えない）は、箱に図形が入っていても、中心が箱の中なら選ぶ。線が見えないので「線がぜんぶ箱に入っているか」は画面から分からず、円などと一緒に囲むと菱目だけ選ばれなかった（事業主 2026-12-01「まだ菱目をコピーペーストできない」：貼り付けの案内は「4 図形」で菱目なし） */ /* 囲んだ範囲の穴（菱目）も選ぶ（事業主指示 2026-10-16）。中心が範囲の中にあるもの。ただし、範囲の中に図形が入っているときは、その穴の縫い線がぜんぶ範囲に入っているものだけ（事業主 2026-10-30「選択したい図形だけ動かしたり、コピーしたいのに関係ない菱目がついてくる」：スロットなど一部の図形だけを囲んでも、まわりの縫い穴が付いてきた）。穴だけを囲んだとき（図形が入っていない）は、今までどおり範囲の穴を選ぶ */
     }
   } else if (g.kind === 'draw' && mode === 'arc' && arcHalf()) {
     stage = { kind: 'half', pts: [g.start] }; $('hint').textContent = t('arcHalfHint');
