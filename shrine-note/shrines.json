@@ -31495,7 +31495,8 @@
       "photo": {
         "kind": "ai",
         "src": "../assets/generated/habu.jpg",
-        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（石の鳥居としめ縄、緑青の屋根の小さな社殿のイメージ）。"
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（石の鳥居としめ縄、緑青の屋根の小さな社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated): a stone torii with a sacred straw rope and a small shrine hall with a green-patina roof."
       },
       "checked": "2026-11-24",
       "note_geo": "OpenStreetMap の神社の位置と約6m以内で一致（2026-11-24 確認）。"
