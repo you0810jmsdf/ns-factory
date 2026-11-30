@@ -673,7 +673,8 @@
       rows.forEach((r) => { const tr2 = document.createElement("tr"); r.forEach((c) => { const td = document.createElement("td"); td.textContent = c; tr2.append(td); }); t.append(tr2); });
       w.append(t); box.append(w); };
     const lineName = (id) => (id === "MANUAL" ? "手動" : label[id] || id || "");
-    const b1 = document.createElement("b"); b1.textContent = "持っている建玉"; if ((st.open || []).length) box.append(b1);
+    const b1 = document.createElement("b"); b1.textContent = "持っている建玉"; box.append(b1);
+    if (!(st.open || []).length) { const e = document.createElement("div"); e.className = "sub"; e.textContent = "いま建玉はありません" + ((st.pending || []).length ? "（条件に届くと、ここに出ます）" : ""); box.append(e); }   /* 0件でも「ない」と分かるように出す（2026-12-01） */
     table(["線", "売買", "数量", "建値", "いま", "含み損益"], (st.open || []).map((o) => [lineName(o.line_id), SIDE[o.side] || o.side, o.qty, yen(+o.entry), o.mark ? yen(+o.mark) : "", o.unrealized != null ? yenS(o.unrealized) : ""]));
     const b2 = document.createElement("b"); b2.textContent = "最近の決済"; if ((st.closed || []).length) box.append(b2);
     table(["線", "売買", "数量", "建値→決済", "理由", "損益"], (st.closed || []).slice(0, 5).map((c) => [lineName(c.line_id), SIDE[c.side] || c.side, c.qty, `${yen(+c.entry)}→${yen(+c.exit)}`, REASON[c.reason] || c.reason || "", yenS(c.pnl)]));
