@@ -107,7 +107,7 @@
       var f = flatten(s);
       if (!f || f.pts.some(function (p) { return !isFinite(p.x) || !isFinite(p.y); })) { skipped[s.type] = (skipped[s.type] || 0) + 1; return; }
       usedShapes++;
-      if (f.closed) loops.push({ pts: f.pts, layers: [s.layer] }); else pieces.push({ pts: f.pts, layer: s.layer });
+      if (f.closed) loops.push({ pts: f.pts, layers: [s.layer], layer: s.layer }); else pieces.push({ pts: f.pts, layer: s.layer });
     });
 
     // ── 線を「重なりのない網」にする：すべての線を短い直線に分け、交差点と、別の線の端が乗っている所で切る。
@@ -209,19 +209,20 @@
       if (h0.used) return;
       var pts = [], layers = {}, h = h0, guard = 0;
       while (!h.used && guard++ < 200000) {
-        h.used = true; layers[h.layer] = 1;
+        h.used = true; var hl = 0; for (var q = 0; q < h.pts.length - 1; q++) hl += Math.hypot(h.pts[q + 1].x - h.pts[q].x, h.pts[q + 1].y - h.pts[q].y);
+        layers[h.layer] = (layers[h.layer] || 0) + hl;        // 層ごとの輪郭の長さ（いちばん長い層＝その部品の層）
         for (var i = 0; i < h.pts.length - 1; i++) pts.push(h.pts[i]);
         var n = nodes[h.to], idx = n.pos[h.twin];
         h = half[n.out[(idx - 1 + n.out.length) % n.out.length]];
       }
       if (pts.length < 3) return;
       var a = Math.abs(signedArea(pts)), c = find(h0.from);
-      if (!best[c] || a > best[c].area) best[c] = { area: a, pts: pts, layers: Object.keys(layers) };
+      if (!best[c] || a > best[c].area) best[c] = { area: a, pts: pts, layers: Object.keys(layers), layer: Object.keys(layers).sort(function (x, y) { return layers[y] - layers[x]; })[0] };
     });
     var open = 0;
     Object.keys(edgeCount).forEach(function (c) {
       var b = best[c];
-      if (b && b.area >= 1) loops.push({ pts: b.pts, layers: b.layers, area: b.area });
+      if (b && b.area >= 1) loops.push({ pts: b.pts, layers: b.layers, layer: b.layer, area: b.area });
       else open += Math.round(edgeCount[c]);
     });
 
@@ -247,7 +248,7 @@
     });
     var no = 0, parts = kept.map(function (l) {
       var w = l.bbox.maxX - l.bbox.minX, h = l.bbox.maxY - l.bbox.minY;
-      return { no: l.inner ? 0 : ++no, inner: l.inner, areaMm2: l.area, ds: l.area / DS_MM2, w: w, h: h, bbox: l.bbox, pts: l.pts, probe: l.probe, layers: l.layers };
+      return { no: l.inner ? 0 : ++no, inner: l.inner, areaMm2: l.area, ds: l.area / DS_MM2, w: w, h: h, bbox: l.bbox, pts: l.pts, probe: l.probe, layers: l.layers, layer: l.layer };
     });
     var outer = parts.filter(function (p) { return !p.inner; });
     var total = outer.reduce(function (m, p) { return m + p.areaMm2; }, 0);
