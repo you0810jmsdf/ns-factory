@@ -8,7 +8,7 @@
 <title>材料の棚｜N's factory</title>
 <script src="admin-gate.js"></script>
 <script src="assets/js/github-token.js"></script>
-<script src="assets/js/cad-area.js"></script>
+<script src="assets/js/cad-area.js?v=20261130"></script>
 <!--
   材料の棚（2026-11-29 新設）— 材料と作品を写真でつなぐ管理用ページ。
   読むもの: works-data.json ／ order_estimate/ の leather-stock.csv・leather-catalog.json・kanagu-stock.csv・
@@ -558,6 +558,19 @@ function areaYenSum(t, ls) {         // 単価のある革の合計。1件でも
   for (const x of ls) { const y = areaYen(t, x); if (!y) return null; net += y.net; loss += y.loss; n++; }
   return n ? { net, loss, n } : null;
 }
+function areaLayerGroups() {         // 数える部品を、輪郭のいちばん長い部分が属する層でまとめる（層が同じ部品は同じ革のことが多い）
+  const g = {}, order = [];
+  AR.res.parts.forEach((pt, i) => { if (pt.inner || !AR.on[i]) return; const ids = pt.layer ? [pt.layer] : [], key = ids.join('+') || '?';
+    if (!g[key]) { g[key] = { key, name: ids.map(id => (AR.layerNames || {})[id] || id).join('＋') || '（層なし）', idx: [], nos: [] }; order.push(key); }
+    g[key].idx.push(i); g[key].nos.push(pt.no); });
+  return order.map(k => g[k]);
+}
+function areaLayerHtml() {           // 層が2つ以上あるときだけ出す。選ぶと、その層の部品の「どの革の分か」がまとめて変わる
+  const gs = areaLayerGroups(), ls = areaLeathers();
+  if (gs.length < 2 || !ls.length) return '';
+  return `<div class="cost" id="aLay"><b style="font-size:13px">層ごとにまとめて革を選ぶ</b><small>図面の層が同じ部品を、まとめて1つの革に入れます。あとで下の表から部品ごとに直せます。</small>${gs.map(g => { const cur = g.idx.map(i => String(AR.to[i])), same = cur.every(v => v === cur[0]) ? cur[0] : '*';
+    return `<div class="row" style="margin-top:6px"><label style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${esc(g.name)}（部品 ${g.nos.join('・')}）<select data-alay="${esc(g.key)}">${same === '*' ? '<option value="*" selected>（部品ごとに別々）</option>' : ''}<option value=""${same === '' ? ' selected' : ''}>（入れない）</option>${ls.map(x => `<option value="${x.i}"${same === String(x.i) ? ' selected' : ''}>${esc(itemLabel(x.it).name)}</option>`).join('')}</select></label></div>`; }).join('')}</div>`;
+}
 function areaRows(forPrint) {
   const ls = areaLeathers();
   return AR.res.parts.map((pt, i) => { const col = pt.inner ? '#dddddd' : AREA_COLORS[(pt.no - 1) % AREA_COLORS.length], name = pt.inner ? '内' + (i + 1) : pt.no;
@@ -585,6 +598,7 @@ function drawArea() {
   const r = AR.res;
   openSheet(`<div class="top"><div><h2>CADの図面から革の面積を出す</h2><div class="kv">${esc(AR.file)}　部品 ${r.outerCount}・内側の形 ${r.innerCount}</div></div><button class="x" data-act="areaClose" aria-label="閉じる">×</button></div>
     <div class="adraw">${areaSvg(false)}</div>
+    ${areaLayerHtml()}
     <table class="atbl"><thead><tr><th>数える</th><th>番号</th><th>幅×高さ mm</th><th>輪郭 mm²</th><th>輪郭 ds</th><th>四角形 ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(false)}</tbody></table>
     <div class="row"><span class="kv" style="margin:0">使用量に入れる数字：</span><label><input type="radio" name="aBasis" value="outline"${AR.basis === 'rect' ? '' : ' checked'}> 輪郭（実際に使う面積）</label><label><input type="radio" name="aBasis" value="rect"${AR.basis === 'rect' ? ' checked' : ''}> 四角形（端切れ込み）</label></div>
     <div class="row"><label>裁断ロスの割り増し <input type="number" id="aLoss" min="0" max="300" step="5" inputmode="numeric" value="${AR.loss}">％</label></div>
@@ -598,7 +612,8 @@ async function areaLoad(file) {
   const res = NSFCadArea.analyze(doc);
   if (!res.parts.length) throw new Error('閉じた輪郭が見つかりませんでした（線の端が 0.5mm より離れている可能性があります）');
   const first = areaLeathers()[0];
-  AR = { res, file: file.name, on: {}, to: {}, loss: AREA_LOSS_DEFAULT, basis: 'outline' };
+  const layerNames = {}; (doc.layers || []).forEach(l => { if (l && l.id) layerNames[l.id] = l.name || l.id; });
+  AR = { res, file: file.name, on: {}, to: {}, loss: AREA_LOSS_DEFAULT, basis: 'outline', layerNames };
   res.parts.forEach((pt, i) => { AR.on[i] = !pt.inner; AR.to[i] = first ? first.i : ''; });
   drawArea();
 }
@@ -635,7 +650,8 @@ document.addEventListener('change', e => {
   const d = e.target.dataset || {};
   if (!AR) return;
   if (d.aon !== undefined) { AR.on[+d.aon] = e.target.checked; drawArea(); }
-  else if (d.ato !== undefined) { AR.to[+d.ato] = e.target.value; $('aSum').innerHTML = areaSummaryHtml(); }
+  else if (d.ato !== undefined) { AR.to[+d.ato] = e.target.value; drawArea(); }
+  else if (d.alay !== undefined) { if (e.target.value === '*') return; const g = areaLayerGroups().find(x => x.key === d.alay); if (g) g.idx.forEach(i => { AR.to[i] = e.target.value; }); drawArea(); }
   else if (e.target.name === 'aBasis') { AR.basis = e.target.value; AR.loss = AR.basis === 'rect' ? 0 : AREA_LOSS_DEFAULT; drawArea(); }   // 四角形は端切れを含むので、割り増しは0から
   else if (e.target.id === 'aLoss') { const v = Number(e.target.value); AR.loss = v >= 0 && v <= 300 ? v : AREA_LOSS_DEFAULT; $('aSum').innerHTML = areaSummaryHtml(); }
 });
