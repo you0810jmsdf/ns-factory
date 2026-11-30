@@ -1153,6 +1153,20 @@ function moveEnd(s, end, p) {
   const nodes = s.nodes.map(n => ({ ...n })), k = end ? nodes.length - 1 : 0, n = nodes[k], dx = p.x - n.x, dy = p.y - n.y;
   nodes[k] = { ...n, x: n.x + dx, y: n.y + dy, inX: n.inX + dx, inY: n.inY + dy, outX: n.outX + dx, outY: n.outY + dy }; return { ...s, nodes };
 }
+/** 円弧 s の、点 e（いまの端）の側の端を、点 p の方向（中心から見た角度）へ回した新しい円弧。中心・半径は変えない。回す量が max(mm) の 1.5 倍を超えるときは null。 */
+function arcEndTo(s, e, p, max) {
+  const ps = circlePoint(s, s.startDeg), pe = circlePoint(s, s.endDeg), key = Math.hypot(ps.x - e.x, ps.y - e.y) <= Math.hypot(pe.x - e.x, pe.y - e.y) ? 'startDeg' : 'endDeg';
+  const deg = Math.atan2(p.y - s.cy, p.x - s.cx) * 180 / Math.PI, turn = ((((deg - s[key] + 180) % 360) + 360) % 360) - 180;
+  if (Math.abs(turn) * Math.PI / 180 * s.r > max * 1.5) return null;
+  return { ...s, [key]: s[key] + turn };
+}
+/** 2つの円（円弧の円）が交わる点のうち、点 g にいちばん近い点。接しかけて交わらないときは、2つの円がいちばん近づく所。同じ円なら、g の方向の円周の点。 */
+function circleMeet(A, B, g) {
+  const dx = B.cx - A.cx, dy = B.cy - A.cy, d = Math.hypot(dx, dy);
+  if (d < 1e-9) { if (Math.abs(A.r - B.r) > 1e-6) return null; const a = Math.atan2(g.y - A.cy, g.x - A.cx); return { x: A.cx + A.r * Math.cos(a), y: A.cy + A.r * Math.sin(a) }; }
+  const a = (A.r * A.r - B.r * B.r + d * d) / (2 * d), h = Math.sqrt(Math.max(0, A.r * A.r - a * a)), ux = dx / d, uy = dy / d, mx = A.cx + ux * a, my = A.cy + uy * a;
+  return [{ x: mx - uy * h, y: my + ux * h }, { x: mx + uy * h, y: my - ux * h }].sort((p, q) => Math.hypot(p.x - g.x, p.y - g.y) - Math.hypot(q.x - g.x, q.y - g.y))[0];
+}
 /** 隙間を閉じる：選んだ図形（selectedIds）が関わる切れ目を、動かせる側の端を相手の端へ動かして閉じる。選ぶ・選ばないが分かれるときは選んだ側を動かす（両方選んでいれば先の図形）。
  *  movable（図形 id の集合）を渡すと、その図形だけを動かす（ロックした層の図形を動かさない）。円弧どうしなど動かせない組は閉じず skipped に数える。戻り値 { changes:[{id,next}], closed, skipped, maxGap }。 */
 export function closeGaps(shapes, selectedIds, max = 2, tol = 0.01, movable = null) {
@@ -1168,11 +1182,24 @@ export function closeGaps(shapes, selectedIds, max = 2, tol = 0.01, movable = nu
       else if (bx && !ax) P = bx === 'h' ? { x: g.a.x, y: coord(g.b, 'h') } : { x: coord(g.b, 'v'), y: g.a.y };
       if (P) {
         const need = [g.a, g.b].filter(e => Math.hypot(e.x - P.x, e.y - P.y) > tol), can = e => MOVABLE_END.includes(byId.get(e.id).type) && (!movable || movable.has(e.id));
-        if (need.every(can)) { for (const e of need) work.set(e.id, moveEnd(cur(e), e.end, P)); closed++; maxGap = Math.max(maxGap, g.d); } else skipped++;   /* 傾けずには閉じられない組は、閉じずに数える */
+        if (need.every(can)) { for (const e of need) work.set(e.id, moveEnd(cur(e), e.end, P)); closed++; maxGap = Math.max(maxGap, g.d); continue; }
+        /* 水平・垂直の直線と円弧：直線（その線の上）と円弧の円が交わる点へ、直線は線に沿って伸ばし、円弧は端を回して合わせる（円弧の中心・半径は変えない。事業主 2026-12-01「閉じたはずなのに何度も警告が出る」） */
+        { const [le, ae] = ax ? [g.a, g.b] : [g.b, g.a], k = ax || bx, A = cur(ae), ok = e => !movable || movable.has(e.id); let done = false;
+          if (A.type === 'arc' && ok(le) && ok(ae)) { const c = coord(le, k), off = k === 'h' ? c - A.cy : c - A.cx, w2 = A.r * A.r - off * off;
+            if (w2 >= 0) { const w = Math.sqrt(w2), Q = (k === 'h' ? [{ x: A.cx - w, y: c }, { x: A.cx + w, y: c }] : [{ x: c, y: A.cy - w }, { x: c, y: A.cy + w }]).sort((p, q) => Math.hypot(p.x - ae.x, p.y - ae.y) - Math.hypot(q.x - ae.x, q.y - ae.y))[0], na = Math.hypot(Q.x - ae.x, Q.y - ae.y) <= max && Math.hypot(Q.x - le.x, Q.y - le.y) <= max ? arcEndTo(A, ae, Q, max) : null;
+              if (na) { work.set(ae.id, na); work.set(le.id, moveEnd(cur(le), le.end, Q)); closed++; maxGap = Math.max(maxGap, g.d); done = true; } } }
+          if (!done) skipped++; }   /* 傾けずには閉じられない組は、閉じずに数える */
         continue;
       } }
     const can = x => MOVABLE_END.includes(byId.get(x.id).type) && (!movable || movable.has(x.id)), sides = [[g.a, g.b], [g.b, g.a]].filter(([m]) => can(m)), chosen = sides.find(([m]) => selectedIds.has(m.id)) || sides[0];
-    if (!chosen) { skipped++; continue; }
+    if (!chosen) {
+      /* 円弧どうし（丸めの円弧と輪の円弧など）：2つの円が交わる点（接する点）へ、それぞれの端を回して合わせる。円弧の中心・半径は変えない。合わない組だけ、そのまま数える（事業主 2026-12-01「閉じたはずなのに何度も警告が出る」：円弧どうしは閉じずに飛ばしていた） */
+      const A = cur(g.a), B = cur(g.b), ok = e => !movable || movable.has(e.id), P = A.type === 'arc' && B.type === 'arc' && ok(g.a) && ok(g.b) ? circleMeet(A, B, g) : null;
+      const na = P && Math.hypot(P.x - g.a.x, P.y - g.a.y) <= max && Math.hypot(P.x - g.b.x, P.y - g.b.y) <= max ? arcEndTo(A, g.a, P, max) : null, nb = na ? arcEndTo(B, g.b, P, max) : null;
+      const on = (s, p) => Math.abs(Math.hypot(p.x - s.cx, p.y - s.cy) - s.r);
+      if (na && nb && on(A, P) + on(B, P) <= tol) { work.set(g.a.id, na); work.set(g.b.id, nb); closed++; maxGap = Math.max(maxGap, g.d); } else skipped++;
+      continue;
+    }
     const [mover, target] = chosen; work.set(mover.id, moveEnd(work.get(mover.id) || byId.get(mover.id), mover.end, { x: target.x, y: target.y })); closed++; maxGap = Math.max(maxGap, g.d);
   }
   return { changes: [...work].map(([id, next]) => ({ id, next })), closed, skipped, maxGap };
