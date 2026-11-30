@@ -10172,7 +10172,21 @@ function followSectionMove(ids, fn, paths, alone) {
 function copySelected() { copySelectedOffsets([{ dx: 5, dy: 5 }]); }
 function copySelectedOffsets(offsets) {
   const sourceIds=selectedShapeIds(); const sources=doc.shapes.filter(s=>sourceIds.has(s.id));
-  if (!sources.length) return;
+  /* 選んだ菱目のうち、持ち主の線が選ばれていないもの（菱目だけを選んだ・.lcc の菱目のように線が見えない）があるとき：コピー・貼り付けと同じ運び方（線は見えない補助の線）で、その場に複製する。
+     以前は、菱目だけだと何も起きず、線と一緒に選んでも選んだ菱目が複製から落ちた（事業主 2026-11-30「菱目のコピーペーストができない」・実図面で 14 個選んで 0 個） */
+  const holeIds = selectedHoleIdSet(), groups = new Set(sources.map(groupIdOf).filter(Boolean));
+  const loose = doc.holes.some(h => { if (!holeIds.has(h.id) || (h.groupId && groups.has(h.groupId))) return false; const p = doc.paths.find(q => q.id === h.pathId); return !!p && !p.shapeIds.every(id => sourceIds.has(id)); });
+  if (loose) {
+    cancel(); let made = 0;
+    commit(() => {
+      const holes0 = new Set(doc.holes.map(h => h.id)), ids = new Set(), payload = extractSelection(doc, sourceIds, { holeIds, asIs: asIsWithin(sourceIds), originAtBbox: false });
+      for (const { dx, dy } of offsets) for (const id of mergePayload(doc, payload, { at: { x: dx, y: dy }, scale: 1, freshId })) ids.add(id);
+      const newHoles = doc.holes.filter(h => !holes0.has(h.id)).map(h => h.id); made = newHoles.length;
+      selected = new Set([...[...ids].filter(id => !doc.shapes.find(s => s.id === id)?.holeLink), ...newHoles]);
+    });
+    renderLayers(); $('hint').textContent = t('copiedWithHoles', { n: made }); return;
+  }
+  if (!sources.length) { if (selected.size) $('hint').textContent = t('selectFirst'); return; }
   cancel();
   commit(() => {
     const ids = new Set(), paths=[...doc.paths], holes=[...doc.holes];
