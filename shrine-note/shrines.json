@@ -24322,7 +24322,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/inaba-hare.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や景観を写した写真ではありません（古事記の「因幡の白兎」の場面のイメージ）。",
+        "note_en": "An imaginary illustration of the White Hare of Inaba from the Kojiki (not a view of the actual shrine)."
       },
       "checked": "2026-10-16",
       "note_geo": "OpenStreetMap の神社の位置と約60m以内で一致（2026-10-16 確認）。"
@@ -25709,7 +25712,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/hakone.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や景観を写した写真ではありません（杉の林の参道と、朱の鳥居・社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated): a cedar-forest approach with a vermilion torii and shrine hall (not a view of the actual shrine)."
       },
       "checked": "2026-10-16",
       "note_geo": "OpenStreetMap の神社の位置と約93m以内で一致（2026-10-16 確認）。"
@@ -30399,7 +30405,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/ameno-iwato.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や景観を写した写真ではありません（日の大神が天の岩屋にお隠れになった古事記の場面のイメージ）。",
+        "note_en": "An imaginary illustration of the Kojiki scene in which the sun deity hid in the Heavenly Rock Cave (not a view of the actual shrine grounds)."
       },
       "checked": "2026-11-09",
       "note_geo": "国土地理院の注記（z14）に社名が見つからず突き合わせ未了。座標は事典の値（住所検索の点は約0.9kmずれていたため不採用）。要確認。"
