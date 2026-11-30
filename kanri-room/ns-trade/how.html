@@ -17,6 +17,7 @@
   header a { color: var(--muted); font-size: 13px; text-decoration: none; }
   h1 { font-size: 21px; margin: 6px 0 2px; }
   h2 { font-size: 17px; margin: 30px 0 8px; padding-left: 10px; border-left: 4px solid var(--cloud); }
+  h3 { font-size: 15px; margin: 18px 0 4px; }
   p { margin: 6px 0; }
   .lead { color: var(--muted); font-size: 14px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
@@ -141,6 +142,54 @@
       <tr><th>価格</th><td>GMOコインの公開データ（BTC_JPY）。PC の判定と同じ値。合言葉を入れた端末だけ GMO で表示し、入れていない人は bitbank のまま</td></tr>
       <tr><th>合言葉</th><td>AIサーバーの合言葉は、端末ごとに「AIの設定」に入れる（別のブラウザでは入れ直す）</td></tr>
     </table>
+  </div>
+
+  <h2 id="security">セキュリティ説明</h2>
+  <div class="card">
+    <p>このアプリが、何をどこに保存し、どこへ送り、鍵をどこに置いているかの説明です（2026年12月1日の時点）。会員登録やログインはありません。名前・メールアドレスは集めません。アクセス解析の部品やクッキーも入れていません。</p>
+    <h3>使える範囲</h3>
+    <table>
+      <tr><th>合言葉なし<br>（ほかの方）</th><td>チャートを見る・線を引く、まで。価格は bitbank の公開データ。AI相談は使えず、自動売買の欄は出ません</td></tr>
+      <tr><th>合言葉あり<br>（本人）</th><td>AI相談と自動売買（練習の帳面）が使えます。合言葉は本人の端末だけに入れ、ほかの方には渡しません</td></tr>
+    </table>
+    <h3>端末の中に保存するもの</h3>
+    <table>
+      <tr><th>保存する</th><td>引いた線・足の種類（1時間など）・トレンドラインの表示の設定・「AIの設定」に入れたサーバーのURLと合言葉</td></tr>
+      <tr><th>保存しない</th><td>AI相談のやり取り（ページを閉じると消えます）</td></tr>
+      <tr><th>場所</th><td>そのブラウザの中だけ（別の端末・別のブラウザには伝わりません）。ブラウザの「サイトのデータを消す」で全部消えます</td></tr>
+    </table>
+    <h3>外へ送るもの</h3>
+    <table>
+      <tr><th>GitHub Pages</th><td>このページ本体を読み込む（接続の記録は GitHub 側に残ります）</td></tr>
+      <tr><th>unpkg</th><td>チャートを描く部品（lightweight-charts 4.2.3・版を固定）を読み込む</td></tr>
+      <tr><th>bitbank</th><td>価格（公開データ）を読む。こちらから送る中身はありません</td></tr>
+      <tr><th>AIサーバー<br>（合言葉の端末だけ）</th><td>質問の文・直前のやり取り（12件まで）・チャートの数字（足80本・一目均衡表・MACD・RSI・引いた線）・「売買開始」で送った案。AI相談の分は、AIサーバーから Anthropic の AI（Claude）へ渡ります</td></tr>
+    </table>
+    <h3>AIサーバーが預かるもの</h3>
+    <table>
+      <tr><th>預かる</th><td>送った案・PC から届く帳面・毎朝のニュース（直近3日分）</td></tr>
+      <tr><th>預からない</th><td>AI相談の質問と答え（保管せず、記録にも残しません）</td></tr>
+    </table>
+    <h3>鍵の置き場所</h3>
+    <table>
+      <tr><th>AI の鍵<br>（Anthropic）</th><td>AIサーバー（Cloudflare）の秘密の欄だけ。画面にも、公開しているコードにもありません</td></tr>
+      <tr><th>合言葉</th><td>AIサーバーの秘密の欄と、入れた端末のブラウザの中</td></tr>
+      <tr><th>取引所の鍵<br>（GMO）</th><td>自宅の PC だけ。AIサーバーにも画面にも置きません。AIサーバーに注文の口はありません</td></tr>
+    </table>
+    <h3>守りのしくみ</h3>
+    <table>
+      <tr><th>合言葉</th><td>合わなければ AI を呼ばず、案も帳面も返しません（料金もかかりません）</td></tr>
+      <tr><th>呼び出し元</th><td>ブラウザからは、このサイトのページ以外からの呼び出しを断ります。ブラウザ以外の道具からは、合言葉だけが守りです</td></tr>
+      <tr><th>本物の注文</th><td>上の「三重の鍵」が PC の前で3つとも開いたときだけ。スマホや AIサーバーからは開けられません</td></tr>
+    </table>
+    <h3>いまの弱い所（知っておくこと）</h3>
+    <table>
+      <tr><th>合言葉は1つ</th><td>人ごとに分けられません。知っている人は全員、同じ帳面と同じ AI の料金を使うことになります。だから本人だけが持ちます</td></tr>
+      <tr><th>上限がない</th><td>AI相談の回数と月の料金に、サーバー側の上限はありません。合言葉が漏れたら、すぐ合言葉を替えます</td></tr>
+      <tr><th>端末の中</th><td>合言葉は、暗号をかけずにブラウザの中へ保存します。家族と共用の端末や、借りた端末には入れません</td></tr>
+      <tr><th>外の部品</th><td>unpkg から読む部品は、版は固定していますが、中身が書き換えられていないかの検査はしていません</td></tr>
+    </table>
+    <p class="small">ほかの方に AI相談や自動売買を使ってもらう形は、まだ用意していません（人ごとの鍵・帳面の分け方と、法律面の確認が済んでからにします）。</p>
   </div>
 
   <div class="card warn">
