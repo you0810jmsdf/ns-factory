@@ -57,6 +57,7 @@ import { TUTORIALS_CENTER } from './tutorials/center.js';
 import { TUTORIALS_ATTACH } from './tutorials/attach.js';
 import { TUTORIALS_MIRROR } from './tutorials/mirror.js';
 import { TUTORIALS_LINES } from './tutorials/lines.js';
+import { TUTORIALS_UNROLLBAND } from './tutorials/unrollband.js';
 import { TUTORIALS_GAPS } from './tutorials/gaps.js';
 import { TUTORIALS_TIDY } from './tutorials/tidy.js';
 import { TUTORIALS_LINESTYLE } from './tutorials/linestyle.js';
@@ -2436,6 +2437,14 @@ const UNROLL_JOIN_MAX_MM = 10;   /* 直線に展開するとき、線と線の�
 /** 帯をまっすぐに展開（事業主 2026-12-01「丸めた部分を水平に展開して型紙を作りたい」「上から見た図です。そのまままっすぐ伸ばすだけ。外と内はそのままの長さで、両端のカット面は斜めになるはず」）：
  *  丸めた帯の、外側の線と内側の線（それぞれ、つながった線）を選んで押す。長いほうを外側として、外側の長さの辺・内側の長さの辺・帯の幅（2本の間の距離）の、水平な台形を、右横（10mm 離す）に足して選ぶ。
  *  両端は同じだけ斜め（内側の辺を真ん中にそろえる）。元の線は残す。元に戻すは 1 回。 */
+const UNROLL_FITS = ['asis', 'long', 'mid', 'short'], UNROLL_FIT_KEY = 'leather-cad.ask.unrollBandFit';   /* 鍵は ask. で始める：チュートリアルの再生のあと、前回の値に戻る */
+function unrollBandFit() { const v = $('unrollBandFit').value; return UNROLL_FITS.includes(v) ? v : 'asis'; }
+/** 左の「帯をまっすぐに展開」：外側・内側の2本が選ばれていれば、合わせ方を選ぶ小窓を出す（「展開する」で作る）。選び方が違えば、小窓は出さずに案内だけ */
+function openUnrollBandBar() {
+  const list = doc.shapes.filter(s => selected.has(s.id) && editable(s) && stitchable(s)); if (!list.length) { $('hint').textContent = t('selectFirst'); return; }
+  const n = chainShapes(list).length; if (n !== 2) { $('unrollBandBar').hidden = true; $('hint').textContent = t('unrollBandNeedTwo', { n }); return; }
+  $('unrollBandBar').hidden = false; $('hint').textContent = t('unrollBandPick');
+}
 function unrollBandSelection() {
   const list = doc.shapes.filter(s => selected.has(s.id) && editable(s) && stitchable(s)); if (!list.length) { $('hint').textContent = t('selectFirst'); return; }
   const chains = chainShapes(list); if (chains.length !== 2) { $('hint').textContent = t('unrollBandNeedTwo', { n: chains.length }); return; }
@@ -2443,9 +2452,13 @@ function unrollBandSelection() {
   /* 帯の幅：内側の線の上の 9 点から、外側の線までのいちばん近い距離の、真ん中の値（端の形のちがいに左右されにくい） */
   const gaps = []; for (let i = 1; i <= 9; i++) { const p = pointAtLength(inner, li * i / 10), c = pointAtLength(outer, projectOnPath(outer, p).s); gaps.push(Math.hypot(c.x - p.x, c.y - p.y)); }
   gaps.sort((a, c) => a - c); const w = gaps[4]; if (!(w > 1e-6)) { $('hint').textContent = t('unrollBandNoGap'); return; }
-  const b = bboxOfDoc({ shapes: list, holes: [] }), yc = (b.minY + b.maxY) / 2, x1 = b.maxX + 10, d = (lo - li) / 2, f = v => +v.toFixed(4);
-  cancel(); commit(() => { const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, layer: list[0].layer, type: 'polyline', closed: true, points: [{ x: f(x1), y: f(yc - w / 2) }, { x: f(x1 + lo), y: f(yc - w / 2) }, { x: f(x1 + lo - d), y: f(yc + w / 2) }, { x: f(x1 + d), y: f(yc + w / 2) }] }); selected = new Set([id]); nodeSel = null; });
-  $('hint').textContent = t('unrollBandDone', { lo: lo.toFixed(2), li: li.toFixed(2), mid: ((lo + li) / 2).toFixed(2), w: w.toFixed(2), d: d.toFixed(2) });
+  /* 合わせ方（事業主 2026-12-01「長い方に合わせる、平均で合わせる、短い方に合わせる選択があってもよいのかな？」）：そのまま＝台形／長い方・平均・短い方＝その長さ × 帯の幅の長方形。選んだ合わせ方は覚える */
+  const fit = unrollBandFit(), mid = (lo + li) / 2, len = fit === 'long' ? lo : fit === 'mid' ? mid : fit === 'short' ? li : lo, d = fit === 'asis' ? (lo - li) / 2 : 0;
+  try { localStorage.setItem(UNROLL_FIT_KEY, fit); } catch { /* 保存できなくても続ける */ }
+  const b = bboxOfDoc({ shapes: list, holes: [] }), yc = (b.minY + b.maxY) / 2, x1 = b.maxX + 10, f = v => +v.toFixed(4);
+  cancel(); commit(() => { const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, layer: list[0].layer, type: 'polyline', closed: true, points: [{ x: f(x1), y: f(yc - w / 2) }, { x: f(x1 + len), y: f(yc - w / 2) }, { x: f(x1 + len - d), y: f(yc + w / 2) }, { x: f(x1 + d), y: f(yc + w / 2) }] }); selected = new Set([id]); nodeSel = null; });
+  $('unrollBandBar').hidden = true;
+  $('hint').textContent = fit === 'asis' ? t('unrollBandDone', { lo: lo.toFixed(2), li: li.toFixed(2), mid: mid.toFixed(2), w: w.toFixed(2), d: d.toFixed(2) }) : t('unrollBandDoneFit', { fit: t('unrollBandFit.' + fit), len: len.toFixed(2), lo: lo.toFixed(2), li: li.toFixed(2), mid: mid.toFixed(2), w: w.toFixed(2) });
 }
 function unrollSelection() {
   const list = doc.shapes.filter(s => selected.has(s.id) && editable(s) && stitchable(s)); if (!list.length) { $('hint').textContent = t('selectFirst'); return; }
@@ -4462,7 +4475,7 @@ function initInfo() {
   $('vmAdd').onclick = () => { const s = vertexMenuShape(), i = vertexMenuAt?.index; hideVertexMenu(); if (s) vertexAddAfter(s, i); };
   $('vmShapeMenu').onclick = () => { const at = vertexMenuAt, s = vertexMenuShape(); hideVertexMenu(); if (!s) return; selected = new Set([s.id]); nodeSel = null; showCtxMenu({ clientX: at.clientX, clientY: at.clientY }); };   /* 図形のメニュー（線種など）を同じ場所に */
   $('removeNode').onclick = () => { const s = infoShape(); if (!s || s.type !== 'path' || !nodeSel || nodeSel.id !== s.id || !editable(s)) return; const next = pathRemoveNode(s, nodeSel.index); if (!next) { $('hint').textContent = t('impossible'); return; } nodeSel = null; transformSelectedTo(next); };
-  $('unroll').onclick = unrollSelection; $('unrollBand').onclick = unrollBandSelection; $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
+  $('unroll').onclick = unrollSelection; $('unrollBand').onclick = openUnrollBandBar; $('unrollBandRun').onclick = unrollBandSelection; $('unrollBandClose').onclick = () => { $('unrollBandBar').hidden = true; }; { let v = null; try { v = localStorage.getItem(UNROLL_FIT_KEY); } catch { /* 読めなくても続ける */ } $('unrollBandFit').value = UNROLL_FITS.includes(v) ? v : 'asis'; } $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
   $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('alignTextsCard').onclick = alignSelectedTexts; $('alignTextPitch').onchange = saveAlignTextPitch; loadAlignTextPitch(); $('offsetSel').onclick = offsetSelectedShapes;
   $('toPath').onclick = () => { const ids = selectedShapeIds(); cancel(); commit(() => { doc.shapes = doc.shapes.map(s => ids.has(s.id) && ['line','bezier','polyline'].includes(s.type) ? toPath(s) : s); }); };
 }
@@ -4985,7 +4998,7 @@ function init3d() {
 }
 
 // ---- 画面内チュートリアル（やってみせる）----
-const TUTORIALS = [TUTORIALS_BASICS, TUTORIALS_SELECT, TUTORIALS_CTXMENU, TUTORIALS_VIEW, TUTORIALS_UNDO, TUTORIALS_KEYS, TUTORIALS_SAVE, TUTORIALS_SHAPES, TUTORIALS_TEXTDIM, TUTORIALS_TEXTFONT, TUTORIALS_PHRASE, TUTORIALS_MEASURE, TUTORIALS_LINELEN, TUTORIALS_NUMERIC, TUTORIALS_TRIM, TUTORIALS_ROUND, TUTORIALS_AUTODIM, TUTORIALS_DIMEDIT, TUTORIALS_DIVIDE, TUTORIALS_MARK, TUTORIALS_MARKSHAPE, TUTORIALS_STITCH, TUTORIALS_STITCHCOUNT, TUTORIALS_STITCHLOOP, TUTORIALS_HOLES, TUTORIALS_HOLESHAPE, TUTORIALS_KOMA, TUTORIALS_TRANSFORM, TUTORIALS_VERTEX, TUTORIALS_LAYOUT, TUTORIALS_CENTER, TUTORIALS_ATTACH, TUTORIALS_MIRROR, TUTORIALS_LINES, TUTORIALS_GAPS, TUTORIALS_TIDY, TUTORIALS_LINESTYLE, TUTORIALS_LAYERS, TUTORIALS_RPATCH, TUTORIALS_RSPLIT, TUTORIALS_ZIPPER, TUTORIALS_HARDWARE, TUTORIALS_BINDER, TUTORIALS_LIBRARY, TUTORIALS_PAINT, TUTORIALS_TEXTURE, TUTORIALS_STITCHVIEW, TUTORIALS_VIEW3D, TUTORIALS_RECIPE, TUTORIALS_VOICE, TUTORIALS_UNDERLAY, TUTORIALS_AI, TUTORIALS_PEN, TUTORIALS_NEST, TUTORIALS_OUTPUT, TUTORIALS_EXPORT, TUTORIALS_LASER, TUTORIALS_SUPPORT];   /* 並び＝選ぶ一覧の順：左のツール列「作図」の上から → 縫い穴 → 「選択中」 → ペン・出力（2026-11-12 左の列の基本機能のチュートリアルを追加） */
+const TUTORIALS = [TUTORIALS_BASICS, TUTORIALS_SELECT, TUTORIALS_CTXMENU, TUTORIALS_VIEW, TUTORIALS_UNDO, TUTORIALS_KEYS, TUTORIALS_SAVE, TUTORIALS_SHAPES, TUTORIALS_TEXTDIM, TUTORIALS_TEXTFONT, TUTORIALS_PHRASE, TUTORIALS_MEASURE, TUTORIALS_LINELEN, TUTORIALS_NUMERIC, TUTORIALS_TRIM, TUTORIALS_ROUND, TUTORIALS_AUTODIM, TUTORIALS_DIMEDIT, TUTORIALS_DIVIDE, TUTORIALS_MARK, TUTORIALS_MARKSHAPE, TUTORIALS_STITCH, TUTORIALS_STITCHCOUNT, TUTORIALS_STITCHLOOP, TUTORIALS_HOLES, TUTORIALS_HOLESHAPE, TUTORIALS_KOMA, TUTORIALS_TRANSFORM, TUTORIALS_VERTEX, TUTORIALS_LAYOUT, TUTORIALS_CENTER, TUTORIALS_ATTACH, TUTORIALS_MIRROR, TUTORIALS_LINES, TUTORIALS_UNROLLBAND, TUTORIALS_GAPS, TUTORIALS_TIDY, TUTORIALS_LINESTYLE, TUTORIALS_LAYERS, TUTORIALS_RPATCH, TUTORIALS_RSPLIT, TUTORIALS_ZIPPER, TUTORIALS_HARDWARE, TUTORIALS_BINDER, TUTORIALS_LIBRARY, TUTORIALS_PAINT, TUTORIALS_TEXTURE, TUTORIALS_STITCHVIEW, TUTORIALS_VIEW3D, TUTORIALS_RECIPE, TUTORIALS_VOICE, TUTORIALS_UNDERLAY, TUTORIALS_AI, TUTORIALS_PEN, TUTORIALS_NEST, TUTORIALS_OUTPUT, TUTORIALS_EXPORT, TUTORIALS_LASER, TUTORIALS_SUPPORT];   /* 並び＝選ぶ一覧の順：左のツール列「作図」の上から → 縫い穴 → 「選択中」 → ペン・出力（2026-11-12 左の列の基本機能のチュートリアルを追加） */
 let tutPlayer = null;
 const screenOf = (x, y) => ({ x: origin.x + x * scale, y: origin.y + y * scale });
 function tutHost({ instant = false } = {}) {
@@ -6254,7 +6267,21 @@ function clipboardText() {
   return encodeClipboard(payload, tabs[activeTab]?.name || 'untitled');
 }
 /** 貼り付ける図形全体の中心を、マウスの位置に置くときの、置き場所。マウスの位置は磁石・スナップを効かせる（事業主指示 2026-10-17：中心に貼り付けられない・スナップが効いていない） */
-function pasteTarget(data) { const bb = bboxOfDoc({ shapes: data.payload.shapes || [], holes: [] }), k = Number($('pasteScale').value) || 1, p = snapped(cursor, false, anchor()); snap = null; return { x: p.x - (bb ? (bb.minX + bb.maxX) / 2 : 0) * k, y: p.y - (bb ? (bb.minY + bb.maxY) / 2 : 0) * k }; }
+function pasteTarget(data) {
+  /* 中心は、見える図形だけで出す（菱目の持ち主の、見えない補助の線は入れない。入れると、薄い図がカーソルから大きくずれた） */
+  const all = data.payload.shapes || [], vis = all.filter(s => !s.holeLink), bb = bboxOfDoc({ shapes: vis.length ? vis : all, holes: [] }), k = Number($('pasteScale').value) || 1, cx = bb ? (bb.minX + bb.maxX) / 2 : 0, cy = bb ? (bb.minY + bb.maxY) / 2 : 0;
+  /* 貼る図形の点（端・中点・中心）のどれかが、今ある図形の点に近づいたら、ぴたりと合わせる（事業主 2026-12-01「基準線を重ね合わせられない」「線のスナップが効かない」：これまでは、全体の中心しか吸着しなかった） */
+  const reach = magnetRadiusMm();
+  if (reach > 0 && pasteGhost && pasteGhost.data === data) {
+    const pts = m => [...m.ends, ...m.centers, ...m.mids], g = pasteGhost;
+    if (!g.own) { try { g.own = pts(magnetPointsOf(vis.filter(s => stitchable(s)))).slice(0, 400); g.tg = pts(magnetPointsOf(doc.shapes.filter(s => visible(s) && stitchable(s)))); } catch { g.own = []; g.tg = []; } }
+    const bx = cursor.x - cx * k, by = cursor.y - cy * k; let best = null, bd = reach;
+    if (g.own.length * g.tg.length <= 2e6) for (const m of g.own) { const mx = bx + m.x * k, my = by + m.y * k; for (const c of g.tg) { const ex = c.x - mx; if (ex > bd || ex < -bd) continue; const ey = c.y - my, d = Math.hypot(ex, ey); if (d < bd) { bd = d; best = { c, ex, ey }; } } }
+    if (best) { g.snapAt = best.c; return { x: bx + best.ex, y: by + best.ey }; }
+    g.snapAt = null;
+  }
+  const p = snapped(cursor, false, anchor()); snap = null; return { x: p.x - cx * k, y: p.y - cy * k };
+}
 /** 貼り付け待ち（事業主 2026-10-25「コピーした図形が他の図形と重なったところで貼り付けられてしまう。カーソル位置で移動後に貼り付けられるように」）：Ctrl+V では、すぐに置かず、貼る図形が半透明でカーソルについて動く。クリックした所に貼る（Esc でやめる）。 */
 function beginPaste(text) {
   const data = decodeClipboard(text); if (!data) return false;
@@ -6264,6 +6291,7 @@ function placePasteGhost() { const g = pasteGhost; pasteGhost = null; if (g) pas
 function drawPasteGhost() {
   if (!pasteGhost) return; const k = Number($('pasteScale').value) || 1, moved = transformPayload({ shapes: (pasteGhost.data.payload.shapes || []).filter(s => s.type !== 'image' && s.type !== 'dimension'), holes: pasteGhost.data.payload.holes || [] }, pasteTarget(pasteGhost.data), k);
   ctx.save(); ctx.setLineDash([]); ctx.globalAlpha = 0.75; ctx.lineWidth = 1.4 / scale; for (const s of moved.shapes) { if (s.holeLink) continue; try { strokeShape(s, '#5ad0ff'); } catch { /* 描けない図形は、見えなくてよい */ } }
+  if (pasteGhost.snapAt) { ctx.strokeStyle = '#ffb347'; ctx.beginPath(); ctx.arc(pasteGhost.snapAt.x, pasteGhost.snapAt.y, 5 / scale, 0, Math.PI * 2); ctx.stroke(); }   /* 吸着した点に、橙の丸 */
   ctx.strokeStyle = '#5ad0ff'; for (const h of moved.holes || []) { if (!Number.isFinite(h.x) || !Number.isFinite(h.y)) continue; ctx.beginPath(); ctx.arc(h.x, h.y, 0.8 * k, 0, Math.PI * 2); ctx.stroke(); }   /* 菱目・丸目の位置を小さな丸で見せる（菱目だけの貼り付けでは、これまで何も見えなかった）。見えない補助の線は描かない */
   ctx.restore();
 }
@@ -6275,7 +6303,7 @@ function pasteText(text, at = null) {
   cancel(); commit(() => { ids = mergePayload(doc, data.payload, { at: target, scale: Number($('pasteScale').value) || 1, freshId, source: 'clip:' + data.source }); selected = new Set(ids); });
   const onlyHoles = (data.payload.shapes || []).length > 0 && data.payload.shapes.every(s => s.holeLink), newHoles = doc.holes.filter(h => !holes0.has(h.id));
   if (onlyHoles && newHoles.length) { selected = new Set(newHoles.map(h => h.id)); draw(); }   /* 菱目だけの貼り付け：貼った菱目を選んだ状態にする */
-  renderLayers(); $('hint').textContent = onlyHoles && newHoles.length ? t('pastedHoles', { n: newHoles.length, from: data.source }) : t('pasted', { n: ids.length, from: data.source }); return true;
+  renderLayers(); $('hint').textContent = onlyHoles && newHoles.length ? t('pastedHoles', { n: newHoles.length, from: data.source }) : newHoles.length ? t('pastedWithHoles', { n: data.payload.shapes.filter(s => !s.holeLink).length, h: newHoles.length, from: data.source }) : t('pasted', { n: ids.length, from: data.source }); return true;   /* 菱目つきの貼り付けは、菱目の数も言う（見えない補助の線は数えない）。以前は「4 図形を貼り付けました」だけで、菱目が入ったかどうか分からなかった */
 }
 // タブ：文書ごとに undo/redo/選択を持つ
 function snapshotTab() { if (tabs[activeTab]) Object.assign(tabs[activeTab], { doc, undo, redo, selected, activeLayer, scale, origin }); }
@@ -8066,9 +8094,11 @@ function closeSelectedGaps() {
 }
 /** ids（図形 id の集合）が関わる切れ目を閉じる。「隙間を閉じる」（選んだ図形）と「図面の点検」の「直す」（図面全体の切れ目）で共通。 */
 function closeGapsOf(ids) {
-  const editableIds = new Set(doc.shapes.filter(s => editable(s)).map(s => s.id)), r = closeGaps(doc.shapes.filter(s => visible(s) && stitchable(s) && !s.holeLink), ids, 2, 0.01, editableIds);
+  const editableIds = new Set(doc.shapes.filter(s => editable(s)).map(s => s.id)), r = { closed: 0, skipped: 0, maxGap: 0 }, m = new Map();
+  /* 1回で閉じ切れない所（同じ端が2つの隙間に関わる・重なった線）が残ることがあるので、残りが無くなるまで、3回まで繰り返す。元に戻すは1回（事業主 2026-12-01「閉じたはずなのに何度も警告が出る」） */
+  for (let pass = 0; pass < 3; pass++) { const q = closeGaps(doc.shapes.filter(s => visible(s) && stitchable(s) && !s.holeLink).map(s => m.get(s.id) || s), ids, 2, 0.01, editableIds); for (const c of q.changes) m.set(c.id, c.next); r.closed += q.closed; r.skipped = q.skipped; r.maxGap = Math.max(r.maxGap, q.maxGap); if (!q.closed) break; }
   if (!r.closed && !r.skipped) { $('hint').textContent = t('closeGapsNone', { max: 2 }); return 0; }
-  if (r.closed) commit(() => { const m = new Map(r.changes.map(c => [c.id, c.next])); doc.shapes = doc.shapes.map(s => m.get(s.id) || s); });
+  if (r.closed) commit(() => { doc.shapes = doc.shapes.map(s => m.get(s.id) || s); });
   $('hint').textContent = (r.closed ? t('closeGapsDone', { n: r.closed, max: r.maxGap.toFixed(2) }) : '') + (r.skipped ? (r.closed ? ' ' : '') + t('closeGapsSkipped', { k: r.skipped }) : ''); rebuildSnaps(); draw(); return r.closed;
 }
 /** 三つ折りの設計：ボタン線を基準にした距離と内側の半径から、完成形の断面を先に作る。重なり・突き抜けは作ったうえで警告する。前の設計の断面は置き換える（元に戻すは1回）。 */
