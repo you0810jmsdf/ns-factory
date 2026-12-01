@@ -2660,6 +2660,25 @@
     "q": 1,
     "src": "manual"
    }
+  ],
+  "NF2026_693": [
+   {
+    "t": "leather",
+    "id": "numer_25",
+    "q": 2.5,
+    "calc": {
+     "file": "（型紙）20261201_Micro5_Card_Refill.json",
+     "mm2": 19110,
+     "ds": 1.91,
+     "rectMm2": 21612,
+     "rectDs": 2.16,
+     "basis": "outline",
+     "loss": 30,
+     "parts": 1,
+     "date": "2026-12-01"
+    },
+    "src": "manual"
+   }
   ]
  }
 }
