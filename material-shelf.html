@@ -606,6 +606,7 @@ function drawArea() {
   openSheet(`<div class="top"><div><h2>CADの図面から革の面積を出す</h2><div class="kv">${esc(AR.file)}　部品 ${r.outerCount}・内側の形 ${r.innerCount}</div></div><button class="x" data-act="areaClose" aria-label="閉じる">×</button></div>
     <div class="adraw">${areaSvg(false)}</div>
     ${areaSkippedHtml()}
+    ${areaFillHtml()}
     ${areaLayerHtml()}
     <table class="atbl"><thead><tr><th>数える</th><th>番号</th><th>幅×高さ mm</th><th>輪郭 mm²</th><th>輪郭 ds</th><th>四角形 ds</th><th style="text-align:left">どの革の分か</th></tr></thead><tbody>${areaRows(false)}</tbody></table>
     <div class="row"><span class="kv" style="margin:0">使用量に入れる数字：</span><label><input type="radio" name="aBasis" value="outline"${AR.basis === 'rect' ? '' : ' checked'}> 輪郭（実際に使う面積）</label><label><input type="radio" name="aBasis" value="rect"${AR.basis === 'rect' ? ' checked' : ''}> 四角形（端切れ込み）</label></div>
@@ -613,6 +614,28 @@ function drawArea() {
     <div id="aSum">${areaSummaryHtml()}</div>
     <div class="row"><button class="btn" data-act="areaApply">この数字を使用量に入れる</button><button class="btn sub" data-act="areaPdf">面積の根拠をPDFで保存</button></div>
     <div class="anote">${areaNotes().map(x => '・' + esc(x)).join('<br>')}<br>・「使用量に入れる」の後、「この作品の結び付けを保存」を押すと、図面の名前と面積も一緒に記録されます。</div>`);
+}
+// N's CAD で革を塗ってある部品は、その革を選んでおく（塗りの texture＝材料の棚の革の番号）。作品に無い革は下書きに足す
+function areaFromFills(doc) {
+  const fills = (doc.fills || []).filter(f => f && f.texture && Array.isArray(f.points) && f.points.length > 2);
+  AR.fillPicked = []; AR.fillUnknown = [];
+  if (!fills.length || !draft) return;
+  const shoe = pts => { let a = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j].x * pts[i].y - pts[i].x * pts[j].y; return Math.abs(a) / 2; };
+  AR.res.parts.forEach((pt, i) => { if (pt.inner) return;
+    const by = {};                       // この部品の中にある塗りを、革ごとに面積で合計
+    fills.forEach(f => { const inN = f.points.filter(q => insidePoly(q, pt.pts)).length; if (inN * 2 < f.points.length) return; by[f.texture] = (by[f.texture] || 0) + (Number(f.area) || shoe(f.points)); });
+    const tex = Object.keys(by).sort((a, b) => by[b] - by[a])[0]; if (!tex) return;
+    const m = S.matByKey['leather:' + tex];
+    if (!m) { if (!AR.fillUnknown.includes(tex)) AR.fillUnknown.push(tex); return; }
+    let k = draft.items.findIndex(it => it.t === 'leather' && it.id === m.id);
+    if (k < 0) { draft.items.push({ t: 'leather', id: m.id, src: 'manual' }); draft.dirty = true; k = draft.items.length - 1; }
+    AR.to[i] = k; const nm = itemLabel(draft.items[k]).name; if (!AR.fillPicked.includes(nm)) AR.fillPicked.push(nm); });
+}
+function areaFillHtml() {
+  const a = [];
+  if ((AR.fillPicked || []).length) a.push('図面の塗りから革を選びました：' + AR.fillPicked.map(esc).join('・') + '（下の表で直せます）');
+  if ((AR.fillUnknown || []).length) a.push('図面の塗りの革が材料の棚にありません：' + AR.fillUnknown.map(esc).join('・'));
+  return a.length ? `<div class="kv" id="aFill">${a.join('<br>')}</div>` : '';
 }
 async function areaLoad(file) {
   const text = await file.text(); let doc;
@@ -623,6 +646,7 @@ async function areaLoad(file) {
   const layerNames = {}; (doc.layers || []).forEach(l => { if (l && l.id) layerNames[l.id] = l.name || l.id; });
   AR = { res, file: file.name, on: {}, to: {}, loss: AREA_LOSS_DEFAULT, basis: 'outline', layerNames };
   res.parts.forEach((pt, i) => { AR.on[i] = !pt.inner; AR.to[i] = first ? first.i : ''; });
+  areaFromFills(doc);
   drawArea();
 }
 function areaApply() {
