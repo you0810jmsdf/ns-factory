@@ -447,12 +447,21 @@
     return { candles: candles.slice(-500), ticker: { last: +tk.last, high: +tk.high, low: +tk.low } };
   }
   // 合言葉を入れた端末は、PC の常駐と同じ GMO の BTC_JPY（AIサーバー経由・2026-11-27 事業主決定A）。入れていない人は bitbank のまま
-  const gmoOn = () => { const o = aiSettings(); return /^https:\/\//.test(o.url || "") && !!o.key; };
+  // 価格の中継の口（/trade/gmo/*）が無いAIサーバーでも動くようにする（2026-12-01 事業主決定）：
+  //   中継が一度でも通ったURLだけを「中継あり」と覚える（RELAY_STORE）。覚えていないURLは、読み込みのたびに1回だけ試し、だめなら bitbank のまま。
+  //   自動売買の欄・GMO の表示は「中継あり」のときだけ（gmoOn）。AI相談は URL と合言葉があれば使える（aiOn）。
+  const RELAY_STORE = "nst-relay";
+  let relayNo = "";   /* この読み込みで「中継の口が無い」と分かったURL */
+  const FOOT_BB = $("foot").textContent;
+  const aiOn = () => { const o = aiSettings(); return /^https:\/\//.test(o.url || "") && !!o.key; };
+  const relayKnown = () => store.get(RELAY_STORE) === aiSettings().url;
+  const relayTry = () => aiOn() && relayNo !== aiSettings().url;
+  const gmoOn = () => relayTry() && relayKnown();
   async function relay(path, opt = {}) {
     const o = aiSettings();
     const r = await fetch(o.url.replace(/\/$/, "") + path, { ...opt, headers: { "content-type": "application/json", "x-ai-key": o.key || "" } });
     const j = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((j && (j.message || j.error)) || "AIサーバー " + r.status);
+    if (!r.ok) { const e = new Error((j && (j.message || j.error)) || "AIサーバー " + r.status); e.status = r.status; throw e; }
     return j;
   }
   function gmoDates(iv) {
@@ -462,7 +471,8 @@
     return out;
   }
   async function fetchGmo(iv) {
-    const [tk, ...chunks] = await Promise.all([relay("/trade/gmo/ticker"), ...gmoDates(iv).map((d) => relay(`/trade/gmo/klines?interval=${iv}&date=${d}`).then((x) => x.data || []).catch(() => []))]);
+    const first = relayKnown() ? null : await relay("/trade/gmo/ticker");   /* 覚えていないURLは、先に1回だけ試す（無ければ足を取りに行かない） */
+    const [tk, ...chunks] = await Promise.all([first || relay("/trade/gmo/ticker"), ...gmoDates(iv).map((d) => relay(`/trade/gmo/klines?interval=${iv}&date=${d}`).then((x) => x.data || []).catch(() => []))]);
     const seen = new Set(), candles = [];
     for (const k of chunks.flat()) { const t = Math.floor(+k.openTime / 1000); if (seen.has(t)) continue; seen.add(t); candles.push({ t, o: +k.open, h: +k.high, l: +k.low, c: +k.close, v: +k.volume }); }
     candles.sort((a, b) => a.t - b.t);
@@ -470,12 +480,21 @@
     return { candles: candles.slice(-500), ticker: { last: +tk.last, high: +tk.high, low: +tk.low } };
   }
   async function load() {
-    const iv = state.interval, gmo = gmoOn();
-    $("src").textContent = gmo ? "GMO BTC_JPY" : "BTC/JPY";
-    if (gmo) $("foot").textContent = "価格はGMOコインの公開データ(BTC_JPY・PCの常駐が判定に使うのと同じ値)を、合言葉を入れた端末だけAIサーバー経由で読んでいます。自動売買はPCの常駐が練習の帳面で行い、本物の注文はPC側で鍵を開けたときだけ出ます。売買の判断はご自身で行ってください。";
+    const iv = state.interval, url = aiSettings().url; let gmo = relayTry();
     try {
-      const j = gmo ? await fetchGmo(iv) : await fetchMarket(iv);
+      let j;
+      if (gmo) {
+        try { j = await fetchGmo(iv); if (!relayKnown()) { store.set(RELAY_STORE, url); autoShow(); } }
+        catch (e) {
+          /* 中継の口が無い(404)、または一度も通ったことのないURLでの失敗 → bitbank で表示する。通ったことのあるURLの一時的な失敗は、今までどおりエラーを出す */
+          if (e.status !== 404 && relayKnown()) throw e;
+          relayNo = url; if (relayKnown()) store.set(RELAY_STORE, ""); gmo = false; autoShow();
+        }
+      }
+      if (!gmo) j = await fetchMarket(iv);
       if (iv !== state.interval) return;
+      $("src").textContent = gmo ? "GMO BTC_JPY" : "BTC/JPY";
+      $("foot").textContent = gmo ? "価格はGMOコインの公開データ(BTC_JPY・PCの常駐が判定に使うのと同じ値)を、合言葉を入れた端末だけAIサーバー経由で読んでいます。自動売買はPCの常駐が練習の帳面で行い、本物の注文はPC側で鍵を開けたときだけ出ます。売買の判断はご自身で行ってください。" : FOOT_BB;
       state.candles = j.candles; draw();
       const last = j.ticker.last || j.candles.at(-1).c, open = j.candles.at(-1).o, diff = ((last - open) / open) * 100;
       $("price").textContent = yen(last) + " 円";
@@ -504,6 +523,7 @@
     $("ai-note").textContent = url && !ok ? "URLは https:// で始まるAIサーバーのアドレスを入れてください(メールアドレスではありません)。" : "";
     if (url && !ok) return;
     const o = aiSettings(); o.url = url; o.key = url ? $("ai-key").value : ""; store.set(AI_STORE, JSON.stringify(o));
+    relayNo = "";   /* 設定を変えたら、価格の中継の口をもう一度試す */
     autoShow();
   }
   { const o = aiSettings(), ok = /^https?:\/\//.test(o.url || ""); /* URLでないもの(自動入力されたメールアドレス等)が残っていたら消す */ if (o.url && !ok) { o.url = ""; o.key = ""; store.set(AI_STORE, JSON.stringify(o)); } $("ai-url").value = o.url || ""; $("ai-key").value = o.key || ""; }
