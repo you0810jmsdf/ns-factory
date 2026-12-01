@@ -5,7 +5,7 @@ import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadius
 import { nestPieces, nestHull } from './nest.js';
 import { packSets } from './pack.js';
 import { tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
-import { stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn } from './geometry.js';
+import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
 import { RULER_NOTE, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } from './formats.js';
@@ -4476,7 +4476,7 @@ function initInfo() {
   $('vmAdd').onclick = () => { const s = vertexMenuShape(), i = vertexMenuAt?.index; hideVertexMenu(); if (s) vertexAddAfter(s, i); };
   $('vmShapeMenu').onclick = () => { const at = vertexMenuAt, s = vertexMenuShape(); hideVertexMenu(); if (!s) return; selected = new Set([s.id]); nodeSel = null; showCtxMenu({ clientX: at.clientX, clientY: at.clientY }); };   /* 図形のメニュー（線種など）を同じ場所に */
   $('removeNode').onclick = () => { const s = infoShape(); if (!s || s.type !== 'path' || !nodeSel || nodeSel.id !== s.id || !editable(s)) return; const next = pathRemoveNode(s, nodeSel.index); if (!next) { $('hint').textContent = t('impossible'); return; } nodeSel = null; transformSelectedTo(next); };
-  $('unroll').onclick = unrollSelection; $('unrollBand').onclick = openUnrollBandBar; $('unrollBandRun').onclick = unrollBandSelection; $('unrollBandClose').onclick = () => { $('unrollBandBar').hidden = true; }; $('tiltFix').onclick = fixTilt; $('tiltBarClose').onclick = () => { tiltFound = null; refreshTiltBar(); }; { let v = null; try { v = localStorage.getItem(UNROLL_FIT_KEY); } catch { /* 読めなくても続ける */ } $('unrollBandFit').value = UNROLL_FITS.includes(v) ? v : 'asis'; } $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
+  $('unroll').onclick = unrollSelection; $('unrollBand').onclick = openUnrollBandBar; $('unrollBandRun').onclick = unrollBandSelection; $('unrollBandClose').onclick = () => { $('unrollBandBar').hidden = true; }; $('tiltFix').onclick = fixTilt; $('symFixX').onclick = () => fixSymmetry('x'); $('symFixY').onclick = () => fixSymmetry('y'); $('symBarClose').onclick = () => { $('symBar').hidden = true; }; $('tiltBarClose').onclick = () => { tiltFound = null; refreshTiltBar(); }; { let v = null; try { v = localStorage.getItem(UNROLL_FIT_KEY); } catch { /* 読めなくても続ける */ } $('unrollBandFit').value = UNROLL_FITS.includes(v) ? v : 'asis'; } $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
   $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('alignTextsCard').onclick = alignSelectedTexts; $('alignTextPitch').onchange = saveAlignTextPitch; loadAlignTextPitch(); $('offsetSel').onclick = offsetSelectedShapes;
   $('toPath').onclick = () => { const ids = selectedShapeIds(); cancel(); commit(() => { doc.shapes = doc.shapes.map(s => ids.has(s.id) && ['line','bezier','polyline'].includes(s.type) ? toPath(s) : s); }); };
 }
@@ -7012,7 +7012,7 @@ function tiltOfShapes(list) {
   return { a: best.a, n: best.n, total, c: { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 } };
 }
 let tiltFound = null;   /* 対称チェックで見つけた傾き：{ key（選んだ図形の組）, a, n, total, c } */
-function refreshTiltBar() { const on = !!tiltFound && tiltFound.key === symKey(); $('tiltBar').hidden = !on; if (on) $('tiltInfo').textContent = t('tiltInfo', { a: Math.abs(tiltFound.a).toFixed(3), n: tiltFound.n, total: tiltFound.total }); }
+function refreshTiltBar() { refreshSymBar(); const on = !!tiltFound && tiltFound.key === symKey(); $('tiltBar').hidden = !on; if (on) $('tiltInfo').textContent = t('tiltInfo', { a: Math.abs(tiltFound.a).toFixed(3), n: tiltFound.n, total: tiltFound.total }); }
 /** 「まっすぐに戻す」：対称チェックで見つけた傾きのぶんだけ、選んだ図形（と、その菱目）を回して戻す。元に戻すは 1 回。 */
 function fixTilt() {
   const f = tiltFound; if (!f || f.key !== symKey()) { tiltFound = null; refreshTiltBar(); return; }
@@ -7020,6 +7020,32 @@ function fixTilt() {
   const ids = selectedShapeIds(), after = tiltOfShapes(doc.shapes.filter(s => ids.has(s.id) && !SYM_SKIP.includes(s.type) && visible(s)));
   tiltFound = null; symView = null; refreshTiltBar();
   $('hint').textContent = t('tiltFixed', { a: Math.abs(f.a).toFixed(3), n: f.n }) + (after ? ' ' + t('tiltLeft', { n: after.n, a: Math.abs(after.a).toFixed(3) }) : ''); draw();
+}
+/** 「対称に直す」の帯：対称チェックで、ずれ（0.05mm より大きい）が見つかった軸だけ、直すボタンを出す（事業主 2026-12-02 決定A：折り返した位置との中間に寄せる）。 */
+const SYM_FIX_TOL = 1, SYM_FIX_GROUP = 3;   /* SYM_FIX_GROUP：対称でない図形のまとまりが、まとまりだけで対称になっているとき、まとまりごと動かす上限（軸から 1.5mm まで） */   /* 相手とみなす、ずれの上限 (mm)。これより離れた図形は、わざと違えてあるとみて直さない */
+function refreshSymBar() {
+  const bad = symView && symView.key === symKey() ? symView.results.filter(r => r && r.maxDev > SYM_OK) : []; $('symBar').hidden = !bad.length; if (!bad.length) return;
+  $('symInfo').textContent = t('symBarInfo', { list: bad.map(r => t(r.axis === 'x' ? 'symBarLR' : 'symBarUD', { d: (+r.maxDev).toFixed(2) })).join(t('symBarSep')) });
+  $('symFixX').hidden = !bad.some(r => r.axis === 'x'); $('symFixY').hidden = !bad.some(r => r.axis === 'y');
+}
+/** 選んだ図形（と、その穴）を、軸 axis（'x'＝左右・'y'＝上下）で対称に直す。相手のいる図形だけ、両側をずれの半分ずつ動かす。元に戻すは 1 回。直したあと、もう一度対称チェックを出す。 */
+function fixSymmetry(axis) {
+  const ids = selectedShapeIds(), list = doc.shapes.filter(s => ids.has(s.id) && !SYM_SKIP.includes(s.type) && !s.holeLink && visible(s) && editable(s));
+  if (!list.length) { $('symBar').hidden = true; $('hint').textContent = t('symNeedSelect'); return null; }
+  const holes = symHolesOf(ids).filter(h => holeEditable(h)), chk = symmetryCheck(list, axis, holes); if (!chk) return null;
+  const res = symmetrizeShapes(list, axis, { c: chk.c, tol: SYM_FIX_TOL, group: SYM_FIX_GROUP, holes, context: doc.shapes.filter(s => !ids.has(s.id) && visibleData(s)) });
+  const left = res.noPartner + res.kept, leftText = left ? ' ' + t('symFixLeft', { n: left, a: res.noPartner, b: res.kept }) : '';
+  if (!res.shapes.size && !res.holes.size) { $('hint').textContent = t('symFixNone', { tol: SYM_FIX_TOL }) + leftText; return res; }
+  cancel();
+  commit(() => {
+    doc.shapes = doc.shapes.map(s => res.shapes.get(s.id) || s);
+    const routes = new Map();
+    for (const h of doc.holes) { const p = res.holes.get(h.id); if (!p) continue; h.x = p.x; h.y = p.y;
+      const path = doc.paths.find(q => q.id === h.pathId); if (!path) continue; if (!routes.has(path.id)) { let rt = null; try { rt = resolvePath(doc, path); } catch { rt = null; } routes.set(path.id, rt); }
+      const rt = routes.get(path.id); if (rt) { try { h.s = projectOnPath(rt, h).s; } catch { /* 線の上の位置が取れなくても、穴の位置はそのまま */ } } }
+  });
+  const done = t('symFixDone', { axis: t(axis === 'x' ? 'symLR' : 'symUD'), n: res.fixed, h: res.holeFixed, d: res.maxMove.toFixed(2) }) + (Math.abs(res.groupShift) > 1e-4 ? ' ' + t('symFixGroup', { d: Math.abs(res.groupShift).toFixed(2) }) : '') + leftText;
+  runSymmetryCheck(); $('hint').textContent = done + ' ' + $('hint').textContent; return res;
 }
 function runSymmetryCheck() {
   const ids = selectedShapeIds(), list = doc.shapes.filter(s => ids.has(s.id) && !SYM_SKIP.includes(s.type) && !s.holeLink && visible(s));
@@ -7030,7 +7056,7 @@ function runSymmetryCheck() {
   symView.over = [lr, ud].filter(r => r && r.maxDev > SYM_OK).map(r => ({ axis: r.axis, shapes: list.map(s => { try { return r.axis === 'x' ? mirrorX(s, r.c) : mirrorY(s, r.c); } catch { return null; } }).filter(Boolean), holes: r.bad.filter(q => q.hole).map(q => ({ x: r.axis === 'x' ? 2 * r.c - q.x : q.x, y: r.axis === 'y' ? 2 * r.c - q.y : q.y })) }));
   $('hint').textContent = t(holes.length ? 'symResultHoles' : 'symResult', { n: list.length, h: holes.length, lr: symText(lr), ud: symText(ud) }) + (symView.over.length ? ' ' + t('symHowToRead') : '');
   { const tl = tiltOfShapes(list); tiltFound = tl ? { key: symKey(), ...tl } : null; refreshTiltBar(); if (tl) $('hint').textContent = t('tiltFoundHint', { a: Math.abs(tl.a).toFixed(3), n: tl.n }) + ' ' + $('hint').textContent; }   /* 傾きは、ずれの大きさに関係なく、先頭に書く（大きいずれに隠れない） */
-  draw(); return { lr, ud };
+  refreshSymBar(); draw(); return { lr, ud };
 }
 function drawSymView() {
   if (!symView || exporting || symView.key !== symKey()) return; const k = 1 / scale; ctx.save(); ctx.setLineDash([6 * k, 4 * k]); ctx.lineWidth = 1.2 * k; ctx.strokeStyle = '#4fd0ff';
