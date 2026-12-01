@@ -2284,7 +2284,17 @@ window.__shrineMap = { stamps, getQual: () => qual, setSkyMinutes: (m) => { $('s
   benchmark: (n = 40) => { const gl = renderer.getContext(); applyCamera(); camera.updateMatrixWorld(); renderer.render(scene, camera); gl.finish(); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.finish(); } return (performance.now() - t0) / n; } };
 // ?s=katori のように開くと、その神社へ直接飛ぶ
 const q = new URLSearchParams(location.search).get('s');
-if (q) setTimeout(() => selectShrine(q), 600);
+if (q) {
+  // 背景タブ（描画の枠が動かないタブ）では、飛行が終わらず詳細パネルが出ない。
+  // 少し後に、描画が1コマも動いていなければ、飛行を省いてその場で到着させる（前面で動いているときは何もしない）
+  let framed = false;
+  requestAnimationFrame(() => { framed = true; });
+  setTimeout(() => selectShrine(q), 600);
+  setTimeout(() => {
+    if (framed || !flight) return;
+    const f = flight; Object.assign(cam, f.goal); flight = null; f.onDone && f.onDone();
+  }, 1800);
+}
 // ?d=amaterasu のように開くと、その神様のページを直接開く（古事記アーカイブからのリンク）
 const dq = new URLSearchParams(location.search).get('d');
 if (dq && deities[dq] && !q) setTimeout(() => openDeityFromTree(dq), 600);
