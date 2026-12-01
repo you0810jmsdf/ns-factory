@@ -1972,6 +1972,10 @@ $('btnLang').hidden = !enData;
 $('btnFeedback').textContent = EN ? 'Feedback' : 'ご意見・ご要望';
 $('fbLink').textContent = EN ? 'Feedback' : 'ご意見・ご要望';
 $('fbLink').addEventListener('click', (e) => { e.preventDefault(); openFeedback(true); });
+{ /* スマホ幅で、出典の文と「光をタップすると…」の案内が重ならないように、出典の文の高さを CSS に渡す（map.css の --credit-h） */
+  const cr = document.querySelector('footer.credit');
+  if (cr) { const syncCreditH = () => { const h = cr.offsetHeight; if (h) document.documentElement.style.setProperty('--credit-h', h + 'px'); }; syncCreditH(); if (typeof ResizeObserver === 'function') new ResizeObserver(syncCreditH).observe(cr); else addEventListener('resize', syncCreditH); }
+}
 if (EN && $('ofuseLink')) { $('ofuseLink').textContent = 'Support on OFUSE'; $('ofuseLink').title = 'This page is free. If it helped, you can send a message of support on OFUSE (message only or with a tip; optional). The OFUSE page is in Japanese.'; }
 $('btnLang').textContent = EN ? U('langToggle', '日本語') : 'English';
 $('btnLang').addEventListener('click', () => {
