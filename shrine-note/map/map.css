@@ -149,6 +149,8 @@ svg.gene .ed.sp { stroke-dasharray: 4 3; }
 .credit a { color: var(--ink-soft); }
 body:not(.open) .credit { bottom: calc(64px + var(--safe-b)); left: 12px; right: 12px; max-width: none; align-items: center; text-align: center; }
 body:not(.open) .credit span:nth-child(2) { display: none; }
+/* スマホ幅：出典の文（.credit）の真上に案内（.hint）を置く。高さは map.js が測って --credit-h に入れる（文の折り返しは幅と言語で変わる） */
+@media (max-width: 879px) { .hint { bottom: calc(64px + var(--credit-h, 124px) + 8px + var(--safe-b)); } }
 .noscript { position: fixed; top: 80px; left: 16px; right: 16px; z-index: 20; }
 .fail { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; z-index: 30; background: var(--night); }
 
