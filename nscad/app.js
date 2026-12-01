@@ -115,7 +115,7 @@ import { newRid, feedbackContext, sendFeedback } from './feedback.js';
 import { AUTOSAVE_KEY, packAutosave, unpackAutosave, rotateAutosaveGenerations, genKeys } from './autosave.js';
 import { createTabLock, TAB_LOCK_KEY } from './tablock.js';
 import { expandToGroups, groupShapes, ungroupShapes, nextGroupId, groupIdOf, expandToGroupsWithHoles, groupHoles, ungroupHoles } from './grouping.js';
-import { randomCutLines, seamStitchPlan, adjacentPieces, assignColors, splitOutlineByLines, numberPieces, digitStrokes, foldAllowance, stackOffset, matchRoutes, sliceRouteSpan, mapHoleDistances, outlineMap, withSeam, projectToPolygon, insetDistance, routeBreaks, optimizePatchHoles, suggestPatchSize, extendAcrossFold, regionAt, closedRegions, outerRegions, outlineOf, shapesOnRings, dropCovered, insidePolygon, diamondGridFill, rimLine, rimHolePositions, rimHolePositionsByRuns, loopSampler, patchInsetStitch, seamHoleOffsets, shiftHolesClear, ringCounterpart, PATCH_EDGE_MIN_MM, offsetSpan, offsetSpanResult, classifyJunctions, bendInnerSign, detourPath, foldSectionSpec, foldStackPlan, foldRingCheck, foldPathVMax, foldSectionSvg, foldCircleMarks, foldEndLabels, foldDesignPlan, foldUnfoldPlan, foldBendPitch, foldHoleSpacing, foldHoleMarks, findGaps, closeGaps, foldCutLine, foldCutPick, foldPanelBox, foldPlyLengths, foldBendRadii, foldBendWarp, foldBaselines, foldSectionPath, pointOnFoldPath, foldDimensions, foldSectionDims, foldHandles, projectOnFoldPath, foldSectionShapes, foldSectionMark, cushionShapes } from './design.js';
+import { randomCutLines, seamStitchPlan, adjacentPieces, assignColors, splitOutlineByLines, numberPieces, digitStrokes, foldAllowance, stackOffset, matchRoutes, sliceRouteSpan, mapHoleDistances, outlineMap, withSeam, projectToPolygon, insetDistance, routeBreaks, optimizePatchHoles, suggestPatchSize, extendAcrossFold, regionAt, closedRegions, outerRegions, outlineOf, shapesOnRings, dropCovered, insidePolygon, diamondGridFill, rimLine, rimHolePositions, rimHolePositionsByRuns, loopSampler, patchInsetStitch, seamHoleOffsets, shiftHolesClear, ringCounterpart, PATCH_EDGE_MIN_MM, offsetSpan, offsetSpanResult, classifyJunctions, bendInnerSign, detourPath, foldSectionSpec, foldStackPlan, foldRingCheck, foldPathVMax, foldSectionSvg, foldCircleMarks, foldEndLabels, foldDesignPlan, foldUnfoldPlan, foldBendPitch, foldHoleSpacing, foldHoleMarks, findGaps, closeGaps, DUST_LEN, foldCutLine, foldCutPick, foldPanelBox, foldPlyLengths, foldBendRadii, foldBendWarp, foldBaselines, foldSectionPath, pointOnFoldPath, foldDimensions, foldSectionDims, foldHandles, projectOnFoldPath, foldSectionShapes, foldSectionMark, cushionShapes } from './design.js';
 import { t, setLang } from './i18n.js';
 import { isShortcut, isUndo, isRedo, isCopy, isDelete, isSelectAll, arrowNudge, TOOL_KEYS, ACTION_KEYS, TOGGLE_KEYS, FIXED_KEYS, keyTarget, shortcutLines } from './shortcuts.js';
 import { HELP_JA } from './help/ja.js';
@@ -6972,6 +6972,7 @@ function symmetryCheck(list, axis, holes = []) {
   const bad = [...thin(found), ...thin(holeFound)];   /* 印は、線のずれと穴のずれを別々に最大6つずつ（線のずれが大きくても、穴の印が隠れない） */
   return { axis, c, maxDev: Math.max(found.length ? found[0].d : 0, holeFound.length ? holeFound[0].d : 0), holeDev: holeFound.length ? holeFound[0].d : 0, holeCount: holes.length, bad, box: b };
 }
+const SYM_COLOR = { x: '#ff8a3d', y: '#ff5fb0' };   /* 対称チェックの色：左右のずれ＝橙・上下のずれ＝桃（印・数字・折り返した線） */
 let symView = null;   /* 画面に出す対称チェックの結果：{ key（選んだ図形の組）, results:[左右, 上下] } */
 const symKey = () => [...selectedShapeIds()].sort().join(',');
 function symText(r) { const d = (+r.maxDev).toFixed(2); return r.maxDev <= SYM_OK ? t('symOk', { d }) : r.maxDev <= SYM_NEAR ? t('symNear', { d }) : t('symNg', { d }); }
@@ -6984,12 +6985,21 @@ function runSymmetryCheck() {
   const ids = selectedShapeIds(), list = doc.shapes.filter(s => ids.has(s.id) && !SYM_SKIP.includes(s.type) && !s.holeLink && visible(s));
   if (!list.length) { symView = null; $('hint').textContent = t('symNeedSelect'); draw(); return null; }
   const holes = symHolesOf(ids), lr = symmetryCheck(list, 'x', holes), ud = symmetryCheck(list, 'y', holes); symView = { key: symKey(), results: [lr, ud] };
-  $('hint').textContent = t(holes.length ? 'symResultHoles' : 'symResult', { n: list.length, h: holes.length, lr: symText(lr), ud: symText(ud) }); draw(); return { lr, ud };
+  /* 原因が見えるように（事業主 2026-12-01「対称性チェックしてエラーが出た場所をみても、原因がわからない」）：ずれている軸だけ、反対側を折り返した線を色つきの点線で重ねる（実線と重ならない所が、ずれている所）。
+     穴は、相手がいるはずの位置に小さな点線の丸。印の横に、どちらの向きで・何 mm ずれているかを書く */
+  symView.over = [lr, ud].filter(r => r && r.maxDev > SYM_OK).map(r => ({ axis: r.axis, shapes: list.map(s => { try { return r.axis === 'x' ? mirrorX(s, r.c) : mirrorY(s, r.c); } catch { return null; } }).filter(Boolean), holes: r.bad.filter(q => q.hole).map(q => ({ x: r.axis === 'x' ? 2 * r.c - q.x : q.x, y: r.axis === 'y' ? 2 * r.c - q.y : q.y })) }));
+  $('hint').textContent = t(holes.length ? 'symResultHoles' : 'symResult', { n: list.length, h: holes.length, lr: symText(lr), ud: symText(ud) }) + (symView.over.length ? ' ' + t('symHowToRead') : ''); draw(); return { lr, ud };
 }
 function drawSymView() {
   if (!symView || exporting || symView.key !== symKey()) return; const k = 1 / scale; ctx.save(); ctx.setLineDash([6 * k, 4 * k]); ctx.lineWidth = 1.2 * k; ctx.strokeStyle = '#4fd0ff';
   for (const r of symView.results) { if (!r) continue; const b = r.box, m = 6; ctx.beginPath(); if (r.axis === 'x') { ctx.moveTo(r.c, b.minY - m); ctx.lineTo(r.c, b.maxY + m); } else { ctx.moveTo(b.minX - m, r.c); ctx.lineTo(b.maxX + m, r.c); } ctx.stroke(); }
-  ctx.setLineDash([]); ctx.lineWidth = 2 * k; ctx.strokeStyle = '#ff4040'; for (const r of symView.results) for (const q of r?.bad || []) { ctx.beginPath(); ctx.arc(q.x, q.y, 7 * k, 0, Math.PI * 2); ctx.stroke(); }
+  /* 反対側を折り返した線（橙＝左右・桃＝上下）。細い点線 */
+  for (const o of symView.over || []) { const col = SYM_COLOR[o.axis]; ctx.lineWidth = 1 * k; ctx.globalAlpha = 0.9;
+    for (const s of o.shapes) { try { ctx.setLineDash([3 * k, 3 * k]); strokeShape({ ...s, lineStyle: undefined, color: undefined }, col); } catch { /* 描けない図形は、見えなくてよい */ } }
+    ctx.setLineDash([2 * k, 2 * k]); ctx.strokeStyle = col; for (const h of o.holes) { ctx.beginPath(); ctx.arc(h.x, h.y, 2.2 * k, 0, Math.PI * 2); ctx.stroke(); } }
+  ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.lineWidth = 2 * k; ctx.font = (11 * k) + 'px sans-serif'; ctx.textAlign = 'left';
+  for (const r of symView.results) for (const q of r?.bad || []) { const col = SYM_COLOR[r.axis]; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(q.x, q.y, 7 * k, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = col; ctx.fillText?.(t(r.axis === 'x' ? 'symLR' : 'symUD') + ' ' + q.d.toFixed(2), q.x + 9 * k, q.y + (r.axis === 'x' ? -3 : 9) * k); }   /* 印の横：左右／上下 と、ずれ (mm)。左右は上・上下は下に書いて、重ならないようにする */
   ctx.restore();
 }
 /** 基準の図形の中央へ（事業主 2026-10-25「選択した図形群がサポーター図形の中央に配置できない」）：選んでいる図形（群）を、1つのまとまりとして、クリックした基準の図形の中央へ動かす。
@@ -8095,11 +8105,13 @@ function closeSelectedGaps() {
 /** ids（図形 id の集合）が関わる切れ目を閉じる。「隙間を閉じる」（選んだ図形）と「図面の点検」の「直す」（図面全体の切れ目）で共通。 */
 function closeGapsOf(ids) {
   const editableIds = new Set(doc.shapes.filter(s => editable(s)).map(s => s.id)), r = { closed: 0, skipped: 0, maxGap: 0 }, m = new Map();
+  /* 長さがほぼ 0 の線のかけら（丸め・トリムのあとに残ることがある）は、先に消す。残っていると、そこが「離れた端」に見えて、閉じても閉じても警告が出る（事業主 2026-12-01）。菱目の乗った線・ロックした層の線は消さない */
+  const onPath = new Set(doc.paths.flatMap(p => p.shapeIds)), dust = new Set(doc.shapes.filter(s => ['line', 'arc', 'bezier'].includes(s.type) && !s.holeLink && visible(s) && editable(s) && !onPath.has(s.id) && (() => { try { return arcLength(s) <= DUST_LEN; } catch { return false; } })()).map(s => s.id));
   /* 1回で閉じ切れない所（同じ端が2つの隙間に関わる・重なった線）が残ることがあるので、残りが無くなるまで、3回まで繰り返す。元に戻すは1回（事業主 2026-12-01「閉じたはずなのに何度も警告が出る」） */
-  for (let pass = 0; pass < 3; pass++) { const q = closeGaps(doc.shapes.filter(s => visible(s) && stitchable(s) && !s.holeLink).map(s => m.get(s.id) || s), ids, 2, 0.01, editableIds); for (const c of q.changes) m.set(c.id, c.next); r.closed += q.closed; r.skipped = q.skipped; r.maxGap = Math.max(r.maxGap, q.maxGap); if (!q.closed) break; }
-  if (!r.closed && !r.skipped) { $('hint').textContent = t('closeGapsNone', { max: 2 }); return 0; }
-  if (r.closed) commit(() => { doc.shapes = doc.shapes.map(s => m.get(s.id) || s); });
-  $('hint').textContent = (r.closed ? t('closeGapsDone', { n: r.closed, max: r.maxGap.toFixed(2) }) : '') + (r.skipped ? (r.closed ? ' ' : '') + t('closeGapsSkipped', { k: r.skipped }) : ''); rebuildSnaps(); draw(); return r.closed;
+  for (let pass = 0; pass < 3; pass++) { const q = closeGaps(doc.shapes.filter(s => visible(s) && stitchable(s) && !s.holeLink && !dust.has(s.id)).map(s => m.get(s.id) || s), ids, 2, 0.01, editableIds); for (const c of q.changes) m.set(c.id, c.next); r.closed += q.closed; r.skipped = q.skipped; r.maxGap = Math.max(r.maxGap, q.maxGap); if (!q.closed) break; }
+  if (!r.closed && !r.skipped && !dust.size) { $('hint').textContent = t('closeGapsNone', { max: 2 }); return 0; }
+  if (r.closed || dust.size) commit(() => { doc.shapes = doc.shapes.filter(s => !dust.has(s.id)).map(s => m.get(s.id) || s); for (const id of dust) selected.delete(id); });
+  $('hint').textContent = [r.closed ? t('closeGapsDone', { n: r.closed, max: r.maxGap.toFixed(2) }) : '', dust.size ? t('closeGapsDust', { n: dust.size }) : '', r.skipped ? t('closeGapsSkipped', { k: r.skipped }) : ''].filter(Boolean).join(' '); rebuildSnaps(); draw(); return r.closed + dust.size;
 }
 /** 三つ折りの設計：ボタン線を基準にした距離と内側の半径から、完成形の断面を先に作る。重なり・突き抜けは作ったうえで警告する。前の設計の断面は置き換える（元に戻すは1回）。 */
 let designUndoLen = -1; /* 数値変更のライブ更新を、元に戻す1回にまとめるための印（断面を作った直後の undo の数） */
@@ -10662,10 +10674,12 @@ function curveFillet(first, pFirst, hit, p) {
   if (roundPrepare(affected, () => curveFillet(first, pFirst, hit, p))) return;
   const r = askNumber('radius', 3, 'fillet'); if (r === null) { cancel(); return; }
   const res = filletCurves(first, pFirst, hit, p, r); if (!res) { $('hint').textContent = t([first, hit].some(x => x.type === 'polyline' && (x.closed || x.points.length > 2)) ? 'filletCurveNeedLines' : 'filletCurveNone'); cancel(); return; }
+  { let al = 0; try { al = arcLength(res.arc); } catch { al = 0; } if (!(al > DUST_LEN)) { $('hint').textContent = t('filletCurveNone'); cancel(); return; } }   /* 丸めの円弧が長さほぼ 0（もう丸めてある）：何も作らない */
   cancel();
   commit(() => {
     const id = freshId(doc.shapes, 's');
     doc.shapes = doc.shapes.map(x => x.id === first.id ? { ...roundStyle(first), ...res.a, id: first.id, layer: first.layer } : x.id === hit.id ? { ...roundStyle(hit), ...res.b, id: hit.id, layer: hit.layer } : x);
+    { const used = new Set(doc.paths.flatMap(q => q.shapeIds)); doc.shapes = doc.shapes.filter(x => !((x.id === first.id || x.id === hit.id) && !used.has(x.id) && ['line', 'arc'].includes(x.type) && (() => { try { return arcLength(x) <= DUST_LEN; } catch { return false; } })())); }   /* 丸めたあとに長さほぼ 0 になった線・円弧は、残さない（かけらが、あとで隙間の警告の元になる） */
     doc.shapes.push({ ...roundStyle(first), ...res.arc, id, layer: first.layer }); selected = new Set([first.id, hit.id, id]);
     for (const q of doc.paths) if (q.shapeIds.includes(first.id) && q.shapeIds.includes(hit.id)) q.shapeIds.push(id);
     reattachMarks(affected);
