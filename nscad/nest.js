@@ -8,6 +8,8 @@ const nstRot = (p, deg, c) => { const a = deg * Math.PI / 180, x = p.x - c.x, y 
 const nstBox = pts => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of pts) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; } return { minX: x0, minY: y0, maxX: x1, maxY: y1 }; };
 const nstArea = pts => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p.x * q.y - q.x * p.y; } return Math.abs(a) / 2; };
 /** 凸包（単調な鎖）。最小の外接の四角の向きを求めるのに使う。 */
+/** 点の集まりを囲む、へこみの無い多角形（凸包）。画面側（app.js の nestFootprint）から使う。 */
+export function nestHull(pts) { return nstHull(pts); }
 function nstHull(pts) {
   const s = [...pts].sort((a, b) => a.x - b.x || a.y - b.y), cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x), lo = [], hi = [];
   for (const p of s) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
