@@ -6287,7 +6287,7 @@ function beginPaste(text) {
   const data = decodeClipboard(text); if (!data) return false;
   cancel(); pasteGhost = { text, data }; { const nh = (data.payload.holes || []).length; $('hint').textContent = nh ? t('pasteHoldHoles', { n: (data.payload.shapes || []).filter(s => !s.holeLink).length, h: nh }) : t('pasteHold', { n: (data.payload.shapes || []).length }); } draw(); return true;
 }
-function placePasteGhost() { const g = pasteGhost; pasteGhost = null; if (g) pasteText(g.text, pasteTarget(g.data)); }
+function placePasteGhost() { const g = pasteGhost, at = g ? pasteTarget(g.data) : null; pasteGhost = null; if (g) pasteText(g.text, at); }   /* 置き場所は、貼り付け待ちを終わらせる前に出す（吸着は貼り付け待ちの間だけ働く。順番が逆で、置く瞬間だけ吸着が外れ、薄い図からずれて置かれた・事業主 2026-12-01「貼り付けの瞬間に少しずれる」） */
 function drawPasteGhost() {
   if (!pasteGhost) return; const k = Number($('pasteScale').value) || 1, moved = transformPayload({ shapes: (pasteGhost.data.payload.shapes || []).filter(s => s.type !== 'image' && s.type !== 'dimension'), holes: pasteGhost.data.payload.holes || [] }, pasteTarget(pasteGhost.data), k);
   ctx.save(); ctx.setLineDash([]); ctx.globalAlpha = 0.75; ctx.lineWidth = 1.4 / scale; for (const s of moved.shapes) { if (s.holeLink) continue; try { strokeShape(s, '#5ad0ff'); } catch { /* 描けない図形は、見えなくてよい */ } }
