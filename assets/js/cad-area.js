@@ -101,12 +101,13 @@
     if (!doc || !Array.isArray(doc.shapes)) throw new Error("N's CAD の保存ファイルではありません（shapes がありません）");
     if (doc.unit && doc.unit !== 'mm') throw new Error('単位が mm ではありません: ' + doc.unit);
     var hidden = {}; (doc.layers || []).forEach(function (l) { if (l && (l.visible === false || String(l.name || '').indexOf('断面図') >= 0)) hidden[l.id] = 1; });   // 非表示の層と、名前に「断面図」を含む層は数えない
-    var loops = [], pieces = [], skipped = {}, usedShapes = 0;
+    var loops = [], pieces = [], skipped = {}, usedShapes = 0, solid = [];   // solid＝数える層の実線（破線でない線）。根拠の図に描く用で、面積には使わない
     doc.shapes.forEach(function (s) {
       if (!s || SKIP_LAYERS[s.layer] || hidden[s.layer]) { skipped['層:' + (s && s.layer)] = (skipped['層:' + (s && s.layer)] || 0) + 1; return; }
       var f = flatten(s);
       if (!f || f.pts.some(function (p) { return !isFinite(p.x) || !isFinite(p.y); })) { skipped[s.type] = (skipped[s.type] || 0) + 1; return; }
       usedShapes++;
+      if (!s.lineStyle || s.lineStyle === 'solid') solid.push({ pts: f.pts, closed: !!f.closed });
       if (f.closed) loops.push({ pts: f.pts, layers: [s.layer], layer: s.layer }); else pieces.push({ pts: f.pts, layer: s.layer });
     });
 
@@ -254,7 +255,7 @@
     var total = outer.reduce(function (m, p) { return m + p.areaMm2; }, 0);
     var all = bboxOf([].concat.apply([], parts.map(function (p) { return [{ x: p.bbox.minX, y: p.bbox.minY }, { x: p.bbox.maxX, y: p.bbox.maxY }]; })));
     return { parts: parts, outerCount: outer.length, innerCount: parts.length - outer.length, totalMm2: total, totalDs: total / DS_MM2,
-      open: open, small: small, skipped: skipped, usedShapes: usedShapes, bbox: all, tol: tol, minArea: minArea };
+      open: open, small: small, solid: solid, skipped: skipped, usedShapes: usedShapes, bbox: all, tol: tol, minArea: minArea };
   }
 
   var api = { analyze: analyze, flatten: flatten, signedArea: signedArea, DS_MM2: DS_MM2, TOL: TOL, MIN_AREA: MIN_AREA };
