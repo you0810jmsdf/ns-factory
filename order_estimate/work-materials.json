@@ -2679,6 +2679,25 @@
     },
     "src": "manual"
    }
+  ],
+  "NF2026_694": [
+   {
+    "t": "leather",
+    "id": "lvb_fra",
+    "q": 1.7,
+    "calc": {
+     "file": "（型紙）20261201_Micro5_Penholder_Refill.json",
+     "mm2": 12435,
+     "ds": 1.24,
+     "rectMm2": 14349,
+     "rectDs": 1.43,
+     "basis": "outline",
+     "loss": 30,
+     "parts": 1,
+     "date": "2026-12-01"
+    },
+    "src": "manual"
+   }
   ]
  }
 }
