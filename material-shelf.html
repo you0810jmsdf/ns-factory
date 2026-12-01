@@ -8,7 +8,7 @@
 <title>材料の棚｜N's factory</title>
 <script src="admin-gate.js"></script>
 <script src="assets/js/github-token.js"></script>
-<script src="assets/js/cad-area.js?v=20261130b"></script>
+<script src="assets/js/cad-area.js?v=20261201"></script>
 <!--
   材料の棚（2026-11-29 新設）— 材料と作品を写真でつなぐ管理用ページ。
   読むもの: works-data.json ／ order_estimate/ の leather-stock.csv・leather-catalog.json・kanagu-stock.csv・
@@ -533,6 +533,8 @@ function areaSvg(forPrint) {
     const on = !!AR.on[i], col = pt.inner ? '#dddddd' : AREA_COLORS[(pt.no - 1) % AREA_COLORS.length];
     body += `<path d="${path(pt.pts)}" fill="${on ? col : 'none'}" fill-opacity="${pt.inner ? 0.9 : 0.75}" stroke="${on ? '#333' : '#aaa'}" stroke-width="${(fs / 14).toFixed(2)}"${on ? '' : ` stroke-dasharray="${(fs / 4).toFixed(1)}"`}/>`;
   });
+  if (forPrint) (r.solid || []).forEach(l => {   // 根拠PDFの図には、図面の実線（数える層の、破線でない線）をすべて重ねて描く
+    body += `<path d="M${l.pts.map(q => q.x.toFixed(2) + ' ' + q.y.toFixed(2)).join('L')}${l.closed ? 'Z' : ''}" fill="none" stroke="#333" stroke-width="${(fs / 22).toFixed(2)}"/>`; });
   r.parts.forEach((pt, i) => { if (pt.inner && !AR.on[i]) return;
     const label = pt.inner ? '内' + (i + 1) : String(pt.no), x = pt.probe.x, y = pt.probe.y;
     const cx = (pt.bbox.minX + pt.bbox.maxX) / 2, cy = (pt.bbox.minY + pt.bbox.maxY) / 2, c = insidePoly({ x: cx, y: cy }, pt.pts) ? { x: cx, y: cy } : { x, y };
