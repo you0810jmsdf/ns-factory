@@ -1123,11 +1123,13 @@ export function foldBendWarp(spec, radii, thickness = 0) {
   const map = x => x <= xs[0] ? x : x <= xs[2] ? xs[0] + (x - xs[0]) * newW[0] / oldW[0] : x <= xs[3] ? x + d[0] : x <= xs[5] ? nx[3] + (x - xs[3]) * newW[1] / oldW[1] : x + d[0] + d[1];
   return { ok: true, changed: Math.abs(d[0]) + Math.abs(d[1]) > 1e-9, map, xs: nx, deltas: d, total: d[0] + d[1] };
 }
+/** これより短い線・円弧は「かけら」（見えない・端として数えない・「隙間を閉じる」で消す）。mm */
+export const DUST_LEN = 0.01;
 /** 線の両端（開いた図形の始点・終点）。円・閉じた図形・長さのない図形には端が無い。 */
 function openEnds(s) {
   if (!s || s.type === 'circle' || s.closed) return [];
   let len = 0; try { len = arcLength(s); } catch { len = 0; }
-  if (!(len > 1e-9)) return [];
+  if (!(len > DUST_LEN)) return [];   /* 長さがほぼ 0 の線のかけら（丸め・トリムのあとに残ることがある）は、端として数えない。かけらの両端が別々に「離れた端」になり、片方を閉じると、もう片方が新しく離れた（事業主 2026-12-01「閉じて作るボタンを押すと反対側が開く」） */
   return [pointAtLength(s, 0), pointAtLength(s, len)];
 }
 /** 切れ目：触れていない（0.01mm 以内に別の図形の端が無い）端点と、max(mm) 以内にある別の図形の端点の組。ほぼつながって見えて、実は離れている所を見つける（事業主指示 2026-10-14）。
