@@ -4446,6 +4446,7 @@ function initDesign() {
   $('regDialog').addEventListener?.('cancel', e => { if ($('regDialog').dataset.first === '1') e.preventDefault?.(); });   /* 最初の登録は Esc で閉じない（2026-11-24 事業主決定：最初に開いたとき必須） */
   $('feedbackBtn').onclick = () => openFeedback(false); $('fbClose').onclick = () => $('feedbackDialog').close(); $('fbSend').onclick = submitFeedback; $('fbCtxOn').addEventListener('change', fbShowCtx);
   $('fbMsg').addEventListener('input', () => { $('fbCount').textContent = `${$('fbMsg').value.length} / 500`; }); /* 改善要望：入力中の文字数 */
+  if ($('supportBtn')) $('supportBtn').onclick = () => { if (typeof window.open === 'function') window.open('https://ofuse.me/e8c38b87', '_blank', 'noopener'); }; /* 応援（OFUSE）のページを別タブで開く。無料の道具への応援で、型紙や作品の代金の窓口ではない（2026-12-01 事業主決定A） */
   $('guideBtn').onclick = () => { if (typeof window.open === 'function') { const w = window.open('guide.html', 'ncad-guide'); w?.focus?.(); } }; /* 図解ガイド（日本語）を別タブで開く。何度押しても同じ1つのタブを使う（ブラウザのタブが増え続けないように・事業主指示 2026-10-13） */
   $('flowGuide').onclick = () => { if (typeof window.open === 'function') { const w = window.open('guide.html#fold', 'ncad-guide'); w?.focus?.(); } }; /* 「三つ折りの手順」の小窓の末尾：図解ガイドの「11 三つ折りの手順」を直接開く（初めて開いた人向け・事業主指示 2026-10-20）。同じ名前のタブを使い回す */
   $('foldFlowClose').onclick = () => setFlowWin(false);   /* 手順の小窓の✕（開くのは右クリックメニューの三つ折りの分類の末尾のⓘ・fillCtxCards） */
