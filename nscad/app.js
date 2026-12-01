@@ -4475,7 +4475,7 @@ function initInfo() {
   $('vmAdd').onclick = () => { const s = vertexMenuShape(), i = vertexMenuAt?.index; hideVertexMenu(); if (s) vertexAddAfter(s, i); };
   $('vmShapeMenu').onclick = () => { const at = vertexMenuAt, s = vertexMenuShape(); hideVertexMenu(); if (!s) return; selected = new Set([s.id]); nodeSel = null; showCtxMenu({ clientX: at.clientX, clientY: at.clientY }); };   /* 図形のメニュー（線種など）を同じ場所に */
   $('removeNode').onclick = () => { const s = infoShape(); if (!s || s.type !== 'path' || !nodeSel || nodeSel.id !== s.id || !editable(s)) return; const next = pathRemoveNode(s, nodeSel.index); if (!next) { $('hint').textContent = t('impossible'); return; } nodeSel = null; transformSelectedTo(next); };
-  $('unroll').onclick = unrollSelection; $('unrollBand').onclick = openUnrollBandBar; $('unrollBandRun').onclick = unrollBandSelection; $('unrollBandClose').onclick = () => { $('unrollBandBar').hidden = true; }; { let v = null; try { v = localStorage.getItem(UNROLL_FIT_KEY); } catch { /* 読めなくても続ける */ } $('unrollBandFit').value = UNROLL_FITS.includes(v) ? v : 'asis'; } $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
+  $('unroll').onclick = unrollSelection; $('unrollBand').onclick = openUnrollBandBar; $('unrollBandRun').onclick = unrollBandSelection; $('unrollBandClose').onclick = () => { $('unrollBandBar').hidden = true; }; $('tiltFix').onclick = fixTilt; $('tiltBarClose').onclick = () => { tiltFound = null; refreshTiltBar(); }; { let v = null; try { v = localStorage.getItem(UNROLL_FIT_KEY); } catch { /* 読めなくても続ける */ } $('unrollBandFit').value = UNROLL_FITS.includes(v) ? v : 'asis'; } $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
   $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('alignTextsCard').onclick = alignSelectedTexts; $('alignTextPitch').onchange = saveAlignTextPitch; loadAlignTextPitch(); $('offsetSel').onclick = offsetSelectedShapes;
   $('toPath').onclick = () => { const ids = selectedShapeIds(); cancel(); commit(() => { doc.shapes = doc.shapes.map(s => ids.has(s.id) && ['line','bezier','polyline'].includes(s.type) ? toPath(s) : s); }); };
 }
@@ -6981,14 +6981,41 @@ function symHolesOf(ids) {
   const pathIds = new Set(doc.paths.filter(p => p.shapeIds.some(id => ids.has(id))).map(p => p.id));
   return doc.holes.filter(h => (pathIds.has(h.pathId) || selected.has(h.id)) && holeVisible(h));
 }
+/** わずかな傾きの点検（事業主 2026-12-01「対称チェック時に見つけられなかった理由は？」→ 決定A：知らせて、ボタンでまっすぐに戻す）：
+ *  選んだ図形の直線（線・折れ線の辺で 5mm 以上）のうち、水平・垂直からわずかに外れているもの（0.0001°〜0.2°）を集める。いちばん多い傾き（0.005° 以内でそろう組）を「全体の傾き」とみる。
+ *  戻り値 { a（戻すために回す角度・度）, n（その傾きの直線の本数）, total（調べた直線の本数）, c（回す中心）}。無ければ null。対称チェックのずれの大きさに関係なく出す。 */
+const TILT_MAX_DEG = 0.2, TILT_MIN_DEG = 1e-4;
+function tiltOfShapes(list) {
+  const segs = []; for (const s of list) { if (s.holeLink) continue; if (s.type === 'line') segs.push([s.x1, s.y1, s.x2, s.y2]); else if (s.type === 'polyline') { const q = s.points; for (let i = 0; i + 1 < q.length + (s.closed ? 1 : 0); i++) { const a = q[i], b = q[(i + 1) % q.length]; segs.push([a.x, a.y, b.x, b.y]); } } }
+  const needs = []; let total = 0;
+  for (const [x1, y1, x2, y2] of segs) { const dx = x2 - x1, dy = y2 - y1; if (Math.hypot(dx, dy) < 5) continue; total++;
+    let t = (Math.abs(dx) < Math.abs(dy) ? Math.atan2(dx, dy) : -Math.atan2(dy, dx)) * 180 / Math.PI; t = ((t + 90) % 180 + 180) % 180 - 90;   /* この線をまっすぐにするために、回す角度 */
+    if (Math.abs(t) >= TILT_MIN_DEG && Math.abs(t) < TILT_MAX_DEG) needs.push(t); }
+  if (!needs.length) return null;
+  let best = null; for (const t of needs) { const same = needs.filter(u => Math.abs(u - t) <= 0.005); if (!best || same.length > best.n) best = { a: same.reduce((m, u) => m + u, 0) / same.length, n: same.length }; }
+  const b = bboxOfDoc({ shapes: list, holes: [] }); if (!b) return null;
+  return { a: best.a, n: best.n, total, c: { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 } };
+}
+let tiltFound = null;   /* 対称チェックで見つけた傾き：{ key（選んだ図形の組）, a, n, total, c } */
+function refreshTiltBar() { const on = !!tiltFound && tiltFound.key === symKey(); $('tiltBar').hidden = !on; if (on) $('tiltInfo').textContent = t('tiltInfo', { a: Math.abs(tiltFound.a).toFixed(3), n: tiltFound.n, total: tiltFound.total }); }
+/** 「まっすぐに戻す」：対称チェックで見つけた傾きのぶんだけ、選んだ図形（と、その菱目）を回して戻す。元に戻すは 1 回。 */
+function fixTilt() {
+  const f = tiltFound; if (!f || f.key !== symKey()) { tiltFound = null; refreshTiltBar(); return; }
+  transformSelected(s => rotate(s, f.a, f.c), { rotates: true });
+  const ids = selectedShapeIds(), after = tiltOfShapes(doc.shapes.filter(s => ids.has(s.id) && !SYM_SKIP.includes(s.type) && visible(s)));
+  tiltFound = null; symView = null; refreshTiltBar();
+  $('hint').textContent = t('tiltFixed', { a: Math.abs(f.a).toFixed(3), n: f.n }) + (after ? ' ' + t('tiltLeft', { n: after.n, a: Math.abs(after.a).toFixed(3) }) : ''); draw();
+}
 function runSymmetryCheck() {
   const ids = selectedShapeIds(), list = doc.shapes.filter(s => ids.has(s.id) && !SYM_SKIP.includes(s.type) && !s.holeLink && visible(s));
-  if (!list.length) { symView = null; $('hint').textContent = t('symNeedSelect'); draw(); return null; }
+  if (!list.length) { symView = null; tiltFound = null; refreshTiltBar(); $('hint').textContent = t('symNeedSelect'); draw(); return null; }
   const holes = symHolesOf(ids), lr = symmetryCheck(list, 'x', holes), ud = symmetryCheck(list, 'y', holes); symView = { key: symKey(), results: [lr, ud] };
   /* 原因が見えるように（事業主 2026-12-01「対称性チェックしてエラーが出た場所をみても、原因がわからない」）：ずれている軸だけ、反対側を折り返した線を色つきの点線で重ねる（実線と重ならない所が、ずれている所）。
      穴は、相手がいるはずの位置に小さな点線の丸。印の横に、どちらの向きで・何 mm ずれているかを書く */
   symView.over = [lr, ud].filter(r => r && r.maxDev > SYM_OK).map(r => ({ axis: r.axis, shapes: list.map(s => { try { return r.axis === 'x' ? mirrorX(s, r.c) : mirrorY(s, r.c); } catch { return null; } }).filter(Boolean), holes: r.bad.filter(q => q.hole).map(q => ({ x: r.axis === 'x' ? 2 * r.c - q.x : q.x, y: r.axis === 'y' ? 2 * r.c - q.y : q.y })) }));
-  $('hint').textContent = t(holes.length ? 'symResultHoles' : 'symResult', { n: list.length, h: holes.length, lr: symText(lr), ud: symText(ud) }) + (symView.over.length ? ' ' + t('symHowToRead') : ''); draw(); return { lr, ud };
+  $('hint').textContent = t(holes.length ? 'symResultHoles' : 'symResult', { n: list.length, h: holes.length, lr: symText(lr), ud: symText(ud) }) + (symView.over.length ? ' ' + t('symHowToRead') : '');
+  { const tl = tiltOfShapes(list); tiltFound = tl ? { key: symKey(), ...tl } : null; refreshTiltBar(); if (tl) $('hint').textContent = t('tiltFoundHint', { a: Math.abs(tl.a).toFixed(3), n: tl.n }) + ' ' + $('hint').textContent; }   /* 傾きは、ずれの大きさに関係なく、先頭に書く（大きいずれに隠れない） */
+  draw(); return { lr, ud };
 }
 function drawSymView() {
   if (!symView || exporting || symView.key !== symKey()) return; const k = 1 / scale; ctx.save(); ctx.setLineDash([6 * k, 4 * k]); ctx.lineWidth = 1.2 * k; ctx.strokeStyle = '#4fd0ff';
