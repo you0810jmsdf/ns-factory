@@ -9411,8 +9411,9 @@ function mergeOverlaps() {
 }
 /** 線対称コピー。選んだ図形（と、その線の穴）に加えて、図形ごと写されない穴（穴だけ選んだ・線の一部しか選んでいない）も、軸の反対側にコピーする。
  *  事業主 2026-10-26「丸目の線対称コピーができない」：穴だけを選ぶと「先に図形を選択してください」で止まっていた。穴は線の上にしか置けないので、反射した位置を通る見えない補助の線（holeLink・ガイド層）を作り、その上に置く（工具・種類・傾きは元のまま）。 */
-function mirrorCopy(a, b) {
-  const ids = selectedShapeIds(), lone = doc.holes.filter(h => selected.has(h.id) && holeEditable(h) && !doc.paths.find(p => p.id === h.pathId)?.shapeIds.every(id => ids.has(id)));   /* lone＝選んだ穴のうち、乗っている線が（全部は）選ばれていないもの */
+function mirrorCopy(a, b, axisIds = []) {
+  const ids = selectedShapeIds(); for (const id of axisIds) ids.delete(id);   /* 軸にした線は写さない（選んでいても） */
+  const lone = doc.holes.filter(h => selected.has(h.id) && holeEditable(h) && !doc.paths.find(p => p.id === h.pathId)?.shapeIds.every(id => ids.has(id)));   /* lone＝選んだ穴のうち、乗っている線が（全部は）選ばれていないもの */
   if (!ids.size && !lone.length) { $('hint').textContent = t('selectFirst'); return; }
   cancel();
   commit(() => {
@@ -9615,6 +9616,8 @@ function magnetPointsOf(shapes) {
 /** 磁石が効く距離(mm)。作図オプションの「吸着距離(px)」を画面倍率で換算。0 以下・不正値は 0＝磁石なし。 */
 function magnetRadiusMm() { const px = Number($('snapDist').value); return Number.isFinite(px) && px > 0 ? px / scale : 0; }
 const MAGNET_DRAW_MODES = ['ruler', 'line', 'circle', 'arc', 'bezier', 'polyline', 'path', 'dimension', 'fold', 'mirror', 'mark', 'rect', 'cushion', 'text', 'koma', 'hardware', 'library', 'imgScale']; /* 点を置くツール全部で、円の中心・ガイドの点を出して吸着（線や図形を選ぶだけのツールは対象外） */
+/** いまのツールが、点を置くツールか。分割線は「2点を選ぶ」のときだけ（事業主 2026-12-02「中間点をフックできない」：2点を選ぶ分け方では、中点の印が出ず、中点の縦・横にもそろわなかった）。 */
+const magnetDrawMode = () => MAGNET_DRAW_MODES.includes(mode) || (mode === 'divide' && divideHow() === 'two');
 /** 作図ツール中だけ自動で仮表示する中心点。 */
 /** ポインタの近く（画面で 40px 以内）にあるガイドの点。作図ツールのときだけ、磁石が有効（吸着距離が 1px 以上）のときだけ。 */
 function guideMarkPoints() {
@@ -9625,10 +9628,10 @@ function guideMarkPoints() {
     if (gesture) return []; if (!selected.size) return [];
     return all(magnetPointsOf(doc.shapes.filter(s => visible(s) && selected.has(s.id)))).filter(c => distance(cursor, c) <= reach);
   }
-  if (!MAGNET_DRAW_MODES.includes(mode)) return [];
+  if (!magnetDrawMode()) return [];
   return magnetGuide.filter(c => distance(cursor, c) <= reach);
 }
-function centerMarkPoints() { return MAGNET_DRAW_MODES.includes(mode) ? magnetCenters : []; }
+function centerMarkPoints() { return magnetDrawMode() ? magnetCenters : []; }
 /** 交点のうち、ポインタの近く（画面で 40px 以内）にあるもの。常時出すとちかちかするので、近づいたときだけ印を出す（事業主指示 2026-10-13）。 */
 function nearJunctions(list) { const reach = 40 / scale; return list.filter(p => distance(cursor, p) <= reach); }
 /** 交点の印：端点どうしで接している点＝赤い点、途中で交差している点＝白い縁の赤い点。ポインタが近いものだけ。点滅はしない。 */
@@ -10994,7 +10997,7 @@ function snapped(p, shift, anchor) {
   if (!snap && (mode === 'ruler' || mode === 'dimension' || onLines || gesture?.kind === 'lineEnd')) { const ix = intersectionSnapAt(p); if (ix) { result = ix; snap = ix; } }   /* 定規・寸法：線と線の交点にも吸い付く（事業主指摘 2026-10-17：交点から交点までの距離が測れない） */
   if (!snap && (mode === 'ruler' || mode === 'dimension') && stage?.kind !== 'dimPlace' && stage?.kind !== 'radius') { const ln = lineSnapAt(p, anchor); if (ln) { result = ln; snap = ln; } }   /* 定規・寸法：線の上にも吸い付く（始点があれば、始点から線への垂線の足）。目盛りに丸める前 */
   if (!snap && onLines) { const ln = lineSnapAligned(p); if (ln) { result = ln.point; snap = ln.point; snapAlign = ln.align; } }   /* 直線：カーソルに近い線の上の点（垂線の足には引かない＝思った所に置ける）。Shift の水平・垂直固定は、このあとに効く */
-  const al = !snap && (MAGNET_DRAW_MODES.includes(mode) || gesture?.kind === 'lineEnd') ? alignToCenters(p) : null;   /* 中心の点にそろえた向きは、グリッドに丸めない */
+  const al = !snap && (magnetDrawMode() || gesture?.kind === 'lineEnd') ? alignToCenters(p) : null;   /* 中心の点にそろえた向きは、グリッドに丸めない */
   if (!snap && (al || ($('snap').checked && !curveEndDrag()))) { const grid = Number($('spacing').value) || 1, gridOn = $('snap').checked && !curveEndDrag();   /* 円弧・曲線の端と節点は、目盛りに丸めない（事業主決定 2026-11-17「移動距離が大きく、微調整ができない」） */ result = { x: al?.x ?? (gridOn ? Math.round(p.x / grid) * grid : p.x), y: al?.y ?? (gridOn ? Math.round(p.y / grid) * grid : p.y) }; snap = result; snapAlign = al; }
   if (shift && anchor && (mode === 'rect' || mode === 'cushion')) { const dx = p.x - anchor.x, dy = p.y - anchor.y, m = Math.max(Math.abs(dx), Math.abs(dy)); result = { x: anchor.x + (dx < 0 ? -m : m), y: anchor.y + (dy < 0 ? -m : m) }; snap = result; }
   else if (shift && anchor) { if (Math.abs(p.x - anchor.x) >= Math.abs(p.y - anchor.y)) result.y = anchor.y; else result.x = anchor.x; snap = result; }
@@ -12265,13 +12268,16 @@ canvas.addEventListener('pointerdown', drawOnce(e => {
       return best;
     };
     let axis = null; for (const s of [...doc.shapes].reverse()) { if (!visible(s) || selected.has(s.id)) continue; const sg = axisSegOf(s); if (sg) { axis = sg; break; } }
+    /* 選んでいる線も軸にできる（事業主 2026-12-02「線対称コピーできない」：範囲選択で軸の線ごと選んでいて、何回クリックしても黙って無視されていた）。軸にした線は写さない（同じ場所に重なるだけ）。
+       ガイド層の線はいつでも軸。それ以外の選んでいる線は、線の端に吸い付いたとき・2点指定の途中は、今までどおり点として扱う（自分の角どうしを結ぶ2点指定を残す） */
+    if (!axis) { const atEnd = magnetEnds.some(c => distance(c, cursor) < 1e-6); for (const s of [...doc.shapes].reverse()) { if (!visible(s) || !selected.has(s.id) || s.holeLink) continue; if (s.layer !== 'guide' && (atEnd || stage?.kind === 'mirror')) continue; const sg = axisSegOf(s); if (sg) { axis = { ...sg, own: true }; break; } } }
     if (stage?.kind === 'mirrorMid') { /* 2本目の線：1本目との真ん中を軸にする */
       if (!axis || axis.id === stage.id) { $('hint').textContent = t('mirrorMid1'); return; }
-      const first = stage.seg, ax = first ? midAxisOf(first, axis) : null; if (!ax) { $('hint').textContent = t('mirrorNotParallel'); return; }
-      stage = null; mirrorCopy(ax.a, ax.b); return;
+      const first = stage.seg, stage0Id = stage.id, ax = first ? midAxisOf(first, axis) : null; if (!ax) { $('hint').textContent = t('mirrorNotParallel'); return; }
+      stage = null; mirrorCopy(ax.a, ax.b, [stage0Id, axis.id]); return;
     }
     if (axis && e.shiftKey) { stage = { kind: 'mirrorMid', id: axis.id, seg: { x1: axis.x1, y1: axis.y1, x2: axis.x2, y2: axis.y2 } }; $('hint').textContent = t('mirrorMid1'); draw(); return; } /* Shift+クリック：2本の線の真ん中を軸にする（1本目） */
-    if (axis) { mirrorCopy({ x: axis.x1, y: axis.y1 }, { x: axis.x2, y: axis.y2 }); return; }
+    if (axis) { mirrorCopy({ x: axis.x1, y: axis.y1 }, { x: axis.x2, y: axis.y2 }, [axis.id]); return; }
     if (stage?.kind !== 'mirror') stage = { kind: 'mirror', a: cursor }; else { const a = stage.a; stage = null; if (distance(a, cursor) > 1e-8) mirrorCopy(a, cursor); }
     draw(); return;
   }
