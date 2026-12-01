@@ -167,6 +167,8 @@ main{padding:0 10px 60px}
 // ====== 設定 ======
 const GH = { owner: 'you0810jmsdf', repo: 'ns-factory', branch: 'main' };
 const LINKS_PATH = 'order_estimate/work-materials.json';
+const HOURS_PATH = 'order_estimate/work-hours.json';        // 作品ごとの製作時間（h）。材料の棚で入力する
+const GAS_PRODUCT_URL = 'https://script.google.com/macros/s/AKfycbw-ghhuzw8WYH7w4Png96Qt3s5EYbVaK_P32UJvqvhr28Ck2mxQJkedbAimogVHExeouw/exec';   // 商品マスター（register.html と同じ）
 const LEDGER_PATH = 'order_estimate/leather-ledger.json';   // 革の ds の台帳（棚卸しで合わせた量・仕入れ）
 const KANAGU_PATH = 'order_estimate/kanagu-stock.csv';
 const KANAGU_HEADERS = ['id','name','category','shop','url','image_url','unit_price','pack_qty','shipping','free_over','stock','reorder_point','order_qty','note'];
@@ -251,12 +253,13 @@ function kanaguSpec(row) {
 // ====== 読み込み ======
 async function getText(u) { const r = await fetch(noStore(u), { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.text(); }
 async function loadAll() {
-  const [works, lstock, lcat, kan, ring, thread, links, lprice, ledger] = await Promise.all([
+  const [works, lstock, lcat, kan, ring, thread, links, lprice, ledger, hoursTxt, stitch] = await Promise.all([
     getText('works-data.json'), getText('order_estimate/leather-stock.csv'), getText('order_estimate/leather-catalog.json'),
     getText('order_estimate/kanagu-stock.csv'), getText('order_estimate/ring-price-stock.csv'),
     getText('order_estimate/stitch-thread-stock.csv'), getText(LINKS_PATH).catch(() => '{"links":{}}'),
     getText('order_estimate/leather-series-price.csv').catch(() => 'key,ds_price,note'),
     getText(LEDGER_PATH).catch(() => '{}'),
+    getText(HOURS_PATH).catch(() => '{}'), getText('order_estimate/stitch-colors.json').catch(() => '{}'),
   ]);
   setLedger(ledger);
   // 革の1ds（10cm角）あたりの単価。key は革の id（優先）か系列タグ
@@ -265,6 +268,9 @@ async function loadAll() {
   S.works = JSON.parse(works);
   S.workById = Object.fromEntries(S.works.map(w => [w.id, w]));
   S.links = (JSON.parse(links).links) || {};
+  try { S.hours = JSON.parse(hoursTxt).hours || {}; } catch (e) { S.hours = {}; }
+  const stitchImg = {};               // 糸の色見本（見積もりのステッチ色と同じ画像）
+  try { (JSON.parse(stitch).stitchColors || []).forEach(x => { if (x.id && /^data:image\//.test(x.image || '')) stitchImg[x.id] = x.image; }); } catch (e) {}
   const cat = Object.fromEntries((JSON.parse(lcat).leathers || []).map(x => [x.id, x]));
   const mats = [];
   parseCsv(lstock).rows.forEach(r => {
@@ -290,7 +296,7 @@ async function loadAll() {
     const ok = String(r.available).toUpperCase() === 'TRUE';
     mats.push({ key: 'thread:' + r.thread_id, t: 'thread', id: r.thread_id, name: r.name, shelf: 'thread',
       // 糸の「#2」は色の番号なので、段は糸の種類（# の前）でまとめる
-      group: (r.name.split(' #')[0] || '糸'), color: (r.name.includes(' #') ? r.name.slice(r.name.indexOf(' #') + 1) : r.name), stockText: ok ? 'あり' : 'なし', low: !ok, img: '', sub: '', note: r.note });
+      group: (r.name.split(' #')[0] || '糸'), color: (r.name.includes(' #') ? r.name.slice(r.name.indexOf(' #') + 1) : r.name), stockText: ok ? 'あり' : 'なし', low: !ok, img: stitchImg[r.thread_id] || '', sub: '', note: r.note });
   });
   S.mats = mats;
   S.matByKey = Object.fromEntries(mats.map(m => [m.key, m]));
@@ -693,7 +699,11 @@ const PAIR_TYPES = [['', 'すべて'], ['leather', '革'], ['kanagu', '金具'],
 function pairMats() {               // 右に並べる材料：すべての材料と、色・厚みが未確定の系統（使った作品が多い順）
   const list = S.mats.map(m => ({ key: m.key, t: m.t, name: m.color ? m.group + ' ' + m.color : m.name, img: m.img, sub: m.stockText, works: m.works }));
   Object.entries(S.seriesWorks || {}).forEach(([g, ws]) => list.push({ key: 'series:' + g, t: 'leather', name: g + '（色・厚みが未確定）', img: '', sub: '', works: ws }));
-  return list.sort((a, b) => b.works.length - a.works.length || a.name.localeCompare(b.name, 'ja'));
+  list.sort((a, b) => b.works.length - a.works.length || a.name.localeCompare(b.name, 'ja'));
+  // 糸だけは番号順（在庫表の並び）にする。糸の入っていた位置はそのままで、中身だけ番号順に入れ直す
+  const ord = {}; S.mats.forEach((m, i) => { ord[m.key] = i; });
+  const th = list.filter(x => x.t === 'thread').sort((a, b) => ord[a.key] - ord[b.key]); let k = 0;
+  return list.map(x => x.t === 'thread' ? th[k++] : x);
 }
 const pairItemKey = it => it.id ? it.t + ':' + it.id : 'series:' + it.series;
 function renderPair(q, jump) {
@@ -701,7 +711,7 @@ function renderPair(q, jump) {
   if (P.sel && (P.sel.kind === 'work' ? !S.workById[P.sel.id] : !matByKey[P.sel.id])) P.sel = null;
   const selWork = P.sel && P.sel.kind === 'work' ? P.sel.id : '', selMat = P.sel && P.sel.kind === 'mat' ? P.sel.id : '';
   // 作品を選んでいる間は、その場で材料と数量を直す（下書き draft。保存するまで公開側は変わらない）
-  if (selWork && (!draft || !draft.inPair || draft.wid !== selWork)) draft = { wid: selWork, items: JSON.parse(JSON.stringify(S.links[selWork] || [])), dirty: false, inPair: true };
+  if (selWork && (!draft || !draft.inPair || draft.wid !== selWork)) { draft = { wid: selWork, items: JSON.parse(JSON.stringify(S.links[selWork] || [])), dirty: false, inPair: true }; initHours(); }
   if (!selWork && draft && draft.inPair) draft = null;
   // 作品を選んでいる間と「未使用も」のときは全部の材料を出す。それ以外は作品に結ばれた材料だけ
   const allMats = (selWork || P.all) ? full : full.filter(m => m.works.length);
@@ -723,7 +733,7 @@ function renderPair(q, jump) {
     const rows = draft.items.map((it, i) => { const l = itemLabel(it);
       return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '右の列から正しい色を足して、これを外してください' : ''}<span data-ci="${i}">${costTxt(it)}</span></small></div>`
         + `${it.id && qtyUnit(it) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
-    sum = `<b>${esc(w.name || selWork)}</b><span>${esc(selWork)}・使った材料 ${draft.items.length}件</span><div class="pedit">${rows || '<div class="kv">まだ材料がありません。右の列の「＋足す」で足してください。</div>'}<div id="costBox">${costLine(draft.items, w.price)}</div>
+    sum = `<b>${esc(w.name || selWork)}</b><span>${esc(selWork)}・使った材料 ${draft.items.length}件</span><div class="pedit">${rows || '<div class="kv">まだ材料がありません。右の列の「＋足す」で足してください。</div>'}${hoursRow()}<div id="costBox">${costLine(draft.items, w.price, draft.hours)}</div>
       <div class="row"><button class="btn" data-act="saveWork" ${draft.dirty ? '' : 'disabled'}>この作品の結び付けを保存</button><button class="btn sub" data-act="areaPick">CADの図面から革の面積を出す</button><span class="kv" id="saveNote">${draft.dirty ? '変更があります（未保存）' : '右の列の「＋足す」で材料を足せます'}</span></div></div>`; }
   if (selMat) { const m = matByKey[selMat], real = S.matByKey[selMat], u = unitPrice(real);
     sum = `<b>${esc(m.name)}</b><span>${m.sub ? '在庫 ' + esc(m.sub.replace(/^在庫 /, '')) + '・' : ''}${u ? esc(u) + '・' : ''}作った作品 ${m.works.length}点</span>${real ? `<button class="btn" data-mat="${esc(selMat)}">材料をくわしく見る</button>` : ''}`; }
@@ -938,14 +948,46 @@ function rateHtml(price, lea, n, sum, net, noNet) {   // 材料費の原価率�
   const r = lea ? `実際に使う分 <b>${noNet ? '—' : costRate(price, net)}</b>／ロス込み <b>${costRate(price, sum)}</b>` : `<b>${costRate(price, sum)}</b>`;
   return `<div id="costRate">販売価格 <b>${yen(price)}</b>　材料費の原価率：${r}</div><small>原価率＝材料費の合計÷販売価格。工賃・送料・販売手数料は入っていません。</small>`;
 }
-function costLine(items, price) {
+function wageHtml(price, hours, lea, sum, net, noNet) {   // 実質の工賃（時給）＝（販売価格−材料費の合計）÷製作時間
+  const h = Number(hours);
+  if (!(price > 0)) return '';
+  if (!(h > 0)) return '<small>製作時間を入れると、実質の工賃（時給）が出ます。</small>';
+  const w = c => yen(Math.round((price - c) / h));
+  const r = lea ? `実際に使う分 <b>${noNet ? '—' : w(net)}</b>／ロス込み <b>${w(sum)}</b>` : `<b>${w(sum)}</b>`;
+  return `<div id="wage">製作時間 <b>${h}時間</b>　実質の工賃（時給）：${r}</div><small>実質の工賃＝（販売価格−材料費の合計）÷製作時間。販売手数料・送料は引いていません。</small>`;
+}
+function hoursRow() {                // 作品の製作時間の入力欄（保存すると work-hours.json に記録）
+  return `<div class="row"><label>製作時間 <input type="number" id="wHours" min="0" max="999" step="0.25" inputmode="decimal" value="${draft.hours || ''}" style="width:5.5em"> 時間</label><span class="kv" id="hoursNote" style="margin:0">${esc(draft.hoursNote || '')}</span></div>`;
+}
+function initHours() {               // 下書きを作った直後に呼ぶ。棚に記録が無ければ商品マスターの値を見に行く
+  draft.hours = S.hours[draft.wid] || ''; draft.hours0 = draft.hours; draft.hoursNote = '';
+  if (!draft.hours) masterHours(draft.wid);
+}
+function masterHours(wid) {          // 商品マスターのG列（製作時間）。「3」は自動登録の仮の値のことが多いので入れない
+  let key = ''; try { key = sessionStorage.getItem('nsf_admin_key') || ''; } catch (e) {}
+  if (!key) return;
+  const cb = '__mh' + Date.now() + Math.floor(Math.random() * 1000), sc = document.createElement('script');
+  const done = () => { try { delete window[cb]; } catch (e) {} sc.remove(); };
+  window[cb] = d => { done(); applyMasterHours(wid, d && d.ok && d.product ? Number(d.product.hours) : 0); };
+  sc.onerror = done;
+  sc.src = GAS_PRODUCT_URL + '?api=getProductById&id=' + encodeURIComponent(wid) + '&key=' + encodeURIComponent(key) + '&callback=' + cb;
+  document.head.appendChild(sc);
+}
+function applyMasterHours(wid, h) {
+  if (!draft || draft.wid !== wid || draft.hours || !(h > 0)) return;
+  if (h === 3) draft.hoursNote = '商品マスターは「3時間」ですが、自動登録の仮の値かもしれないので入れていません';
+  else { draft.hours = h; draft.hoursNote = '商品マスターの値です（保存すると棚に記録されます）'; if ($('wHours')) $('wHours').value = h; }
+  if ($('hoursNote')) $('hoursNote').textContent = draft.hoursNote;
+  if ($('costBox')) $('costBox').innerHTML = costLine(draft.items, (S.workById[wid] || {}).price, draft.hours);
+}
+function costLine(items, price, hours) {
   if (!items.length) return '';
   let sum = 0, net = 0, n = 0, lea = 0, noNet = 0;
   items.forEach(it => { const c = itemCost(it); if (c === null) return; sum += c; n++;
     if (it.t !== 'leather') { net += c; return; }
     lea++; const v = itemNet(it); if (v === null) noNet++; else net += v; });
   const rest = `使用量と単価がそろった ${n}／${items.length} 件の合計です${n < items.length ? '（残りは使用量か単価が未入力）' : ''}。`;
-  const rate = price === undefined ? '' : rateHtml(price, lea, n, sum, net, noNet);
+  const rate = price === undefined ? '' : rateHtml(price, lea, n, sum, net, noNet) + wageHtml(price, hours, lea, sum, net, noNet);
   if (!lea) return `<div class="cost">材料費の合計：<b>${n ? yen(sum) : '—'}</b><small>${rest}</small>${rate}</div>`;
   return `<div class="cost">材料費の合計：実際に使う分 <b>${noNet ? '—' : yen(net)}</b>／ロス込み <b>${yen(sum)}</b><small>${rest}「実際に使う分」は革をCADの図面の輪郭の面積で、「ロス込み」は革を使用量（裁断の端切れを含めた量）で計算しています。${noNet ? 'CADから面積を出していない革が ' + noNet + ' 件あるため、「実際に使う分」は出せません。' : ''}</small>${rate}</div>`;
 }
@@ -965,7 +1007,7 @@ function graphInfo() {
     box.innerHTML = `<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2><div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div></div></div>
       <div class="sec">必要な資材（${items.length}）</div>` + items.map(it => { const l = itemLabel(it), m = l.key ? S.matByKey[l.key] : null, u = unitPrice(m);
         return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${u ? '　' + esc(u) : ''}${Number(it.q) > 0 ? '<br>使用量 ' + esc(it.q) + qtyUnit(it) + costTxt(it) : ''}</small></div></div>`; }).join('') +
-      costLine(items, w.price) + `<div class="row"><button class="btn sub" data-work="${esc(n.wid)}">資材・使用量を足す・直す</button></div>`;
+      costLine(items, w.price, S.hours[n.wid]) + `<div class="row"><button class="btn sub" data-work="${esc(n.wid)}">資材・使用量を足す・直す</button></div>`;
   } else if (n.kind === 'group') {
     const ws = new Set(); n.nb.forEach(i => { const b = G.nodes[i]; if (b.kind === 'work') ws.add(b.wid); else b.nb.forEach(k => { if (G.nodes[k].kind === 'work') ws.add(G.nodes[k].wid); }); });
     box.innerHTML = `<h2>${esc(n.label)}</h2><div class="kv">この規格・系統を使った作品 ${ws.size}点</div><div class="works">${[...ws].slice(0, 60).map(id => workHtml(S.workById[id])).join('')}</div>`;
@@ -1066,7 +1108,7 @@ function itemLabel(it) {
 }
 function openWork(wid) {
   const w = S.workById[wid]; if (!w) return;
-  draft = { wid, items: JSON.parse(JSON.stringify(S.links[wid] || [])), dirty: false };
+  draft = { wid, items: JSON.parse(JSON.stringify(S.links[wid] || [])), dirty: false }; initHours();
   drawWork();
 }
 function drawWork() {
@@ -1080,7 +1122,7 @@ function drawWork() {
     <div class="kv"><a class="link" href="works.html?q=${encodeURIComponent(w.id)}&owner=1" target="_blank" rel="noopener">作品集で見る</a></div></div>
     <button class="x" data-act="close" aria-label="閉じる">×</button></div>
     <div class="sec">使った材料（${draft.items.length}）</div>${items || '<div class="empty">まだ結ばれていません。</div>'}
-    <div id="costBox">${costLine(draft.items, w.price)}</div>
+    ${hoursRow()}<div id="costBox">${costLine(draft.items, w.price, draft.hours)}</div>
     <div class="sec">材料を足す</div>
     <div class="row"><select id="pShelf" aria-label="棚">${shelfOpts}</select><select id="pGroup" aria-label="規格"></select><select id="pMat" aria-label="色"></select>
     <button class="btn sub" data-act="addItem">足す</button></div>
@@ -1146,6 +1188,14 @@ async function saveWork() {
     return JSON.stringify(data, null, 1) + '\n';
   });
   S.links = JSON.parse(text).links;
+  if ((draft.hours || '') !== (draft.hours0 || '')) {      // 製作時間が変わったときだけ、別ファイルに記録する
+    const h = Number(draft.hours) || 0;
+    const t2 = await ghUpdate(HOURS_PATH, `Work hours: ${wid} via material shelf`, cur => {
+      const d = cur ? JSON.parse(cur) : { _comment: '作品ごとの製作時間（h）。材料の棚（material-shelf.html）の作品画面で入力する', version: 1, hours: {} };
+      d.hours = d.hours || {}; if (h > 0) d.hours[wid] = h; else delete d.hours[wid];
+      return JSON.stringify(d, null, 1) + '\n'; });
+    S.hours = JSON.parse(t2).hours || {}; draft.hours0 = draft.hours; draft.hoursNote = '';
+  }
   computeUsage(); G = null; draft.items = JSON.parse(JSON.stringify(S.links[wid] || [])); draft.dirty = false;
   render(); if (!draft.inPair) drawWork(); toast('保存しました（' + wid + '）');
 }
@@ -1247,12 +1297,20 @@ document.addEventListener('click', async e => {
   } catch (err) { console.error(err); toast('うまくいきませんでした：' + err.message, 7000); if (el.disabled) el.disabled = false; }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'wHours' && draft) {       // 製作時間
+    const v = Number(e.target.value); draft.hours = v > 0 ? v : ''; draft.dirty = true; draft.hoursNote = '';
+    if ($('hoursNote')) $('hoursNote').textContent = '';
+    $('costBox').innerHTML = costLine(draft.items, (S.workById[draft.wid] || {}).price, draft.hours);
+    const b = document.querySelector('[data-act=saveWork]'); if (b) b.disabled = false;
+    if ($('saveNote')) $('saveNote').textContent = '変更があります（未保存）';
+    return;
+  }
   const el = e.target; if (!el.dataset || el.dataset.qi === undefined || !draft) return;
   const it = draft.items[+el.dataset.qi], v = Number(el.value);
   if (v > 0) it.q = v; else delete it.q;
   draft.dirty = true;
   const c = document.querySelector('[data-ci="' + el.dataset.qi + '"]'); if (c) c.textContent = costTxt(it);
-  $('costBox').innerHTML = costLine(draft.items, (S.workById[draft.wid] || {}).price);
+  $('costBox').innerHTML = costLine(draft.items, (S.workById[draft.wid] || {}).price, draft.hours);
   const b = document.querySelector('[data-act=saveWork]'); if (b) b.disabled = false;
   if ($('saveNote')) $('saveNote').textContent = '変更があります（未保存）';
 });
