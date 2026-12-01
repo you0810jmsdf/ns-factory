@@ -6998,8 +6998,9 @@ function drawSymView() {
     for (const s of o.shapes) { try { ctx.setLineDash([3 * k, 3 * k]); strokeShape({ ...s, lineStyle: undefined, color: undefined }, col); } catch { /* 描けない図形は、見えなくてよい */ } }
     ctx.setLineDash([2 * k, 2 * k]); ctx.strokeStyle = col; for (const h of o.holes) { ctx.beginPath(); ctx.arc(h.x, h.y, 2.2 * k, 0, Math.PI * 2); ctx.stroke(); } }
   ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.lineWidth = 2 * k; ctx.font = (11 * k) + 'px sans-serif'; ctx.textAlign = 'left';
+  const labeled = [];
   for (const r of symView.results) for (const q of r?.bad || []) { const col = SYM_COLOR[r.axis]; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(q.x, q.y, 7 * k, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = col; ctx.fillText?.(t(r.axis === 'x' ? 'symLR' : 'symUD') + ' ' + q.d.toFixed(2), q.x + 9 * k, q.y + (r.axis === 'x' ? -3 : 9) * k); }   /* 印の横：左右／上下 と、ずれ (mm)。左右は上・上下は下に書いて、重ならないようにする */
+    if (labeled.some(o => o.axis === r.axis && Math.hypot(o.x - q.x, o.y - q.y) * scale < 70)) continue; labeled.push({ axis: r.axis, x: q.x, y: q.y });   /* 近くの印（画面で 70px 以内・同じ向き）には、数字を重ねて書かない（大きいずれが先） */ ctx.fillStyle = col; ctx.fillText?.(t(r.axis === 'x' ? 'symLR' : 'symUD') + ' ' + q.d.toFixed(2), q.x + 9 * k, q.y + (r.axis === 'x' ? -3 : 9) * k); }   /* 印の横：左右／上下 と、ずれ (mm)。左右は上・上下は下に書いて、重ならないようにする */
   ctx.restore();
 }
 /** 基準の図形の中央へ（事業主 2026-10-25「選択した図形群がサポーター図形の中央に配置できない」）：選んでいる図形（群）を、1つのまとまりとして、クリックした基準の図形の中央へ動かす。
@@ -8763,6 +8764,7 @@ function rotateGeom() {
 }
 const rotateHandleHit = w => { const g = rotateGeom(); return g && distance(g.handle, w) <= 9 / scale ? g : null; };
 const angleOf = (c, p) => Math.atan2(p.y - c.y, p.x - c.x) * 180 / Math.PI;
+const ROTATE_MIN_DEG = 0.2;   /* 回転の取っ手：これより小さい角度は、うっかりの動きとみなして回さない */
 function rotateAngleNow(g, p, shift) { let a = angleOf(g.c, p) - g.a0; a = ((a + 540) % 360) - 180; if (shift) a = Math.round(a / 15) * 15; return Math.round(a * 100) / 100; }
 function drawRotateHandle() {
   const live = gesture?.kind === 'rotate' ? gesture : null, g = live ? { c: live.c, list: rotateTargets() } : rotateGeom(); if (!g || (live && !g.list.length)) return; const k = 1 / scale;
@@ -12244,7 +12246,7 @@ canvas.addEventListener('pointerdown', drawOnce(e => {
     /* ハンドル（直線の端・ペンの節点）は、選択中の図形が、ほかのどの図形より（1.5px以上）遠くないときだけ使う。正確にほかの線をクリックしたときは、その線を選ぶ */
     const selOne = selected.size === 1 ? doc.shapes.find(x => selected.has(x.id)) : null, nearest = selOne ? pickShapeAt(cursor) : null;
     const handleOk = !selOne || !nearest || nearest.id === selOne.id || distTo(selOne, cursor) <= distTo(nearest, cursor) + 1.5 / scale;
-    const rg = rotateHandleHit(cursor); if (rg) { gesture = { kind: 'rotate', c: rg.c, a0: angleOf(rg.c, cursor), angle: 0, cursor }; $('hint').textContent = t('rotDrag', { a: 0 }); draw(); return; }
+    const rg = rotateHandleHit(cursor); if (rg) { gesture = { kind: 'rotate', c: rg.c, a0: angleOf(rg.c, cursor), angle: 0, cursor, screen: p }; $('hint').textContent = t('rotDrag', { a: 0 }); draw(); return; }
     const ch = handleOk ? circleHandleHit(cursor) : null;
     if (ch) { gesture = { kind: 'circleR', id: ch.shape.id, cx: ch.shape.cx, cy: ch.shape.cy, r: ch.shape.r }; $('hint').textContent = t('circleDrag', { r: circleNum(ch.shape.r), d: circleNum(ch.shape.r * 2) }); draw(); return; }
     const cbh = e.button === 0 && !e.altKey ? cushHandleHit(cursor) : null;   /* 膨らみの取っ手（辺の真ん中のすぐ内側の水色の丸）：その辺と向かい合う辺を、同じだけ膨らませる */
@@ -12646,7 +12648,12 @@ canvas.addEventListener('pointerup', drawOnce(e => {
   if (g.kind === 'cushB') { const a = g.p, z = g.p0; if (Math.abs(a.bx - z.bx) + Math.abs(a.by - z.by) > 1e-9) { const q = cushApply(g.target, a); if (q) $('hint').textContent = q.bx || q.by || q.r ? cushDoneHint(q) : t('rectResized', { w: circleNum(q.x1 - q.x0), h: circleNum(q.y1 - q.y0) }); } snap = null; draw(); return; }
   if (g.kind === 'rectR' && g.cush) { const b0 = g.box0, b = g.box; if ((Math.abs(b.x0 - b0.x0) + Math.abs(b.x1 - b0.x1) + Math.abs(b.y0 - b0.y0) + Math.abs(b.y1 - b0.y1)) > 1e-9) { const q = cushApply({ shape: g.cush.members[0], cush: g.cush }, { ...g.cush.p, ...b }); if (q) $('hint').textContent = t('rectResized', { w: circleNum(q.x1 - q.x0), h: circleNum(q.y1 - q.y0) }); } snap = null; draw(); return; }
   if (g.kind === 'rectR') { const sh = doc.shapes.find(x => x.id === g.id), b0 = g.box0, b = g.box; if (sh && (Math.abs(b.x0 - b0.x0) + Math.abs(b.x1 - b0.x1) + Math.abs(b.y0 - b0.y0) + Math.abs(b.y1 - b0.y1)) > 1e-9) { const r4 = v => +v.toFixed(4); commit(() => { sh.points = rectShape({ x: r4(b.x0), y: r4(b.y0) }, { x: r4(b.x1), y: r4(b.y1) }).points; }); $('hint').textContent = t('rectResized', { w: circleNum(b.x1 - b.x0), h: circleNum(b.y1 - b.y0) }); } snap = null; draw(); return; }
-  if (g.kind === 'rotate') { const a = g.angle; cancel(); if (Math.abs(a) > 1e-6) { transformSelected(s => rotate(s, a, g.c), { rotates: true }); $('hint').textContent = t('rotDone', { a }); } draw(); return; }
+  if (g.kind === 'rotate') {
+    /* うっかり回さない（事業主 2026-12-01「選んだ菱目が微妙に傾いてずれている。原因を調査し、再発防止を」）：回転の取っ手を、押して離すだけ・ほんの少し動かしただけで、0.03° のような見えない回転が入り、線と菱目の列が全部わずかに傾いた。
+       取っ手が 4px 動くまで・回す角度が 0.2° より小さいときは、回さない（小さく回したいときは、回転の小窓に数字で入れる） */
+    const a = g.angle, slip = (g.screen && distance(p, g.screen) < 4) || Math.abs(a) < ROTATE_MIN_DEG; cancel();
+    if (!slip) { transformSelected(s => rotate(s, a, g.c), { rotates: true }); $('hint').textContent = t('rotDone', { a }); } else if (Math.abs(a) > 1e-6) $('hint').textContent = t('rotTooSmall', { min: ROTATE_MIN_DEG });
+    draw(); return; }
   if (g.kind === 'textR') { const sh = doc.shapes.find(x => x.id === g.id); if (sh && Math.abs(g.size - sh.sizeMm) > 1e-9) { commit(() => { sh.sizeMm = g.size; }); $('hint').textContent = t('textResized', { size: circleNum(g.size) }); } draw(); return; }
   if (g.kind === 'circleR') { const sh = doc.shapes.find(x => x.id === g.id); if (sh && Math.abs(g.r - sh.r) > 1e-9) { commit(() => { sh.r = g.r; }); $('hint').textContent = t('circleResized', { r: circleNum(g.r), d: circleNum(g.r * 2) }); } snap = null; draw(); return; }
   if (g.kind === 'hole') { const h=doc.holes.find(h=>h.id===g.id); if(h && holeEditable(h) && (g.moved || distance(p, g.screen) >= HOLE_DRAG_PX))commit(()=>Object.assign(h,holePosition(h,cursor)));   /* 動かさずに離したら、位置は変えない（事業主 2026-11-07「菱目を1つ選択するときにワンクリックですぐ位置がずれてしまう」：離した位置へ毎回動いていた） */
