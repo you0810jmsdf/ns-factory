@@ -294,9 +294,11 @@ async function loadAll() {
   parseCsv(thread).rows.forEach(r => {
     if (!r.thread_id) return;
     const ok = String(r.available).toUpperCase() === 'TRUE';
+    // 名前を「糸の種類」と「色」に分ける位置。「 #2」のような番号の前か、番号の無い糸（BLK・WHT）はラベルの前
+    const cut = r.name.includes(' #') ? r.name.indexOf(' #') : (r.label ? r.name.indexOf(' ' + r.label) : -1);
     mats.push({ key: 'thread:' + r.thread_id, t: 'thread', id: r.thread_id, name: r.name, shelf: 'thread',
       // 糸の「#2」は色の番号なので、段は糸の種類（# の前）でまとめる
-      group: (r.name.split(' #')[0] || '糸'), color: (r.name.includes(' #') ? r.name.slice(r.name.indexOf(' #') + 1) : r.name), stockText: ok ? 'あり' : 'なし', low: !ok, img: stitchImg[r.thread_id] || '', sub: '', note: r.note });
+      group: (cut > 0 ? r.name.slice(0, cut) : r.name) || '糸', color: cut > 0 ? r.name.slice(cut + 1) : '', stockText: ok ? 'あり' : 'なし', low: !ok, img: stitchImg[r.thread_id] || '', sub: '', note: r.note });
   });
   S.mats = mats;
   S.matByKey = Object.fromEntries(mats.map(m => [m.key, m]));
