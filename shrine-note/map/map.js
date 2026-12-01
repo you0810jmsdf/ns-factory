@@ -1972,6 +1972,7 @@ $('btnLang').hidden = !enData;
 $('btnFeedback').textContent = EN ? 'Feedback' : 'ご意見・ご要望';
 $('fbLink').textContent = EN ? 'Feedback' : 'ご意見・ご要望';
 $('fbLink').addEventListener('click', (e) => { e.preventDefault(); openFeedback(true); });
+if (EN && $('ofuseLink')) { $('ofuseLink').textContent = 'Support on OFUSE'; $('ofuseLink').title = 'This page is free. If it helped, you can send a message of support on OFUSE (message only or with a tip; optional). The OFUSE page is in Japanese.'; }
 $('btnLang').textContent = EN ? U('langToggle', '日本語') : 'English';
 $('btnLang').addEventListener('click', () => {
   track.event('shrine_lang', { shrine: selected ? selected.id : '', lang: LG(), kind: EN ? 'to_ja' : 'to_en' });
