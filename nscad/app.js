@@ -2,7 +2,7 @@ import { binderSpecWithSection, normalizeSectionPoints, sectionPointsText } from
 import { arrayOffsets } from './array.js';
 import { alignOffsets, distributeOffsets } from './align.js';
 import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadiusDimension, adPieces } from './autodim.js';
-import { nestPieces } from './nest.js';
+import { nestPieces, nestHull } from './nest.js';
 import { packSets } from './pack.js';
 import { tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
 import { stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn } from './geometry.js';
@@ -6670,6 +6670,9 @@ $('moveStretch').onclick = () => { if (!stretchNumbers()) { $('hint').textConten
  *  対象＝選んでいる図形（無ければ、見えている実線の図形ぜんぶ）。用紙は、図面の右はしの外に出す。 */
 let nestPreview = null;
 const NEST_PAPERS = { a4: [210, 297], a3: [297, 420] };
+const NEST_HOLE_EDGE = 1;   /* mm */
+/** 点 p から、多角形 poly の辺までの、いちばん近い距離 (mm)。 */
+function nestEdgeDist(p, poly) { let d = Infinity; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[j], b = poly[i], vx = b.x - a.x, vy = b.y - a.y, L = vx * vx + vy * vy, u = L > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / L)) : 0; d = Math.min(d, Math.hypot(p.x - a.x - u * vx, p.y - a.y - u * vy)); } return d; }
 function nestInside(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i].y > p.y) !== (poly[j].y > p.y) && p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x) c = !c; return c; }
 /** 外形がつながっていなくて、並べられない型紙（事業主 2026-11-19「選んだものを再配置した際に、選択がされないものがある」：切れ目のある型紙は、何も言わずに外していた）。
  *  n＝外形の一周をたどれない型紙の数。marks＝その型紙の線の端のうち、ほかの線の端が 0.5mm 以内（つながりとみなす距離・autodim.js の AD_JOIN と同じ）に無い所＝切れ目。
@@ -6695,6 +6698,17 @@ function nestCandidates() {
   const sel = selectedShapeIds(), all = doc.shapes.filter(sh => visible(sh) && editable(sh) && !sh.holeLink && sh.layer !== 'guide' && sh.layer !== 'marks' && sh.lineStyle !== 'dashed' && !isHardwareShape(sh) && !['text', 'dimension', 'fold', 'image'].includes(sh.type));
   return sel.size ? all.filter(sh => sel.has(sh.id)) : all;
 }
+/** 並べるときの、型紙の外形（多角形）。ふつうは、たどった一周（c.points）。
+ *  ふたと本体のように、2つの輪が1本の線を共有してつながった型紙は、一周が片方の輪だけになる（事業主 2026-12-01「まとめて配置でまたA4用紙からはみ出た」「再配置するときに穴が消えた」：
+ *  本体だけの大きさで並べて、ふたが用紙の外に出た。ふたの中の丸・菱目は、外形の外と数えて複製に入らなかった）。
+ *  一周が、かたまりの外接の枠（c.box）より 0.5mm を超えて小さいときは、かたまりの線ぜんぶを囲む、へこみの無い多角形にする（大きめに見積もるので、用紙からは出ない）。 */
+function nestFootprint(c) {
+  const xs = c.points.map(q => q.x), ys = c.points.map(q => q.y), T = 0.5;
+  if (Math.min(...xs) <= c.box.minX + T && Math.max(...xs) >= c.box.maxX - T && Math.min(...ys) <= c.box.minY + T && Math.max(...ys) >= c.box.maxY - T) return c.points;
+  const pts = c.points.map(q => ({ x: q.x, y: q.y }));
+  for (const s of c.list) { try { for (const q of flattenShape(s, 0.05)) if (Number.isFinite(q.x) && Number.isFinite(q.y)) pts.push({ x: q.x, y: q.y }); } catch { /* 点にできない図形は入れない */ } }
+  const hull = nestHull(pts); return hull.length >= 3 ? hull : c.points;
+}
 function nestRun() {
   const num = id => Number($(id).value), margin = num('nestMargin'), gap = num('nestGap'), [pw, ph] = NEST_PAPERS[$('nestSize').value] || NEST_PAPERS.a4;
   if (!(margin >= 0) || !(gap >= 0) || margin * 2 >= Math.min(pw, ph)) { $('hint').textContent = t('invalidNumber'); return; }
@@ -6702,12 +6716,12 @@ function nestRun() {
   const cands = nestCandidates(), clusters = adPieces(cands), pcs = clusters.filter(c => c.piece && c.points); nestOpen = nestOpenOf(clusters, cands);
   if (!pcs.length) { nestPreview = null; $('nestApply').disabled = true; $('nestResult').textContent = t('nestNone') + nestOpenText(); $('hint').textContent = $('nestResult').textContent; draw(); return; }
   /* 型紙といっしょに動かすもの：型紙の外形の中に中心がある、見えて動かせる図形（菱目の線・スロット・ガイド・寸法・文字ほか）。いちばん小さい外形に入れる */
-  const owner = new Map(), polys = pcs.map(c => c.points), areas = polys.map(p => Math.abs(p.reduce((a, q, i) => a + q.x * p[(i + 1) % p.length].y - p[(i + 1) % p.length].x * q.y, 0)) / 2);
+  const owner = new Map(), polys = pcs.map(nestFootprint), areas = polys.map(p => Math.abs(p.reduce((a, q, i) => a + q.x * p[(i + 1) % p.length].y - p[(i + 1) % p.length].x * q.y, 0)) / 2);
   const own = pcs.map(c => new Set(c.ids));
   for (const sh of doc.shapes) { if (!visible(sh) || !editable(sh)) continue; const own0 = own.findIndex(o => o.has(sh.id)); if (own0 >= 0) { owner.set(sh.id, own0); continue; } let b; try { b = bboxOf(sh); } catch { continue; } if (![b.minX, b.maxX, b.minY, b.maxY].every(Number.isFinite)) continue; const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }; let best = -1; polys.forEach((poly, i) => { if (nestInside(c, poly) && (best < 0 || areas[i] < areas[best])) best = i; }); if (best >= 0) owner.set(sh.id, best); }
   /* 型紙の外の文字（どの型紙の中にも無い文字）：近い行どうしのまとまりごとに、囲みの四角を1個として並べる（回転はさせない）。図形を選んで並べるときは、選んだ文字だけ */
   const selNow = selectedShapeIds(), textBlocks = nestTextBlocks(doc.shapes.filter(sh => sh.type === 'text' && visible(sh) && editable(sh) && !owner.has(sh.id) && (!selNow.size || selNow.has(sh.id))));
-  const res = nestPieces([...pcs.map((c, i) => ({ id: i, points: c.points })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked });
+  const res = nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked });
   const pieces = [...pcs.map((c, i) => ({ ids: [...owner].filter(([, k]) => k === i).map(([id]) => id) })), ...textBlocks.map(b => ({ ids: b.ids }))];
   const bb = bboxOfDoc(doc), origin = bb && Number.isFinite(bb.maxX) ? { x: bb.maxX + 30, y: bb.minY } : { x: 0, y: 0 };
   nestPreview = { res, pieces, origin, polys, sizeName: $('nestSize').value.toUpperCase() };
@@ -6733,7 +6747,7 @@ function nestApplyCopies() {
   if (!nestPreview || !nestPreview.res.sheets.length) return;
   const { res, pieces, polys, sizeName } = nestPreview, merge = $('nestMerge').checked, orient = t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait');
   const areas = polys.map(pl => Math.abs(pl.reduce((a, q, i) => a + q.x * pl[(i + 1) % pl.length].y - pl[(i + 1) % pl.length].x * q.y, 0)) / 2), holeOwner = new Map();
-  for (const h of doc.holes) { if (!holeEditable(h)) continue; let best = -1; polys.forEach((pl, i) => { if (nestInside({ x: h.x, y: h.y }, pl) && (best < 0 || areas[i] < areas[best])) best = i; }); if (best >= 0) holeOwner.set(h.id, best); }
+  for (const h of doc.holes) { if (!holeEditable(h)) continue; let best = -1; polys.forEach((pl, i) => { if (nestInside({ x: h.x, y: h.y }, pl) && (best < 0 || areas[i] < areas[best])) best = i; }); if (best < 0) { let bd = NEST_HOLE_EDGE; polys.forEach((pl, i) => { const dd = nestEdgeDist(h, pl); if (dd <= bd) { bd = dd; best = i; } }); }   /* 外形の線の真上（角の段の所など）にある穴は、内外の判定がどちらにも転ぶ。どの外形の中でもない穴は、線まで 1mm 以内のいちばん近い型紙に入れる（事業主 2026-12-01「再配置するときに穴が消えた」） */ if (best >= 0) holeOwner.set(h.id, best); }
   const payloads = new Map();
   for (const i of new Set(res.sheets.flatMap(sh => sh.items.map(it => it.id)))) { const ids = new Set(pieces[i]?.ids || []); if (!ids.size) continue; const holeIds = new Set([...holeOwner].filter(([, k]) => k === i).map(([id]) => id)); payloads.set(i, extractSelection(doc, ids, { holeIds, asIs: asIsWithin(ids) })); }
   const baseName = String(tabs[activeTab]?.name || '').replace(/^（再配置）/, '');   /* 元のタブ名（事業主指示 2026-11-11：新しいタブの名前は、元のタブ名の頭に「（再配置）」を付ける。再配置したタブを並べ直したときは、「（再配置）」を重ねない） */
