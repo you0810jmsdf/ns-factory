@@ -723,7 +723,7 @@ function renderPair(q, jump) {
     const rows = draft.items.map((it, i) => { const l = itemLabel(it);
       return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${l.warn ? '右の列から正しい色を足して、これを外してください' : ''}<span data-ci="${i}">${costTxt(it)}</span></small></div>`
         + `${it.id && qtyUnit(it) ? `<label class="qty">使用量<input type="number" min="0" step="${it.t === 'leather' ? '0.1' : '1'}" inputmode="decimal" data-qi="${i}" value="${Number(it.q) > 0 ? esc(it.q) : ''}">${qtyUnit(it)}</label>` : ''}<button class="btn sub" data-act="rmItem" data-i="${i}">外す</button></div>`; }).join('');
-    sum = `<b>${esc(w.name || selWork)}</b><span>${esc(selWork)}・使った材料 ${draft.items.length}件</span><div class="pedit">${rows || '<div class="kv">まだ材料がありません。右の列の「＋足す」で足してください。</div>'}<div id="costBox">${costLine(draft.items)}</div>
+    sum = `<b>${esc(w.name || selWork)}</b><span>${esc(selWork)}・使った材料 ${draft.items.length}件</span><div class="pedit">${rows || '<div class="kv">まだ材料がありません。右の列の「＋足す」で足してください。</div>'}<div id="costBox">${costLine(draft.items, w.price)}</div>
       <div class="row"><button class="btn" data-act="saveWork" ${draft.dirty ? '' : 'disabled'}>この作品の結び付けを保存</button><button class="btn sub" data-act="areaPick">CADの図面から革の面積を出す</button><span class="kv" id="saveNote">${draft.dirty ? '変更があります（未保存）' : '右の列の「＋足す」で材料を足せます'}</span></div></div>`; }
   if (selMat) { const m = matByKey[selMat], real = S.matByKey[selMat], u = unitPrice(real);
     sum = `<b>${esc(m.name)}</b><span>${m.sub ? '在庫 ' + esc(m.sub.replace(/^在庫 /, '')) + '・' : ''}${u ? esc(u) + '・' : ''}作った作品 ${m.works.length}点</span>${real ? `<button class="btn" data-mat="${esc(selMat)}">材料をくわしく見る</button>` : ''}`; }
@@ -931,15 +931,23 @@ function costTxt(it) {              // 行ごとの材料費。革は「実際�
   const n = itemNet(it);
   return '　材料費 実際に使う分 ' + (n !== null ? yen(n) : '—') + '／ロス込み ' + yen(c);
 }
-function costLine(items) {
+function costRate(price, c) { return (Math.round(c / price * 1000) / 10).toLocaleString('ja-JP') + '％'; }
+function rateHtml(price, lea, n, sum, net, noNet) {   // 材料費の原価率＝材料費の合計÷販売価格（作品集の値段）。工賃・送料・手数料は入らない
+  if (!(price > 0)) return '<small>販売価格が作品集に入っていないため、原価率は出せません。</small>';
+  if (!n) return '';
+  const r = lea ? `実際に使う分 <b>${noNet ? '—' : costRate(price, net)}</b>／ロス込み <b>${costRate(price, sum)}</b>` : `<b>${costRate(price, sum)}</b>`;
+  return `<div id="costRate">販売価格 <b>${yen(price)}</b>　材料費の原価率：${r}</div><small>原価率＝材料費の合計÷販売価格。工賃・送料・販売手数料は入っていません。</small>`;
+}
+function costLine(items, price) {
   if (!items.length) return '';
   let sum = 0, net = 0, n = 0, lea = 0, noNet = 0;
   items.forEach(it => { const c = itemCost(it); if (c === null) return; sum += c; n++;
     if (it.t !== 'leather') { net += c; return; }
     lea++; const v = itemNet(it); if (v === null) noNet++; else net += v; });
   const rest = `使用量と単価がそろった ${n}／${items.length} 件の合計です${n < items.length ? '（残りは使用量か単価が未入力）' : ''}。`;
-  if (!lea) return `<div class="cost">材料費の合計：<b>${n ? yen(sum) : '—'}</b><small>${rest}</small></div>`;
-  return `<div class="cost">材料費の合計：実際に使う分 <b>${noNet ? '—' : yen(net)}</b>／ロス込み <b>${yen(sum)}</b><small>${rest}「実際に使う分」は革をCADの図面の輪郭の面積で、「ロス込み」は革を使用量（裁断の端切れを含めた量）で計算しています。${noNet ? 'CADから面積を出していない革が ' + noNet + ' 件あるため、「実際に使う分」は出せません。' : ''}</small></div>`;
+  const rate = price === undefined ? '' : rateHtml(price, lea, n, sum, net, noNet);
+  if (!lea) return `<div class="cost">材料費の合計：<b>${n ? yen(sum) : '—'}</b><small>${rest}</small>${rate}</div>`;
+  return `<div class="cost">材料費の合計：実際に使う分 <b>${noNet ? '—' : yen(net)}</b>／ロス込み <b>${yen(sum)}</b><small>${rest}「実際に使う分」は革をCADの図面の輪郭の面積で、「ロス込み」は革を使用量（裁断の端切れを含めた量）で計算しています。${noNet ? 'CADから面積を出していない革が ' + noNet + ' 件あるため、「実際に使う分」は出せません。' : ''}</small>${rate}</div>`;
 }
 function unitPrice(m) {             // まとめ買いの材料の1個あたり（金具＝購入単価÷入数）／革＝1ds あたり
   if (!m) return '';
@@ -957,7 +965,7 @@ function graphInfo() {
     box.innerHTML = `<div class="top"><img src="${esc(safeUrl(w.mainPhoto))}" alt=""><div><h2>${esc(w.name || '')}</h2><div class="kv">${esc(w.id)}・${esc(w.category || '')}・${esc(w.date || '')}</div></div></div>
       <div class="sec">必要な資材（${items.length}）</div>` + items.map(it => { const l = itemLabel(it), m = l.key ? S.matByKey[l.key] : null, u = unitPrice(m);
         return `<div class="mat">${l.img ? `<img src="${esc(l.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div class="t">${l.key ? `<a class="link" href="#" data-mat="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}<small>${l.stock ? '在庫：' + esc(l.stock) + (l.low ? '（少ない）' : '') : ''}${u ? '　' + esc(u) : ''}${Number(it.q) > 0 ? '<br>使用量 ' + esc(it.q) + qtyUnit(it) + costTxt(it) : ''}</small></div></div>`; }).join('') +
-      costLine(items) + `<div class="row"><button class="btn sub" data-work="${esc(n.wid)}">資材・使用量を足す・直す</button></div>`;
+      costLine(items, w.price) + `<div class="row"><button class="btn sub" data-work="${esc(n.wid)}">資材・使用量を足す・直す</button></div>`;
   } else if (n.kind === 'group') {
     const ws = new Set(); n.nb.forEach(i => { const b = G.nodes[i]; if (b.kind === 'work') ws.add(b.wid); else b.nb.forEach(k => { if (G.nodes[k].kind === 'work') ws.add(G.nodes[k].wid); }); });
     box.innerHTML = `<h2>${esc(n.label)}</h2><div class="kv">この規格・系統を使った作品 ${ws.size}点</div><div class="works">${[...ws].slice(0, 60).map(id => workHtml(S.workById[id])).join('')}</div>`;
@@ -1072,7 +1080,7 @@ function drawWork() {
     <div class="kv"><a class="link" href="works.html?q=${encodeURIComponent(w.id)}&owner=1" target="_blank" rel="noopener">作品集で見る</a></div></div>
     <button class="x" data-act="close" aria-label="閉じる">×</button></div>
     <div class="sec">使った材料（${draft.items.length}）</div>${items || '<div class="empty">まだ結ばれていません。</div>'}
-    <div id="costBox">${costLine(draft.items)}</div>
+    <div id="costBox">${costLine(draft.items, w.price)}</div>
     <div class="sec">材料を足す</div>
     <div class="row"><select id="pShelf" aria-label="棚">${shelfOpts}</select><select id="pGroup" aria-label="規格"></select><select id="pMat" aria-label="色"></select>
     <button class="btn sub" data-act="addItem">足す</button></div>
@@ -1244,7 +1252,7 @@ document.addEventListener('input', e => {
   if (v > 0) it.q = v; else delete it.q;
   draft.dirty = true;
   const c = document.querySelector('[data-ci="' + el.dataset.qi + '"]'); if (c) c.textContent = costTxt(it);
-  $('costBox').innerHTML = costLine(draft.items);
+  $('costBox').innerHTML = costLine(draft.items, (S.workById[draft.wid] || {}).price);
   const b = document.querySelector('[data-act=saveWork]'); if (b) b.disabled = false;
   if ($('saveNote')) $('saveNote').textContent = '変更があります（未保存）';
 });
