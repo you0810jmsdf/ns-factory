@@ -1644,3 +1644,124 @@ export function commonTangents(c1, c2) {
   add((c1.r - c2.r) / d, false); add((c1.r + c2.r) / d, true);
   return out;
 }
+
+/* ───────── 対称に直す（事業主 2026-12-02「左右対称チェックのエラーを自動修正できるか？ 反転させた場合の位置との中間線を修正候補とすればうまくいくような気がする」→ 決定A：中間に寄せる）─────────
+   図形ごとに、軸で折り返すと重なる相手（同じ種類・同じ点の数。軸をまたぐ図形は自分自身）をさがし、「自分」と「相手を折り返した形」の中間に直す。相手は、その中間を折り返した形にする（両方が、ずれの半分ずつ動く）。
+   相手がいない図形・点の数が違う図形は直さない。直すと、つながっていた端が離れる図形も直さない（その数を返す）。 */
+const symP = (x, y) => ({ x, y });
+/** 形を決める点の並び。{ pts, r?（円の半径）, nodes?（曲線の節点の数）}。扱えない種類・数字でない座標は null。円弧は「始点・終点・弧の真ん中の点」（3点で円弧が決まる）。 */
+function symForm(s) {
+  let f = null;
+  if (s.type === 'line') f = { pts: [symP(s.x1, s.y1), symP(s.x2, s.y2)] };
+  else if (s.type === 'bezier') f = { pts: [symP(s.x1, s.y1), symP(s.c1x, s.c1y), symP(s.c2x, s.c2y), symP(s.x2, s.y2)] };
+  else if (s.type === 'circle') f = { pts: [symP(s.cx, s.cy)], r: s.r };
+  else if (s.type === 'arc') f = Math.abs(s.endDeg - s.startDeg) >= 360 ? { pts: [symP(s.cx, s.cy)], r: s.r, full: true } : { pts: [circlePoint(s, s.startDeg), circlePoint(s, s.endDeg), circlePoint(s, s.startDeg + arcSweep(s) / 2)] };
+  else if (s.type === 'polyline' && Array.isArray(s.points) && s.points.length >= 2) f = { pts: s.points.map(p => symP(p.x, p.y)) };
+  else if (s.type === 'path' && Array.isArray(s.nodes) && s.nodes.length >= 2) f = { pts: s.nodes.flatMap(n => [symP(n.x, n.y), symP(n.inX ?? n.x, n.inY ?? n.y), symP(n.outX ?? n.x, n.outY ?? n.y)]), nodes: s.nodes.length };
+  if (!f || f.pts.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y)) || (f.r !== undefined && !Number.isFinite(f.r))) return null;
+  return f;
+}
+/** 同じ形を表す、点の並べ替え（逆向き・閉じた形は始まりの位置ちがい）。perm[i]＝i 番目に来る、もとの点の番号。 */
+function symPerms(s, f) {
+  const n = f.pts.length, id = f.pts.map((_, i) => i);
+  if (s.type === 'line') return [id, [1, 0]];
+  if (s.type === 'bezier') return [id, [3, 2, 1, 0]];
+  if (s.type === 'circle' || f.full) return [id];
+  if (s.type === 'arc') return [id, [1, 0, 2]];
+  const m = s.type === 'path' ? f.nodes : n, orders = [], closed = !!s.closed && m <= 64;
+  for (let k = 0; k < (closed ? m : 1); k++) { orders.push({ rev: false, at: i => (i + k) % m }); orders.push({ rev: true, at: i => ((k - i) % m + m) % m }); }
+  if (!closed) { orders.length = 0; orders.push({ rev: false, at: i => i }, { rev: true, at: i => m - 1 - i }); }
+  if (s.type === 'polyline') return orders.map(o => id.map((_, i) => o.at(i)));
+  return orders.map(o => Array.from({ length: m }, (_, i) => o.at(i)).flatMap(j => o.rev ? [3 * j, 3 * j + 2, 3 * j + 1] : [3 * j, 3 * j + 1, 3 * j + 2]));   /* 曲線を逆向きにたどると、節点の「入る側・出る側」の取っ手が入れ替わる */
+}
+/** 点の並び（と半径）から、もとの図形と同じ種類の新しい図形を作る。 */
+function symBuild(s, f, pts, r) {
+  if (s.type === 'line') return { ...s, x1: pts[0].x, y1: pts[0].y, x2: pts[1].x, y2: pts[1].y };
+  if (s.type === 'bezier') return { ...s, x1: pts[0].x, y1: pts[0].y, c1x: pts[1].x, c1y: pts[1].y, c2x: pts[2].x, c2y: pts[2].y, x2: pts[3].x, y2: pts[3].y };
+  if (s.type === 'circle' || f.full) return { ...s, cx: pts[0].x, cy: pts[0].y, r };
+  if (s.type === 'arc') {   /* 3点（始点・終点・真ん中）を通る円 */
+    const [a, b, c] = [pts[0], pts[2], pts[1]], d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y)); if (Math.abs(d) < 1e-9) return null;
+    const a2 = a.x * a.x + a.y * a.y, b2 = b.x * b.x + b.y * b.y, c2 = c.x * c.x + c.y * c.y, cx = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d, cy = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d;
+    const deg = p => Math.atan2(p.y - cy, p.x - cx) * 180 / Math.PI, st = norm(deg(pts[0])); let sw = norm(deg(pts[1]) - st); const mid = norm(deg(pts[2]) - st); if (sw < 1e-9) sw = 360;
+    if (mid > sw + 1e-6) return null;   /* 真ん中の点が弧の外：もとの向きを保てない */
+    return { ...s, cx, cy, r: Math.hypot(a.x - cx, a.y - cy), startDeg: st, endDeg: st + sw };
+  }
+  if (s.type === 'polyline') return { ...s, points: s.points.map((p, i) => ({ ...p, x: pts[i].x, y: pts[i].y })) };
+  return { ...s, nodes: s.nodes.map((n, i) => ({ ...n, x: pts[3 * i].x, y: pts[3 * i].y, inX: pts[3 * i + 1].x, inY: pts[3 * i + 1].y, outX: pts[3 * i + 2].x, outY: pts[3 * i + 2].y })) };
+}
+/** つながりを見る端の点（開いた線の両端）。 */
+function symEnds(s, f) {
+  if (s.type === 'circle' || f.full || s.closed) return [];
+  if (s.type === 'path') return [f.pts[0], f.pts[3 * (f.nodes - 1)]];
+  if (s.type === 'arc' || s.type === 'line') return [f.pts[0], f.pts[1]];
+  return [f.pts[0], f.pts.at(-1)];
+}
+/**
+ * 図形 shapes（と穴 holes）を、軸（axis 'x'＝縦線 x=c で左右・'y'＝横線 y=c で上下）で対称に直す案を作る（図面は変えない）。
+ * opts: c（軸の位置。無ければ、外接の四角の中心）, tol（相手とみなす、形の食い違いの上限 mm）, group（まとまりごとのずれとして直す上限 mm。軸から group/2 まで）, context（直さないが、つながりを見る、まわりの図形）。
+ * 戻り値 { c, shapes: Map(id→新しい図形), holes: Map(id→{x,y}), fixed（直す図形の数）, already（もう対称な図形）, noPartner（相手がいない・形が違う）, kept（直すとつながりが切れるので残した）, maxMove（いちばん動く距離）, groupShift（まとまりごと動かした距離。無ければ 0）, holeFixed, holeNoPartner }。
+ */
+export function symmetrizeShapes(shapes, axis, { c = null, tol = 1, group = 3, holes = [], context = [] } = {}) {
+  const items = shapes.map(s => ({ s, f: symForm(s) })).filter(it => it.f), n = items.length, EPS = 1e-4;   /* これより小さい違いは、もう対称とみる（座標の端数） */
+  const out = { c, shapes: new Map(), holes: new Map(), fixed: 0, already: 0, noPartner: shapes.length - n, kept: 0, maxMove: 0, holeFixed: 0, holeNoPartner: 0 };
+  if (c === null) { let lo = Infinity, hi = -Infinity; for (const it of items) for (const p of it.f.pts) { const v = axis === 'x' ? p.x : p.y; lo = Math.min(lo, v); hi = Math.max(hi, v); } if (!(hi >= lo)) return out; c = (lo + hi) / 2; }
+  const coord = p => axis === 'x' ? p.x : p.y, cen = f => { let x = 0, y = 0; for (const p of f.pts) { x += p.x; y += p.y; } return symP(x / f.pts.length, y / f.pts.length); };
+  for (const it of items) { it.perms = symPerms(it.s, it.f); it.cen = cen(it.f); }
+  const pairUp = (idxs, cc, tolr) => {
+    const mir = p => axis === 'x' ? symP(2 * cc - p.x, p.y) : symP(p.x, 2 * cc - p.y), cands = [];
+    for (let u = 0; u < idxs.length; u++) for (let v = u; v < idxs.length; v++) {
+      const i = idxs[u], j = idxs[v], A = items[i], B = items[j]; if (A.s.type !== B.s.type || A.f.pts.length !== B.f.pts.length || !!A.f.full !== !!B.f.full || !!A.s.closed !== !!B.s.closed) continue;
+      const mc = mir(B.cen); if (Math.hypot(A.cen.x - mc.x, A.cen.y - mc.y) > tolr) continue;
+      const mb = B.f.pts.map(mir), dr = A.f.r !== undefined ? Math.abs(A.f.r - B.f.r) : 0; if (dr > tolr) continue; let best = null;
+      for (const perm of A.perms) {
+        if (i === j && perm.some((w, k) => perm[w] !== k)) continue;   /* 自分自身と対にするときは、2回で元に戻る並べ替えだけ（中間が、ちょうど対称になる） */
+        let cost = dr; for (let k = 0; k < perm.length && cost <= tolr && (!best || cost < best.cost); k++) { const p = A.f.pts[k], q = mb[perm[k]]; cost = Math.max(cost, Math.hypot(p.x - q.x, p.y - q.y)); }
+        if (cost <= tolr && (!best || cost < best.cost)) best = { cost, perm };
+      }
+      if (best) cands.push({ i, j, ...best });
+    }
+    cands.sort((u, v) => u.cost - v.cost || (u.i === u.j) - (v.i === v.j)); const used = new Set(), pairs = [];
+    for (const cd of cands) { if (used.has(cd.i) || used.has(cd.j)) continue; used.add(cd.i); used.add(cd.j); pairs.push(cd); }
+    return { pairs, used };
+  };
+  /* 1) 軸 c で、もう対称な図形（0.02mm 以内）を先に決める。
+     2) 残り（対称でない図形のまとまり）：そのまとまりだけで対称になる軸 cG をさがす（事業主 2026-12-02「1.03mm 下にずらせば解決できる内容と理解している」：模様のまとまりが、外周の軸から 1mm ほど離れた軸で対称だった）。
+        対の真ん中が、いちばん多く集まる位置（0.01mm の幅・半分より多い・c から group/2 以内）を cG にして、cG で対を決め直す。まとまりが軸からずれているだけなら、中間に寄せる＝まとまりごと軸の上へ動く。 */
+  const all = items.map((_, i) => i), p0 = pairUp(all, c, Math.min(tol, 0.02)), rest = all.filter(i => !p0.used.has(i)); let cG = c, pG = { pairs: [], used: new Set() };
+  if (rest.length) {
+    const loose = pairUp(rest, c, Math.max(tol, group)), mids = []; for (const pr of loose.pairs) { const A = items[pr.i].f.pts, B = items[pr.j].f.pts; for (let k = 0; k < pr.perm.length; k++) mids.push((coord(A[k]) + coord(B[pr.perm[k]])) / 2); }
+    if (mids.length) { mids.sort((u, v) => u - v); let best = { n: 0, sum: 0 }; for (let i = 0, j = 0, sum = 0; j < mids.length; j++) { sum += mids[j]; while (mids[j] - mids[i] > 0.01) sum -= mids[i++]; if (j - i + 1 > best.n) best = { n: j - i + 1, sum }; } const top = best.sum / best.n; if (best.n * 2 > mids.length && Math.abs(top - c) <= Math.max(tol, group) / 2) cG = top; }
+    pG = pairUp(rest, cG, tol);
+  }
+  const mir = p => axis === 'x' ? symP(2 * c - p.x, p.y) : symP(p.x, 2 * c - p.y), allPairs = [...p0.pairs, ...pG.pairs];
+  out.c = c; out.groupShift = cG === c ? 0 : c - cG; out.noPartner += n - p0.used.size - pG.used.size;
+  /* 対ごとの新しい形 */
+  const plans = [];
+  for (const pr of allPairs) {
+    const A = items[pr.i], B = items[pr.j]; if (pr.cost <= EPS && p0.pairs.includes(pr)) { out.already += pr.i === pr.j ? 1 : 2; continue; }
+    const na = A.f.pts.map((p, k) => { const q = mir(B.f.pts[pr.perm[k]]); return symP((p.x + q.x) / 2, (p.y + q.y) / 2); }), r = A.f.r !== undefined ? (A.f.r + B.f.r) / 2 : undefined, made = [];
+    const sa = symBuild(A.s, A.f, na, r); if (sa) made.push({ it: A, shape: sa, pts: na });
+    if (pr.i !== pr.j) { const nb = []; pr.perm.forEach((v, k) => { nb[v] = mir(na[k]); }); const sb = symBuild(B.s, B.f, nb, r); if (sb) made.push({ it: B, shape: sb, pts: nb }); }
+    if (made.length !== (pr.i === pr.j ? 1 : 2)) { out.noPartner += pr.i === pr.j ? 1 : 2; continue; }
+    plans.push({ made, on: true });
+  }
+  /* つながりを守る：直す前に端どうしが付いていた所（0.01mm 以内）が、直したあとに離れるなら、その対は直さない（離れなくなるまで繰り返す） */
+  const ends = [], planOf = new Map(); plans.forEach(pl => pl.made.forEach(m => planOf.set(m.it.s.id, { pl, m })));
+  for (const it of items) symEnds(it.s, it.f).forEach((p, e) => ends.push({ id: it.s.id, e, p, f: it.f, s: it.s }));
+  for (const s of context) { const f = symForm(s); if (f) symEnds(s, f).forEach((p, e) => ends.push({ id: s.id, e, p, fixedOnly: true })); }
+  const joins = []; { const cell = 0.02, grid = new Map(), key = (x, y) => x + ',' + y;
+    ends.forEach((en, idx) => { const gx = Math.floor(en.p.x / cell), gy = Math.floor(en.p.y / cell); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const o of grid.get(key(gx + dx, gy + dy)) || []) { const other = ends[o]; if (other.id !== en.id && Math.hypot(other.p.x - en.p.x, other.p.y - en.p.y) <= 0.01 && !(other.fixedOnly && en.fixedOnly)) joins.push([o, idx]); } const k = key(gx, gy); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(idx); }); }
+  const nowAt = en => { const h = planOf.get(en.id); if (!h || !h.pl.on) return en.p; const nf = { ...en.f, pts: h.m.pts }; return symEnds(h.m.shape, nf)[en.e]; };
+  for (let round = 0; round < 200; round++) { let broke = false;
+    for (const [u, v] of joins) { const a = nowAt(ends[u]), b = nowAt(ends[v]); if (Math.hypot(a.x - b.x, a.y - b.y) <= 0.01 + 1e-9) continue; for (const en of [ends[u], ends[v]]) { const h = planOf.get(en.id); if (h?.pl.on) { h.pl.on = false; out.kept += h.pl.made.length; broke = true; } } }
+    if (!broke) break; }
+  for (const pl of plans) if (pl.on) for (const m of pl.made) { out.shapes.set(m.it.s.id, m.shape); out.fixed++; m.pts.forEach((p, k) => { out.maxMove = Math.max(out.maxMove, Math.hypot(p.x - m.it.f.pts[k].x, p.y - m.it.f.pts[k].y)); }); }
+  /* 穴：折り返した位置にいちばん近い穴（同じ種類・同じ道具）と対にして、中間へ */
+  if (holes.length && holes.length <= 4000) { const hc = [], same = (a, b) => (a.kind ?? '') === (b.kind ?? '') && (a.toolId ?? '') === (b.toolId ?? '');
+    for (let i = 0; i < holes.length; i++) { const m = mir(holes[i]); for (let j = i; j < holes.length; j++) { if (!same(holes[i], holes[j])) continue; const d = Math.hypot(m.x - holes[j].x, m.y - holes[j].y); if (d <= tol) hc.push({ i, j, d }); } }
+    hc.sort((u, v) => u.d - v.d); const used = new Set();
+    for (const cd of hc) { if (used.has(cd.i) || used.has(cd.j)) continue; used.add(cd.i); used.add(cd.j); if (cd.d <= EPS) continue;
+      const a = holes[cd.i], q = mir(holes[cd.j]), na = symP((a.x + q.x) / 2, (a.y + q.y) / 2); out.holes.set(a.id, na); if (cd.i !== cd.j) out.holes.set(holes[cd.j].id, mir(na)); out.holeFixed += cd.i === cd.j ? 1 : 2; out.maxMove = Math.max(out.maxMove, Math.hypot(na.x - a.x, na.y - a.y)); }
+    out.holeNoPartner = holes.length - used.size; }
+  return out;
+}
