@@ -822,6 +822,7 @@ textarea{min-height:80px;resize:vertical}
 </div><!-- /page-body -->
 
 <script src="assets/js/github-token.js"></script>
+<script src="assets/js/nsf-crypt.js"></script>
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbw-ghhuzw8WYH7w4Png96Qt3s5EYbVaK_P32UJvqvhr28Ck2mxQJkedbAimogVHExeouw/exec';
 // 認証はサーバー側（admin_guard GAS）で照合する。window.nsfAdminVerify は assets/admin-remember.js にある。
@@ -3202,13 +3203,17 @@ function matLinkItems(sel) {
   if (sel.thread) items.push({ t: 'thread', id: sel.thread.id, src: 'alloc' });
   return items;
 }
+// 作品ごとの材料は原価の記録なので、管理者の合言葉で暗号化して置く（assets/js/nsf-crypt.js・2026-12-02）。開けなければ書かない
 async function matSaveWorkLinks(productId, items, token) {
-  const path = 'order_estimate/work-materials.json';
+  const path = 'order_estimate/work-materials.enc.json';
+  const pass = REGISTER_KEY || NSFCrypt.adminPass();
   const { text, sha } = await matGithubGet(path, token);
-  const data = JSON.parse(text);
+  const prev = JSON.parse(text);
+  if (!NSFCrypt.isEnc(prev)) throw new Error('暗号化されていない記録が置かれています（' + path + '）');
+  const data = JSON.parse(await NSFCrypt.decrypt(prev, pass));
   data.links = data.links || {};
   data.links[productId] = items;
-  await matGithubPut(path, token, JSON.stringify(data, null, 1) + '\n', sha, 'Work materials: ' + productId + ' via register page');
+  await matGithubPut(path, token, await NSFCrypt.encrypt(JSON.stringify(data, null, 1) + '\n', pass, prev), sha, 'Work materials: ' + productId + ' via register page');
 }
 
 // 在庫引当の実行本体。結果HTMLを返す（引当対象なしなら空文字）

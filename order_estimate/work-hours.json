@@ -1,8 +1,0 @@
-{
- "_comment": "作品ごとの製作時間（h）。材料の棚（material-shelf.html）の作品画面で入力する",
- "version": 1,
- "hours": {
-  "NF2026_694": 2,
-  "NF2026_693": 3
- }
-}

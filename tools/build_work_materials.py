@@ -26,7 +26,10 @@ import unicodedata
 
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUT = ROOT / "order_estimate" / "work-materials.json"
+# 原価の記録なので、管理者の合言葉で暗号化して置く（tools/nsf_crypt.py・2026-12-02 事業主決定A）
+OUT = ROOT / "order_estimate" / "work-materials.enc.json"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import nsf_crypt  # noqa: E402
 
 # 作品の material（日本語）→ 在庫表の革の系統（名前の先頭）
 SERIES = {
@@ -108,8 +111,9 @@ def main():
         by_series.setdefault(series, {})[norm(color)] = r["id"]
 
     old = {}
+    pw = nsf_crypt.admin_pass()
     if OUT.exists():
-        old = json.loads(OUT.read_text(encoding="utf-8")).get("links", {})
+        old = json.loads(nsf_crypt.read_plain(OUT, pw)).get("links", {})
     alloc = from_allocations()
 
     links, rows, count = {}, [], {"alloc": 0, "name_id": 0, "name_series": 0, "none": 0, "manual_kept": 0, "blank": 0}
@@ -156,7 +160,7 @@ def main():
         "version": 1,
         "links": links,
     }
-    OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    nsf_crypt.write_enc(OUT, json.dumps(data, ensure_ascii=False, indent=1) + "\n", pw)
     print("書き出し:", OUT)
     if report:
         with open(report, "w", encoding="utf-8-sig", newline="") as f:
