@@ -2914,6 +2914,17 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     // （閉じたモーダルがGASデータ到着時に勝手に開き直すのを防ぐ）。
     // 静的データに無い新作でも、後から届くGASデータで開ける。
     let deepLinkOpened = false;
+    // 統合した作品の旧ID → 残した作品のID（works-merged.json・2026-12-02 NF2026_640 を NF2026_693 に統合）。
+    // ?id=旧ID で来た人を、旧IDの作品が無ければ統合先の作品へ案内する。
+    let mergedWorkIds = {};
+    fetch('works-merged.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((m) => {
+        if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+        mergedWorkIds = m;
+        if (works.length) openDeepLinkedWork();
+      })
+      .catch(() => { /* 無くても通常の作品は開ける */ });
     function openDeepLinkedWork() {
       if (deepLinkOpened) return;
       let wantId = '';
@@ -2921,7 +2932,8 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
         wantId = (new URLSearchParams(location.search).get('id') || '').trim();
       } catch (e) { return; }
       if (!wantId) return;
-      const work = works.find((w) => w.id === wantId);
+      let work = works.find((w) => w.id === wantId);
+      if (!work && mergedWorkIds[wantId]) work = works.find((w) => w.id === mergedWorkIds[wantId]);
       if (!work) return; // まだ届いていないだけの可能性があるので次のapplyDataに委ねる
 
       // ⚠ Driveの写真取得を待ってから開いてはいけない。
