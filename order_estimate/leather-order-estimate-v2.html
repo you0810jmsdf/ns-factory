@@ -746,6 +746,18 @@ body{
 .lp-footer-link:hover{color:#fff}
 .lp-footer-bottom{max-width:960px;margin:24px auto 0;padding-top:16px;border-top:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px;color:rgba(255,255,255,.35)}
 @media(max-width:768px){.lp-nav-links{display:none}.lp-footer-inner{grid-template-columns:1fr}.lp-footer-links{align-items:flex-start}}
+/* スマホの読みやすさ（2026-12-03）：本文の中央値が9pxで、革の一覧の札・説明が9〜10pxだった。12px以上にそろえる。
+   入力欄は16px未満だと iPhone で触ったとき画面が勝手に拡大するので16pxにする */
+@media(max-width:820px){
+  .card-tag,.card-sub,.leather-stock-badge,.filter-tag,.opt-sub,.opt-price,.num-note,
+  .plat-sub,.plat-note,.ring-text-sub,.ring-text-meta,.crawl-update-note,
+  .component-inline-preview .sidebar-preview-head p,.topbar p{font-size:12px}
+  .card-sub{min-height:0}
+  .leather-stock-badge,.opt-sub{font-size:12px!important} /* 在庫の札は JS が style に10pxを直書きするため */
+  .sc-num{font-size:12px}
+  .sc-jp{font-size:11px}
+  .filter-input,.t-input,.num-field input,input[type=text],input[type=number],input[type=email],input[type=tel],textarea,select{font-size:16px}
+}
 </style>
 </head>
 <body>
