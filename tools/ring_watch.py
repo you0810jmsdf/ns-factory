@@ -3,7 +3,6 @@
   py tools/ring_watch.py              巡回して order_estimate/ring-offers.enc.json を書き直す（変化があればメール）
   py tools/ring_watch.py --no-mail    メールを送らない
   py tools/ring_watch.py --push       書いたあと commit して origin/main へ push する（定期実行用・専用の作業コピーで使う）
-  py tools/ring_watch.py --sync       push の前に専用の作業コピーを origin/main に合わせる（定期実行用）
 
 - 候補は「型（planner_type）・シリーズ（通常／クラウゼ）・内径・色」で ring-price-stock.csv の行に振り分ける。
   行の見分けは planner_type|ring_id|color_id。1つの出品が複数の行に当てはまることがある（色を選べる出品など）。
@@ -366,9 +365,6 @@ def main(argv):
         logs.append(line)
         print(line, flush=True)
 
-    if "--sync" in argv:
-        git("fetch", "-q", "origin")
-        git("reset", "-q", "--hard", "origin/main")
     env = load_env()
     pw = C.admin_pass()
     at = now().strftime("%Y-%m-%d %H:%M")
@@ -432,18 +428,26 @@ def main(argv):
     log(f"書いた：{OFFERS_REL}（候補 {len(offers)} 件）")
 
     if "--push" in argv:
-        git("add", OFFERS_REL)
-        if git("diff", "--cached", "--quiet", check=False).returncode:
-            git("-c", "user.name=ring-watch", "-c", "user.email=ring-watch@users.noreply.github.com",
-                "commit", "-q", "-m", f"auto: リング仕入れ先の巡回 {run_id}（変化{len(changes)}件・暗号化）")
+        hm = now().hour * 60 + now().minute
+        if hm >= 22 * 60 + 30 or hm < 60:
+            log("22:30〜翌1:00 は ns-factory に push しない（履歴の書き換えの時間帯）。書いたファイルは次の回に push する")
+        else:
+            data = OFFERS_ENC.read_bytes()
+            msg = f"auto: リング仕入れ先の巡回 {run_id}（変化{len(changes)}件・暗号化）"
             for i in range(3):
+                # 毎回 origin/main の上に、生成したファイル1つだけのコミットを作り直して push する（旧履歴を積み直さない）
+                git("fetch", "-q", "origin")
+                git("reset", "-q", "--hard", "origin/main")
+                OFFERS_ENC.write_bytes(data)
+                git("add", OFFERS_REL)
+                if not git("diff", "--cached", "--quiet", check=False).returncode:
+                    log("変更なし（push しない）")
+                    break
+                git("-c", "user.name=ring-watch", "-c", "user.email=ring-watch@users.noreply.github.com", "commit", "-q", "-m", msg)
                 if git("push", "-q", "origin", "HEAD:main", check=False).returncode == 0:
                     log("push した")
                     break
-                # 先に別の更新が入った：最新に乗せ直す（巡回結果のファイルは自分だけが書く）
-                git("fetch", "-q", "origin")
-                git("rebase", "-q", "origin/main", check=False)
-                time.sleep(3)
+                time.sleep(5)
             else:
                 log("push できなかった")
     if changes and "--no-mail" not in argv:
