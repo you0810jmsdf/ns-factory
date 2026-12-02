@@ -642,10 +642,24 @@
   //   break（抜けたら・順張り）：線が上なら「上抜けで買い」、下なら「下抜けで売り」（従来どおり・既定）
   //   bounce（反発を狙う）：線が下なら「押し目買い」＝上から下りて線に触れた足の終値から RULE.move％ 戻したら買い／線が上なら「戻り売り」＝下から上がって触れた足から RULE.move％ 下げたら売り
   const STYLE_NAME = { break: (up) => (up ? "上抜けで買い" : "下抜けで売り"), bounce: (up) => (up ? "戻り売り" : "押し目買い") };
+  // 3日ごとの見直し（2026-12-03 事業主決定A）：PC の tools/nstrade_params_review.py が過去データで条件を見直し、/trade/params に置く。
+  // 読めたら入り方ごとにその値を使う。読めない・無いときは RULE（0.1/1/2）。すでに置いた線の条件は変えない。
+  let tuned = null;
+  function ruleOf(style) {
+    const p = tuned && tuned.params && tuned.params[style];
+    return p && p.move_pct > 0 && p.stop_pct > 0 && p.take_pct > 0 ? { move: +p.move_pct, stop: +p.stop_pct, take: +p.take_pct } : RULE;
+  }
+  function tunedText() {
+    if (!tuned || !tuned.reviewed_at) return "条件は仮の値（0.1%・損切り1%・利確2%）です。";
+    const md = (s) => { const d = new Date(s); return isNaN(d) ? "" : `${d.getMonth() + 1}/${d.getDate()}`; };
+    return `条件は過去のデータで ${md(tuned.reviewed_at)} に見直した値です` + (tuned.next_at ? `（次回 ${md(tuned.next_at)}）。` : "。");
+  }
+  async function loadTuned() { try { tuned = await relay("/trade/params"); } catch (e) { /* 読めなければ RULE のまま */ } }
   function rulePlan(price, style = "break") {
     const now = state.candles.length ? state.candles[state.candles.length - 1].c : null;
     if (!now) return null;
-    const up = price > now, base = { price, move_pct: RULE.move, stop_pct: RULE.stop, take_pct: RULE.take, style, reason: `${STYLE_NAME[style](up)}（決めておいた条件）` };
+    const R = ruleOf(style);
+    const up = price > now, base = { price, move_pct: R.move, stop_pct: R.stop, take_pct: R.take, style, reason: `${STYLE_NAME[style](up)}（決めておいた条件）` };
     if (style === "bounce") return { ...base, side: up ? "SELL" : "BUY", on: up ? "UP" : "DOWN", move: up ? "DOWN" : "UP", trigger: "TOUCH" };
     return { ...base, side: up ? "BUY" : "SELL", on: up ? "UP" : "DOWN", move: up ? "UP" : "DOWN" };
   }
@@ -659,7 +673,7 @@
     $("sh-style").querySelectorAll("button").forEach((b) => { b.textContent = STYLE_NAME[b.dataset.s](up); b.setAttribute("aria-pressed", String(b.dataset.s === style)); });
     const go = $("sh-go"); go.disabled = false; go.textContent = "売買開始";
     showSheetPlan(c.trend ? { ...rp, trend: c.trend, reason: `${c.name}で${STYLE_NAME[style](up)}` } : rp,
-      "AI は使っていません（料金はかかりません）。" + (c.trend ? "線の値段は時間とともに動き、PC の常駐がその時刻の値段で判定します。" : ""));
+      "AI は使っていません（料金はかかりません）。" + tunedText() + (c.trend ? "線の値段は時間とともに動き、PC の常駐がその時刻の値段で判定します。" : ""));
   }
   $("sh-style").onclick = (e) => { const b = e.target.closest("button"); if (b) showRuleSheet(b.dataset.s); };
   function openSheet(line) {
@@ -747,7 +761,7 @@
     catch (e) { $("auto-mode").textContent = "AIサーバーにつながりません（" + e.message + "）"; }
     renderPlan(); drawPlan(); renderLedger();
   }
-  function autoShow() { $("auto").hidden = !gmoOn(); if (gmoOn()) refreshAuto(); }
+  function autoShow() { $("auto").hidden = !gmoOn(); if (gmoOn()) { refreshAuto(); loadTuned(); } }
   setInterval(refreshAuto, 30000);
   document.addEventListener("visibilitychange", refreshAuto);
   autoShow();
