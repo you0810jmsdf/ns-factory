@@ -2877,13 +2877,27 @@ function buildRingOffersBlock(group) {
     ['店', '色', '1個', '送料', 'pt', '在庫', 'レビュー', '取得'].forEach(h => hr.appendChild(mk('th', h)));
     tb.appendChild(hr);
     const unit = o => Number(o.unit_price ?? o.price ?? Infinity);
-    offers.slice().sort((a, b) => (b.in_stock === false) - (a.in_stock === false) || unit(a) - unit(b)).forEach(o => {
+    // 使用実績（このリングの購入先に登録した店・購入記録のある店）を上に並べる（2026-12-03 事業主指示）
+    const normShop = s => String(s || '').toLowerCase().replace(/^(rakuten|aliexpress|楽天)\s*[|｜/／]?\s*/i, '').replace(/楽天市場店|ヤフー店|yahoo!?店|\s|　/gi, '');
+    const shopCode = u => { const m = String(u || '').match(/item\.rakuten\.co\.jp\/([^/?#]+)/) || String(u || '').match(/store\.shopping\.yahoo\.co\.jp\/([^/?#]+)/) || String(u || '').match(/gadget\.ocnk\.net/); return m ? (m[1] || m[0]) : ''; };
+    const usedShops = new Set(), usedCodes = new Set(), usedUrls = new Set();
+    group.colors.forEach(r => {
+      [['preferred_source_shop', 'preferred_source_url'], ['source_shop_1', 'source_url_1'], ['source_shop_2', 'source_url_2'], ['source_shop_3', 'source_url_3']].forEach(([s, u]) => {
+        if (String(r[s] || '').trim()) usedShops.add(normShop(r[s]));
+        if (String(r[u] || '').trim()) { usedUrls.add(String(r[u]).trim().split('?')[0]); const c = shopCode(r[u]); if (c) usedCodes.add(c); }
+      });
+    });
+    purchases.forEach(p => { if (p.shop) usedShops.add(normShop(p.shop)); });
+    const isUsed = o => usedUrls.has(String(o.url || '').split('?')[0]) || (shopCode(o.url) && usedCodes.has(shopCode(o.url))) || usedShops.has(normShop(o.shop));
+    const usedCount = offers.filter(isUsed).length;
+    if (usedCount) sum.textContent += `（使用実績 ${usedCount}件を上に表示）`;
+    offers.slice().sort((a, b) => isUsed(b) - isUsed(a) || (b.in_stock === false) - (a.in_stock === false) || unit(a) - unit(b)).forEach(o => {
       const tr = document.createElement('tr');
       const ch = chgByOffer.get(`${o.site}:${o.item_code}`);
       if (ch) tr.className = 'changed';
       const tdShop = document.createElement('td');
       const a = document.createElement('a'); a.href = o.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.textContent = `${siteLabel[o.site] || o.site}｜${o.shop || '店名なし'}`;
+      a.textContent = (isUsed(o) ? '★実績 ' : '') + `${siteLabel[o.site] || o.site}｜${o.shop || '店名なし'}`;
       a.title = o.item_name || o.status || '';
       tdShop.appendChild(a);
       if (o.status) tdShop.appendChild(mk('div', o.status, 'muted'));

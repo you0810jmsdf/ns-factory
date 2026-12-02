@@ -209,8 +209,8 @@ def yahoo_items(env, log):
     items = {}
     for q in QUERIES:
         start = 1
-        while start + 50 - 1 <= 1000:   # 開始位置＋件数が1000を超えると 400 になる（2026-12-03 実測）
-            params = {"appid": env["YAHOO_CLIENT_ID"], "query": q, "results": 50, "start": start}
+        while start < 1000:   # 開始位置＋件数が1000を超えると 400 になる（2026-12-03 実測：950+50 は可・951+50 は不可）
+            params = {"appid": env["YAHOO_CLIENT_ID"], "query": q, "results": min(50, 1000 - start), "start": start}
             try:
                 d = get_json(YAHOO_API + "?" + urllib.parse.urlencode(params), {"User-Agent": UA})
             except urllib.error.HTTPError as e:
