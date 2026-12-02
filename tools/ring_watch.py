@@ -209,9 +209,13 @@ def yahoo_items(env, log):
     items = {}
     for q in QUERIES:
         start = 1
-        while start <= 951:
+        while start + 50 - 1 <= 1000:   # 開始位置＋件数が1000を超えると 400 になる（2026-12-03 実測）
             params = {"appid": env["YAHOO_CLIENT_ID"], "query": q, "results": 50, "start": start}
-            d = get_json(YAHOO_API + "?" + urllib.parse.urlencode(params), {"User-Agent": UA})
+            try:
+                d = get_json(YAHOO_API + "?" + urllib.parse.urlencode(params), {"User-Agent": UA})
+            except urllib.error.HTTPError as e:
+                log(f"Yahoo：「{q}」の {start} 件目から読めなかった（HTTP {e.code}）")
+                break
             hits = d.get("hits") or []
             for it in hits:
                 items.setdefault(it.get("code") or it.get("url"), it)
@@ -219,8 +223,8 @@ def yahoo_items(env, log):
             start += 50
             if not hits or start > total:
                 break
-            time.sleep(1.1)
-        time.sleep(1.1)
+            time.sleep(2.0)
+        time.sleep(2.0)
     log(f"Yahoo：{len(QUERIES)}語で {len(items)} 件の出品を読んだ")
     return items
 
