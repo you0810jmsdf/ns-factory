@@ -8,6 +8,7 @@
 <title>材料の棚｜N's factory</title>
 <script src="admin-gate.js"></script>
 <script src="assets/js/github-token.js"></script>
+<script src="assets/js/nsf-crypt.js"></script>
 <script src="assets/js/cad-area.js?v=20261201"></script>
 <!--
   材料の棚（2026-11-29 新設）— 材料と作品を写真でつなぐ管理用ページ。
@@ -166,10 +167,11 @@ main{padding:0 10px 60px}
 'use strict';
 // ====== 設定 ======
 const GH = { owner: 'you0810jmsdf', repo: 'ns-factory', branch: 'main' };
-const LINKS_PATH = 'order_estimate/work-materials.json';
-const HOURS_PATH = 'order_estimate/work-hours.json';        // 作品ごとの製作時間（h）。材料の棚で入力する
+// 原価の記録の3ファイルは、管理者の合言葉で暗号化して置く（assets/js/nsf-crypt.js・2026-12-02 事業主決定A）
+const LINKS_PATH = 'order_estimate/work-materials.enc.json';
+const HOURS_PATH = 'order_estimate/work-hours.enc.json';        // 作品ごとの製作時間（h）。材料の棚で入力する
 const GAS_PRODUCT_URL = 'https://script.google.com/macros/s/AKfycbw-ghhuzw8WYH7w4Png96Qt3s5EYbVaK_P32UJvqvhr28Ck2mxQJkedbAimogVHExeouw/exec';   // 商品マスター（register.html と同じ）
-const LEDGER_PATH = 'order_estimate/leather-ledger.json';   // 革の ds の台帳（棚卸しで合わせた量・仕入れ）
+const LEDGER_PATH = 'order_estimate/leather-ledger.enc.json';   // 革の ds の台帳（棚卸しで合わせた量・仕入れ）
 const KANAGU_PATH = 'order_estimate/kanagu-stock.csv';
 const KANAGU_HEADERS = ['id','name','category','shop','url','image_url','unit_price','pack_qty','shipping','free_over','stock','reorder_point','order_qty','note'];
 const GOLD_MIN = 5;        // 金の帯：使った作品がこの数以上
@@ -252,23 +254,32 @@ function kanaguSpec(row) {
 
 // ====== 読み込み ======
 async function getText(u) { const r = await fetch(noStore(u), { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.text(); }
+async function openEnc(text, fallback) {   // 暗号化した記録を開く。ファイルが無い・開けないときは fallback（開けないときは S.encError に理由）
+  if (text == null) return fallback;
+  let o; try { o = JSON.parse(text); } catch (e) { return fallback; }
+  if (!NSFCrypt.isEnc(o)) { S.encError = '暗号化されていない記録が置かれています'; return fallback; }
+  try { return await NSFCrypt.decrypt(o, NSFCrypt.adminPass()); } catch (e) { S.encError = e.message; return fallback; }
+}
 async function loadAll() {
   const [works, lstock, lcat, kan, ring, thread, links, lprice, ledger, hoursTxt, stitch] = await Promise.all([
     getText('works-data.json'), getText('order_estimate/leather-stock.csv'), getText('order_estimate/leather-catalog.json'),
     getText('order_estimate/kanagu-stock.csv'), getText('order_estimate/ring-price-stock.csv'),
-    getText('order_estimate/stitch-thread-stock.csv'), getText(LINKS_PATH).catch(() => '{"links":{}}'),
+    getText('order_estimate/stitch-thread-stock.csv'), getText(LINKS_PATH).catch(() => null),
     getText('order_estimate/leather-series-price.csv').catch(() => 'key,ds_price,note'),
-    getText(LEDGER_PATH).catch(() => '{}'),
-    getText(HOURS_PATH).catch(() => '{}'), getText('order_estimate/stitch-colors.json').catch(() => '{}'),
+    getText(LEDGER_PATH).catch(() => null),
+    getText(HOURS_PATH).catch(() => null), getText('order_estimate/stitch-colors.json').catch(() => '{}'),
   ]);
-  setLedger(ledger);
+  S.encError = '';
+  const [linksP, ledgerP, hoursP] = await Promise.all([openEnc(links, '{"links":{}}'), openEnc(ledger, '{}'), openEnc(hoursTxt, '{}')]);
+  if (S.encError) setTimeout(() => toast('原価の記録を開けません：' + S.encError + '。保存もできません', 15000), 500);
+  setLedger(ledgerP);
   // 革の1ds（10cm角）あたりの単価。key は革の id（優先）か系列タグ
   const dsMap = {}; parseCsv(lprice).rows.forEach(r => { const v = Number(r.ds_price); if (r.key && !r.key.startsWith('#') && v > 0) dsMap[r.key.trim()] = v; });
   const dsOf = (id, tags) => dsMap[id] || (tags || []).map(t => dsMap[t]).find(Boolean) || 0;
   S.works = JSON.parse(works);
   S.workById = Object.fromEntries(S.works.map(w => [w.id, w]));
-  S.links = (JSON.parse(links).links) || {};
-  try { S.hours = JSON.parse(hoursTxt).hours || {}; } catch (e) { S.hours = {}; }
+  S.links = (JSON.parse(linksP).links) || {};
+  try { S.hours = JSON.parse(hoursP).hours || {}; } catch (e) { S.hours = {}; }
   const stitchImg = {};               // 糸の色見本（見積もりのステッチ色と同じ画像）
   try { (JSON.parse(stitch).stitchColors || []).forEach(x => { if (x.id && /^data:image\//.test(x.image || '')) stitchImg[x.id] = x.image; }); } catch (e) {}
   const cat = Object.fromEntries((JSON.parse(lcat).leathers || []).map(x => [x.id, x]));
@@ -1170,11 +1181,20 @@ async function ghPut(path, text, sha, message) {
   return r.json();
 }
 // 最新を読み直してから書く。途中でほかの画面が書いていたら（409）もう1回だけやり直す
+const ENC_PATHS = new Set([LINKS_PATH, HOURS_PATH, LEDGER_PATH]);
 async function ghUpdate(path, message, mutate) {
+  const enc = ENC_PATHS.has(path);
   for (let i = 0; i < 2; i++) {
     const cur = await ghGet(path);
-    const next = mutate(cur.text);
-    try { await ghPut(path, next, cur.sha, message); return next; }
+    let plain = cur.text, prev = null;
+    if (enc && plain) {                  // 開けないときは例外で止まる（空で上書きしない）
+      prev = JSON.parse(plain);
+      if (!NSFCrypt.isEnc(prev)) throw new Error('暗号化されていない記録が置かれています（' + path + '）');
+      plain = await NSFCrypt.decrypt(prev, NSFCrypt.adminPass());
+    }
+    const next = mutate(plain);
+    const body = enc ? await NSFCrypt.encrypt(next, NSFCrypt.adminPass(), prev) : next;
+    try { await ghPut(path, body, cur.sha, message); return next; }
     catch (e) { if (e.status === 409 && i === 0) continue; throw e; }
   }
 }
