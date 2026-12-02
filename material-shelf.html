@@ -26,6 +26,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku G
 header{padding:12px 14px 8px;background:var(--wood2);color:#fff}
 header h1{margin:0;font-size:18px}
 header p{margin:2px 0 0;font-size:12px;opacity:.85}
+#avgRate{margin-top:6px;font-size:13px}#avgRate b{font-size:17px;color:#ffe2a8}#avgRate small{display:block;font-size:11px;opacity:.8}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#efe6d6;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .tabs button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:18px;padding:6px 12px;font-size:13px;color:var(--ink);cursor:pointer}
 .tabs button.on{background:var(--wood);color:#fff;border-color:var(--wood)}
@@ -150,6 +151,7 @@ main{padding:0 10px 60px}
 <header>
   <h1>材料の棚</h1>
   <p>材料と作品のつながりを見る画面です。作品を選ぶと必要な資材が、材料を選ぶと作った作品が出ます。</p>
+  <div id="avgRate"></div>
 </header>
 <nav class="tabs" id="tabs"></nav>
 <div class="bar">
@@ -411,7 +413,18 @@ function renderWorks(q) {
   if (S.filter !== 'all') list = list.filter(w => linkState(w.id) === S.filter);
   $('main').innerHTML = `<div class="kv" style="padding:4px 4px 0">${list.length} 点（新しい順）</div><div class="works">${list.map(workHtml).join('')}</div>`;
 }
-function render() { renderTabs(); renderChips(); renderShelf(); }
+function renderAvgRate() {   // 全作品の原価率の平均（2026-12-03 事業主指示）。販売価格と、全材料の使用量×単価がそろった作品だけで出す（ロス込みの材料費）
+  let tot = 0, n = 0, part = 0;
+  Object.keys(S.links).forEach(wid => {
+    const w = S.workById[wid], items = S.links[wid] || [];
+    if (!w || !(w.price > 0) || !items.length) return;
+    const cs = items.map(itemCost);
+    if (cs.some(c => c === null)) { if (cs.some(c => c !== null)) part++; return; }
+    tot += cs.reduce((a, c) => a + c, 0) / w.price; n++;
+  });
+  $('avgRate').innerHTML = n ? `全作品の原価率の平均：<b>${(Math.round(tot / n * 1000) / 10).toLocaleString('ja-JP')}％</b>（${n}点）<small>原価率＝材料費（ロス込み）÷販売価格。販売価格と、すべての材料の使用量・単価がそろった作品だけの平均です${part ? '（材料の一部が未入力の ' + part + '点は入れていません）' : ''}。</small>` : '';
+}
+function render() { renderTabs(); renderChips(); renderShelf(); renderAvgRate(); }
 
 // ====== 革の ds の在庫（台帳）：在庫 ds ＝ 棚卸しで合わせた量 ＋ その後の仕入れ（確認済み） − その後に作品へ入れた使用量 ======
 function setLedger(text) {
