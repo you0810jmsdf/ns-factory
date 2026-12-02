@@ -28,6 +28,9 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'works-data.json');
 const OUT_DIR = path.join(ROOT, 'works');
+// 統合した作品の旧ID → 残した作品のID（2026-12-02 事業主決定：NF2026_640 を NF2026_693 に統合）。
+// 旧IDが商品マスターから消えた後も、SNS等に貼った works/<旧ID>.html を404にせず残した作品へ送る。
+const MERGED = path.join(ROOT, 'works-merged.json');
 const SITE = 'https://you0810jmsdf.github.io/ns-factory';
 
 function esc(v) {
@@ -520,6 +523,18 @@ a{display:inline-block;background:#5C3D2E;color:#fff;text-decoration:none;paddin
 `;
 }
 
+/** works-merged.json（旧ID → 統合先ID）を読む。無い・壊れているときは空として扱う */
+function readMerged() {
+  if (!fs.existsSync(MERGED)) return {};
+  try {
+    const m = JSON.parse(fs.readFileSync(MERGED, 'utf8'));
+    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  } catch (e) {
+    console.log(`  works-merged.json を読めませんでした（${e.message}）。統合の転送ページは作りません`);
+    return {};
+  }
+}
+
 function main() {
   if (!fs.existsSync(SRC)) {
     console.error('works-data.json がありません。先に build_works_data.js を実行してください。');
@@ -557,6 +572,22 @@ function main() {
   // 作品一覧（works/ の外に置く。works/ 内の .html は下の掃除で消えるため）
   writeIfChanged(path.join(ROOT, 'works-list.html'), buildListHtml(indexed, heads));
   const sm = updateSitemap(indexed);
+
+  // 統合した作品の旧ページ：旧IDがもう無く、統合先が掲載中なら、統合先へ送る転送ページを置く。
+  //   旧IDがまだマスターに残っている間は何もしない（その作品自身のページが作られる）。
+  //   転送ページの中身（OGP・転送先）は統合先の作品のもの。noindex なので検索には出ない。
+  const merged = readMerged();
+  const byId = new Map(valid.map((w) => [String(w.id), w]));
+  let aliased = 0;
+  Object.keys(merged).forEach((oldId) => {
+    const to = byId.get(String(merged[oldId]));
+    if (!isSafeId(oldId) || byId.has(oldId) || !to) return;
+    const f = `${oldId}.html`;
+    writeIfChanged(path.join(OUT_DIR, f), buildRedirectHtml(to));
+    keep.add(f);
+    aliased++;
+  });
+  if (aliased) console.log(`  統合した旧IDの転送ページ ${aliased}件`);
 
   // 掲載を取り下げた作品のページは消す（SNSに貼った旧URLは404になるが、
   // 削除済み商品の詳細が開けてしまうよりよい）
