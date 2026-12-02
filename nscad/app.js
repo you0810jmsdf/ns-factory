@@ -6674,18 +6674,18 @@ let nestPreview = null;
  *  用紙の印刷できる範囲の右下に、題・版と日付・注意書き・サイトと利用条件（BOOTH で販売中の馬蹄型コインケースの型紙と同じ文）と、50mm の定規を置く。
  *  文字と定規は「ガイド」の層（印刷に出る・定型句と同じ）。saleFmt の印を付ける。返す値：{ w, h（かたまりの幅・高さ mm）, shapes(W, H, margin)（用紙の左上を原点にした図形・id なし） }。 */
 const SALE_FMT_W = 100;
-function saleFormat(sizeName = 'A4', date = new Date()) {
+function saleFormat(sizeName = 'A4', date = new Date(), lines = null) {
   const d = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  const rows = [[7, '『（作品名）』型紙'], [5, `v1.0 / ${d}`], [4], [3, `※${sizeName}用紙・等倍（100%）印刷指定`], [3, '※印刷後、定規の50mm目盛が実寸50mmであることを確認'], [3, '部品リスト・必要枚数：（部品名）×1 / （部品名）×1'], [3, '推奨革厚：（部品名） 1.5〜2.0mm / （部品名） 1.0mm 等'], [3], [3, '公式サイト https://you0810jmsdf.github.io/ns-factory/'], [3, '個人利用のみ可／商用利用・再配布禁止'], [3, "@2026 N's factory"], [3]];
-  let y = 0; const texts = [];
-  for (const [size, text] of rows) { if (!text) { y += size; continue; } y += size; texts.push({ y, size, text }); y += size * 0.4; }
+  const rows = [[7, '『（作品名）』型紙'], [5, `v1.0 / ${d}`], [4], [3, `※${sizeName}用紙・等倍（100%）印刷指定`], [3, '※印刷後、定規の50mm目盛が実寸50mmであることを確認'], [3, '部品リスト・必要枚数：（部品名）×1 / （部品名）×1'], [3, '推奨革厚：（部品名） 1.5〜2.0mm / （部品名） 1.0mm 等'], [3, '縫い目ピッチ：3.95mm'], [3], [3, '公式サイト https://you0810jmsdf.github.io/ns-factory/'], [3, '個人利用のみ可／商用利用・再配布禁止'], [3, "@2026 N's factory"], [3]];
+  let y = 0, k = 0; const texts = [];
+  for (const [size, text0] of rows) { if (!text0) { y += size; continue; } const text = lines ? lines[k++] : text0; y += size; if (text) texts.push({ y, size, text }); y += size * 0.4; }   /* lines＝定型句「販売型紙（一式）」の欄で書き換えた行（行の順と数は同じ・空にした行は置かない） */
   const rulerY = y + 4, h = rulerY + 1;   /* 定規：50mm の線と、5mm ごとの目盛（10mm ごとは長く）。右に「50 mm」 */
-  return { w: SALE_FMT_W, h, shapes(W, H, margin) {
+  return { w: SALE_FMT_W, h, text: rows.filter(r => r[1]).map(r => r[1]).join('\n'), shapes(W, H, margin, layer = 'guide') {
     const x0 = W - margin - SALE_FMT_W, y0 = H - margin - h, out = [];
-    for (const r of texts) out.push({ layer: 'guide', type: 'text', x: x0, y: y0 + r.y, text: r.text, sizeMm: r.size, angleDeg: 0, saleFmt: true });
-    out.push({ layer: 'guide', type: 'line', x1: x0, y1: y0 + rulerY, x2: x0 + 50, y2: y0 + rulerY, saleFmt: true });
-    for (let k = 0; k <= 10; k++) out.push({ layer: 'guide', type: 'line', x1: x0 + k * 5, y1: y0 + rulerY, x2: x0 + k * 5, y2: y0 + rulerY - (k % 2 ? 2 : 4), saleFmt: true });
-    out.push({ layer: 'guide', type: 'text', x: x0 + 53, y: y0 + rulerY, text: '50 mm', sizeMm: 3, angleDeg: 0, saleFmt: true });
+    for (const r of texts) out.push({ layer, type: 'text', x: x0, y: y0 + r.y, text: r.text, sizeMm: r.size, angleDeg: 0, saleFmt: true });
+    out.push({ layer, type: 'line', x1: x0, y1: y0 + rulerY, x2: x0 + 50, y2: y0 + rulerY, saleFmt: true });
+    for (let k = 0; k <= 10; k++) out.push({ layer, type: 'line', x1: x0 + k * 5, y1: y0 + rulerY, x2: x0 + k * 5, y2: y0 + rulerY - (k % 2 ? 2 : 4), saleFmt: true });
+    out.push({ layer, type: 'text', x: x0 + 53, y: y0 + rulerY, text: '50 mm', sizeMm: 3, angleDeg: 0, saleFmt: true });
     return out;
   } };
 }
@@ -7792,13 +7792,14 @@ async function copySpecFromDesign() {
   if (!ok) { try { const clipboard = globalThis.navigator?.clipboard; if (clipboard?.writeText) { await clipboard.writeText(text); ok = true; } } catch { /* 手動コピー */ } }
   $('hint').textContent = t(ok ? 'phraseSpecCopied' : 'phraseSpecCopyFail');
 }
-const SALE_PATTERN_PHRASES = [
-  { name: '販売型紙①題', text: '『（作品名）』型紙', size: 7 },
-  { name: '販売型紙②版と日付', text: 'v1.0 / 2026-12-02', size: 5 },
-  { name: '販売型紙③注意書き', text: '※A4用紙・等倍（100%）印刷指定\n※印刷後、定規の50mm目盛が実寸50mmであることを確認\n部品リスト・必要枚数：（部品名）×1 / （部品名）×1\n\n推奨革厚：（部品名） 1.5〜2.0mm / （部品名） 1.0mm 等', size: 3 },
-  { name: '販売型紙④サイトと利用条件', text: "公式サイト https://you0810jmsdf.github.io/ns-factory/\n個人利用のみ可／商用利用・再配布禁止\n@2026 N's factory", size: 4 },
-  { name: '販売型紙⑤縫い目ピッチ', text: '縫い目ピッチ：3.95mm', size: 3 },
-];
+/* 販売用の型紙PDFに載せる題と注意書きは、1件「販売型紙（一式）」（事業主 2026-12-03「販売型紙がバラバラに登録されている。毎回５回操作させるつもり？」：5件に分けていたのをやめ、1回置けば
+   題・版と日付・注意書き・縫い目ピッチ・サイトと利用条件・50mm の定規まで、文字の大きさを分けて全部入る。「用紙に並べる」の販売用の書式と同じ部品＝saleFormat） */
+const SALE_SET_PHRASE = '販売型紙（一式）';
+/** 欄の本文が「販売型紙（一式）」の行の数と同じなら、書き換えた行で書式一式を返す。違えば null（ふつうの定型句として置く）。 */
+function saleSetFor(name, text) {
+  if (name !== SALE_SET_PHRASE) return null; const base = saleFormat('A4'), lines = String(text || '').replace(/\r/g, '').split('\n');
+  return lines.length === base.text.split('\n').length ? saleFormat('A4', new Date(), lines) : null;
+}
 const JHCS_PATTERN_NOTICE = "【サンプル】この行を消して、ご自分の文に書き換えてお使いください\nジョイフル本田カルチャースクール　テキスト\n課題：パスケース（Ver.2026.9.8）\n公式サイト：https://you0810jmsdf.github.io/ns-factory/JHCS.html\n@2026 N's factory　個人の利用のみ可／複製再配布禁止";
 function builtinPhrases() {
   const en = document.documentElement.lang === 'en', out = [];
@@ -7807,8 +7808,8 @@ function builtinPhrases() {
     out.push({ name: (en ? 'Spec: ' : '仕様：') + p.name, text, size: 3, builtin: true });
   }
   out.push({ name: en ? 'Sample: JHCS pattern notice' : 'サンプル：JHCS型紙の注意書き', text: JHCS_PATTERN_NOTICE, size: 4, builtin: true });
-  /* 販売用の型紙PDFに載せる題と注意書き（事業主 2026-12-02「販売用型紙PDFにタイトルや注意書きを掲載するための定型句を登録して」「馬蹄コインケースと同じでいい」：BOOTH で販売中の馬蹄型コインケースの型紙 v1.1 と同じ文。（作品名）（部品名）・日付は、型紙ごとに書き換える） */
-  if (!en) for (const p of SALE_PATTERN_PHRASES) out.push({ ...p, builtin: true });   /* ジョイフル本田カルチャースクールの型紙に載せる注意書き（事業主指示 2026-11-11：公開中の型紙の文章をそのまま。サンプルとして公開するので、1行目に「【サンプル】」を付ける＝消せば、だれでもフォーマットとして使える。「課題」の行は、型紙ごとに書き換える） */
+  /* 販売用の型紙PDFに載せる題と注意書き（事業主 2026-12-02「馬蹄コインケースと同じでいい」：BOOTH で販売中の馬蹄型コインケースの型紙 v1.1 と同じ文。（作品名）（部品名）は、型紙ごとに書き換える。日付は置いた日） */
+  if (!en) out.push({ name: SALE_SET_PHRASE, text: saleFormat('A4').text, size: 3, builtin: true });   /* ジョイフル本田カルチャースクールの型紙に載せる注意書き（事業主指示 2026-11-11：公開中の型紙の文章をそのまま。サンプルとして公開するので、1行目に「【サンプル】」を付ける＝消せば、だれでもフォーマットとして使える。「課題」の行は、型紙ごとに書き換える） */
   return out;
 }
 function allPhrases() { const names = new Set(phrases.map(p => p.name)); return [...phrases, ...builtinPhrases().filter(p => !names.has(p.name))]; }
@@ -7827,8 +7828,9 @@ function placePhrase(at) {
   const lines = phraseLines($('phraseText').value); if (!lines.some(Boolean)) { $('hint').textContent = t('phraseEmpty'); return; }
   const layer = doc.layers.find(l => l.id === 'guide' && l.visible && !l.locked)?.id || doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked)?.id || doc.layers.find(l => l.visible && !l.locked)?.id;
   if (!layer) { $('hint').textContent = t('noLayer'); return; }
-  const shapes = phraseShapes(lines, at, Number($('phraseSize').value) || 4, layer, undefined, $('phraseFont').value);   /* 書体は「書体」欄（ゴシック＝標準は書かない） */
-  cancel(); commit(() => { const ids = [], groupId = shapes.length >= 2 ? nextGroupId(doc.shapes) : null; for (const sh of shapes) { const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, ...sh, ...(groupId ? { groupId } : {}) }); ids.push(id); } selected = new Set(ids); lastPhrase = { ids, at: { ...at } }; });   /* 行は1つのグループ：クリックで全行を選んでまとめて動かせ、ダブルクリックで改行つきの編集（事業主 2026-11-05「まとめて動かすときにめんどくさい」「改行編集もしたい」） */
+  const set = saleSetFor($('phraseSel').value, $('phraseText').value);   /* 販売型紙（一式）：クリックした所を左上にして、書式一式（文字の大きさ別＋定規）を1回で置く */
+  const shapes = set ? set.shapes(at.x + set.w, at.y + set.h, 0, layer).map(({ saleFmt, ...s }) => s) : phraseShapes(lines, at, Number($('phraseSize').value) || 4, layer, undefined, $('phraseFont').value);   /* 書体は「書体」欄（ゴシック＝標準は書かない） */
+  cancel(); commit(() => { const ids = [], groupId = shapes.length >= 2 ? nextGroupId(doc.shapes) : null; for (const sh of shapes) { const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, ...sh, ...(groupId ? { groupId } : {}) }); ids.push(id); } selected = new Set(ids); lastPhrase = set ? null : { ids, at: { ...at } }; });   /* 一式は文字の大きさが行ごとに違うので、欄の文字高で置き直さない */   /* 行は1つのグループ：クリックで全行を選んでまとめて動かせ、ダブルクリックで改行つきの編集（事業主 2026-11-05「まとめて動かすときにめんどくさい」「改行編集もしたい」） */
   renderLayers(); recordPhraseHistory(lines.join('\n')); const placedIds = [...selected]; if (!keepTool) setMode('select'); selected = new Set(placedIds); draw(); $('hint').textContent = t('phrasePlaced', { n: shapes.length }) + ' ' + t('phrasePlacedTip');   /* 1回置いたら選択ツールに戻る（事業主 2026-11-05「クリックするたびに定型句が貼り付けられる」）。置いた行は選んだまま＝文字高・フォントの即時反映はそのまま */
 }
 /** 置いた直後の定型句（事業主 2026-11-05「定型句を置いた直後にフォントを変更できる機能が欲しい」）：置いた行が選ばれたままの間は、カードの文字高・フォントを変えるとその行にすぐ反映する（行間も文字高に合わせて置き直す）。選び直したら、ふつうの「文字をまとめて変える」窓で */
