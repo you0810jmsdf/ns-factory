@@ -6677,10 +6677,12 @@ const SALE_FMT_W = 100;
 function saleFormat(sizeName = 'A4', date = new Date(), lines = null) {
   const d = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const rows = [[7, '『（作品名）』型紙'], [5, `v1.0 / ${d}`], [4], [3, `※${sizeName}用紙・等倍（100%）印刷指定`], [3, '※印刷後、定規の50mm目盛が実寸50mmであることを確認'], [3, '部品リスト・必要枚数：（部品名）×1 / （部品名）×1'], [3, '推奨革厚：（部品名） 1.5〜2.0mm / （部品名） 1.0mm 等'], [3, '縫い目ピッチ：3.95mm'], [3], [3, '公式サイト https://you0810jmsdf.github.io/ns-factory/'], [3, '個人利用のみ可／商用利用・再配布禁止'], [3, "@2026 N's factory"], [3]];
-  let y = 0, k = 0; const texts = [];
-  for (const [size, text0] of rows) { if (!text0) { y += size; continue; } const text = lines ? lines[k++] : text0; y += size; if (text) texts.push({ y, size, text }); y += size * 0.4; }   /* lines＝定型句「販売型紙（一式）」の欄で書き換えた行（行の順と数は同じ・空にした行は置かない） */
+  const text = rows.slice(0, -1).map(r => r[1] || '').join('\n');   /* 定型句の欄に出す本文（空の行＝すき間） */
+  let k = 0; const use = lines ? lines.map(l => l.trim() ? [[7, 5][k++] || 3, l] : [k <= 2 ? 4 : 3]) : rows;   /* lines＝定型句の欄で書き換えた本文（事業主 2026-12-03「目盛りが消えてしまう」：行をまとめて行の数が変わると、書式でなくふつうの定型句になって定規が付かなかった）。行の数は自由：1行目は7mm・2行目は5mm・ほかは3mm、空の行はすき間。定規はいつも最後に付く */
+  let y = 0; const texts = [];
+  for (const [size, t] of use) { y += size; if (t) { texts.push({ y, size, text: t }); y += size * 0.4; } }
   const rulerY = y + 4, h = rulerY + 1;   /* 定規：50mm の線と、5mm ごとの目盛（10mm ごとは長く）。右に「50 mm」 */
-  return { w: SALE_FMT_W, h, text: rows.filter(r => r[1]).map(r => r[1]).join('\n'), shapes(W, H, margin, layer = 'guide') {
+  return { w: SALE_FMT_W, h, text, shapes(W, H, margin, layer = 'guide') {
     const x0 = W - margin - SALE_FMT_W, y0 = H - margin - h, out = [];
     for (const r of texts) out.push({ layer, type: 'text', x: x0, y: y0 + r.y, text: r.text, sizeMm: r.size, angleDeg: 0, saleFmt: true });
     out.push({ layer, type: 'line', x1: x0, y1: y0 + rulerY, x2: x0 + 50, y2: y0 + rulerY, saleFmt: true });
@@ -7795,10 +7797,10 @@ async function copySpecFromDesign() {
 /* 販売用の型紙PDFに載せる題と注意書きは、1件「販売型紙（一式）」（事業主 2026-12-03「販売型紙がバラバラに登録されている。毎回５回操作させるつもり？」：5件に分けていたのをやめ、1回置けば
    題・版と日付・注意書き・縫い目ピッチ・サイトと利用条件・50mm の定規まで、文字の大きさを分けて全部入る。「用紙に並べる」の販売用の書式と同じ部品＝saleFormat） */
 const SALE_SET_PHRASE = '販売型紙（一式）';
-/** 欄の本文が「販売型紙（一式）」の行の数と同じなら、書き換えた行で書式一式を返す。違えば null（ふつうの定型句として置く）。 */
+/** 「販売型紙（一式）」を選んでいれば、欄の本文（書き換え・行の増減も可）で書式一式を返す（定規はいつも付く）。ほかの句なら null。 */
 function saleSetFor(name, text) {
-  if (name !== SALE_SET_PHRASE) return null; const base = saleFormat('A4'), lines = String(text || '').replace(/\r/g, '').split('\n');
-  return lines.length === base.text.split('\n').length ? saleFormat('A4', new Date(), lines) : null;
+  if (name !== SALE_SET_PHRASE) return null; const lines = String(text || '').replace(/\r/g, '').split('\n');
+  return lines.some(l => l.trim()) ? saleFormat('A4', new Date(), lines) : null;
 }
 const JHCS_PATTERN_NOTICE = "【サンプル】この行を消して、ご自分の文に書き換えてお使いください\nジョイフル本田カルチャースクール　テキスト\n課題：パスケース（Ver.2026.9.8）\n公式サイト：https://you0810jmsdf.github.io/ns-factory/JHCS.html\n@2026 N's factory　個人の利用のみ可／複製再配布禁止";
 function builtinPhrases() {
