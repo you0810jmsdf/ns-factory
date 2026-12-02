@@ -99,6 +99,9 @@
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
   .sheet-in { max-width: 560px; margin: 0 auto; background: var(--panel); border: 1px solid #c08cff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 -6px 24px rgba(0,0,0,.6); }
   .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .sh-style { display: flex; gap: 6px; margin: 8px 0 6px; }
+  .sh-style .btn { flex: 1; min-height: 40px; font-size: 14px; }
+  .sh-style .btn[aria-pressed="true"] { border-color: #c08cff; background: #2a2140; color: var(--fg); font-weight: 700; }
   #sh-body { white-space: pre-wrap; max-height: 40vh; overflow: auto; margin: 8px 0 0; }
   #sh-go { width: 100%; margin-top: 10px; padding: 10px; }
 </style>
@@ -180,6 +183,7 @@
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-in" role="dialog" aria-label="この線の売買の案">
     <div class="sheet-head"><b id="sh-name"></b><button class="btn" id="sh-close" type="button">閉じる</button></div>
+    <div class="sh-style" id="sh-style" role="group" aria-label="入り方" hidden><button class="btn" type="button" data-s="break" aria-pressed="true"></button><button class="btn" type="button" data-s="bounce" aria-pressed="false"></button></div>
     <div id="sh-body" aria-live="polite"></div>
     <button class="send" id="sh-go" type="button" hidden>売買開始</button>
   </div>
@@ -597,7 +601,13 @@
   }
   /* AI相談の答えに付いた売買の案（2026-11-27 事業主「ほぼAI相談どおりに売買できる体制に」決定A）。本人が押したときだけ送る。数量は 0.001BTC 固定 */
   const QTY = "0.001";
-  const planText = (p) => `${SIDE[p.side]}：${p.trend ? `斜めの線(いま約${yen(p.price)}円・時間とともに動きます)` : yen(p.price) + "円"}を${p.on === "UP" ? "上抜け" : "下抜け"}(さらに${p.move_pct}%)で入る ・ 損切り${p.stop_pct}% ・ 利確${p.take_pct}% ・ ${QTY}BTC`;
+  const planText = (p) => {
+    const where = p.trend ? `斜めの線(いま約${yen(p.price)}円・時間とともに動きます)` : yen(p.price) + "円";
+    const how = p.trigger === "TOUCH"   /* 押し目買い・戻り売り（2026-12-03）：線に触れた足の終値から、反対へ move_pct％ 戻したら入る */
+      ? `${where}まで${p.on === "DOWN" ? "下がって" : "上がって"}触れたあと、${p.move_pct}%${p.move === "UP" ? "戻したら" : "下げたら"}入る`
+      : `${where}を${p.on === "UP" ? "上抜け" : "下抜け"}(さらに${p.move_pct}%)で入る`;
+    return `${SIDE[p.side]}：${how} ・ 損切り${p.stop_pct}% ・ 利確${p.take_pct}% ・ ${QTY}BTC`;
+  };
   const isoOf = (t) => new Date((t - JST) * 1000).toISOString().replace(/\.\d+Z$/, "+00:00");   /* チャートの時刻(日本時間ずらし) → ISO */
   async function startPlan(p) {
     if (auto.plan.length >= 20) throw new Error("送れるのは20件までです");
@@ -606,7 +616,8 @@
     const item = { rid: "r" + Date.now().toString(36), kind: tr ? "TREND" : "HLINE", drawn_on: TF[state.interval],
       points: tr ? [{ t: isoOf(tr.t1), p: String(Math.round(tr.p1)) }, { t: isoOf(tr.t2), p: String(Math.round(tr.p2)) }] : [{ t: isoNow(), p: String(p.price) }],
       label: (p.reason || `${p.on === "UP" ? "上抜け" : "下抜け"}で${SIDE[p.side]}`).slice(0, 40),
-      trade: { side: p.side, on: p.on, move: p.on, move_pct: String(p.move_pct), qty: QTY, stop_pct: String(p.stop_pct), take_pct: String(p.take_pct) } };
+      trade: { side: p.side, on: p.on, move: p.move || p.on, move_pct: String(p.move_pct), qty: QTY, stop_pct: String(p.stop_pct), take_pct: String(p.take_pct) } };
+    if (p.trigger === "TOUCH") item.trigger = "TOUCH";   /* 押し目買い・戻り売り：足の高値〜安値が線に届いたら待ち始める */
     await sendPlan([...auto.plan, item]);
   }
   function showPlans(plans) {
@@ -627,33 +638,47 @@
   // 決めておいた条件：線が今の価格より上なら「上抜け＋RULE.move％で買い」、下なら「下抜け＋RULE.move％で売り」。損切り・利確は入った価格からの％。
   const RULE = { move: 0.1, stop: 1, take: 2 };
   let lastPlans = [], sheetPlan = null;
-  function rulePlan(price) {
+  // 入り方は2つから選ぶ（2026-12-03 事業主決定A。数値は仮の値で、過去データでの検証は未実施）：
+  //   break（抜けたら・順張り）：線が上なら「上抜けで買い」、下なら「下抜けで売り」（従来どおり・既定）
+  //   bounce（反発を狙う）：線が下なら「押し目買い」＝上から下りて線に触れた足の終値から RULE.move％ 戻したら買い／線が上なら「戻り売り」＝下から上がって触れた足から RULE.move％ 下げたら売り
+  const STYLE_NAME = { break: (up) => (up ? "上抜けで買い" : "下抜けで売り"), bounce: (up) => (up ? "戻り売り" : "押し目買い") };
+  function rulePlan(price, style = "break") {
     const now = state.candles.length ? state.candles[state.candles.length - 1].c : null;
     if (!now) return null;
-    const up = price > now;
-    return { price, side: up ? "BUY" : "SELL", on: up ? "UP" : "DOWN", move_pct: RULE.move, stop_pct: RULE.stop, take_pct: RULE.take,
-      reason: `${up ? "上抜けで買い" : "下抜けで売り"}（決めておいた条件）` };
+    const up = price > now, base = { price, move_pct: RULE.move, stop_pct: RULE.stop, take_pct: RULE.take, style, reason: `${STYLE_NAME[style](up)}（決めておいた条件）` };
+    if (style === "bounce") return { ...base, side: up ? "SELL" : "BUY", on: up ? "UP" : "DOWN", move: up ? "DOWN" : "UP", trigger: "TOUCH" };
+    return { ...base, side: up ? "BUY" : "SELL", on: up ? "UP" : "DOWN", move: up ? "UP" : "DOWN" };
   }
+  let sheetCtx = null;   /* 案の欄で入り方を切り替えるための、押した線の情報 */
+  function showRuleSheet(style) {
+    const c = sheetCtx; if (!c) return;
+    const rp = rulePlan(c.price, style);
+    $("sh-style").hidden = !rp;
+    if (!rp) { $("sh-body").textContent = "チャートの読み込みが終わってから、もう一度押してください。"; $("sh-go").hidden = true; return; }
+    const up = rp.on === "UP";
+    $("sh-style").querySelectorAll("button").forEach((b) => { b.textContent = STYLE_NAME[b.dataset.s](up); b.setAttribute("aria-pressed", String(b.dataset.s === style)); });
+    const go = $("sh-go"); go.disabled = false; go.textContent = "売買開始";
+    showSheetPlan(c.trend ? { ...rp, trend: c.trend, reason: `${c.name}で${STYLE_NAME[style](up)}` } : rp,
+      "AI は使っていません（料金はかかりません）。" + (c.trend ? "線の値段は時間とともに動き、PC の常駐がその時刻の値段で判定します。" : ""));
+  }
+  $("sh-style").onclick = (e) => { const b = e.target.closest("button"); if (b) showRuleSheet(b.dataset.s); };
   function openSheet(line) {
     if (!gmoOn()) return;
     const price = Math.round(line.price);
-    sheetPlan = null; $("sheet").hidden = false; $("sh-name").textContent = `${line.label} ${yen(price)}円`;
+    sheetPlan = null; sheetCtx = null; $("sheet").hidden = false; $("sh-style").hidden = true; $("sh-name").textContent = `${line.label} ${yen(price)}円`;
     const go = $("sh-go"); go.hidden = true; go.disabled = false; go.textContent = "売買開始";
     const hit = lastPlans.find((p) => Math.abs(p.price - price) / price < 0.001);
     if (hit) { showSheetPlan({ ...hit, price }, "AI相談の案です（料金はかかりません）。"); return; }
-    const rp = rulePlan(price);
-    if (!rp) { $("sh-body").textContent = "チャートの読み込みが終わってから、もう一度押してください。"; return; }
-    showSheetPlan(rp, "AI は使っていません（料金はかかりません）。");
+    sheetCtx = { price }; showRuleSheet("break");
   }
-  /* 斜めの線の札を押したとき：線の「いまの位置」が今の価格より上なら上抜けで買い、下なら下抜けで売り（水平線と同じ、決めておいた条件・AI は使わない） */
+  /* 斜めの線の札を押したとき：水平線と同じく、入り方を2つから選ぶ（決めておいた条件・AI は使わない） */
   function openTrendSheet(l) {
     if (!gmoOn() || !l.seg) return;
-    const price = Math.round(l.price);
-    sheetPlan = null; $("sheet").hidden = false; $("sh-name").textContent = `${l.label.replace("(いまの位置)", "")}（斜めの線） いま約${yen(price)}円`;
+    const price = Math.round(l.price), name = l.label.replace("(いまの位置)", "");
+    sheetPlan = null; sheetCtx = null; $("sheet").hidden = false; $("sh-style").hidden = true; $("sh-name").textContent = `${name}（斜めの線） いま約${yen(price)}円`;
     const go = $("sh-go"); go.hidden = true; go.disabled = false; go.textContent = "売買開始";
-    const rp = rulePlan(price);
-    if (!rp || !(l.seg.p1 > 0) || !(l.seg.p2 > 0) || l.seg.t1 === l.seg.t2) { $("sh-body").textContent = "チャートの読み込みが終わってから、もう一度押してください。"; return; }
-    showSheetPlan({ ...rp, trend: l.seg, reason: `${l.label.replace("(いまの位置)", "")}を${rp.on === "UP" ? "上抜けで買い" : "下抜けで売り"}` }, "AI は使っていません（料金はかかりません）。線の値段は時間とともに動き、PC の常駐がその時刻の値段で判定します。");
+    if (!(l.seg.p1 > 0) || !(l.seg.p2 > 0) || l.seg.t1 === l.seg.t2) { $("sh-body").textContent = "チャートの読み込みが終わってから、もう一度押してください。"; return; }
+    sheetCtx = { price, trend: l.seg, name }; showRuleSheet("break");
   }
   function showSheetPlan(p, note) { sheetPlan = p; $("sh-body").textContent = [planText(p), p.reason, note].filter(Boolean).join("\n"); $("sh-go").hidden = false; }
   $("sh-close").onclick = () => { $("sheet").hidden = true; };
