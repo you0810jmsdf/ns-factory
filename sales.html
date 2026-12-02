@@ -560,7 +560,7 @@ function setTab(name) {
   if (isOrders && !ordersData) loadOrders(false);
   if (isPl && !plData) loadPl(false);
   // 売上タブへ戻したときは、取引側が書き換えた集計時点の表示を売上側に戻す
-  if (name === "sales" && lastData) render(lastData);
+  if (name === "sales") { if (lastData) render(lastData); else load(false); }
 }
 
 function reloadCurrent(force) {
@@ -1136,7 +1136,12 @@ function renderLegend() {
 (function init() {
   var tries = 0;
   var t = setInterval(function () {
-    if (adminKey()) { clearInterval(t); load(false); }
+    if (adminKey()) {
+      clearInterval(t);
+      // 監理幕僚室などから sales.html#pl で来たら、収支推移タブを開く
+      var h = (location.hash || "").replace("#", "");
+      if (h === "pl" || h === "orders") setTab(h); else load(false);
+    }
     else if (++tries > 120) { clearInterval(t); }
   }, 500);
 })();
