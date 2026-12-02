@@ -442,6 +442,13 @@
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
+  <!-- 神社巡りノートの記事一覧（教育幕僚室・2026-12-03 AI経営奮闘記から分離） -->
+  <url>
+    <loc>https://you0810jmsdf.github.io/ns-factory/hitsuki/shrine-articles.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
   <url>
     <loc>https://you0810jmsdf.github.io/ns-factory/digital-room/solid-fill/</loc>
     <lastmod>2026-11-04</lastmod>
