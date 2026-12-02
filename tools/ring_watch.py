@@ -1,0 +1,458 @@
+"""システム手帳リングの仕入れ先の巡回（楽天・Yahoo!ショッピング・登録済みの店のページ）。2026-12-03 作り直し。
+
+  py tools/ring_watch.py              巡回して order_estimate/ring-offers.enc.json を書き直す（変化があればメール）
+  py tools/ring_watch.py --no-mail    メールを送らない
+  py tools/ring_watch.py --push       書いたあと commit して origin/main へ push する（定期実行用・専用の作業コピーで使う）
+  py tools/ring_watch.py --sync       push の前に専用の作業コピーを origin/main に合わせる（定期実行用）
+
+- 候補は「型（planner_type）・シリーズ（通常／クラウゼ）・内径・色」で ring-price-stock.csv の行に振り分ける。
+  行の見分けは planner_type|ring_id|color_id。1つの出品が複数の行に当てはまることがある（色を選べる出品など）。
+- 仕入れ先と仕入れ値は公開しない（12-03 事業主決定）。結果は管理者の合言葉で暗号化して置く（tools/nsf_crypt.py）。
+- 鍵：保全部/.env の RAKUTEN_APP_ID・RAKUTEN_ACCESS_KEY（楽天）、YAHOO_CLIENT_ID（Yahoo!ショッピング・無ければ飛ばす）、
+  GMAIL_ADDRESS・GMAIL_APP_PASSWORD（知らせのメール）。
+"""
+import csv
+import io
+import json
+import pathlib
+import re
+import smtplib
+import ssl
+import subprocess
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from email.mime.text import MIMEText
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import nsf_crypt as C  # noqa: E402
+
+ROOT = C.ROOT
+STOCK_CSV = ROOT / "order_estimate" / "ring-price-stock.csv"
+SOURCE_ENC = ROOT / "order_estimate" / "ring-source.enc.json"
+OFFERS_ENC = ROOT / "order_estimate" / "ring-offers.enc.json"
+OFFERS_REL = "order_estimate/ring-offers.enc.json"
+JST = timezone(timedelta(hours=9))
+KEEP_CHANGES_DAYS = 60
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+ADMIN_URL = "https://you0810jmsdf.github.io/ns-factory/order_estimate/admin.html"
+
+RAKUTEN_API = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260701"
+YAHOO_API = "https://shopping.yahooapis.jp/ShopService/V3/itemSearch"
+ORIGIN = "https://you0810jmsdf.github.io"
+REFERER = ORIGIN + "/ns-factory/"
+# 検索語（ページの終わりまで取る）。ここで拾った出品を、文字から型・内径・色に振り分ける
+QUERIES = ["バインダー金具", "システム手帳 リング 金具", "システム手帳 リング金具", "クラウゼ リング", "クラウゼ 金具",
+           "Krause リング", "リングメカニズム", "バインダーリング 6穴", "マイクロ5 リング", "M5 システム手帳 リング",
+           "ミニ6 リング 金具", "バイブル リング 金具", "A5 リング 金具 6穴", "A6 リング 金具", "手帳 リング 交換"]
+MAX_PAGES = 30
+MAX_UNIT_PRICE = 10000
+
+PLANNER_RE = {
+    "Micro5": r"マイクロ\s*5|micro\s*5|(?<![A-Za-z0-9])M5(?![0-9])|ミニ\s*5|5穴",
+    "Mini6": r"ミニ\s*6|mini\s*6|(?<![A-Za-z0-9])M6(?![0-9])|(?<![A-Za-z0-9])B7(?![0-9])|ポケット",
+    "Bible": r"バイブル|bible|聖書",
+    "A5": r"(?<![A-Za-z0-9])A5(?![0-9])",
+    "A6": r"(?<![A-Za-z0-9])A6(?![0-9])",
+}
+KLAUSE_RE = r"クラウゼ|krause|klause"
+HARDWARE_RE = r"金具|メカニズム|mechanism|バインダーリング|リング金具|binder|クラウゼ|krause|とじ具|綴じ具|リング部品|リングパーツ"
+# 手帳そのもの（革の手帳・カバー）やリフィルは除く
+EXCLUDE_RE = r"本革|牛革|ヌメ革|革製|レザー手帳|手帳カバー|ikuvina|イクニコ|リフィル(?!交換)|ルーズリーフ用紙"
+COLOR_RE = {
+    "pinkgold": r"ピンクゴールド|ローズゴールド|rose\s*gold|pink\s*gold",
+    "gold": r"(?<!ピンク)(?<!ローズ)(?<!アンティーク)ゴールド|(?<!rose )(?<!pink )gold|金色|金メッキ",
+    "black": r"ブラック|黒|black",
+    "silver": r"シルバー|ニッケル|銀色|silver|クローム|クロム",
+}
+SIZE_SKIP_CTX = r"外径|背幅|全長|長さ|幅|ピッチ|間隔|厚|ビス|ネジ|ねじ|高さ|穴径"
+
+
+def now():
+    return datetime.now(JST)
+
+
+def nfkc(t):
+    return unicodedata.normalize("NFKC", t or "")
+
+
+def load_env():
+    env = {}
+    for line in C.ENV_FILE.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^([A-Z0-9_]+)=(.*)$", line)
+        if m:
+            env[m.group(1)] = re.split(r"\s+#", m.group(2))[0].strip().strip('"').strip("'")
+    return env
+
+
+def read_stock():
+    text = STOCK_CSV.read_text(encoding="utf-8-sig")
+    return list(csv.DictReader(io.StringIO(text)))
+
+
+def row_key(r):
+    return "|".join(str(r.get(k, "")).strip() for k in ("planner_type", "ring_id", "color_id"))
+
+
+# ── 出品の文字から型・内径・色を読む ──
+def text_sizes(t):
+    out = set()
+    for m in re.finditer(r"(\d{1,2}(?:\.\d)?)\s*(?:mm|ミリ|㎜)", t, re.I):
+        ctx = t[max(0, m.start() - 6):m.start()]
+        if re.search(SIZE_SKIP_CTX, ctx) and not re.search(r"内径|リング径", ctx):
+            continue
+        v = float(m.group(1))
+        if 5 <= v <= 40:
+            out.add(v)
+    return out
+
+
+def classify(name, caption):
+    t = nfkc(name + " " + (caption or "")).replace("　", " ")
+    n = nfkc(name)
+    if not re.search(HARDWARE_RE, t, re.I) or re.search(EXCLUDE_RE, n, re.I):
+        return None
+    # 2穴・3穴・30穴などのファイル用金具だけの出品は除く（5穴・6穴の書きが無いもの）
+    if re.search(r"(?<!\d)(?:2|3|4|9|20|26|30)穴", n) and not re.search(r"(?<!\d)[56]穴", n):
+        return None
+    planners = {p for p, rx in PLANNER_RE.items() if re.search(rx, n, re.I)} or \
+               {p for p, rx in PLANNER_RE.items() if re.search(rx, t, re.I)}
+    sizes = text_sizes(n) or text_sizes(t)
+    colors = {c for c, rx in COLOR_RE.items() if re.search(rx, n, re.I)} or \
+             {c for c, rx in COLOR_RE.items() if re.search(rx, t, re.I)}
+    guess = False
+    if not colors:
+        colors, guess = {"silver"}, True
+    series = "klause" if re.search(KLAUSE_RE, t, re.I) else "normal"
+    if not planners or not sizes:
+        return None
+    return {"planners": sorted(planners), "sizes": sorted(sizes), "colors": sorted(colors), "color_guess": guess, "series": series}
+
+
+def unit_qty(name):
+    n = nfkc(name)
+    qs = {int(x) for x in re.findall(r"(\d+)\s*(?:本|個|組|セット)\s*(?:入|セット|組)", n)}
+    qs |= {int(x) for x in re.findall(r"(\d+)\s*(?:本|個)セット", n)}
+    qs = {q for q in qs if 1 <= q <= 500}
+    return (qs.pop(), "") if len(qs) == 1 else (1, "入数を選べる出品（値段は最も少ない入数の値）" if len(qs) > 1 else "")
+
+
+def match_keys(cls, stock):
+    keys = []
+    for r in stock:
+        try:
+            size = float(r.get("size_mm") or 0)
+        except ValueError:
+            continue
+        if r["planner_type"] in cls["planners"] and size in cls["sizes"] and r["series"] == cls["series"] \
+                and r["color_id"] in cls["colors"]:
+            keys.append(row_key(r))
+    return keys
+
+
+def clean_url(u):
+    p = urllib.parse.urlsplit(u)
+    q = [(k, v) for k, v in urllib.parse.parse_qsl(p.query) if k not in ("rafcid", "s-id", "sc_e")]
+    return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(q), ""))
+
+
+def get_json(url, headers=None):
+    req = urllib.request.Request(url, headers=headers or {})
+    for i in range(4):
+        try:
+            return json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and i < 3:
+                time.sleep(3 + i * 2)
+                continue
+            raise
+
+
+# ── 楽天 ──
+def rakuten_items(env, log):
+    items = {}
+    for q in QUERIES:
+        page = 1
+        while page <= MAX_PAGES:
+            params = {"applicationId": env["RAKUTEN_APP_ID"], "format": "json", "formatVersion": 2, "keyword": q,
+                      "hits": 30, "page": page, "imageFlag": 0}
+            d = get_json(RAKUTEN_API + "?" + urllib.parse.urlencode(params),
+                         {"accessKey": env["RAKUTEN_ACCESS_KEY"], "Origin": ORIGIN, "Referer": REFERER})
+            for it in d.get("Items", []):
+                items.setdefault(it["itemCode"], it)
+            if page >= int(d.get("pageCount") or 0):
+                break
+            page += 1
+            time.sleep(1.1)
+        time.sleep(1.1)
+    log(f"楽天：{len(QUERIES)}語で {len(items)} 件の出品を読んだ")
+    return items
+
+
+def rakuten_offer(it, at):
+    price = int(it.get("itemPrice") or 0)
+    pmax = int(it.get("itemPriceMax3") or it.get("itemPriceMax1") or price)
+    rate = int(it.get("pointRate") or 1)
+    postage = "送料込み" if int(it.get("postageFlag") or 0) == 0 else "送料別"
+    return {"site": "rakuten", "shop": it.get("shopName", ""), "item_code": it["itemCode"], "item_name": it.get("itemName", ""),
+            "url": clean_url(it.get("itemUrl", "")), "price": price, "price_max": pmax,
+            "shipping_label": postage, "shipping_jpy": 0 if postage == "送料込み" else None,
+            "point_rate": rate, "points": price * rate // 100, "in_stock": int(it.get("availability") or 0) == 1,
+            "review_count": int(it.get("reviewCount") or 0), "review_avg": float(it.get("reviewAverage") or 0), "fetched_at": at}
+
+
+# ── Yahoo!ショッピング（YAHOO_CLIENT_ID があるときだけ） ──
+def yahoo_items(env, log):
+    items = {}
+    for q in QUERIES:
+        start = 1
+        while start <= 951:
+            params = {"appid": env["YAHOO_CLIENT_ID"], "query": q, "results": 50, "start": start}
+            d = get_json(YAHOO_API + "?" + urllib.parse.urlencode(params), {"User-Agent": UA})
+            hits = d.get("hits") or []
+            for it in hits:
+                items.setdefault(it.get("code") or it.get("url"), it)
+            total = int(d.get("totalResultsAvailable") or 0)
+            start += 50
+            if not hits or start > total:
+                break
+            time.sleep(1.1)
+        time.sleep(1.1)
+    log(f"Yahoo：{len(QUERIES)}語で {len(items)} 件の出品を読んだ")
+    return items
+
+
+def yahoo_offer(it, at):
+    price = int(it.get("price") or 0)
+    ship = it.get("shipping") or {}
+    code = int(ship.get("code") or 0)
+    label = {1: "送料別", 2: "送料無料", 3: "条件付き送料無料"}.get(code, ship.get("name") or "")
+    pt = it.get("point") or {}
+    rv = it.get("review") or {}
+    return {"site": "yahoo", "shop": (it.get("seller") or {}).get("name", ""), "item_code": it.get("code") or "",
+            "item_name": it.get("name", ""), "url": it.get("url", ""), "price": price, "price_max": price,
+            "shipping_label": label, "shipping_jpy": 0 if code == 2 else None,
+            "point_rate": int(pt.get("times") or 0), "points": int(pt.get("amount") or 0) + int(pt.get("bonusAmount") or 0),
+            "in_stock": bool(it.get("inStock")), "review_count": int(rv.get("count") or 0),
+            "review_avg": float(rv.get("rate") or 0), "fetched_at": at}
+
+
+# ── 登録済みの店のページ（ring-source の購入先 URL・楽天とYahoo以外） ──
+def fetch_html(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30, context=ssl.create_default_context()) as res:
+        return res.read().decode(res.headers.get_content_charset() or "utf-8", errors="replace")
+
+
+def parse_direct(url, html):
+    if "ocnk" in url:
+        m = re.search(r'id="pricech"[^>]*>(?P<a>[\d,]+)<', html) or \
+            re.search(r"販売価格(?:<[^>]*>|[^0-9<]){0,120}(?P<a>[\d,]+)", html, re.S)
+        sold = "売り切れ" in html or "SOLD OUT" in html.upper()
+        return (int(m.group("a").replace(",", "")) if m else None), (not sold)
+    return None, None
+
+
+def direct_offers(src_rows, at, log):
+    urls = {}
+    for r in src_rows:
+        for col, shopcol in [("preferred_source_url", "preferred_source_shop")] + [(f"source_url_{i}", f"source_shop_{i}") for i in (1, 2, 3)]:
+            u = (r.get(col) or "").strip()
+            if u and "rakuten.co.jp" not in u and "yahoo" not in u:
+                urls.setdefault(u, {"shop": r.get(shopcol, ""), "keys": set()})["keys"].add(row_key(r))
+    out = []
+    for u, info in urls.items():
+        o = {"site": "direct", "shop": info["shop"], "item_code": u, "item_name": "", "url": u, "price": None, "price_max": None,
+             "shipping_label": "", "shipping_jpy": None, "point_rate": 0, "points": 0, "in_stock": None,
+             "review_count": 0, "review_avg": 0, "fetched_at": at, "keys": sorted(info["keys"]), "status": ""}
+        if "aliexpress" in u:
+            o["status"] = "AliExpress は画面がJSで作られるため自動では読めない（購入記録で管理）"
+        else:
+            try:
+                price, stock = parse_direct(u, fetch_html(u))
+                o.update(price=price, price_max=price, in_stock=stock, status="" if price else "値段を読めなかった")
+            except Exception as e:  # noqa: BLE001
+                o["status"] = f"読めなかった（{type(e).__name__}）"
+            time.sleep(1.0)
+        out.append(o)
+    log(f"登録済みの店のページ：{len(out)} 件")
+    return out
+
+
+# ── 前回との比較 ──
+def offer_id(o):
+    return f'{o["site"]}:{o["item_code"]}'
+
+
+def diff(prev, cur, at):
+    pmap = {offer_id(o): o for o in prev}
+    changes = []
+    for o in cur:
+        p = pmap.get(offer_id(o))
+        if not p:
+            continue
+        for field, label in (("price", "値段"), ("shipping_label", "送料"), ("in_stock", "在庫")):
+            a, b = p.get(field), o.get(field)
+            if a is None or b is None or a == b:
+                continue
+            changes.append({"at": at, "site": o["site"], "shop": o["shop"], "item_code": o["item_code"], "url": o["url"],
+                            "item_name": o["item_name"], "keys": o.get("keys", []), "field": field, "label": label,
+                            "before": a, "after": b})
+    return changes
+
+
+def fmt_val(field, v):
+    if field == "price":
+        return f"{v:,}円"
+    if field == "in_stock":
+        return "在庫あり" if v else "在庫なし"
+    return str(v)
+
+
+def build_payload(offers, prev_payload, changes, at, run_id, counts):
+    old = [c for c in (prev_payload or {}).get("changes", [])
+           if c.get("at", "") >= (now() - timedelta(days=KEEP_CHANGES_DAYS)).strftime("%Y-%m-%d")]
+    runs = ((prev_payload or {}).get("runs", []) + [{"at": at, "run_id": run_id, **counts, "changes": len(changes)}])[-60:]
+    return {"_note": "リングの仕入れ先の候補（楽天・Yahoo・登録済みの店）。tools/ring_watch.py が毎日書き直す。仕入れ値なので暗号化して置く",
+            "updated_at": at, "run_id": run_id, "offers": offers, "changes": old + changes, "runs": runs}
+
+
+def send_mail(env, changes, stock_by_key, log):
+    addr = env.get("GMAIL_ADDRESS") or env.get("GMAIL_USER")
+    pw = env.get("GMAIL_APP_PASSWORD")
+    if not addr or not pw:
+        log("メールの鍵が .env に無いので送らない")
+        return False
+    lines = [f"リングの仕入れ先で {len(changes)} 件の変化がありました（{now():%Y-%m-%d %H:%M} の巡回）。", ""]
+    for c in changes:
+        rings = []
+        for k in c["keys"][:6]:
+            r = stock_by_key.get(k)
+            rings.append(f'{r["planner_type"]} {r["series_label"]} {r["size_label"]} {r["color_label"]}' if r else k)
+        lines += [f'■ {"／".join(rings) or "（リング未特定）"}',
+                  f'  {c["label"]}：{fmt_val(c["field"], c["before"])} → {fmt_val(c["field"], c["after"])}',
+                  f'  {c["shop"]}（{ {"rakuten": "楽天", "yahoo": "Yahoo", "direct": "店のページ"}.get(c["site"], c["site"]) }）',
+                  f'  {c["item_name"][:70]}', f'  {c["url"]}', ""]
+    lines += ["管理画面のリング在庫に「値変わり」の赤印を付けています：", ADMIN_URL + "#ringMatrix"]
+    msg = MIMEText("\n".join(lines), "plain", "utf-8")
+    msg["Subject"] = f"【リング仕入れ先】値段・送料・在庫の変化 {len(changes)}件"
+    msg["From"] = addr
+    msg["To"] = addr
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context()) as s:
+        s.login(addr, pw)
+        s.send_message(msg)
+    log(f"メールを送った（{len(changes)}件）")
+    return True
+
+
+def git(*args, check=True):
+    env = {"GIT_TERMINAL_PROMPT": "0", **__import__("os").environ}
+    r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8", env=env, timeout=180)
+    if check and r.returncode:
+        raise RuntimeError(f"git {' '.join(args)} 失敗: {r.stderr.strip()[:300]}")
+    return r
+
+
+def main(argv):
+    sys.stdout.reconfigure(encoding="utf-8")
+    logs = []
+
+    def log(s):
+        line = f"[{now():%H:%M:%S}] {s}"
+        logs.append(line)
+        print(line, flush=True)
+
+    if "--sync" in argv:
+        git("fetch", "-q", "origin")
+        git("reset", "-q", "--hard", "origin/main")
+    env = load_env()
+    pw = C.admin_pass()
+    at = now().strftime("%Y-%m-%d %H:%M")
+    run_id = now().strftime("%Y%m%d-%H%M%S")
+    stock = read_stock()
+    stock_by_key = {row_key(r): r for r in stock}
+    src_text = C.read_plain(SOURCE_ENC, pw, "") or ""
+    src_rows = list(csv.DictReader(io.StringIO(src_text.lstrip("﻿")))) if src_text else []
+
+    offers, counts = [], {}
+    sites = [("rakuten", rakuten_items, rakuten_offer)]
+    if env.get("YAHOO_CLIENT_ID"):
+        sites.append(("yahoo", yahoo_items, yahoo_offer))
+    else:
+        log("Yahoo：YAHOO_CLIENT_ID が .env に無いので飛ばす")
+    for site, fetch, conv in sites:
+        try:
+            items = fetch(env, log)
+        except Exception as e:  # noqa: BLE001
+            log(f"{site}：読めなかった（{type(e).__name__}: {str(e)[:120]}）")
+            counts[site + "_error"] = 1
+            continue
+        n = 0
+        for it in items.values():
+            o = conv(it, at)
+            cls = classify(o["item_name"], it.get("itemCaption") or it.get("description") or it.get("headLine") or "")
+            if not cls:
+                continue
+            keys = match_keys(cls, stock)
+            if not keys:
+                continue
+            q, qnote = unit_qty(o["item_name"])
+            if o["price"] / q > MAX_UNIT_PRICE:   # 手帳そのもの（リング付きの革の手帳）を除く
+                continue
+            o.update(keys=keys, match=cls, unit_qty=q, unit_price=round(o["price"] / q) if q else o["price"], qty_note=qnote)
+            offers.append(o)
+            n += 1
+        counts[site] = n
+        log(f"{site}：リングに当てはまった出品 {n} 件")
+    try:
+        d = direct_offers(src_rows, at, log)
+        offers += d
+        counts["direct"] = len(d)
+    except Exception as e:  # noqa: BLE001
+        log(f"登録済みの店のページ：失敗（{type(e).__name__}）")
+
+    prev_payload = json.loads(C.read_plain(OFFERS_ENC, pw, "null") or "null")
+    changes = diff((prev_payload or {}).get("offers", []), offers, at)
+    # どれかのサイトが読めなかった回は、そのサイトの前回分を残す（候補が消えたように見せない）
+    for site in ("rakuten", "yahoo"):
+        if counts.get(site + "_error") and prev_payload:
+            offers += [o for o in prev_payload.get("offers", []) if o.get("site") == site]
+    log(f"変化：{len(changes)} 件")
+    for c in changes:
+        log(f'  {c["shop"]} {c["label"]} {fmt_val(c["field"], c["before"])} → {fmt_val(c["field"], c["after"])} {c["item_name"][:40]}')
+
+    if "--dry" in argv:
+        log("--dry：書き込みとメールはしない")
+        return 0
+    C.write_enc(OFFERS_ENC, json.dumps(build_payload(offers, prev_payload, changes, at, run_id, counts), ensure_ascii=False), pw)
+    log(f"書いた：{OFFERS_REL}（候補 {len(offers)} 件）")
+
+    if "--push" in argv:
+        git("add", OFFERS_REL)
+        if git("diff", "--cached", "--quiet", check=False).returncode:
+            git("-c", "user.name=ring-watch", "-c", "user.email=ring-watch@users.noreply.github.com",
+                "commit", "-q", "-m", f"auto: リング仕入れ先の巡回 {run_id}（変化{len(changes)}件・暗号化）")
+            for i in range(3):
+                if git("push", "-q", "origin", "HEAD:main", check=False).returncode == 0:
+                    log("push した")
+                    break
+                # 先に別の更新が入った：最新に乗せ直す（巡回結果のファイルは自分だけが書く）
+                git("fetch", "-q", "origin")
+                git("rebase", "-q", "origin/main", check=False)
+                time.sleep(3)
+            else:
+                log("push できなかった")
+    if changes and "--no-mail" not in argv:
+        try:
+            send_mail(env, changes, stock_by_key, log)
+        except Exception as e:  # noqa: BLE001
+            log(f"メール失敗（{type(e).__name__}: {str(e)[:120]}）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

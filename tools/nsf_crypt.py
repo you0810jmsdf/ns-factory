@@ -21,7 +21,8 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 ITER = 600000
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENC_FILES = ["order_estimate/work-materials.enc.json", "order_estimate/work-hours.enc.json", "order_estimate/leather-ledger.enc.json",
-             "order_estimate/kanagu-stock.enc.json", "order_estimate/ring-source.enc.json", "order_estimate/ring-price-history.enc.json"]
+             "order_estimate/kanagu-stock.enc.json", "order_estimate/ring-source.enc.json", "order_estimate/ring-price-history.enc.json",
+             "order_estimate/ring-offers.enc.json", "order_estimate/ring-purchases.enc.json"]
 CSV_FILES = ("kanagu-stock.enc.json", "ring-source.enc.json", "ring-price-history.enc.json")   # 中身が CSV のもの
 ENV_FILE = pathlib.Path(r"C:\Users\you08\OneDrive\レザークラフト\保全部\.env")
 COMMENT = "暗号化した記録（N's factory 管理者用）。assets/js/nsf-crypt.js・tools/nsf_crypt.py で読み書きする"

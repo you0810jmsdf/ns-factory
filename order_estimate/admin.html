@@ -226,6 +226,17 @@ body{
 .ring-matrix-card{border:1px solid #eadccf;border-radius:12px;background:#fffaf6;padding:10px 12px}
 .ring-matrix-card.has-out{border-color:#e8a79f;background:#fffafa}
 .ring-matrix-card h3{margin:0;font-size:13px;color:#3f2a18}
+.ring-matrix-card.has-change{border-color:#d43a2a;box-shadow:0 0 0 1px #d43a2a inset}
+.ring-change-badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:9px;background:#d43a2a;color:#fff;font-size:10px;font-weight:700;vertical-align:middle}
+.ring-offers{margin:4px 0 8px;font-size:11px;color:#5b4532}
+.ring-offers summary{cursor:pointer;color:#6b3a1f}
+.ring-offers table{width:100%;border-collapse:collapse;margin-top:4px}
+.ring-offers th,.ring-offers td{border-bottom:1px solid #eadccf;padding:2px 3px;text-align:left;vertical-align:top}
+.ring-offers td.num{text-align:right;white-space:nowrap}
+.ring-offers tr.changed td{background:#fde8e5}
+.ring-offers .chg{color:#d43a2a;font-weight:700}
+.ring-offers .muted{color:#9a8470}
+.ring-offers-wrap{overflow-x:auto}
 .ring-matrix-card .dims{font-size:11px;color:#7d644d;margin:2px 0 8px}
 .ring-matrix-card .warn-note{font-size:10px;color:#8a6100;margin-left:6px}
 .ring-chips{display:flex;flex-wrap:wrap;gap:5px}
@@ -2820,6 +2831,106 @@ async function fetchEncText(url) {   // 暗号化した記録を読んで平文�
   if (!NSFCrypt.isEnc(o)) throw new Error('暗号化されていない記録が置かれています: ' + url);
   return NSFCrypt.decrypt(o, NSFCrypt.adminPass());
 }
+// ── リングの仕入れ先の候補（楽天・Yahoo・登録済みの店／tools/ring_watch.py が毎日書く）と AliExpress の購入記録（2026-12-03） ──
+// どちらも仕入れ値なので暗号化して置く。行の見分けは planner_type|ring_id|color_id
+const RING_OFFERS_ENC_URL = new URL('./ring-offers.enc.json', location.href).toString();
+const RING_PURCHASES_ENC_URL = new URL('./ring-purchases.enc.json', location.href).toString();
+const RING_CHANGE_MARK_DAYS = 7;   // 値変わりの赤印を出す日数
+let ringOffers = { offers: [], changes: [], updated_at: '' };
+let ringPurchases = { records: [] };
+async function loadRingOffers() {
+  try { ringOffers = JSON.parse((await fetchEncText(RING_OFFERS_ENC_URL)) || 'null') || { offers: [], changes: [] }; }
+  catch (e) { console.warn('ring-offers', e); ringOffers = { offers: [], changes: [], error: e.message }; }
+  try { ringPurchases = JSON.parse((await fetchEncText(RING_PURCHASES_ENC_URL)) || 'null') || { records: [] }; }
+  catch (e) { console.warn('ring-purchases', e); ringPurchases = { records: [], error: e.message }; }
+}
+function recentRingChanges() {
+  const since = new Date(Date.now() - RING_CHANGE_MARK_DAYS * 864e5);
+  const pad = n => String(n).padStart(2, '0');
+  const s = `${since.getFullYear()}-${pad(since.getMonth() + 1)}-${pad(since.getDate())}`;
+  return (ringOffers.changes || []).filter(c => String(c.at || '') >= s);
+}
+function fmtRingChange(c) {
+  const v = x => c.field === 'price' ? `¥${Number(x).toLocaleString()}` : c.field === 'in_stock' ? (x ? '在庫あり' : '在庫なし') : String(x);
+  return `${c.label} ${v(c.before)}→${v(c.after)}（${String(c.at || '').slice(5, 10)}）`;
+}
+function buildRingOffersBlock(group) {
+  const keys = new Set([...group.colors.values()].map(ringKeyOf));
+  const colorOf = k => { const r = [...group.colors.values()].find(x => ringKeyOf(x) === k); return r ? (String(r.color_label || '').trim() || r.color_id) : ''; };
+  const offers = (ringOffers.offers || []).filter(o => (o.keys || []).some(k => keys.has(k)));
+  const purchases = (ringPurchases.records || []).filter(p => (p.keys || []).some(k => keys.has(k)));
+  const changes = recentRingChanges().filter(c => (c.keys || []).some(k => keys.has(k)));
+  const wrap = document.createElement('div');
+  if (!offers.length && !purchases.length) return { el: wrap, changes };
+  const siteLabel = { rakuten: '楽天', yahoo: 'Yahoo', direct: '店のページ' };
+  const chgByOffer = new Map();
+  changes.forEach(c => { const id = `${c.site}:${c.item_code}`; chgByOffer.set(id, (chgByOffer.get(id) || []).concat(c)); });
+  const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+  if (offers.length) {
+    const det = mk('details', null, 'ring-offers');
+    const sum = mk('summary', `楽天・Yahoo などの候補 ${offers.length}件` + (changes.length ? `（値変わり ${changes.length}件）` : '') + (ringOffers.updated_at ? ` ／ ${ringOffers.updated_at} 巡回` : ''));
+    det.appendChild(sum);
+    const tw = mk('div', null, 'ring-offers-wrap');
+    const tb = document.createElement('table');
+    const hr = document.createElement('tr');
+    ['店', '色', '1個', '送料', 'pt', '在庫', 'レビュー', '取得'].forEach(h => hr.appendChild(mk('th', h)));
+    tb.appendChild(hr);
+    const unit = o => Number(o.unit_price ?? o.price ?? Infinity);
+    offers.slice().sort((a, b) => (b.in_stock === false) - (a.in_stock === false) || unit(a) - unit(b)).forEach(o => {
+      const tr = document.createElement('tr');
+      const ch = chgByOffer.get(`${o.site}:${o.item_code}`);
+      if (ch) tr.className = 'changed';
+      const tdShop = document.createElement('td');
+      const a = document.createElement('a'); a.href = o.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = `${siteLabel[o.site] || o.site}｜${o.shop || '店名なし'}`;
+      a.title = o.item_name || o.status || '';
+      tdShop.appendChild(a);
+      if (o.status) tdShop.appendChild(mk('div', o.status, 'muted'));
+      if (ch) ch.forEach(c => tdShop.appendChild(mk('div', fmtRingChange(c), 'chg')));
+      tr.appendChild(tdShop);
+      tr.appendChild(mk('td', [...new Set((o.keys || []).filter(k => keys.has(k)).map(colorOf))].join('・') + (o.match && o.match.color_guess ? '（色の記載なし）' : '')));
+      const priceTxt = o.price == null ? '—' : `¥${unit(o).toLocaleString()}` + (o.unit_qty > 1 ? `（${o.unit_qty}個 ¥${Number(o.price).toLocaleString()}）` : '') + (o.price_max && o.price_max > o.price ? ' 〜' : '');
+      const tdP = mk('td', priceTxt, 'num'); if (o.qty_note) tdP.title = o.qty_note; tr.appendChild(tdP);
+      tr.appendChild(mk('td', o.shipping_label || '—'));
+      tr.appendChild(mk('td', o.point_rate ? `${o.point_rate}倍` : '—', 'num'));
+      tr.appendChild(mk('td', o.in_stock == null ? '—' : (o.in_stock ? 'あり' : 'なし')));
+      tr.appendChild(mk('td', o.review_count ? `${Number(o.review_avg).toFixed(1)}（${o.review_count}）` : '—', 'num'));
+      tr.appendChild(mk('td', String(o.fetched_at || '').slice(5, 10), 'muted'));
+      tb.appendChild(tr);
+    });
+    tw.appendChild(tb); det.appendChild(tw); wrap.appendChild(det);
+  }
+  if (purchases.length) {
+    const det = mk('details', null, 'ring-offers');
+    det.appendChild(mk('summary', `AliExpress の購入記録 ${purchases.length}件`));
+    const tw = mk('div', null, 'ring-offers-wrap');
+    const tb = document.createElement('table');
+    const hr = document.createElement('tr');
+    ['注文日', '店・商品', '色', '数量', '単価', '送料', '注文', '照合'].forEach(h => hr.appendChild(mk('th', h)));
+    tb.appendChild(hr);
+    purchases.slice().sort((a, b) => String(b.order_date).localeCompare(String(a.order_date))).forEach(p => {
+      const tr = document.createElement('tr');
+      tr.appendChild(mk('td', p.order_date || '—'));
+      const td = document.createElement('td');
+      if (p.item_url) { const a = document.createElement('a'); a.href = p.item_url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = p.shop || '店名なし'; td.appendChild(a); }
+      else td.appendChild(document.createTextNode(p.shop || '店名なし'));
+      td.appendChild(mk('div', [p.item_name, p.sku].filter(Boolean).join(' ／ '), 'muted'));
+      tr.appendChild(td);
+      tr.appendChild(mk('td', [...new Set((p.keys || []).filter(k => keys.has(k)).map(colorOf))].join('・')));
+      tr.appendChild(mk('td', p.qty ?? '—', 'num'));
+      tr.appendChild(mk('td', p.unit_price_jpy == null ? '—' : `¥${Number(p.unit_price_jpy).toLocaleString()}`, 'num'));
+      tr.appendChild(mk('td', p.shipping_jpy == null ? '—' : `¥${Number(p.shipping_jpy).toLocaleString()}`, 'num'));
+      const tdo = document.createElement('td');
+      if (p.order_url) { const a = document.createElement('a'); a.href = p.order_url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = String(p.order_no || '注文').slice(-6); a.title = String(p.order_no || ''); tdo.appendChild(a); }
+      else tdo.textContent = p.order_no || '—';
+      tr.appendChild(tdo);
+      tr.appendChild(mk('td', p.history_check || '未照合', 'muted'));
+      tb.appendChild(tr);
+    });
+    tw.appendChild(tb); det.appendChild(tw); wrap.appendChild(det);
+  }
+  return { el: wrap, changes };
+}
 function ringKeyOf(r) { return RING_KEY_COLS.map(k => String(r[k] ?? '').trim()).join('|'); }
 function mergeRingSecret(pubText, secText) {   // 公開のリングCSVに、暗号化した仕入れ先の列を行ごとに戻す
   if (!secText) return pubText;
@@ -4483,7 +4594,8 @@ function renderRingMatrix() {
     { label: `在庫ありSKU: ${cntOk}`, cls: 'good' },
     { label: `欠品（在庫0）: ${cntOut}`, cls: cntOut ? 'warn' : 'good' },
     { label: `数量未入力: ${cntNoQty}`, cls: cntNoQty ? 'warn' : 'good' },
-    { label: `未登録の組合せ: ${cntMissing}`, cls: '' }
+    { label: `未登録の組合せ: ${cntMissing}`, cls: '' },
+    { label: `値変わり（${RING_CHANGE_MARK_DAYS}日以内）: ${recentRingChanges().length}`, cls: recentRingChanges().length ? 'warn' : 'good' }
   ].forEach(item => {
     const pill = document.createElement('span');
     pill.className = `status-pill ${item.cls}`.trim();
@@ -4854,6 +4966,17 @@ function renderRingMatrix() {
         src.appendChild(addShopBtn);
         card.appendChild(src);
 
+        const ringOfferBlock = buildRingOffersBlock(group);
+        if (ringOfferBlock.changes.length) {
+          card.classList.add('has-change');
+          const badge = document.createElement('span');
+          badge.className = 'ring-change-badge';
+          badge.textContent = '値変わり';
+          badge.title = ringOfferBlock.changes.map(fmtRingChange).join('\n');
+          title.appendChild(badge);
+        }
+        card.appendChild(ringOfferBlock.el);
+
         const chips = document.createElement('div');
         chips.className = 'ring-chips';
         let hasOut = false;
@@ -5086,6 +5209,7 @@ async function loadDefaultCsv() {
   const res = await fetch(CSV_URL + (CSV_URL.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: 'no-store' });
   if (!res.ok) throw new Error(`CSV読込失敗: HTTP ${res.status}`);
   const text = mergeRingSecret(await res.text(), await fetchEncText(RING_SRC_ENC_URL));
+  await loadRingOffers();
   fileHandle = null;
   await loadFromText(text, 'ring-price-stock.csv');
 }
