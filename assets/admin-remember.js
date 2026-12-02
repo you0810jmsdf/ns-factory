@@ -85,6 +85,78 @@
     });
   }
   window.nsfAdminVerify = nsfAdminVerify;
+
+  // ---- 合言葉の入力欄（prompt() の代わり。2026-12-02） ----
+  // prompt() の入力欄には iPhone・Mac のパスワード自動入力（キーチェーン）が出ず、毎回手で打つ必要があった。
+  // <form> の中にユーザー名欄（画面には出さない・値は固定）とパスワード欄を置くと自動入力と保存の候補が出る。
+  // ユーザー名を固定しておくと、合言葉を変えたとき「保存済みのパスワードを更新」になり、古い登録が増えない。
+  // 照合もこの欄の中で行い、正しい合言葉のときだけ閉じて返す（間違った合言葉をキーチェーンに保存させない）。
+  // 戻り値: 照合済みの合言葉。キャンセルなら null。
+  var LOGIN_NAME = 'nsfactory-admin';
+  window.NSF_ADMIN_LOGIN_NAME = LOGIN_NAME;
+  function nsfAdminAsk(message) {
+    return new Promise(function (resolve) {
+      var old = document.getElementById('nsf-ask-admin');
+      if (old) old.remove();
+      var ov = document.createElement('div');
+      ov.id = 'nsf-ask-admin';
+      ov.setAttribute('role', 'dialog');
+      ov.setAttribute('aria-modal', 'true');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(22,19,15,.72);display:flex;' +
+        'align-items:center;justify-content:center;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;';
+      var box = 'width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #d8d2c6;border-radius:8px;font-size:16px;';
+      ov.innerHTML =
+        '<form method="post" action="#" style="width:min(92vw,360px);background:#fff;border-radius:14px;padding:26px 24px;' +
+        'box-shadow:0 20px 60px rgba(0,0,0,.4);text-align:center;color:#2a2520;">' +
+          '<div style="font-size:13px;letter-spacing:.08em;color:#a07d3e;font-weight:700;">N\'s factory</div>' +
+          '<p data-msg style="font-size:14px;margin:10px 0 16px;line-height:1.6;"></p>' +
+          '<input name="username" type="text" autocomplete="username" tabindex="-1" aria-hidden="true" ' +
+          'style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">' +
+          '<input name="password" type="password" autocomplete="current-password" placeholder="パスワード" style="' + box + '">' +
+          '<div data-err style="min-height:18px;color:#c0392b;font-size:12px;margin:8px 0 4px;"></div>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<button type="button" data-cancel style="flex:1;padding:12px;border:1px solid #d8d2c6;border-radius:8px;background:#fff;font-size:15px;">キャンセル</button>' +
+            '<button type="submit" style="flex:1;padding:12px;border:none;border-radius:8px;background:#a07d3e;color:#fff;font-size:15px;font-weight:600;">ログイン</button>' +
+          '</div>' +
+        '</form>';
+      var form = ov.querySelector('form');
+      var user = form.elements.username;
+      var pass = form.elements.password;
+      var err = ov.querySelector('[data-err]');
+      var btn = form.querySelector('button[type="submit"]');
+      user.value = LOGIN_NAME;
+      ov.querySelector('[data-msg]').textContent = message || '管理者パスワードを入力してください';
+      var done = false;
+      function finish(value) {
+        if (done) return;
+        done = true;
+        document.removeEventListener('keydown', onKey, true);
+        ov.remove();
+        resolve(value);
+      }
+      function onKey(ev) { if (ev.key === 'Escape') finish(null); }
+      document.addEventListener('keydown', onKey, true);
+      ov.querySelector('[data-cancel]').addEventListener('click', function () { finish(null); });
+      var busy = false;
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (busy) return;
+        var typed = pass.value;
+        if (!typed) { err.textContent = 'パスワードを入力してください'; pass.focus(); return; }
+        busy = true; btn.disabled = true; btn.textContent = '確認中…'; err.textContent = '';
+        nsfAdminVerify(typed).then(function (valid) {
+          if (valid === true) { finish(typed); return; }
+          err.textContent = 'パスワードが違います';
+          pass.value = ''; pass.focus();
+        }, function () {
+          err.textContent = '照合に失敗しました（通信できません。時間をおいてもう一度）';
+        }).then(function () { busy = false; btn.disabled = false; btn.textContent = 'ログイン'; });
+      });
+      (document.body || document.documentElement).appendChild(ov);
+      setTimeout(function () { try { pass.focus(); } catch (e) {} }, 30);
+    });
+  }
+  window.nsfAdminAsk = nsfAdminAsk;
   window.NSF_ADMIN_AUTH_OK = AUTH_OK;
 
   function forgetThisPc() {
@@ -146,10 +218,10 @@
         if (ls.getItem(ASKED) === 'no') return;
         setTimeout(function () {
           var ok = window.confirm(
-            'このPC（このブラウザ）に管理者の合言葉を覚えさせますか？\n\n' +
+            'この端末（このブラウザ）に管理者の合言葉を覚えさせますか？\n\n' +
             'OK：次回から、すべての管理者ページで入力が要らなくなります。\n' +
             'キャンセル：今までどおり、タブごとに入力します。\n\n' +
-            '※ 共用のPCでは「キャンセル」を選んでください。'
+            '※ 共用のPCやスマホでは「キャンセル」を選んでください。'
           );
           try { rawSet.call(ls, ok ? REMEMBER : ASKED, ok ? text : 'no'); } catch (e) {}
         }, 400);

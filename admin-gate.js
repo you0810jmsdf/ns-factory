@@ -50,7 +50,10 @@
         '<div style="font-size:13px;letter-spacing:.08em;color:#a07d3e;font-weight:700;">N\'s factory</div>' +
         '<h1 style="font-size:18px;margin:10px 0 4px;color:#2a2520;">管理者ログイン</h1>' +
         '<p style="font-size:12px;color:#8a8278;margin:0 0 20px;">関係者専用ページです</p>' +
-        '<input id="nsf-gate-pass" type="password" autocomplete="current-password" ' +
+        // iPhone・Macのパスワード自動入力用のユーザー名欄（画面には出さない。値は固定。assets/admin-remember.js と同じ名前）
+        '<input id="nsf-gate-user" name="username" type="text" autocomplete="username" tabindex="-1" aria-hidden="true" ' +
+        'value="nsfactory-admin" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">' +
+        '<input id="nsf-gate-pass" name="password" type="password" autocomplete="current-password" ' +
         'placeholder="パスワード" style="width:100%;box-sizing:border-box;padding:12px 14px;' +
         'border:1px solid #d8d2c6;border-radius:8px;font-size:15px;outline:none;">' +
         '<div id="nsf-gate-msg" style="min-height:18px;color:#c0392b;font-size:12px;margin:8px 0 4px;"></div>' +

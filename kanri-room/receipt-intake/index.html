@@ -376,9 +376,9 @@ th{background:var(--soft);font-weight:700;white-space:nowrap}
   async function ensureAdminKey(force){
     const cur = adminKey();
     if(cur && !force) return cur;
-    const pw = prompt('管理者パスワードを入力してください（経理ルールの取得に必要です）');
-    if(pw === null || pw === '') return '';
-    if(typeof window.nsfAdminVerify !== 'function'){ toast('照合の部品を読み込めませんでした。再読み込み（Ctrl+F5）してください'); return ''; }
+    if(typeof window.nsfAdminAsk !== 'function' || typeof window.nsfAdminVerify !== 'function'){ toast('照合の部品を読み込めませんでした。再読み込み（Ctrl+F5）してください'); return ''; }
+    const pw = await window.nsfAdminAsk('管理者パスワードを入力してください（経理ルールの取得に必要です）');
+    if(!pw) return '';
     let valid = false;
     try{ valid = ((await window.nsfAdminVerify(pw)) === true); }
     catch(e){ toast('照合に失敗しました（通信できません。時間をおいてもう一度）'); return ''; }
