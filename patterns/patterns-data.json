@@ -61,5 +61,10 @@
       "summary": "駒合わせ縫いの技術を習得するため、駒合わせ縫いで革製の名刺入れを製作します。",
       "photo": "patterns/jhcs/jhcs-11b-card-case-koma.jpg"
     }
-  ]
+  ],
+  "booth": {
+    "_note": "BOOTH で販売している型紙（N's CAD で作った型紙など）。items に1件足すと、一覧ページの「BOOTH で販売中の型紙」に写真つきで並ぶ（title・price・url が必須。photo は assets/ からの相対パス・無ければ「写真は準備中」）。BOOTH で公開済みの商品だけ載せる。馬蹄型コインケース（BOOTH 800円）は載せない（2026-12-02 事業主決定A：同じ名前の JHCS 第06回B 1,500円と並べない）。",
+    "shop": "https://nsfactory.booth.pm/items/",
+    "items": []
+  }
 }
