@@ -41,7 +41,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 ADMIN_URL = "https://you0810jmsdf.github.io/ns-factory/order_estimate/admin.html"
 
 RAKUTEN_API = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260701"
-YAHOO_API = "https://shopping.yahooapis.jp/ShopService/V3/itemSearch"
+YAHOO_API = "https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch"
 ORIGIN = "https://you0810jmsdf.github.io"
 REFERER = ORIGIN + "/ns-factory/"
 # 検索語（ページの終わりまで取る）。ここで拾った出品を、文字から型・内径・色に振り分ける
