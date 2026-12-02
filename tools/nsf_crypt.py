@@ -1,9 +1,9 @@
 """公開サイトに置く「原価の記録」を、管理者の合言葉で暗号化・復号する（assets/js/nsf-crypt.js と同じ形）。
 
-  py tools/nsf_crypt.py check                 3ファイルが暗号文になっていて、今の合言葉で開けるかを確かめる
+  py tools/nsf_crypt.py check                 暗号化した記録が暗号文になっていて、今の合言葉で開けるかを確かめる
   py tools/nsf_crypt.py encrypt <平文.json> <出力.enc.json>
   py tools/nsf_crypt.py decrypt <入力.enc.json>   中身を画面に出す（確認用）
-  py tools/nsf_crypt.py rekey <旧合言葉の環境変数名>  合言葉を変えた後、3ファイルを新しい合言葉で暗号化し直す
+  py tools/nsf_crypt.py rekey <旧合言葉の環境変数名>  合言葉を変えた後、暗号化した記録を全部、新しい合言葉で暗号化し直す
 
 合言葉は 保全部/.env の CALENDAR_API_KEY（管理者の合言葉と同じ値）。環境変数 NSF_ADMIN_KEY があればそちらを優先する。
 """
@@ -20,7 +20,9 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 ITER = 600000
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-ENC_FILES = ["order_estimate/work-materials.enc.json", "order_estimate/work-hours.enc.json", "order_estimate/leather-ledger.enc.json"]
+ENC_FILES = ["order_estimate/work-materials.enc.json", "order_estimate/work-hours.enc.json", "order_estimate/leather-ledger.enc.json",
+             "order_estimate/kanagu-stock.enc.json", "order_estimate/ring-source.enc.json", "order_estimate/ring-price-history.enc.json"]
+CSV_FILES = ("kanagu-stock.enc.json", "ring-source.enc.json", "ring-price-history.enc.json")   # 中身が CSV のもの
 ENV_FILE = pathlib.Path(r"C:\Users\you08\OneDrive\レザークラフト\保全部\.env")
 COMMENT = "暗号化した記録（N's factory 管理者用）。assets/js/nsf-crypt.js・tools/nsf_crypt.py で読み書きする"
 
@@ -93,7 +95,8 @@ def main(argv):
                 continue
             try:
                 t = read_plain(p, pw)
-                json.loads(t)
+                if not f.endswith(CSV_FILES):
+                    json.loads(t)
                 print("開けた", f, len(t), "文字")
             except Exception as e:  # noqa: BLE001
                 bad += 1

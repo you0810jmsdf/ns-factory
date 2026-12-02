@@ -174,7 +174,8 @@ const LINKS_PATH = 'order_estimate/work-materials.enc.json';
 const HOURS_PATH = 'order_estimate/work-hours.enc.json';        // 作品ごとの製作時間（h）。材料の棚で入力する
 const GAS_PRODUCT_URL = 'https://script.google.com/macros/s/AKfycbw-ghhuzw8WYH7w4Png96Qt3s5EYbVaK_P32UJvqvhr28Ck2mxQJkedbAimogVHExeouw/exec';   // 商品マスター（register.html と同じ）
 const LEDGER_PATH = 'order_estimate/leather-ledger.enc.json';   // 革の ds の台帳（棚卸しで合わせた量・仕入れ）
-const KANAGU_PATH = 'order_estimate/kanagu-stock.csv';
+const KANAGU_PATH = 'order_estimate/kanagu-stock.enc.json';   // 仕入れ値を含むので暗号化して置く（2026-12-03）
+const RING_SRC_PATH = 'order_estimate/ring-source.enc.json';   // リングの仕入れ先・仕入れ先ごとの値段（暗号化）。行は planner_type・ring_id・color_id で合わせる
 const KANAGU_HEADERS = ['id','name','category','shop','url','image_url','unit_price','pack_qty','shipping','free_over','stock','reorder_point','order_qty','note'];
 const GOLD_MIN = 5;        // 金の帯：使った作品がこの数以上
 const FRESH_DAYS = 30;     // 赤いしおり：最後に使ってからこの日数以内
@@ -263,16 +264,19 @@ async function openEnc(text, fallback) {   // 暗号化した記録を開く。�
   try { return await NSFCrypt.decrypt(o, NSFCrypt.adminPass()); } catch (e) { S.encError = e.message; return fallback; }
 }
 async function loadAll() {
-  const [works, lstock, lcat, kan, ring, thread, links, lprice, ledger, hoursTxt, stitch] = await Promise.all([
+  const [works, lstock, lcat, kanTxt, ring, thread, links, lprice, ledger, hoursTxt, stitch, ringSrcTxt] = await Promise.all([
     getText('works-data.json'), getText('order_estimate/leather-stock.csv'), getText('order_estimate/leather-catalog.json'),
-    getText('order_estimate/kanagu-stock.csv'), getText('order_estimate/ring-price-stock.csv'),
+    getText(KANAGU_PATH).catch(() => null), getText('order_estimate/ring-price-stock.csv'),
     getText('order_estimate/stitch-thread-stock.csv'), getText(LINKS_PATH).catch(() => null),
     getText('order_estimate/leather-series-price.csv').catch(() => 'key,ds_price,note'),
     getText(LEDGER_PATH).catch(() => null),
     getText(HOURS_PATH).catch(() => null), getText('order_estimate/stitch-colors.json').catch(() => '{}'),
+    getText(RING_SRC_PATH).catch(() => null),
   ]);
   S.encError = '';
-  const [linksP, ledgerP, hoursP] = await Promise.all([openEnc(links, '{"links":{}}'), openEnc(ledger, '{}'), openEnc(hoursTxt, '{}')]);
+  const [linksP, ledgerP, hoursP, kan, ringSrc] = await Promise.all([openEnc(links, '{"links":{}}'), openEnc(ledger, '{}'), openEnc(hoursTxt, '{}'),
+    openEnc(kanTxt, KANAGU_HEADERS.join(',')), openEnc(ringSrcTxt, '')]);
+  const ringSrcBy = {}; if (ringSrc) parseCsv(ringSrc).rows.forEach(r => { ringSrcBy[[r.planner_type, r.ring_id, r.color_id].join('|')] = r; });
   if (S.encError) setTimeout(() => toast('原価の記録を開けません：' + S.encError + '。保存もできません', 15000), 500);
   setLedger(ledgerP);
   // 革の1ds（10cm角）あたりの単価。key は革の id（優先）か系列タグ
@@ -298,6 +302,7 @@ async function loadAll() {
   S.kanaguRows.forEach(r => mats.push(kanaguMat(r)));
   parseCsv(ring).rows.forEach(r => {
     if (!r.ring_id) return;
+    Object.assign(r, ringSrcBy[[r.planner_type, r.ring_id, r.color_id].join('|')] || {});
     const qty = r.stock_qty === '' ? null : Number(r.stock_qty);
     mats.push({ key: 'ring:' + [r.planner_type, r.ring_id, r.color_id].join('|'), t: 'ring', id: [r.planner_type, r.ring_id, r.color_id].join('|'),
       name: [r.planner_type, r.series_label, r.size_label, r.color_label].filter(Boolean).join(' '), shelf: 'ring',
@@ -747,7 +752,9 @@ function renderPair(q, jump) {
   let works = S.works.slice().reverse().filter(w => w.id === selWork || hitWorks.has(w.id) ||
     ((!P.cat || w.category === P.cat) && (!q || (w.id + ' ' + w.name + ' ' + (w.material || '') + ' ' + (w.color || '')).toLowerCase().includes(q))));
   if (hitWorks.size) works = works.filter(w => hitWorks.has(w.id)).concat(works.filter(w => !hitWorks.has(w.id)));
-  let mats = allMats.filter(m => m.key === selMat || hitMats.has(m.key) || ((!P.type || m.t === P.type) && (!q || m.name.toLowerCase().includes(q))));
+  // 検索の文字が選んだ作品に当てはまるとき（作品番号で作品を探した）は、材料の列をその文字で絞らない（12-03「リングが出てこない」）
+  const sw = selWork && S.workById[selWork], qm = q && sw && (sw.id + ' ' + sw.name + ' ' + (sw.material || '') + ' ' + (sw.color || '')).toLowerCase().includes(q) ? '' : q;
+  let mats = allMats.filter(m => m.key === selMat || hitMats.has(m.key) || ((!P.type || m.t === P.type) && (!qm || m.name.toLowerCase().includes(qm))));
   if (hitMats.size) mats = mats.filter(m => hitMats.has(m.key)).concat(mats.filter(m => !hitMats.has(m.key)));
   const cats = [...new Set(S.works.map(w => w.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
   const wHtml = works.map(w => { const u = safeUrl(w.mainPhoto), n = (S.links[w.id] || []).length;
@@ -1194,7 +1201,7 @@ async function ghPut(path, text, sha, message) {
   return r.json();
 }
 // 最新を読み直してから書く。途中でほかの画面が書いていたら（409）もう1回だけやり直す
-const ENC_PATHS = new Set([LINKS_PATH, HOURS_PATH, LEDGER_PATH]);
+const ENC_PATHS = new Set([LINKS_PATH, HOURS_PATH, LEDGER_PATH, KANAGU_PATH]);
 async function ghUpdate(path, message, mutate) {
   const enc = ENC_PATHS.has(path);
   for (let i = 0; i < 2; i++) {
