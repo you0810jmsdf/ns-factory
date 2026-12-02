@@ -7768,6 +7768,13 @@ async function copySpecFromDesign() {
   if (!ok) { try { const clipboard = globalThis.navigator?.clipboard; if (clipboard?.writeText) { await clipboard.writeText(text); ok = true; } } catch { /* 手動コピー */ } }
   $('hint').textContent = t(ok ? 'phraseSpecCopied' : 'phraseSpecCopyFail');
 }
+const SALE_PATTERN_PHRASES = [
+  { name: '販売型紙①題', text: '『（作品名）』型紙', size: 7 },
+  { name: '販売型紙②版と日付', text: 'v1.0 / 2026-12-02', size: 5 },
+  { name: '販売型紙③注意書き', text: '※A4用紙・等倍（100%）印刷指定\n※印刷後、定規の50mm目盛が実寸50mmであることを確認\n部品リスト・必要枚数：（部品名）×1 / （部品名）×1\n\n推奨革厚：（部品名） 1.5〜2.0mm / （部品名） 1.0mm 等', size: 3 },
+  { name: '販売型紙④サイトと利用条件', text: "公式サイト https://you0810jmsdf.github.io/ns-factory/\n個人利用のみ可／商用利用・再配布禁止\n@2026 N's factory", size: 4 },
+  { name: '販売型紙⑤縫い目ピッチ', text: '縫い目ピッチ：3.95mm', size: 3 },
+];
 const JHCS_PATTERN_NOTICE = "【サンプル】この行を消して、ご自分の文に書き換えてお使いください\nジョイフル本田カルチャースクール　テキスト\n課題：パスケース（Ver.2026.9.8）\n公式サイト：https://you0810jmsdf.github.io/ns-factory/JHCS.html\n@2026 N's factory　個人の利用のみ可／複製再配布禁止";
 function builtinPhrases() {
   const en = document.documentElement.lang === 'en', out = [];
@@ -7775,7 +7782,9 @@ function builtinPhrases() {
     const text = bookSpecText(p.data); if (!text) continue;
     out.push({ name: (en ? 'Spec: ' : '仕様：') + p.name, text, size: 3, builtin: true });
   }
-  out.push({ name: en ? 'Sample: JHCS pattern notice' : 'サンプル：JHCS型紙の注意書き', text: JHCS_PATTERN_NOTICE, size: 4, builtin: true });   /* ジョイフル本田カルチャースクールの型紙に載せる注意書き（事業主指示 2026-11-11：公開中の型紙の文章をそのまま。サンプルとして公開するので、1行目に「【サンプル】」を付ける＝消せば、だれでもフォーマットとして使える。「課題」の行は、型紙ごとに書き換える） */
+  out.push({ name: en ? 'Sample: JHCS pattern notice' : 'サンプル：JHCS型紙の注意書き', text: JHCS_PATTERN_NOTICE, size: 4, builtin: true });
+  /* 販売用の型紙PDFに載せる題と注意書き（事業主 2026-12-02「販売用型紙PDFにタイトルや注意書きを掲載するための定型句を登録して」「馬蹄コインケースと同じでいい」：BOOTH で販売中の馬蹄型コインケースの型紙 v1.1 と同じ文。（作品名）（部品名）・日付は、型紙ごとに書き換える） */
+  if (!en) for (const p of SALE_PATTERN_PHRASES) out.push({ ...p, builtin: true });   /* ジョイフル本田カルチャースクールの型紙に載せる注意書き（事業主指示 2026-11-11：公開中の型紙の文章をそのまま。サンプルとして公開するので、1行目に「【サンプル】」を付ける＝消せば、だれでもフォーマットとして使える。「課題」の行は、型紙ごとに書き換える） */
   return out;
 }
 function allPhrases() { const names = new Set(phrases.map(p => p.name)); return [...phrases, ...builtinPhrases().filter(p => !names.has(p.name))]; }
