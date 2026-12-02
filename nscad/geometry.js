@@ -1765,3 +1765,56 @@ export function symmetrizeShapes(shapes, axis, { c = null, tol = 1, group = 3, h
     out.holeNoPartner = holes.length - used.size; }
   return out;
 }
+/** 線を共有した型紙を、線で囲まれた区画ごとに分ける（事業主 2026-12-02「用紙に並べてもパーツが欠ける」・決定A：隣の型紙と1本の線を共有していると、外形の一周をたどれず、並べる対象から外れていた）。
+ *  図形の端が、ほかの図形の途中に join(mm) 以内で当たっている所（T字の当たり）で、当たられた図形を切り、端どうしが join 以内の所を同じ点として、線の網を作る。行き止まりの線は外す。
+ *  網のいちばん外側の一周を除いた、内側の一周（面積 minArea mm² 以上）を、区画として返す：
+ *  [{ points（一周の多角形）, area, shapeIds（辺に使った図形の id）, wholeIds（まるごと辺になった図形の id）, parts（一部だけが辺になった図形の、その部分：[{ from＝元の id, shape }]） }]。
+ *  円と、単独で閉じたまま誰にも当たられていない図形は、対象にしない。入力は変えない。 */
+export function sharedEdgeFaces(shapes, { join = 0.5, minArea = 100, flat = 0.05 } = {}) {
+  const fin = p => p && Number.isFinite(p.x) && Number.isFinite(p.y), info = [];
+  for (const s of shapes) { if (!s || !['line', 'arc', 'bezier', 'polyline', 'path'].includes(s.type)) continue; let len, box; try { len = arcLength(s); box = bboxOf(s); } catch { continue; } if (!(len > 1e-6) || ![box.minX, box.minY, box.maxX, box.maxY].every(Number.isFinite)) continue; info.push({ s, len, box, closed: !!s.closed }); }
+  const tips = []; info.forEach((it, i) => { if (it.closed) return; for (const pos of [0, it.len]) { let p; try { p = pointAtLength(it.s, pos); } catch { continue; } if (fin(p)) tips.push({ x: p.x, y: p.y, i }); } });
+  const edges = [], partCount = info.map(() => 0);
+  info.forEach((it, i) => {
+    const cuts = [];
+    for (const e of tips) { if (e.i === i || e.x < it.box.minX - join || e.x > it.box.maxX + join || e.y < it.box.minY - join || e.y > it.box.maxY + join) continue; let q; try { q = projectOnPath(it.s, e); } catch { continue; } if (!fin(q) || !Number.isFinite(q.s) || Math.hypot(q.x - e.x, q.y - e.y) > join) continue; if (it.closed || (q.s > join && q.s < it.len - join)) cuts.push(q.s); }
+    cuts.sort((a, b) => a - b); const uniq = cuts.filter((c, k) => !k || c - cuts[k - 1] > 0.05);
+    if (it.closed && !uniq.length) return;   /* 単独で閉じた図形：ほかの線が当たっていなければ、網に入れない */
+    let parts; try { parts = uniq.length ? splitShapeAt(it.s, uniq) : [it.s]; } catch { parts = [it.s]; }
+    for (const part of parts) { let pts, len; try { pts = flattenShape(part, flat).filter(fin); len = arcLength(part); } catch { continue; } if (pts.length < 2 || !(len > 1e-6)) continue; partCount[i]++; edges.push({ i, part, pts, len, whole: parts.length === 1 }); }
+  });
+  /* 端どうしを、join 以内で同じ点にまとめる */
+  const P = [], cell = new Map(), key = (x, y) => Math.floor(x / join) + ',' + Math.floor(y / join); edges.forEach((e, k) => { P.push({ ...e.pts[0], k, end: 0 }, { ...e.pts[e.pts.length - 1], k, end: 1 }); });
+  const par = P.map((_, n) => n), find = n => { while (par[n] !== n) { par[n] = par[par[n]]; n = par[n]; } return n; };
+  P.forEach((p, n) => { const kk = key(p.x, p.y); if (!cell.has(kk)) cell.set(kk, []); cell.get(kk).push(n); });
+  P.forEach((p, n) => { const cx = Math.floor(p.x / join), cy = Math.floor(p.y / join); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const m of cell.get((cx + dx) + ',' + (cy + dy)) || []) if (m > n && Math.hypot(P[m].x - p.x, P[m].y - p.y) <= join) { const a = find(n), b = find(m); if (a !== b) par[b] = a; } });
+  edges.forEach((e, k) => { e.u = find(2 * k); e.v = find(2 * k + 1); });
+  let live = edges.filter(e => !(e.u === e.v && e.len < join * 2));
+  /* 同じ2点を結ぶ、同じ長さ・同じ中ほどの線（重なった線）は、1本だけ使う */
+  const mid = e => e.pts[Math.floor(e.pts.length / 2)], same = (a, b) => ((a.u === b.u && a.v === b.v) || (a.u === b.v && a.v === b.u)) && Math.abs(a.len - b.len) <= join && (() => { let q; try { q = pointAtLength(b.part, b.len / 2); } catch { return false; } let m; try { m = pointAtLength(a.part, a.len / 2); } catch { return false; } return Math.hypot(q.x - m.x, q.y - m.y) <= join; })();
+  live = live.filter((e, k) => !live.slice(0, k).some(o => same(o, e))); void mid;
+  /* 行き止まりの線を外す */
+  for (;;) { const deg = new Map(); for (const e of live) { deg.set(e.u, (deg.get(e.u) || 0) + 1); deg.set(e.v, (deg.get(e.v) || 0) + 1); } const next = live.filter(e => deg.get(e.u) > 1 && deg.get(e.v) > 1); if (next.length === live.length) break; live = next; }
+  if (!live.length) return [];
+  /* 半分の辺（向きつき）：点のまわりで、出ていく向きの順に並べ、来た辺のとなりへ進んで一周をたどる */
+  const dirOf = (pts, rev) => { const o = rev ? pts[pts.length - 1] : pts[0]; for (let n = 1; n < pts.length; n++) { const q = rev ? pts[pts.length - 1 - n] : pts[n]; if (Math.hypot(q.x - o.x, q.y - o.y) > join * 1.5 || n === pts.length - 1) return Math.atan2(q.y - o.y, q.x - o.x); } return 0; };
+  const H = []; live.forEach((e, k) => { H.push({ k, e, from: e.u, to: e.v, rev: false, ang: dirOf(e.pts, false) }, { k, e, from: e.v, to: e.u, rev: true, ang: dirOf(e.pts, true) }); });
+  const out = new Map(); H.forEach((h, n) => { if (!out.has(h.from)) out.set(h.from, []); out.get(h.from).push(n); }); for (const l of out.values()) l.sort((a, b) => H[a].ang - H[b].ang);
+  const used = new Set(), cycles = [];
+  for (let n0 = 0; n0 < H.length; n0++) {
+    if (used.has(n0)) continue; const cyc = []; let n = n0, guard = 0;
+    while (!used.has(n) && guard++ <= H.length) { used.add(n); cyc.push(n); const l = out.get(H[n].to), at = l.indexOf(n ^ 1); n = l[(at - 1 + l.length) % l.length]; }
+    if (n === n0) cycles.push(cyc);
+  }
+  const comp = new Map(), cpar = new Map(), cfind = x => { if (!cpar.has(x)) cpar.set(x, x); while (cpar.get(x) !== x) { cpar.set(x, cpar.get(cpar.get(x))); x = cpar.get(x); } return x; }; for (const e of live) { const a = cfind(e.u), b = cfind(e.v); if (a !== b) cpar.set(b, a); }
+  const faces = cycles.map(cyc => { const pts = []; for (const n of cyc) { const h = H[n], seq = h.rev ? [...h.e.pts].reverse() : h.e.pts; for (const q of seq) { const last = pts[pts.length - 1]; if (!last || Math.hypot(last.x - q.x, last.y - q.y) > 1e-6) pts.push({ x: q.x, y: q.y }); } } if (pts.length > 1 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) <= join) pts.pop(); let a = 0; for (let n = 0; n < pts.length; n++) { const p = pts[n], q = pts[(n + 1) % pts.length]; a += p.x * q.y - q.x * p.y; } return { cyc, pts, area: Math.abs(a) / 2, c: cfind(H[cyc[0]].from) }; });
+  for (const f of faces) { const cur = comp.get(f.c); if (!cur || f.area > cur.area) comp.set(f.c, f); }   /* つながった網ごとに、いちばん広い一周＝外側 */
+  const res = [];
+  for (const f of faces) {
+    if (comp.get(f.c) === f || !(f.area >= minArea) || f.pts.length < 3) continue;
+    const byShape = new Map(); for (const n of f.cyc) { const e = H[n].e; if (!byShape.has(e.i)) byShape.set(e.i, new Set()); byShape.get(e.i).add(e); }
+    const wholeIds = [], parts = []; for (const [i, set] of byShape) { if (set.size === partCount[i]) wholeIds.push(info[i].s.id); else for (const e of set) parts.push({ from: info[i].s.id, shape: e.part }); }
+    res.push({ points: f.pts, area: f.area, shapeIds: [...byShape.keys()].map(i => info[i].s.id), wholeIds, parts });
+  }
+  return res;
+}
