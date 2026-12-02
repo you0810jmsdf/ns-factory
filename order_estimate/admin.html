@@ -230,7 +230,8 @@ body{
 .ring-change-badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:9px;background:#d43a2a;color:#fff;font-size:10px;font-weight:700;vertical-align:middle}
 .ring-offers{margin:4px 0 8px;font-size:11px;color:#5b4532}
 .ring-offers summary{cursor:pointer;color:#6b3a1f}
-.ring-offers table{width:100%;border-collapse:collapse;margin-top:4px}
+.ring-offers table{width:100%;min-width:560px;border-collapse:collapse;margin-top:4px}
+.ring-offers td{white-space:nowrap}.ring-offers td:first-child{white-space:normal;min-width:180px}
 .ring-offers th,.ring-offers td{border-bottom:1px solid #eadccf;padding:2px 3px;text-align:left;vertical-align:top}
 .ring-offers td.num{text-align:right;white-space:nowrap}
 .ring-offers tr.changed td{background:#fde8e5}
@@ -2924,7 +2925,7 @@ function buildRingOffersBlock(group) {
       if (p.order_url) { const a = document.createElement('a'); a.href = p.order_url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = String(p.order_no || '注文').slice(-6); a.title = String(p.order_no || ''); tdo.appendChild(a); }
       else tdo.textContent = p.order_no || '—';
       tr.appendChild(tdo);
-      tr.appendChild(mk('td', p.history_check || '未照合', 'muted'));
+      tr.appendChild(mk('td', (p.history_check || '未照合') + (p.status === '取消' ? '（取消）' : ''), 'muted'));
       tb.appendChild(tr);
     });
     tw.appendChild(tb); det.appendChild(tw); wrap.appendChild(det);
