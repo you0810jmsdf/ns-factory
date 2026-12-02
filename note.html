@@ -259,10 +259,23 @@ footer{
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     });
-  // 神社データが読めないときは、一覧が出ないより全部出るほうを選ぶ
-  var loadShrineKeys = window.nsfShrineArticleKeys
-    ? window.nsfShrineArticleKeys('./shrine-note/shrines.json').catch(function () { return {}; })
-    : Promise.resolve({});
+  // 見分ける部品そのものが読めなかったときは、少し待って読み込み直す（最大2回）
+  function loadHelper(tried) {
+    if (window.nsfShrineArticleKeys) return Promise.resolve();
+    if (tried >= 2) return Promise.reject(new Error('記事を見分ける部品を読み込めません'));
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        var s = document.createElement('script');
+        s.src = './assets/shrine-article-keys.js?r=' + Date.now();
+        s.onload = s.onerror = resolve;
+        document.head.appendChild(s);
+      }, tried ? 2500 : 800);
+    }).then(function () { return loadHelper(tried + 1); });
+  }
+  // 取り直しても神社データが読めないときは、一覧が出ないより全部出るほうを選ぶ
+  var loadShrineKeys = loadHelper(0)
+    .then(function () { return window.nsfShrineArticleKeys('./shrine-note/shrines.json'); })
+    .catch(function () { return {}; });
 
   Promise.all([loadItems, loadShrineKeys])
     .then(function (res) {
