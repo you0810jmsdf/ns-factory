@@ -729,13 +729,17 @@ const RR_SEED = [
 ];
 function checkAuth() {
   if (sessionStorage.getItem('op_auth') === '1') return Promise.resolve(true);
-  const pw = prompt('管理者パスワードを入力してください:');
-  if (pw === null || pw === '') return Promise.resolve(false);
-  if (typeof window.nsfAdminVerify !== 'function') {
+  if (typeof window.nsfAdminAsk !== 'function' || typeof window.nsfAdminVerify !== 'function') {
     alert('照合の部品を読み込めませんでした。再読み込み（Ctrl+F5）してください');
     return Promise.resolve(false);
   }
-  return window.nsfAdminVerify(pw).then(async (valid) => {
+  // パスワード自動入力が使える入力欄（照合済みの合言葉だけが返る。キャンセルは null）
+  let pw = '';
+  return window.nsfAdminAsk('管理者パスワードを入力してください').then((typed) => {
+    if (!typed) return false;
+    pw = typed;
+    return window.nsfAdminVerify(pw);
+  }).then(async (valid) => {
     if (valid === true) {
       sessionStorage.setItem('op_auth', '1');
       try {

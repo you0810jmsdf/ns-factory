@@ -2005,7 +2005,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
         }
       }
     }
-    document.getElementById('nsf-admin-toggle').addEventListener('click', () => {
+    document.getElementById('nsf-admin-toggle').addEventListener('click', async () => {
       if (nsfStoredKey()) {
         try { sessionStorage.removeItem('nsf_admin_key'); } catch (e) {}
         showMissingPriceOnly = false;
@@ -2013,20 +2013,15 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
         render();
         return;
       }
-      const pw = prompt('管理者パスワードを入力してください');
-      if (pw === null || pw === '') return;
-      if (typeof window.nsfAdminVerify !== 'function') {
+      if (typeof window.nsfAdminAsk !== 'function' || typeof window.nsfAdminVerify !== 'function') {
         alert('照合の部品を読み込めませんでした。再読み込み（Ctrl+F5）してください');
         return;
       }
-      window.nsfAdminVerify(pw).then((valid) => {
-        if (valid === true) {
-          try { sessionStorage.setItem('nsf_admin_key', pw); } catch (e) {}
-          updateAdminUI();
-        } else {
-          alert('パスワードが一致しません');
-        }
-      }).catch(() => alert('照合に失敗しました（通信できません。時間をおいてもう一度）'));
+      // パスワード自動入力が使える入力欄（照合済みの合言葉だけが返る。キャンセルは null）
+      const pw = await window.nsfAdminAsk('管理者パスワードを入力してください');
+      if (!pw) return;
+      try { sessionStorage.setItem('nsf_admin_key', pw); } catch (e) {}
+      updateAdminUI();
     });
 
     if (missingPriceFilterBtn) {
