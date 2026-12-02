@@ -2422,6 +2422,7 @@ tr.row-out-stock td{
 <input id="fallbackFileInput" type="file" accept=".csv,text/csv" style="display:none">
 
 <script src="../assets/js/github-token.js"></script>
+<script src="../assets/js/nsf-crypt.js"></script>
 <script src="./labor-curve-model.js?v=20260905"></script>
 <script src="./labor-curve-editor.js?v=20261027.1"></script>
 <script src="./ncad-live.js?v=20261126.1"></script>
@@ -2799,7 +2800,46 @@ function utf8ToBase64(text) {
   return btoa(binary);
 }
 
-async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess, _retry = false }) {
+// ── 仕入れ値は管理者の合言葉で暗号化して置く（2026-12-03 事業主決定A・assets/js/nsf-crypt.js） ──
+// 金具（資材管理）は丸ごと、リングは仕入れ先・仕入れ先ごとの値段・メモ（note）の列だけを ring-source.enc.json に分ける。
+// 見積もり・ショールームが使う price_jpy と在庫は ring-price-stock.csv（公開）に残す。
+const KANAGU_ENC_PATH = 'order_estimate/kanagu-stock.enc.json';
+const RING_SRC_ENC_PATH = 'order_estimate/ring-source.enc.json';
+const RING_SRC_ENC_URL = new URL('./ring-source.enc.json', location.href).toString();
+const RING_KEY_COLS = ['planner_type', 'ring_id', 'color_id'];
+const RING_SECRET_COLS = ['price_min_jpy','price_max_jpy','preferred_source_shop','preferred_source_url','preferred_source_price_jpy','preferred_source_shipping_jpy','preferred_last_checked',
+  'source_shop_1','source_url_1','source_price_1_jpy','source_shipping_1_jpy','source_checked_1',
+  'source_shop_2','source_url_2','source_price_2_jpy','source_shipping_2_jpy','source_checked_2',
+  'source_shop_3','source_url_3','source_price_3_jpy','source_shipping_3_jpy','source_checked_3','crawl_updated_from_shop',
+  'note'];   // note には AliExpress の購入記録（日付・店・値段）が入るため、これも暗号化する側
+async function fetchEncText(url) {   // 暗号化した記録を読んで平文を返す。無ければ null。開けなければ止める
+  const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`暗号化した記録の読込失敗: HTTP ${res.status}`);
+  const o = await res.json();
+  if (!NSFCrypt.isEnc(o)) throw new Error('暗号化されていない記録が置かれています: ' + url);
+  return NSFCrypt.decrypt(o, NSFCrypt.adminPass());
+}
+function ringKeyOf(r) { return RING_KEY_COLS.map(k => String(r[k] ?? '').trim()).join('|'); }
+function mergeRingSecret(pubText, secText) {   // 公開のリングCSVに、暗号化した仕入れ先の列を行ごとに戻す
+  if (!secText) return pubText;
+  const pub = parseCsv(pubText), sec = parseCsv(secText);
+  const map = new Map(sec.rows.map(r => [ringKeyOf(r), r]));
+  const hs = pub.headers.filter(h => !RING_SECRET_COLS.includes(h)).concat(RING_SECRET_COLS);
+  const lines = [hs.map(escapeCsv).join(',')];
+  pub.rows.forEach(r => { const s = map.get(ringKeyOf(r)) || {}; lines.push(hs.map(h => escapeCsv(RING_SECRET_COLS.includes(h) ? (s[h] ?? '') : (r[h] ?? ''))).join(',')); });
+  return lines.join('\n');
+}
+function splitRingCsv(fullText) {   // 保存用：公開する分（仕入れ先の列なし）と暗号化する分（行の見分け＋仕入れ先の列）に分ける
+  const p = parseCsv(fullText);
+  const out = (hs, rs) => '\uFEFF' + [hs.map(escapeCsv).join(',')].concat(rs.map(r => hs.map(h => escapeCsv(r[h] ?? '')).join(','))).join('\r\n') + '\r\n';
+  return {
+    pub: out(p.headers.filter(h => !RING_SECRET_COLS.includes(h)), p.rows),
+    sec: out(RING_KEY_COLS.concat(RING_SECRET_COLS), p.rows.filter(r => RING_SECRET_COLS.some(h => String(r[h] ?? '').trim()))),
+  };
+}
+
+async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess, encrypt = false, quiet = false, _retry = false }) {
   let token = getGitHubToken();
   if (!token) {
     const accepted = await promptGitHubToken();
@@ -2835,6 +2875,13 @@ async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess
     }
 
     const currentData = await currentRes.json();
+    let content = utf8ToBase64(csvText);
+    if (encrypt) {   // 今の暗号文が今の合言葉で開けることを確かめてから、同じ塩で暗号化して書き直す（違う合言葉で上書きしない）
+      const prev = JSON.parse(base64ToUtf8(currentData.content || ''));
+      if (!NSFCrypt.isEnc(prev)) throw new Error(`${fileName} が暗号化されていないため、保存を止めました`);
+      await NSFCrypt.decrypt(prev, NSFCrypt.adminPass());
+      content = utf8ToBase64(await NSFCrypt.encrypt(csvText, NSFCrypt.adminPass(), prev));
+    }
     const putRes = await fetch(apiUrl, {
       method: 'PUT',
       headers: {
@@ -2844,7 +2891,7 @@ async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess
       },
       body: JSON.stringify({
         message: `Update ${fileName} via admin page (${new Date().toISOString()})`,
-        content: utf8ToBase64(csvText),
+        content,
         sha: currentData.sha,
         branch: GITHUB_REPO_BRANCH
       })
@@ -2873,13 +2920,14 @@ async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess
           return;
         }
         // 最新SHAを取り直して再送（_retry=true で無限ループ防止）
-        return publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess, _retry: true });
+        return publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess, encrypt, quiet, _retry: true });
       }
       throw new Error(msg || `GitHub反映に失敗しました: HTTP ${putRes.status}`);
     }
 
     onSuccess?.();
-    alert(`GitHub の ${fileName} を更新しました。GitHub Pages 反映まで少し待つ場合があります。`);
+    if (!quiet) alert(`GitHub の ${fileName} を更新しました。GitHub Pages 反映まで少し待つ場合があります。`);
+    return true;
   } catch (err) {
     alert(`GitHub反映に失敗しました: ${err.message}`);
   } finally {
@@ -2890,7 +2938,7 @@ async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess
   }
 }
 
-const RING_HISTORY_CSV_PATH = 'order_estimate/ring-price-history.csv';
+const RING_HISTORY_CSV_PATH = 'order_estimate/ring-price-history.enc.json';   // 仕入れ値の履歴なので暗号化して置く（2026-12-03）
 const RING_HISTORY_HEADER = 'recorded_at,ring_id,planner_type,series,size_mm,color_id,purchase_price_jpy,shipping_jpy,shop,url,estimate_price_jpy,change_type';
 const RING_HISTORY_TRACK_FIELDS = ['preferred_source_price_jpy', 'preferred_source_shipping_jpy', 'preferred_source_shop', 'preferred_source_url', 'price_jpy'];
 
@@ -2941,11 +2989,13 @@ async function appendRingHistoryToGitHub(changes) {
   const authHeaders = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
   const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(GITHUB_REPO_BRANCH)}`, { headers: authHeaders });
   let current = '';
-  let sha;
+  let sha, prev = null;
   if (getRes.ok) {
     const data = await getRes.json();
     sha = data.sha;
-    current = base64ToUtf8(data.content || '');
+    prev = JSON.parse(base64ToUtf8(data.content || ''));
+    if (!NSFCrypt.isEnc(prev)) throw new Error('価格履歴が暗号化されていないため、追記を止めました');
+    current = await NSFCrypt.decrypt(prev, NSFCrypt.adminPass());
   } else if (getRes.status !== 404) {
     throw new Error(`履歴CSVの取得に失敗しました: HTTP ${getRes.status}`);
   }
@@ -2957,7 +3007,7 @@ async function appendRingHistoryToGitHub(changes) {
 
   const body = {
     message: `Append ring price history via admin page (${new Date().toISOString()})`,
-    content: utf8ToBase64(csvText),
+    content: utf8ToBase64(await NSFCrypt.encrypt(csvText, NSFCrypt.adminPass(), prev)),
     branch: GITHUB_REPO_BRANCH
   };
   if (sha) body.sha = sha;
@@ -2972,19 +3022,22 @@ async function appendRingHistoryToGitHub(changes) {
   }
 }
 
-function publishRingToGitHub() {
+async function publishRingToGitHub() {
   const historyChanges = collectRingHistoryChanges();
+  const parts = splitRingCsv(toCsv());
+  const okSec = await publishCsvToGitHub({ path: RING_SRC_ENC_PATH, fileName: 'リングの仕入れ先（暗号化）', csvText: parts.sec, buttonId: 'publishGithubBtn', encrypt: true, quiet: true });
+  if (!okSec) return;
   return publishCsvToGitHub({
     path: GITHUB_CSV_PATH,
     fileName: 'ring-price-stock.csv',
-    csvText: toCsv(),
+    csvText: parts.pub,
     buttonId: 'publishGithubBtn',
     onSuccess: () => {
       setDirty(false);
       document.getElementById('sourcePill').textContent = '読込元: GitHub反映済み';
       ringHistoryBaseline = buildRingHistoryBaseline();
       appendRingHistoryToGitHub(historyChanges).catch(err =>
-        alert(`価格履歴CSV（ring-price-history.csv）への追記に失敗しました。\n在庫CSV本体は反映済みです。\n${err.message}`));
+        alert(`価格履歴（ring-price-history.enc.json・暗号化）への追記に失敗しました。\n在庫CSV本体は反映済みです。\n${err.message}`));
     }
   });
 }
@@ -5032,7 +5085,7 @@ async function loadDefaultCsv() {
   }
   const res = await fetch(CSV_URL + (CSV_URL.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: 'no-store' });
   if (!res.ok) throw new Error(`CSV読込失敗: HTTP ${res.status}`);
-  const text = await res.text();
+  const text = mergeRingSecret(await res.text(), await fetchEncText(RING_SRC_ENC_URL));
   fileHandle = null;
   await loadFromText(text, 'ring-price-stock.csv');
 }
@@ -5105,8 +5158,8 @@ async function loadThreadStockCsv() {
 
 // ── 資材管理・購入管理（kanagu-stock.csv）と楽天マラソン購入予定リスト ──
 // 列名の正本は KG_HEADERS。CSVの1行目・編集フォーム・購入予定の計算は、すべてこの名前を読む。
-const KANAGU_CSV_PATH = 'order_estimate/kanagu-stock.csv';
-const KANAGU_CSV_URL = new URL('./kanagu-stock.csv', location.href).toString();
+const KANAGU_CSV_PATH = KANAGU_ENC_PATH;   // 仕入れ値を含むので暗号化して置く（2026-12-03）
+const KANAGU_CSV_URL = new URL('./kanagu-stock.enc.json', location.href).toString();
 const KG_HEADERS = ['id','name','category','shop','url','image_url','unit_price','pack_qty','shipping','free_over','stock','reorder_point','order_qty','note'];
 const KG_PLAN_STORE = 'nsf_kanagu_plan_v1';
 const KG_MARATHON_MIN_PER_SHOP = 1000; // 買い回りに数える1店舗あたりの商品代金（税込）。開催回で変わりうる目安
@@ -5155,9 +5208,7 @@ function kanaguToCsv() {
 
 async function loadKanaguCsv() {
   if (location.protocol !== 'file:') {
-    const res = await fetch(KANAGU_CSV_URL + '?t=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) throw new Error(`資材管理CSV読込失敗: HTTP ${res.status}`);
-    const parsed = parseCsv(await res.text());
+    const parsed = parseCsv((await fetchEncText(KANAGU_CSV_URL)) || '');
     const missing = KG_HEADERS.filter(h => !parsed.headers.includes(h));
     if (missing.length) throw new Error(`kanagu-stock.csv に必要な列がありません: ${missing.join(', ')}`);
     kgRows = parsed.rows.filter(r => String(r.name || '').trim() !== '');
@@ -5173,7 +5224,8 @@ async function loadKanaguCsv() {
 function publishKanaguToGitHub() {
   return publishCsvToGitHub({
     path: KANAGU_CSV_PATH,
-    fileName: 'kanagu-stock.csv',
+    fileName: '資材管理（kanagu-stock・暗号化）',
+    encrypt: true,
     csvText: kanaguToCsv(),
     buttonId: 'publishKanaguGithubBtn',
     onSuccess: () => {
