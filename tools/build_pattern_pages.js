@@ -268,6 +268,27 @@ function index() {
         <div class="card-foot"><span class="card-price">¥${yen(it.price)}</span><span class="card-more">詳しく見る →</span></div>
       </div>
     </a>`).join('');
+  // BOOTH で販売している型紙（data の booth）。shop があれば入口を出し、items があれば写真つきで並べる。購入は BOOTH の商品ページで行う（このサイトの決済は通らない）。
+  const booth = DATA.booth || {};
+  const boothCards = (booth.items || []).map(it => `
+    <a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">
+      ${photo(it)}
+      <div class="card-body">
+        <div class="card-no">BOOTH</div>
+        <div class="card-title">${esc(it.title)}</div>
+        <div class="card-sum">${esc(it.summary || '')}</div>
+        <div class="card-foot"><span class="card-price">¥${yen(it.price)}</span><span class="card-more">BOOTH で見る →</span></div>
+      </div>
+    </a>`).join('');
+  const boothSec = booth.shop ? `
+  <section class="sec" id="booth">
+    <p class="eyebrow">Also on BOOTH</p>
+    <h2>BOOTH で販売中の型紙</h2>
+    <p class="lead">小物の型紙を、BOOTH のショップでも販売しています。お支払いとダウンロードは BOOTH で行います。</p>${boothCards ? `
+    <div class="grid">${boothCards}
+    </div>` : ''}
+    <div class="buy" style="margin-top:22px"><a href="${esc(booth.shop)}" class="btn btn-line" target="_blank" rel="noopener">BOOTH ショップを見る →</a></div>
+  </section>` : '';
   return head(title, desc, 'patterns/') + `
 <main class="wrap">
   <section class="sec" style="padding-top:56px">
@@ -276,7 +297,7 @@ function index() {
     <p class="lead">${esc(desc)}銀行振込でもお求めいただけます。</p>
     <div class="grid">${cards}
     </div>
-  </section>
+  </section>${boothSec}
 </main>
 ` + FOOT;
 }
