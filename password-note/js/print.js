@@ -95,8 +95,15 @@ const PrintManager = (() => {
     return rows;
   }
 
+  // 新しい順。同じ日付なら、あとに足した行を新しいとみなす（js/merge.js の EntryMerge.newestFirst と同じ規則）
+  function newestFirst(history) {
+    return (history || []).map((h, i) => ({ h, i }))
+      .sort((a, b) => (new Date(b.h.date) - new Date(a.h.date)) || (b.i - a.i))
+      .map(x => x.h);
+  }
+
   function printRowsForEntry(entry) {
-    const history = [...(entry.history || [])].sort((a, b) => new Date(b.date) - new Date(a.date));
+    const history = newestFirst(entry.history);
     const description = (entry.description || '').trim();
     const descRows = description
       ? [`<tr class="row-desc">
@@ -412,8 +419,7 @@ ${size.cutCSS}
   // history[] から「最新のID」と「最新のパスワード」を取り出す。
   // type が other/alert/warning の履歴はパスワード変更ではないため PW の対象外。
   function latestCred(entry) {
-    const history = [...(entry.history || [])]
-      .sort((a, b) => new Date(b.date) - new Date(a.date));
+    const history = newestFirst(entry.history);
 
     let username = '';
     let password = '';

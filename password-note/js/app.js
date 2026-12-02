@@ -524,10 +524,9 @@ function getFiltered() {
   return entries;
 }
 
+// 今のパスワードの行（日付が最新。同じ日付なら、あとに足した行）。計算は js/merge.js の EntryMerge.latestCreds
 function getLatestCreds(entry) {
-  return [...(entry.history || [])]
-    .filter(h => h.type === 'initial' || h.type === 'change' || h.type === 'create' || h.type === 'update')
-    .sort((a, b) => new Date(b.date) - new Date(a.date))[0] || null;
+  return EntryMerge.latestCreds(entry);
 }
 
 // パスワードを最後に変えた日からの日数（履歴の日付基準。パスワード未登録・日付なしは null）
@@ -572,14 +571,22 @@ function renderList() {
     selAllBtn.style.display = 'none';
   }
 
+  // 名前が同じカード（「（古い？）」などの書き添えを除いて同じ）が残っていたら、一覧の上で知らせる
+  const dupNames = EntryMerge.nameGroups(vault.entries);
+  const dupBanner = dupNames.length === 0 ? '' : `
+    <div class="dup-banner">
+      <span>同じ名前のカードが ${dupNames.length}組 あります（${dupNames.slice(0, 3).map(g => '「' + escHtml(g[0].title) + '」').join('、')}${dupNames.length > 3 ? ' など' : ''}）。古い登録の残りかもしれません。</span>
+      <button type="button" class="btn-primary dup-banner-btn" onclick="openMergeModal()">確認して1枚にまとめる</button>
+    </div>`;
+
   if (entries.length === 0) {
-    list.innerHTML = `<div class="empty-state">${
+    list.innerHTML = dupBanner + `<div class="empty-state">${
       currentQuery ? '検索結果がありません' : 'まだ登録がありません。右下の「＋」から追加してください。'
     }</div>`;
     return;
   }
 
-  list.innerHTML = entries.map(entry => {
+  list.innerHTML = dupBanner + entries.map(entry => {
     const creds = getLatestCreds(entry);
     const alerts = (entry.history || []).filter(h => h.type === 'alert' || h.type === 'warning' || h.type === 'other');
     const checked = selectedIds.has(entry.id) ? 'checked' : '';
@@ -712,10 +719,16 @@ function toggleUrlField() {   // URL欄は種類にかかわらず、いつも�
   document.getElementById('url-row').style.display = 'flex';
 }
 
+// 編集画面の履歴。今のパスワードの行に印を付け、過去のパスワードの行は畳む（消さない。「過去のパスワードを表示」で開く）
 function renderHistoryForm(history) {
   const cont = document.getElementById('history-form');
+  const curIdx = EntryMerge.latestCredsIndex(history);
+  const isPast = (h, i) => i !== curIdx && EntryMerge.isPwRow(h) && !!(h.password || h.username);
+  const pastCount = history.filter(isPast).length;
+  cont.classList.remove('show-past');
   cont.innerHTML = history.map((h, i) => `
-    <div class="history-row" data-idx="${i}" data-hid="${escHtml(h.id || uuid())}">
+    <div class="history-row${i === curIdx ? ' hr-current' : ''}${isPast(h, i) ? ' hr-past' : ''}" data-idx="${i}" data-hid="${escHtml(h.id || uuid())}">
+      ${i === curIdx ? '<div class="hr-badge">今のパスワード</div>' : ''}${isPast(h, i) ? '<div class="hr-badge hr-badge-past">過去のパスワード（使っていません）</div>' : ''}
       <div class="hr-top">
         <input type="date" class="h-date" value="${escHtml(h.date?.slice(0, 10) || '')}" placeholder="日付">
         <select class="h-type">
@@ -740,6 +753,41 @@ function renderHistoryForm(history) {
       <button type="button" class="btn-memo-toggle" aria-expanded="false" onclick="toggleMemoExpand(this)">展開 ▼</button>
     </div>
   `).join('');
+  renderPastToggle(pastCount);
+}
+
+function renderPastToggle(pastCount) {
+  const box = document.getElementById('history-past-toggle');
+  if (!box) return;
+  box.innerHTML = pastCount > 0
+    ? `<button type="button" class="btn-past-toggle" aria-expanded="false" onclick="togglePastRows(this)">過去のパスワード（${pastCount}件）を表示</button>`
+    : '';
+}
+
+function togglePastRows(btn) {
+  const cont = document.getElementById('history-form');
+  const open = !cont.classList.contains('show-past');
+  cont.classList.toggle('show-past', open);
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.textContent = btn.textContent.replace(open ? /を表示$/ : /を隠す$/, open ? 'を隠す' : 'を表示');
+}
+
+// 「パスワードを更新」: 今日の日付の「パスワード変更」の行を足し、新しいパスワードを入れてもらう。
+// 保存すると、その行が今のパスワードになり、前のパスワードは過去の履歴に下がって畳まれる（一覧・コピーには出ない）。
+function addPasswordUpdateRow() {
+  const cur = document.querySelector('#history-form .history-row.hr-current .h-user');
+  const rows = [...document.querySelectorAll('#history-form .history-row')];
+  const lastUser = cur ? cur.value : (rows.map(r => r.querySelector('.h-user').value).filter(Boolean).pop() || '');
+  addHistoryRow();
+  const row = document.querySelector('#history-form .history-row:last-child');
+  if (!row) return;
+  row.classList.add('hr-new');
+  row.insertAdjacentHTML('afterbegin', '<div class="hr-badge hr-badge-new">新しいパスワード（保存すると、これが今のパスワードになります）</div>');
+  row.querySelector('.h-user').value = lastUser;
+  const pass = row.querySelector('.h-pass');
+  pass.placeholder = '新しいパスワード';
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  pass.focus();
 }
 
 function addHistoryRow() {
@@ -866,6 +914,25 @@ async function saveEntry(e) {
     history: collectHistory()
   };
 
+  // 新しく作るカードと同じ名前のカードがもうあれば、別のカードを増やさず、そのカードのパスワードの更新にできる
+  // （名前の照合は EntryMerge.nameKey：全角半角・空白・大小文字と「（古い？）」などの書き添えを除いて比べる）
+  if (!editingId) {
+    const key = EntryMerge.nameKey(title);
+    const same = key && vault.entries.find(e => EntryMerge.nameKey(e.title) === key);
+    if (same && confirm(`「${same.title}」という同じ名前のカードがもうあります。\n\nOK：新しいカードは作らず、「${same.title}」のパスワードを今回の内容に更新します（前のパスワードは過去の履歴に残り、一覧やコピーには出ません）\nキャンセル：別のカードとして保存します`)) {
+      const before = await DB.get('vault');
+      if (before) await DB.pushSnapshot(before);
+      const updated = EntryMerge.absorb(same, entry, { now, uuid });
+      vault.entries = vault.entries.map(e => (e.id === same.id ? updated : e));
+      await saveVaultLocal();
+      renderList();
+      closeModal();
+      toast(`「${updated.title}」のパスワードを更新しました`, 'success');
+      if (GistManager.isConfigured()) syncToGist();
+      return;
+    }
+  }
+
   if (editingId) {
     const idx = vault.entries.findIndex(e => e.id === editingId);
     entry.createdAt = vault.entries[idx].createdAt;
@@ -931,8 +998,20 @@ function closeMergeModal() {
   document.getElementById('merge-modal').style.display = 'none';
 }
 
-// 残す候補の初期値: 履歴の行数が多いもの。同数なら更新が新しいもの
-function defaultMergeKeepIndex(group) {
+// 残す候補の初期値: 履歴の行数が多いもの。同数なら更新が新しいもの。
+// 名前が同じ組では、「（古い？）」などの書き添えの無い名前のカードを先に、次に今のパスワードの日付が新しいカードを選ぶ。
+function defaultMergeKeepIndex(group, reason) {
+  if (reason === 'name') {
+    const pwDate = e => { const c = getLatestCreds(e); return (c && c.date) || ''; };
+    let best = 0;
+    group.forEach((e, i) => {
+      const b = group[best];
+      const em = EntryMerge.hasMark(e.title), bm = EntryMerge.hasMark(b.title);
+      if (em !== bm) { if (!em) best = i; return; }
+      if (pwDate(e) > pwDate(b) || (pwDate(e) === pwDate(b) && new Date(e.updatedAt) > new Date(b.updatedAt))) best = i;
+    });
+    return best;
+  }
   let best = 0;
   group.forEach((e, i) => {
     const b = group[best];
@@ -943,12 +1022,12 @@ function defaultMergeKeepIndex(group) {
 }
 
 function renderMergeModal() {
-  mergeGroupsCache = EntryMerge.groups(vault.entries, getLatestCreds);
+  mergeGroupsCache = EntryMerge.candidates(vault.entries, getLatestCreds);
   const list = document.getElementById('merge-list');
   const groupsHtml = mergeGroupsCache.length === 0
-    ? '<div class="empty-state">最新のパスワードが同じカードはありません。</div>'
-    : mergeGroupsCache.map((group, gi) => {
-    const keepIdx = defaultMergeKeepIndex(group);
+    ? '<div class="empty-state">名前や最新のパスワードが同じカードはありません。</div>'
+    : mergeGroupsCache.map(({ reason, entries: group }, gi) => {
+    const keepIdx = defaultMergeKeepIndex(group, reason);
     const rows = group.map((e, i) => {
       const c = getLatestCreds(e);
       return `
@@ -956,13 +1035,13 @@ function renderMergeModal() {
         <input type="radio" name="merge-keep-${gi}" value="${escHtml(e.id)}" ${i === keepIdx ? 'checked' : ''}>
         <span class="merge-info">
           <span class="merge-title">${escHtml(e.title)}</span>
-          <span class="merge-sub">ID: ${escHtml((c && c.username) || '(なし)')} ／ 履歴 ${(e.history || []).length}行 ／ 更新: ${escHtml(fmtDate(e.updatedAt))}${e.url ? ' ／ ' + escHtml(e.url) : ''}${e.owner ? ' ／ 担当: ' + escHtml(e.owner) : ''}</span>
+          <span class="merge-sub">ID: ${escHtml((c && c.username) || '(なし)')} ／ PW変更: ${escHtml((c && c.date) || '(なし)')} ／ 履歴 ${(e.history || []).length}行 ／ 更新: ${escHtml(fmtDate(e.updatedAt))}${e.url ? ' ／ ' + escHtml(e.url) : ''}${e.owner ? ' ／ 担当: ' + escHtml(e.owner) : ''}</span>
         </span>
       </label>`;
     }).join('');
     return `
     <div class="merge-group">
-      <div class="merge-group-head">最新のパスワードが同じカード ${group.length}枚 ― 残すカードを選んでください</div>
+      <div class="merge-group-head">${reason === 'name' ? `名前が同じカード ${group.length}枚 ― 残すカードを選んでください（統合すると、いちばん新しいパスワードが今のパスワードになり、古いパスワードは過去の履歴に下がります）` : `最新のパスワードが同じカード ${group.length}枚 ― 残すカードを選んでください`}</div>
       ${rows}
       <button type="button" class="btn-primary merge-do-btn" onclick="mergeGroup(${gi})">この${group.length}枚を1枚に統合</button>
     </div>`;
@@ -1027,8 +1106,9 @@ async function unmergeEntry(keepId, removedId) {
 
 async function mergeGroup(gi) {
   if (typeof Sync !== 'undefined' && Sync.guardEdit()) return;
-  const group = mergeGroupsCache[gi];
-  if (!group) return;
+  const cand = mergeGroupsCache[gi];
+  if (!cand) return;
+  const group = cand.entries;
   const sel = document.querySelector(`input[name="merge-keep-${gi}"]:checked`);
   if (!sel) { toast('残すカードを選んでください', 'error'); return; }
   const keepId = sel.value;
@@ -1047,7 +1127,7 @@ async function mergeGroup(gi) {
     // 統合前の状態を自動バックアップに確実に残す（直近5回分）
     const before = await DB.get('vault');
     if (before) await DB.pushSnapshot(before);
-    const { merged, removedIds } = EntryMerge.merge(current, keepId, { now, uuid });
+    const { merged, removedIds } = EntryMerge.merge(current, keepId, { now, uuid, reason: cand.reason });
     if (typeof Sync !== 'undefined') Sync.noteDeleted(removedIds);
     vault.entries = vault.entries
       .filter(e => !removedIds.includes(e.id))
@@ -1137,6 +1217,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('entry-form').addEventListener('submit', saveEntry);
   document.getElementById('e-type').addEventListener('change', e => toggleUrlField(e.target.value));
   document.getElementById('add-history-btn').addEventListener('click', addHistoryRow);
+  document.getElementById('update-pw-btn').addEventListener('click', addPasswordUpdateRow);
   document.getElementById('history-form').addEventListener('input', e => {
     if (e.target.classList && e.target.classList.contains('h-note') && e.target.classList.contains('expanded')) fitMemo(e.target);
   });
