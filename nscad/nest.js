@@ -45,9 +45,9 @@ function nstRaster(pts, cell) {
 function nstDilateOffsets(g) { const o = []; for (let y = -g; y <= g; y++) for (let x = -g; x <= g; x++) o.push([x, y]); return o; }
 function nstMulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** 1通りの順番で詰める。戻り値 { sheets: [{ placed: [{ piece, rot, gx, gy, bottom }], occ }], unplaced, score }。 */
-function nstPack(order, rasters, gw, gh, gc, deadline) {
+function nstPack(order, rasters, gw, gh, gc, deadline, resv = null) {
   const sheets = [], unplaced = [], dil = nstDilateOffsets(gc);
-  const newSheet = () => ({ placed: [], occ: new Uint8Array(gw * gh), rows: 0 });
+  const newSheet = () => { const occ = new Uint8Array(gw * gh); if (resv) for (let y = Math.max(0, resv.y0 - gc); y < gh; y++) for (let x = Math.max(0, resv.x0 - gc); x < gw; x++) occ[y * gw + x] = 1; return { placed: [], occ, rows: 0 }; };   /* resv：用紙ごとに空けておく右下の範囲（販売用の書式・格子の番号）。型紙との間隔（gc）も空ける */
   const tryOnSheet = (sheet, pieceRasters) => {
     let best = null;
     for (const [ri, R] of pieceRasters.entries()) {
@@ -154,7 +154,7 @@ export function nestBalanceSheet(items, bounds) {
   items.forEach((it, i) => { it.dx += sh[i].x; it.dy += sh[i].y; it.points = it.points.map(q => ({ x: q.x + sh[i].x, y: q.y + sh[i].y })); });
 }
 export function nestPieces(pieces, opts = {}) {
-  const { sheetW = 210, sheetH = 297, margin = 10, gap = 3, cell = 2, rotate = true, orient = 'auto', timeMs = 1500, trials = 60, seed = 1, balance = false } = opts;
+  const { sheetW = 210, sheetH = 297, margin = 10, gap = 3, cell = 2, rotate = true, orient = 'auto', timeMs = 1500, trials = 60, seed = 1, reserve = null } = opts, balance = !!opts.balance && !reserve;   /* reserve＝{ w, h }（mm）：用紙の印刷できる範囲の右下に、型紙を置かない範囲を空ける（販売用の書式・事業主 2026-12-02 決定A）。空けるときは、見映えを整える（すき間を広げる）はしない（空けた範囲に入るため） */
   const orients = orient === 'portrait' ? [[sheetW, sheetH, 'portrait']] : orient === 'landscape' ? [[sheetH, sheetW, 'landscape']] : [[sheetW, sheetH, 'portrait'], [sheetH, sheetW, 'landscape']];
   const valid = pieces.filter(p => Array.isArray(p.points) && p.points.length >= 3 && nstArea(p.points) > 1e-6), gc = Math.max(0, Math.ceil(gap / cell - 1e-9));
   const deadline = Date.now() + timeMs; let best = null;
@@ -168,11 +168,12 @@ export function nestPieces(pieces, opts = {}) {
   const rnd = nstMulberry(seed);
   for (const [pw, ph, name] of orients) {
     const gw = Math.floor((pw - 2 * margin) / cell + 1e-9), gh = Math.floor((ph - 2 * margin) / cell + 1e-9); if (gw < 1 || gh < 1) continue;
+    const resv = reserve && reserve.w > 0 && reserve.h > 0 ? { x0: Math.max(0, gw - Math.ceil(reserve.w / cell - 1e-9)), y0: Math.max(0, gh - Math.ceil(reserve.h / cell - 1e-9)) } : null;
     let bestHere = null;
     for (let t = 0; t < Math.max(orders.length, trials); t++) {
       if (t >= orders.length && Date.now() > deadline) break;
       const order = t < orders.length ? orders[t] : (() => { const o = valid.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; })();
-      const r = nstPack(order, rasters, gw, gh, gc, deadline); if (!bestHere || r.score < bestHere.score) bestHere = r;
+      const r = nstPack(order, rasters, gw, gh, gc, deadline, resv); if (!bestHere || r.score < bestHere.score) bestHere = r;
     }
     if (bestHere && (!best || bestHere.score < best.r.score)) best = { r: bestHere, pw, ph, name };
   }
@@ -188,5 +189,5 @@ export function nestPieces(pieces, opts = {}) {
     return { items, usedArea: items.reduce((s, it) => s + nstArea(it.points), 0) };
   });
   const total = sheets.reduce((s, sh) => s + sh.usedArea, 0), usage = sheets.length ? total / (sheets.length * usableArea) : 0;
-  return { orient: name, sheetW: pw, sheetH: ph, margin, gap, sheets, unplaced: r.unplaced.concat(pieces.filter(p => !valid.includes(p)).map(p => p.id)), usage, wasteRatio: sheets.length ? 1 - usage : 1 };
+  return { orient: name, sheetW: pw, sheetH: ph, margin, gap, reserve, sheets, unplaced: r.unplaced.concat(pieces.filter(p => !valid.includes(p)).map(p => p.id)), usage, wasteRatio: sheets.length ? 1 - usage : 1 };
 }

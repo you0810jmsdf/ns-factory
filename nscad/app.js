@@ -6670,6 +6670,25 @@ $('moveStretch').onclick = () => { if (!stretchNumbers()) { $('hint').textConten
  *  型紙（つながった外形）ごとに、中の菱目・線・ガイド・寸法・文字をいっしょに、用紙の印刷できる範囲へ、回転も試して並べる。計算は nest.js。結果は、用紙の枠（印刷余白の内側は点線）と、置く位置の薄い点線で図面に出し、「配置する」で確定する（元に戻すは1回）。
  *  対象＝選んでいる図形（無ければ、見えている実線の図形ぜんぶ）。用紙は、図面の右はしの外に出す。 */
 let nestPreview = null;
+/** 販売用の型紙の書式（事業主 2026-12-02 決定A「標準書式としてA4用紙の固定した位置にこの定型句を入れたものを、部品として読みだした方がよい？統一感が出せる」）：
+ *  用紙の印刷できる範囲の右下に、題・版と日付・注意書き・サイトと利用条件（BOOTH で販売中の馬蹄型コインケースの型紙と同じ文）と、50mm の定規を置く。
+ *  文字と定規は「ガイド」の層（印刷に出る・定型句と同じ）。saleFmt の印を付ける。返す値：{ w, h（かたまりの幅・高さ mm）, shapes(W, H, margin)（用紙の左上を原点にした図形・id なし） }。 */
+const SALE_FMT_W = 100;
+function saleFormat(sizeName = 'A4', date = new Date()) {
+  const d = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const rows = [[7, '『（作品名）』型紙'], [5, `v1.0 / ${d}`], [4], [3, `※${sizeName}用紙・等倍（100%）印刷指定`], [3, '※印刷後、定規の50mm目盛が実寸50mmであることを確認'], [3, '部品リスト・必要枚数：（部品名）×1 / （部品名）×1'], [3, '推奨革厚：（部品名） 1.5〜2.0mm / （部品名） 1.0mm 等'], [3], [3, '公式サイト https://you0810jmsdf.github.io/ns-factory/'], [3, '個人利用のみ可／商用利用・再配布禁止'], [3, "@2026 N's factory"], [3]];
+  let y = 0; const texts = [];
+  for (const [size, text] of rows) { if (!text) { y += size; continue; } y += size; texts.push({ y, size, text }); y += size * 0.4; }
+  const rulerY = y + 4, h = rulerY + 1;   /* 定規：50mm の線と、5mm ごとの目盛（10mm ごとは長く）。右に「50 mm」 */
+  return { w: SALE_FMT_W, h, shapes(W, H, margin) {
+    const x0 = W - margin - SALE_FMT_W, y0 = H - margin - h, out = [];
+    for (const r of texts) out.push({ layer: 'guide', type: 'text', x: x0, y: y0 + r.y, text: r.text, sizeMm: r.size, angleDeg: 0, saleFmt: true });
+    out.push({ layer: 'guide', type: 'line', x1: x0, y1: y0 + rulerY, x2: x0 + 50, y2: y0 + rulerY, saleFmt: true });
+    for (let k = 0; k <= 10; k++) out.push({ layer: 'guide', type: 'line', x1: x0 + k * 5, y1: y0 + rulerY, x2: x0 + k * 5, y2: y0 + rulerY - (k % 2 ? 2 : 4), saleFmt: true });
+    out.push({ layer: 'guide', type: 'text', x: x0 + 53, y: y0 + rulerY, text: '50 mm', sizeMm: 3, angleDeg: 0, saleFmt: true });
+    return out;
+  } };
+}
 const NEST_PAPERS = { a4: [210, 297], a3: [297, 420] };
 const NEST_HOLE_EDGE = 1;   /* mm */
 /** 点 p から、多角形 poly の辺までの、いちばん近い距離 (mm)。 */
@@ -6729,10 +6748,11 @@ function nestRun() {
   for (const sh of doc.shapes) { if (!visible(sh) || !editable(sh) || partSrc.has(sh.id)) continue; const own0 = own.findIndex(o => o.has(sh.id)); if (own0 >= 0) { owner.set(sh.id, own0); continue; } let b; try { b = bboxOf(sh); } catch { continue; } if (![b.minX, b.maxX, b.minY, b.maxY].every(Number.isFinite)) continue; const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }; let best = -1; polys.forEach((poly, i) => { if (nestInside(c, poly) && (best < 0 || areas[i] < areas[best])) best = i; }); if (best >= 0) owner.set(sh.id, best); }
   /* 型紙の外の文字（どの型紙の中にも無い文字）：近い行どうしのまとまりごとに、囲みの四角を1個として並べる（回転はさせない）。図形を選んで並べるときは、選んだ文字だけ */
   const selNow = selectedShapeIds(), textBlocks = nestTextBlocks(doc.shapes.filter(sh => sh.type === 'text' && visible(sh) && editable(sh) && !owner.has(sh.id) && (!selNow.size || selNow.has(sh.id))));
-  const res = nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked });
+  const fmt = $('nestSaleFmt')?.checked ? saleFormat($('nestSize').value.toUpperCase()) : null;   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める */
+  const res = nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null });
   const pieces = [...pcs.map((c, i) => { const ids = [...owner].filter(([, k]) => k === i).map(([id]) => id); return c.shared ? { ids: [...new Set([...ids, ...c.ids])], shared: true, extra: c.parts.map((p, k) => ({ ...p.shape, id: p.from + '~part' + k })) } : { ids }; }), ...textBlocks.map(b => ({ ids: b.ids }))];   /* 共有の辺は、どちらの型紙にも入れる。一部だけが辺になった線（extra）は、その部分を写す */
   const bb = bboxOfDoc(doc), origin = bb && Number.isFinite(bb.maxX) ? { x: bb.maxX + 30, y: bb.minY } : { x: 0, y: 0 };
-  nestPreview = { res, pieces, origin, polys, sizeName: $('nestSize').value.toUpperCase() };
+  nestPreview = { res, pieces, origin, polys, sizeName: $('nestSize').value.toUpperCase(), fmt };
   const orient = t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait'), n = res.sheets.reduce((a, sh) => a + sh.items.length, 0);
   $('nestResult').textContent = res.sheets.length ? t('nestResult', { sheets: res.sheets.length, size: nestPreview.sizeName, orient, usage: (res.usage * 100).toFixed(1), waste: (res.wasteRatio * 100).toFixed(1), n, un: res.unplaced.length ? t('nestUnplaced', { n: res.unplaced.length }) : '' }) + nestOpenText() : t('nestNoFit') + nestOpenText();
   $('nestApply').disabled = !res.sheets.length; $('hint').textContent = $('nestResult').textContent; nestFitView(); draw();
@@ -6772,6 +6792,7 @@ function nestApplyCopies() {
       mergePayload(nd, { ...orig, shapes: orig.shapes.map(fn), holes: orig.holes.map(fn), fills: fills.length ? fills : undefined, tools: src.tools, layers: src.layers }, { at: { x: 0, y: 0 }, scale: 1, freshId }); n++;
     }
     if (merge) removed += unifyPackLines(nd).removed || 0;
+    if (nestPreview.fmt) { ensureLayer(nd, 'guide'); for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH, res.margin)) nd.shapes.push({ ...s, id: freshId(nd.shapes, 's') }); }   /* 販売用の書式（右下・空けておいた所） */
     const W = res.sheetW, H = res.sheetH;   /* 用紙の枠（点線）：用紙に収まっているかを目で確かめるため、ガイドの層に入れる（事業主の要望 2026-11-11。ガイドの層は印刷・書き出しに出ない）。置いたあとに足すので、線の統合の対象にならない */
     nd.shapes.push({ id: freshId(nd.shapes, 's'), layer: 'guide', type: 'polyline', closed: true, lineStyle: 'dashed', color: 'blue', noOutput: true, points: [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }] });
     rebuildSnaps(); tabs[activeTab].dirty = true;
@@ -6796,6 +6817,7 @@ function nestApply() {
     const ox = origin.x + k * (res.sheetW + 20), oy = origin.y;
     for (const it of sh.items) { const ids = pieces[it.id].ids; if (!ids.length) continue; if (pieces[it.id].shared) { skippedShared++; continue; } selected = new Set(ids); transformSelected(o => translate(it.angle ? rotate(o, it.angle, it.center) : o, it.dx + ox, it.dy + oy), { rotates: it.angle !== 0 }); ids.forEach(id => moved.add(id)); }
   });
+  if (nestPreview.fmt) commit(() => { ensureLayer(doc, 'guide'); res.sheets.forEach((sh, k) => { const ox = origin.x + k * (res.sheetW + 20), oy = origin.y; for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH, res.margin)) doc.shapes.push(translate({ ...s, id: freshId(doc.shapes, 's') }, ox, oy)); }); });   /* 販売用の書式も、用紙の枠の右下へ */
   if (undo.length > n0 + 1) undo.splice(n0 + 1);   /* 型紙ごとの移動を、元に戻す1回にまとめる */
   selected = moved; nestPreview = null; $('nestApply').disabled = true; refreshInfo(); draw();
   $('hint').textContent = t('nestDone', { n: res.sheets.reduce((a, sh) => a + sh.items.length, 0) - skippedShared }) + nestSyncPaper(res, sizeName) + (skippedShared ? ' ' + t('nestSharedMoveSkip', { n: skippedShared }) : '');
@@ -6926,12 +6948,13 @@ function drawNestPreview() {
     ctx.setLineDash([]); ctx.fillStyle = '#8a8a8a'; ctx.font = `${12 / scale}px sans-serif`; ctx.fillText(`${nestPreview.sizeName} ${k + 1}/${res.sheets.length}（${t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait')}・${(sh.usedArea / ((res.sheetW - 2 * res.margin) * (res.sheetH - 2 * res.margin)) * 100).toFixed(0)}%）`, x0, y0 - 4 / scale);
     ctx.setLineDash([4 / scale, 3 / scale]); ctx.lineWidth = 1.5 / scale; ctx.strokeStyle = '#c9a96e'; ctx.fillStyle = '#c9a96e30';
     for (const it of sh.items) { ctx.beginPath(); it.points.forEach((q, i) => (i ? ctx.lineTo(x0 + q.x, y0 + q.y) : ctx.moveTo(x0 + q.x, y0 + q.y))); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    if (nestPreview.fmt) { const f = nestPreview.fmt, fx = x0 + res.sheetW - res.margin - f.w, fy = y0 + res.sheetH - res.margin - f.h; ctx.setLineDash([2 / scale, 2 / scale]); ctx.lineWidth = 1 / scale; ctx.strokeStyle = '#8a8a8a'; ctx.fillStyle = '#ffffff18'; ctx.fillRect(fx, fy, f.w, f.h); ctx.strokeRect(fx, fy, f.w, f.h); ctx.setLineDash([]); ctx.fillStyle = '#b0b0b0'; ctx.font = `${11 / scale}px sans-serif`; ctx.fillText(t('nestSaleFmtBox'), fx + 3, fy + 6); }   /* 販売用の書式が入る所 */
   });
   ctx.restore();
 }
 $('nestRun').onclick = nestRun; $('nestApply').onclick = nestApply;
 /* 「用紙に並べる」の設定（用紙・向き・余白・間隔・4つの印）を、この端末に覚える。「シミュレーションする」「配置する」を押したときの値を覚え、次に開いたときに戻す（事業主 2026-11-30「これも同じ、前回のを覚えさせて」） */
-const NEST_OPTS_KEY = 'leather-cad.nestOpts', NEST_OPT_CHECKS = { rotate: 'nestRotate', balance: 'nestBalance', copy: 'nestCopy', merge: 'nestMerge' };
+const NEST_OPTS_KEY = 'leather-cad.nestOpts', NEST_OPT_CHECKS = { rotate: 'nestRotate', balance: 'nestBalance', copy: 'nestCopy', merge: 'nestMerge', saleFmt: 'nestSaleFmt' };
 function rememberNestOpts() {
   const o = { size: $('nestSize').value, orient: $('nestOrient').value, margin: Number($('nestMargin').value), gap: Number($('nestGap').value) };
   for (const [k, id] of Object.entries(NEST_OPT_CHECKS)) o[k] = !!$(id).checked;
@@ -6943,6 +6966,7 @@ function restoreNestOpts() {
   for (const [k, id] of [['margin', 'nestMargin'], ['gap', 'nestGap']]) if (typeof o[k] === 'number' && o[k] >= 0 && o[k] <= 100) $(id).value = String(o[k]);
   for (const [k, id] of Object.entries(NEST_OPT_CHECKS)) if (typeof o[k] === 'boolean') $(id).checked = o[k];
 }
+$('nestSaleFmt').checked = false;   /* 販売用の書式は、初めは切（覚えた設定があれば、次の行で戻す） */
 restoreNestOpts();
 $('adRun').onclick = () => runAutoDims(); $('adClear').onclick = clearAutoDims; for (const id of ['adSize', 'adEdges', 'adCircles', 'adRadius', 'adHoles']) $(id).onchange = () => toggleAutoDimKind(id);   /* チェックの入れ外しで、その種類の自動寸法が出入りする */
 /** 金具を本体の線に着ける（事業主の希望 2026-10-18「金具をしっかり本体にくっつけたいが、隙間ができる」）：金具を選んで「線に着ける」→ 本体の線をクリックすると、金具の線に近い辺が線にぴったり着くよう、金具全体を動かす。「向きも合わせる」なら、辺が線と平行になるよう回してから。計算は geometry.js の attachToLine。 */
