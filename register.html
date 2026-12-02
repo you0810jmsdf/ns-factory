@@ -265,11 +265,16 @@ textarea{min-height:80px;resize:vertical}
     </div>
     <h2>パスワードを入力</h2>
     <p>このページは管理者専用です。REGISTER_KEY を入力してください。</p>
-    <input type="password" id="authInput" placeholder="パスワード" autocomplete="off">
-    <div class="auth-error" id="authError"></div>
-    <div class="btn-row" style="margin-top:14px">
-      <button class="btn btn-primary" onclick="checkAuth()">ログイン</button>
-    </div>
+    <!-- iPhone・Macのパスワード自動入力が出るよう form にし、画面に出さないユーザー名欄（固定値）を置く（2026-12-02） -->
+    <form id="authForm" method="post" action="#" onsubmit="event.preventDefault(); checkAuth();">
+      <input type="text" name="username" autocomplete="username" value="nsfactory-admin" tabindex="-1" aria-hidden="true"
+        style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
+      <input type="password" id="authInput" name="password" placeholder="パスワード" autocomplete="current-password">
+      <div class="auth-error" id="authError"></div>
+      <div class="btn-row" style="margin-top:14px">
+        <button type="submit" class="btn btn-primary">ログイン</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -1440,9 +1445,6 @@ async function checkAuth() {
     errEl.textContent = 'パスワードが違います';
   }
 }
-document.getElementById('authInput').addEventListener('keydown', e => {
-  if (e.key === 'Enter') checkAuth();
-});
 
 // ====== NEXT ID PREVIEW ======
 async function fetchNextId() {

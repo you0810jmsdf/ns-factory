@@ -2669,24 +2669,18 @@ function nsfOpenGated(url) {
 function gateConfidential(e, url) {
   e.preventDefault();
   if (nsfStoredKey()) { nsfOpenGated(url); return false; }
-  var pw = prompt('部外秘ページです。パスワードを入力してください');
-  if (pw === null || pw === '') return false;
-  if (typeof window.nsfAdminVerify !== 'function') {
+  if (typeof window.nsfAdminAsk !== 'function') {
     alert('照合の部品を読み込めませんでした。再読み込み（Ctrl+F5）してください');
     return false;
   }
-  window.nsfAdminVerify(pw).then(function (valid) {
-    if (valid === true) {
-      try {
-        sessionStorage.setItem('nsf_admin_key', pw);
-        sessionStorage.setItem('nsf_admin_auth', window.NSF_ADMIN_AUTH_OK || 'ok');
-      } catch (e2) {}
-      nsfOpenGated(url);
-    } else {
-      alert('パスワードが一致しません');
-    }
-  }).catch(function () {
-    alert('照合に失敗しました（通信できません。時間をおいてもう一度）');
+  // パスワード自動入力が使える入力欄（照合済みの合言葉だけが返る。キャンセルは null）
+  window.nsfAdminAsk('部外秘ページです。パスワードを入力してください').then(function (pw) {
+    if (!pw) return;
+    try {
+      sessionStorage.setItem('nsf_admin_key', pw);
+      sessionStorage.setItem('nsf_admin_auth', window.NSF_ADMIN_AUTH_OK || 'ok');
+    } catch (e2) {}
+    nsfOpenGated(url);
   });
   return false;
 }

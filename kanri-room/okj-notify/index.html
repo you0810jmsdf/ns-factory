@@ -620,9 +620,9 @@ h1{font-size:clamp(26px,3.6vw,36px);letter-spacing:-.02em;margin-bottom:8px}
   async function requireKey(){
     let k = storedKey();
     if(k) return k;
-    const pw = prompt('管理者パスワードを入力してください:');
-    if(pw === null || pw === '') return '';
-    if(typeof window.nsfAdminVerify !== 'function') return '';
+    if(typeof window.nsfAdminAsk !== 'function' || typeof window.nsfAdminVerify !== 'function') return '';
+    const pw = await window.nsfAdminAsk('管理者パスワードを入力してください');
+    if(!pw) return '';
     let valid = false;
     try{ valid = ((await window.nsfAdminVerify(pw)) === true); }catch(e){ return ''; }
     if(valid){

@@ -6257,12 +6257,12 @@ async function toggleAdminMode(){
     setLog('管理者モードを解除しました。');
     return;
   }
-  const key = window.prompt('管理者の合言葉を入力してください');
-  if(key === null || key === '') return;
-  if(typeof window.nsfAdminVerify !== 'function'){
+  if(typeof window.nsfAdminAsk !== 'function' || typeof window.nsfAdminVerify !== 'function'){
     setLog('照合の部品を読み込めませんでした。再読み込み（Ctrl+F5）してください。');
     return;
   }
+  const key = await window.nsfAdminAsk('管理者の合言葉を入力してください');
+  if(!key) return;
   setLog('合言葉を確認しています…');
   let valid = false;
   try{ valid = ((await window.nsfAdminVerify(key)) === true); }
