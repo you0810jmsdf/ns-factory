@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<script src="assets/admin-remember.js"></script>
+<script src="assets/admin-remember.js?v=20261202"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
 <title>サイズ仕分け | N's factory 管理</title>
@@ -167,13 +167,14 @@ async function main() {
   // 管理者ゲート（works.htmlで認証済みなら再入力不要）
   try { ADMIN_KEY = sessionStorage.getItem('nsf_admin_key') || ''; } catch (e) {}
   while (!ADMIN_KEY) {
-    const pw = prompt('管理者パスワードを入力してください');
-    if (pw === null) { document.getElementById('status').textContent = '認証されていません。'; return; }
-    if (typeof window.nsfAdminVerify !== 'function') {
+    if (typeof window.nsfAdminAsk !== 'function' || typeof window.nsfAdminVerify !== 'function') {
       alert('照合の部品を読み込めませんでした。再読み込み（Ctrl+F5）してください');
       document.getElementById('status').textContent = '認証されていません。';
       return;
     }
+    // パスワード自動入力が使える入力欄（照合済みの合言葉だけが返る。キャンセルは null）
+    const pw = await window.nsfAdminAsk('管理者パスワードを入力してください');
+    if (!pw) { document.getElementById('status').textContent = '認証されていません。'; return; }
     let valid = false;
     try { valid = ((await window.nsfAdminVerify(pw)) === true); }
     catch (e) {
