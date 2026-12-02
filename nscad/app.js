@@ -9419,21 +9419,36 @@ function mergeOverlaps() {
     const keep = pathMembers[0] ?? [...members].sort((p, q) => linked(q) - linked(p) || infos.get(q.id).len - infos.get(p.id).len)[0], K = infos.get(keep.id);
     const ts = members.flatMap(m => { const I = infos.get(m.id); return [I.a, I.b].map(q => (q.x - K.a.x) * K.u.x + (q.y - K.a.y) * K.u.y); });
     let ext0 = Math.max(0, -Math.min(0, ...ts)), ext1 = Math.max(0, Math.max(K.len, ...ts) - K.len); if (ext0 <= DUP_END_TOL) ext0 = 0; if (ext1 <= DUP_END_TOL) ext1 = 0;
-    if (pathMembers.length && (ext0 > 0 || ext1 > 0)) { skipped++; continue; }
+    if (pathMembers.length && (ext0 > 0 || ext1 > 0)) {
+      /* 菱目の経路が付いた線を延ばす必要がある組（事業主 2026-12-02「線が１本にまとまらない」：ポケットの辺（菱目つき）と本体の辺が、同じ縦線の上で途中だけ重なっていた）：
+         経路が付いた線は動かさない（延ばすと菱目がずれる）。相手の線を、はみ出した分だけに短くする（はみ出した側ごとに、いちばん遠くまで届く線を1本残す。遠い側の端は動かさないので、つながりは切れない）。 */
+      const tOf = q => (q.x - K.a.x) * K.u.x + (q.y - K.a.y) * K.u.y, rest = members.filter(m => !pathMembers.includes(m)), far = (m, side) => { const I = infos.get(m.id), ta = tOf(I.a), tb = tOf(I.b); return side ? (ta > tb ? { t: ta, p: I.a } : { t: tb, p: I.b }) : (ta < tb ? { t: ta, p: I.a } : { t: tb, p: I.b }); };
+      const trims = []; for (const side of [0, 1]) { if (!((side ? ext1 : ext0) > 0)) continue; const m = [...rest].sort((p, q) => side ? far(q, 1).t - far(p, 1).t : far(p, 0).t - far(q, 0).t)[0]; trims.push({ m, from: side ? K.b : K.a, to: far(m, side).p }); }
+      const kept = new Set(trims.map(x => x.m.id));
+      plan.push({ keep, drop: new Set(members.filter(m => m !== keep && !kept.has(m.id)).map(m => m.id)), ext0: 0, ext1: 0, K, trims }); continue;
+    }
     plan.push({ keep, drop: new Set(members.filter(m => m !== keep).map(m => m.id)), ext0, ext1, K });
   }
   if (!plan.length) { $('hint').textContent = t('dupMergeNone', { s: skipped }); return; }
-  cancel(); let removed = 0;
+  cancel(); let removed = 0, trimmed = 0;
   commit(() => {
-    for (const { keep, drop, ext0, ext1, K } of plan) {
+    for (const { keep, drop, ext0, ext1, K, trims } of plan) {
       removed += drop.size;
+      if (trims) {
+        const done = new Set();
+        for (const { m, from, to } of trims) {
+          const a = { x: from.x, y: from.y }, b = { x: to.x, y: to.y }; trimmed++;
+          if (done.has(m.id)) { const { id: _id, x1: _a, y1: _b, x2: _c, y2: _d, points: _p, ...style } = m; doc.shapes.push({ ...style, id: freshId(doc.shapes, 's'), type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }); continue; }   /* 1本の線が、両側にはみ出していたとき：反対側のぶんは、同じ見た目の新しい線にする */
+          done.add(m.id); if (m.type === 'line') Object.assign(m, { x1: a.x, y1: a.y, x2: b.x, y2: b.y }); else m.points = [a, b];
+        }
+      }
       if (ext0 > 0 || ext1 > 0) { const a = { x: K.a.x - K.u.x * ext0, y: K.a.y - K.u.y * ext0 }, b = { x: K.b.x + K.u.x * ext1, y: K.b.y + K.u.y * ext1 }; if (keep.type === 'line') Object.assign(keep, { x1: a.x, y1: a.y, x2: b.x, y2: b.y }); else keep.points = [a, b]; }
       for (const p of doc.paths) if (p.shapeIds.some(id => drop.has(id))) p.shapeIds = [...new Set(p.shapeIds.map(id => drop.has(id) ? keep.id : id))];
       for (const part of doc.parts) if (part.shapeIds.some(id => drop.has(id))) part.shapeIds = [...new Set(part.shapeIds.map(id => drop.has(id) ? keep.id : id))];
       doc.shapes = doc.shapes.filter(s => !drop.has(s.id)); selected = new Set([...selected].filter(id => !drop.has(id)));
     }
   });
-  $('hint').textContent = t(skipped ? 'dupMergedSkip' : 'dupMerged', { k: removed, n: plan.length, s: skipped });
+  $('hint').textContent = [removed || skipped || !trimmed ? t(skipped ? 'dupMergedSkip' : 'dupMerged', { k: removed, n: plan.length, s: skipped }) : '', trimmed ? t('dupMergedTrim', { n: trimmed }) : ''].filter(Boolean).join(' ');   /* 短くしただけで、消した線が無いときは、「0 本をまとめました」と言わない */
 }
 /** 線対称コピー。選んだ図形（と、その線の穴）に加えて、図形ごと写されない穴（穴だけ選んだ・線の一部しか選んでいない）も、軸の反対側にコピーする。
  *  事業主 2026-10-26「丸目の線対称コピーができない」：穴だけを選ぶと「先に図形を選択してください」で止まっていた。穴は線の上にしか置けないので、反射した位置を通る見えない補助の線（holeLink・ガイド層）を作り、その上に置く（工具・種類・傾きは元のまま）。 */
