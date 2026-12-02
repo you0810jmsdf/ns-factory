@@ -1041,8 +1041,11 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       .tools { grid-template-columns: 1fr; padding: 18px 18px 0; }
       .gallery { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); padding: 18px 18px 56px; gap: 12px; }
       .modal { padding: 14px; }
-      .modal.open { grid-template-rows: auto minmax(0, 1fr) auto; }
-      .modal-stage { grid-template-columns: 1fr; overflow-y: auto; }
+      .modal.open { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
+      /* 区切りの無い長い題（例 Micro5_Penholder_…）が1行のまま幅を押し広げ、写真と管理欄が右にはみ出した（2026-12-02） */
+      .modal-head > div { min-width: 0; }
+      .modal-title { overflow-wrap: anywhere; font-size: 15px; }
+      .modal-stage { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
       .modal-media { min-height: 42vh; }
       .modal-img { max-height: 42vh; }
       .modal-foot { justify-content: center; }

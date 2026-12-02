@@ -170,6 +170,14 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     .order-no.copyable:active { transform:scale(.96); }
     .card-title { flex:1; }
     .card-title .item-name { font-size:.95rem; font-weight:600; }
+    /* スマホ：1段目＝はんこ・受付番号・状態、2段目＝品名を横幅いっぱい（品名の列が細く何行にも折り返したため・2026-12-02） */
+    @media (max-width:560px){
+      .card-header { flex-wrap:wrap; padding:10px 12px; gap:6px 10px; }
+      .status-stamp { width:44px; height:44px; }
+      .card-header > div:not(.card-title) { flex:1; min-width:0; }
+      .card-title { order:10; flex-basis:100%; min-width:0; }
+      .card-title .item-name { overflow-wrap:anywhere; line-height:1.45; }
+    }
     .card-title .client-name { font-size:.78rem; color:var(--color-text-sub); margin-top:1px; }
     .card-title .hearing-badge { display:inline-block; margin-top:3px; font-size:.72rem; font-weight:700; color:#6b3a1f; background:#fbf1e4; border:1px solid #e3c9a6; border-radius:10px; padding:1px 8px; }
     .work-link-box { margin-top:6px; font-size:.8rem; line-height:1.7; }
