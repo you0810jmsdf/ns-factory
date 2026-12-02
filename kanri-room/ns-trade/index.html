@@ -148,7 +148,7 @@
     </div>
     <div class="auto" id="auto" hidden>
       <div class="lines-head"><b>自動売買（PCの常駐が売買します）</b> <a class="sub" href="./how.html" style="color:var(--accent)">しくみ</a> <span class="sub" id="auto-mode"></span></div>
-      <div class="sub">上の「引いてあるライン」の札（▶ の付いたもの）を押すと、その線の売買の案が出ます。</div>
+      <div class="sub">上の「引いてあるライン」の札（▶ の付いたもの）を押すと、その線の売買の案が出ます。斜めの線（トレンドライン）の札も押せます。</div>
       <div class="hint" id="af-note" aria-live="polite"></div>
       <div id="plan-list"></div>
       <div class="ledger" id="ledger"></div>
@@ -364,7 +364,7 @@
       const s = cMain.addLineSeries({ color: t.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null });
       const data = []; for (let i = t.i1; i < times.length; i++) { const v = lineAt(t, i); if (v > 0) data.push({ time: times[i], value: v }); }
       s.setData(data); diagSeries.push(s);
-      trendNow.push({ label: t.label, color: t.color, price: lineAt(t, c.length - 1) });
+      trendNow.push({ label: t.label, color: t.color, price: lineAt(t, c.length - 1), seg: { t1: times[t.i1], p1: t.p1, t2: times[t.i2], p2: t.p2 } });   /* seg：斜めの線で売買するときに送る2点（2026-12-02） */
     });
     renderChips();
     if (typeof drawPlan === "function" && !$("auto").hidden) drawPlan();
@@ -390,9 +390,9 @@
       e.textContent = "まだラインはありません。上のボタンで引けます。"; box.append(e);
     }
     all.sort((a, b) => b.price - a.price).forEach((l) => {
-      const tap = !!(l.line && gmoOn());   /* 合言葉の端末では、水平線の札をボタンにする（押すと売買の案） */
+      const tap = !!((l.line || l.seg) && gmoOn());   /* 合言葉の端末では、水平線と斜めの線の札をボタンにする（押すと売買の案） */
       const chip = document.createElement(tap ? "button" : "div"); chip.className = "chip" + (tap ? " tap" : ""); chip.style.borderLeftColor = l.color;
-      if (tap) { chip.type = "button"; chip.addEventListener("click", () => openSheet(l.line)); }
+      if (tap) { chip.type = "button"; chip.addEventListener("click", () => (l.line ? openSheet(l.line) : openTrendSheet(l))); }
       const s = document.createElement("span"); s.textContent = String(l.label);
       chip.append(s, document.createTextNode(yen(l.price) + "円" + (tap ? " ▶" : ""))); box.append(chip);
     });
@@ -597,10 +597,14 @@
   }
   /* AI相談の答えに付いた売買の案（2026-11-27 事業主「ほぼAI相談どおりに売買できる体制に」決定A）。本人が押したときだけ送る。数量は 0.001BTC 固定 */
   const QTY = "0.001";
-  const planText = (p) => `${SIDE[p.side]}：${yen(p.price)}円を${p.on === "UP" ? "上抜け" : "下抜け"}(さらに${p.move_pct}%)で入る ・ 損切り${p.stop_pct}% ・ 利確${p.take_pct}% ・ ${QTY}BTC`;
+  const planText = (p) => `${SIDE[p.side]}：${p.trend ? `斜めの線(いま約${yen(p.price)}円・時間とともに動きます)` : yen(p.price) + "円"}を${p.on === "UP" ? "上抜け" : "下抜け"}(さらに${p.move_pct}%)で入る ・ 損切り${p.stop_pct}% ・ 利確${p.take_pct}% ・ ${QTY}BTC`;
+  const isoOf = (t) => new Date((t - JST) * 1000).toISOString().replace(/\.\d+Z$/, "+00:00");   /* チャートの時刻(日本時間ずらし) → ISO */
   async function startPlan(p) {
     if (auto.plan.length >= 20) throw new Error("送れるのは20件までです");
-    const item = { rid: "r" + Date.now().toString(36), kind: "HLINE", points: [{ t: isoNow(), p: String(p.price) }], drawn_on: TF[state.interval],
+    /* 斜めの線(p.trend)は TREND・点2つ(古い順)。PC の常駐が、2点を通る直線を時刻で延ばして判定する */
+    const tr = p.trend && (p.trend.t1 < p.trend.t2 ? p.trend : { t1: p.trend.t2, p1: p.trend.p2, t2: p.trend.t1, p2: p.trend.p1 });
+    const item = { rid: "r" + Date.now().toString(36), kind: tr ? "TREND" : "HLINE", drawn_on: TF[state.interval],
+      points: tr ? [{ t: isoOf(tr.t1), p: String(Math.round(tr.p1)) }, { t: isoOf(tr.t2), p: String(Math.round(tr.p2)) }] : [{ t: isoNow(), p: String(p.price) }],
       label: (p.reason || `${p.on === "UP" ? "上抜け" : "下抜け"}で${SIDE[p.side]}`).slice(0, 40),
       trade: { side: p.side, on: p.on, move: p.on, move_pct: String(p.move_pct), qty: QTY, stop_pct: String(p.stop_pct), take_pct: String(p.take_pct) } };
     await sendPlan([...auto.plan, item]);
@@ -641,6 +645,16 @@
     if (!rp) { $("sh-body").textContent = "チャートの読み込みが終わってから、もう一度押してください。"; return; }
     showSheetPlan(rp, "AI は使っていません（料金はかかりません）。");
   }
+  /* 斜めの線の札を押したとき：線の「いまの位置」が今の価格より上なら上抜けで買い、下なら下抜けで売り（水平線と同じ、決めておいた条件・AI は使わない） */
+  function openTrendSheet(l) {
+    if (!gmoOn() || !l.seg) return;
+    const price = Math.round(l.price);
+    sheetPlan = null; $("sheet").hidden = false; $("sh-name").textContent = `${l.label.replace("(いまの位置)", "")}（斜めの線） いま約${yen(price)}円`;
+    const go = $("sh-go"); go.hidden = true; go.disabled = false; go.textContent = "売買開始";
+    const rp = rulePlan(price);
+    if (!rp || !(l.seg.p1 > 0) || !(l.seg.p2 > 0) || l.seg.t1 === l.seg.t2) { $("sh-body").textContent = "チャートの読み込みが終わってから、もう一度押してください。"; return; }
+    showSheetPlan({ ...rp, trend: l.seg, reason: `${l.label.replace("(いまの位置)", "")}を${rp.on === "UP" ? "上抜けで買い" : "下抜けで売り"}` }, "AI は使っていません（料金はかかりません）。線の値段は時間とともに動き、PC の常駐がその時刻の値段で判定します。");
+  }
   function showSheetPlan(p, note) { sheetPlan = p; $("sh-body").textContent = [planText(p), p.reason, note].filter(Boolean).join("\n"); $("sh-go").hidden = false; }
   $("sh-close").onclick = () => { $("sheet").hidden = true; };
   $("sh-go").onclick = async () => {
@@ -656,7 +670,7 @@
       const d = document.createElement("div"); d.className = "plan-item";
       const name = document.createElement("span"); name.textContent = it.label;
       const t = it.trade, cond = document.createElement("span"); cond.className = "st";
-      cond.textContent = `${yen(+it.points[it.points.length - 1].p)}円 ・ ${t.move_pct}%で ・ ${t.qty}BTC ・ 損切り${t.stop_pct}% ・ 利確${t.take_pct}%`;
+      cond.textContent = `${it.kind === "TREND" ? `斜めの線(${yen(+it.points[0].p)}円→${yen(+it.points[1].p)}円を通る)` : yen(+it.points[0].p) + "円"} ・ ${t.move_pct}%で ・ ${t.qty}BTC ・ 損切り${t.stop_pct}% ・ 利確${t.take_pct}%`;
       const s = syncOf(it.rid), st = document.createElement("span"); st.className = "st" + (s && s.error ? " ng" : "");
       st.textContent = !s ? "PC の受け取り待ち" : s.error ? "受け付けられませんでした：" + s.error : `PC が受け付けました（線 ${s.local_id}）`;
       const del = document.createElement("button"); del.className = "btn"; del.type = "button"; del.textContent = "やめる";
