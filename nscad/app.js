@@ -7886,6 +7886,7 @@ function saleAutoPlace() {
     fresh.forEach((sh, i) => { if (i === rulerFrom && i > 0) groupId = nextGroupId(doc.shapes); const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, ...translate(sh, dx, dy), groupId }); ids.push(id); }); selected = new Set(ids);
   });
   if (key !== $('paper').value) $('paper').value = key;   /* 用紙の向きを変えた（印刷ガイドは下の draw で描き直す） */
+  if ($('printGuide')) $('printGuide').checked = true;   /* 置いた所が正しいか分かるように、印刷される用紙の枠（印刷ガイド）を出す（事業主 2026-12-03 決定A「A4 用紙の枠がどこにあるのかわからない」） */
   renderLayers(); draw(); $('hint').textContent = t('saleAutoPlaced', { paper: $('paper').selectedOptions?.[0]?.textContent || key });
 }
 function placePhrase(at) {
