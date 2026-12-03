@@ -2133,8 +2133,9 @@ function offerStartEntry() {
   const box = $('startEntry'); if (!box) return; let done = false; try { done = localStorage.getItem(START_KEY) === '1'; } catch { /* 読めなければ出す */ }
   box.hidden = done || (doc?.shapes?.length || 0) > 0;
   const pick = (id, fn) => { if ($(id)) $(id).onclick = () => { startEntryDone(); fn(); }; };
-  pick('startLib', () => openSidePanel($('libCard')));
-  pick('startRecipe', () => openSidePanel($('recipeCard')));
+  const openCard = c => { if (!c) return; for (const o of ctxCardList()) if (o.dataset?.win !== '1') o.open = o === c; revealCard(c); c.scrollIntoView?.({ block: 'start' }); };   /* 右クリックメニューの項目と同じ開き方（分類のタブを切り替えてから、そのカードだけ開く）。openSidePanel だけだと、分類が違うときに中身が空に見えた（12-04 公開版で発見） */
+  pick('startLib', () => openCard($('libCard')));
+  pick('startRecipe', () => openCard($('recipeCard')));
   pick('startBlank', () => {});
   pick('startTour', () => showTour(true));
   pick('startClose', () => {});
