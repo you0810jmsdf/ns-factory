@@ -191,6 +191,7 @@ def main(argv):
             stat[f"{site}:リングの注文"] += 1 if rings else 0
     payload = json.loads(C.read_plain(OUT, C.admin_pass()))
     keep = [r for r in payload.get("records", []) if r.get("source") not in ("rakuten", "yahoo")]
+    old_records = payload.get("records", [])
     payload["records"] = sorted(keep + recs, key=lambda r: (str(r.get("order_date") or ""), str(r.get("order_no"))))
     payload["updated_at"] = R.now().strftime("%Y-%m-%d %H:%M")
     payload["_note"] = "リングの購入記録（AliExpress：通知メール＋注文履歴ページ／楽天・Yahoo：注文確認メール）。仕入れ値なので暗号化して置く。tools/ring_purchases_build.py・ring_purchases_mail.py"
@@ -199,6 +200,9 @@ def main(argv):
     if "--dry" in argv:
         for r in recs:
             print(r["order_date"], r["market"], r["shop"], "|", r["item_name"][:50], "|", r["sku"][:20], r["qty"], r["unit_price_jpy"], len(r["keys"]))
+        return 0
+    if json.dumps(old_records, ensure_ascii=False, sort_keys=True) == json.dumps(payload["records"], ensure_ascii=False, sort_keys=True):
+        print("購入記録に変化なし（書かない）")   # 毎日の巡回で、中身が同じなのに暗号文だけ変わるコミットを作らない
         return 0
     C.write_enc(OUT, json.dumps(payload, ensure_ascii=False), C.admin_pass())
     print("書いた", OUT.name, "全", len(payload["records"]), "件")
