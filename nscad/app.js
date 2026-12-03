@@ -2097,8 +2097,8 @@ function startTabWatch() {
   $('multiTabTakeOver').onclick = () => { const was = tabLock.isPrimary(); tabLock.takeOver(); onTabRole(was); };
   if (typeof setInterval === 'function') setInterval(tabWatchTick, 2000);
   window.addEventListener('storage', e => { if (e?.key === TAB_LOCK_KEY) tabWatchTick(); });   /* 別のタブが主を替えたら、すぐ気づく */
-  document.addEventListener?.('visibilitychange', () => { if (!document.hidden) tabWatchTick(); });
-  window.addEventListener('pagehide', () => { flushPendingAutosave(); tabLock.release(); });   /* 閉じるとき：保存待ちを先に書き（主か副かは譲る前の状態で決まる）、主なら譲る */
+  document.addEventListener?.('visibilitychange', () => { if (!document.hidden) tabWatchTick(); else idleLeave(); });   /* 隠れたら：開いて何もしない人の数え（2026-12-03） */
+  window.addEventListener('pagehide', () => { flushPendingAutosave(); tabLock.release(); idleLeave(); });   /* 閉じるとき：保存待ちを先に書き（主か副かは譲る前の状態で決まる）、主なら譲る */
   window.addEventListener('pageshow', () => tabWatchTick());   /* 戻る・進むで復元されたとき（閉じるときに印を消しているので、主に戻る） */
 }
 if ($('rejectBarClose')) $('rejectBarClose').onclick = () => { $('rejectBar').hidden = true; };
@@ -4838,10 +4838,22 @@ const COUNT_CLICKS = { exportSvg: ['ncad_export', 'svg'], exportDxf: ['ncad_expo
  *  送るのは、機能の名前（ボタン・チェック・カード・ツール・右クリックの項目の id＝画面に最初から付いている短い英数字）と回数だけ。図形・文字・寸法・ファイル名・入力した数値は送らない（kind は英数字24字までに analytics.js が絞る）。
  *  公開版以外・作家の端末（nsf_ga_optout）では何もしない。イベントは ncad_use 1種類にまとめ、機能の名前は kind に入れる（GA4 で kind をカスタムディメンションにすると、機能ごとの回数が見える）。 */
 let lastCtxUseAt = 0;
+/** 開いて何もしないで閉じた人を数える（事業主 2026-12-03「開いて何もしない人が多い」→ 決定A「まず測る」）：起動から閉じる（画面を離れる）までに、
+ *  ボタン・チェック・カード・ツールのキー・右クリックの項目（＝ countUse で数える操作）が1回も無ければ、1回だけ idle_{端末}{図面}_{滞在} を送る。
+ *  端末 m＝指で操作（スマホ・タブレット）／p＝PC。図面 t＝図面の上を押した（見ただけでなく触った）／n＝押していない。滞在 lt10s・10to60s・1to5m・gt5m。
+ *  送るのはこの短い名前だけ（図面の中身・細かい秒数は送らない）。画面を離れて戻ってから操作した人も、離れた時点で1回数える（スマホは閉じる知らせが来ないことがあるため）。 */
+const idleWatch = { t0: Date.now(), acted: false, touched: false, sent: false };
+function idleLeaveKind(ms, mobile, touched) { const b = ms < 10000 ? 'lt10s' : ms < 60000 ? '10to60s' : ms < 300000 ? '1to5m' : 'gt5m'; return `idle_${mobile ? 'm' : 'p'}${touched ? 't' : 'n'}_${b}`; }
+function idleLeave() {
+  if (idleWatch.acted || idleWatch.sent) return; idleWatch.sent = true;
+  let mobile = false; try { mobile = !!globalThis.matchMedia?.('(pointer: coarse)')?.matches; } catch { /* 分からなければ PC */ }
+  countUse(idleLeaveKind(Date.now() - idleWatch.t0, mobile, idleWatch.touched)); try { presenceApi?.flush?.(); } catch { /* 送れなくても止めない */ }   /* 閉じる直前なので、ためずにすぐ送る */
+}
 const countUse = (kind, fromClick = false) => {
   const k = String(kind || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 24); if (!k) return;
   const now = Date.now();
   if (/^ctx[-_]/.test(k)) { if (fromClick && now - lastCtxUseAt < 150) return; if (!fromClick) lastCtxUseAt = now; }   /* 右クリックの項目は、押した1回が「項目の処理が数える ctx_名前」と「全ボタン共通の数え（項目の id＝ctx-名前）」の2つで数えられていた（GA4 の記録でも二重に出ていた）→ 共通の数えは、直前（150ms 以内）に項目の処理が数えていれば数えない（2026-10-28 利用モニタで気づいた） */
+  if (!/^(boot_|idle_|tour_s\d)/.test(k)) idleWatch.acted = true;   /* 起動の記録・自動で出る案内の1枚目は、操作に数えない */
   track.event('ncad_use', { kind: k });
 };
 function initCounting() {
@@ -12383,6 +12395,7 @@ function touchPinchUp(e) {
   pinch = null; gesture = null; if (canvas.hasPointerCapture?.(e.pointerId)) canvas.releasePointerCapture(e.pointerId); draw(); return true;   /* 2本指の操作は、指を離しても、クリックにしない */
 }
 canvas.addEventListener('pointerdown', drawOnce(e => {
+  idleWatch.touched = true;   /* 開いて何もしない人の数え：図面を触った */
   hideVertexMenu();   /* 頂点メニューは、図面を押したら閉じる */
   if (touchPinchDown(e)) return;
   longPressStart(e); hideCtxMenu(); hideRoundHoleBar(); /* 窓が出ているときに、図をクリックしたら、聞いている途中の操作はやめる */ /* 右クリックのメニューは、ほかをクリックしたら閉じる */

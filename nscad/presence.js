@@ -59,6 +59,7 @@ export function createPresence({ env = globalThis, onCount = () => {}, fetchFn =
       beat(); return true;
     },
     stop() { if (!started) return; started = false; clear(); env.document?.removeEventListener?.('visibilitychange', onVisibility); env.removeEventListener?.('pagehide', bye); bye(); onCount(null); },
+    flush() { if (started) flushUse(true); },   /* いますぐ送る（閉じる直前の記録。2026-12-03 開いて何もしない人の数え） */
     use(name, kind) { if (!started || !id) return; const k = toKind(name, kind); if (!k) return; if (queue.length < USE_MAX_QUEUE) queue.push(k); if (useTimer == null) useTimer = env.setTimeout(() => flushUse(), USE_FLUSH_MS); },
     id: () => id,
     /** 利用登録の印（2026-11-24・生徒とそれ以外を分ける）：利用者番号（登録サーバーがメールから作る8字の番号）と区分 s＝受講生／g＝それ以外。利用モニタの /use に添える。名前・メールは送らない。形が違えば外す */
