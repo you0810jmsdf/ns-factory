@@ -4652,7 +4652,7 @@ function pdfTextImages(shapes) {
 function exportPdf() {
   const { shapes, holes } = exportTargets($('outHoles').checked); if (exportIsEmpty(shapes, holes)) return;
   if (!regGuard('pdf', 'dl')) return;
-  const paper = $('paper').value, pdfDoc = zipperOutDoc(vectorOutDoc()), ruler = $('printRuler')?.checked !== false, textImages = pdfTextImages(pdfDoc.shapes);
+  const paper = $('paper').value, pdfDoc = zipperOutDoc(vectorOutDoc()), ruler = printRulerOn(pdfDoc), textImages = pdfTextImages(pdfDoc.shapes);
   if (ruler) for (const [k, v] of pdfTextImages([{ id: '__ruler_note', type: 'text', text: RULER_NOTE, sizeMm: 2.2, x: 0, y: 0, angleDeg: 0 }])) textImages.set(k, v);   /* 100mm の目盛りの一文（日本語）は、文字と同じく画像にする */
   const bytes = docToPdf(pdfDoc, { textImages, ruler, paper: paper.startsWith('a3') ? 'a3' : 'a4', landscape: paper.endsWith('l'), includeHoles: $('outHoles').checked, calibration: $('outCalib').checked ? calibration : null, holeDot: printDotMm(), marginMm: 5, printLines: true, mainMm: printLineWidths().mainMm, strokeMm: printLineWidths().thinMm });   /* 実線は黒・外形の線は太く（白黒プリンタで、青の細線が点線に見えた） */   /* 余白は印刷と同じ 5mm（印刷範囲 200×287） */
   exportFile('leather-pattern.pdf', bytes, 'application/pdf', saved => { $('hint').textContent = t('pdfExported', { n: bytes.pages, s: bytes.skippedText }) + (ruler && !bytes.rulerPlaced ? ' ' + t('rulerNoSpace') : '') + outScopeNote() + dedupeNote() + savedTo(saved); });
@@ -4778,7 +4778,7 @@ function drawPrintOverlay() {
   const shapes = doc.shapes.filter(visible), overlapMm = 10, pageMm = PAGES[$('paper').value] || PAGES.a4;
   const holes = $('outHoles').checked ? doc.holes.filter(holeVisible) : [];
   const b = bboxOfDoc({ ...doc, shapes, holes }); if (!b) return;
-  const layout = printPagesPlan(b, shapes, pageMm, overlapMm, null, $('printRuler')?.checked !== false ? { doc, shapes, holes } : null);
+  const layout = printPagesPlan(b, shapes, pageMm, overlapMm, null, printRulerOn(doc) ? { doc, shapes, holes } : null);
   ctx.save(); ctx.setLineDash([4 / scale, 3 / scale]); ctx.lineWidth = 1 / scale; ctx.strokeStyle = 'rgba(255,90,90,0.5)'; ctx.fillStyle = 'rgba(255,120,120,0.7)'; ctx.font = `${12 / scale}px system-ui, sans-serif`;
   layout.pages.forEach((p, i) => { ctx.strokeRect(p.x, p.y, p.w, p.h); ctx.fillText(`${i + 1}/${layout.pages.length}  ${p.col + 1}-${p.row + 1}`, p.x + 2, p.y + 12 / scale); });
   ctx.restore();
@@ -4794,7 +4794,7 @@ function printPages(target, { dots = true } = {}) {
   const layerShapes = target.shapes.filter(s => target.layers.find(l => l.id === s.layer)?.visible), shapes = layerShapes.filter(s => !s.holeLink), holes = $('outHoles').checked ? target.holes.filter(h => (!target.outSelOnly && holeIsOwn(h, ownHolePathIds(target))) || target.paths.some(p => p.id === h.pathId && p.shapeIds.every(id => layerShapes.some(s => s.id === id))) || target.outHoleIds?.has(h.id)) : [], plan = printPlan(target, shapes, holes);   /* 図形を選んでの印刷は、独立した穴も選んだ範囲だけ（書き出しと同じ・outSelOnly／outHoleIds） */
   if (!plan) { $('hint').textContent = t('nothingToPrint'); return null; }
   const calib = plan.calib, layout = { cols: plan.cols, rows: plan.rows, pages: plan.pages };   /* 範囲・ページは printPlan（印刷ガイド・出力の枚数・「1ページに収める」と同じ計算：寸法の数字・印刷補正を含み、空のページは出さない） */
-  const html = layout.pages.map((p, i) => `<div class="page">${pageSvg(target, p, { pageMm, overlapMm, calibration: calib, label: `${i + 1}/${layout.pages.length}  ${p.col + 1}-${p.row + 1}`, includeHoles: $('outHoles').checked, holeDot, printLines: true, mainMm: printLineWidths().mainMm, strokeMm: printLineWidths().thinMm, ruler: i === 0 && $('printRuler')?.checked !== false })}</div>`).join('');
+  const html = layout.pages.map((p, i) => `<div class="page">${pageSvg(target, p, { pageMm, overlapMm, calibration: calib, label: `${i + 1}/${layout.pages.length}  ${p.col + 1}-${p.row + 1}`, includeHoles: $('outHoles').checked, holeDot, printLines: true, mainMm: printLineWidths().mainMm, strokeMm: printLineWidths().thinMm, ruler: i === 0 && printRulerOn(target) })}</div>`).join('');
   $('printArea').innerHTML = html; $('printArea').dataset.pages = String(layout.pages.length);
   document.documentElement.style.setProperty('--page-w', pageMm.w + 'mm'); document.documentElement.style.setProperty('--page-h', pageMm.h + 'mm');
   setPageStyle($('paper').value);
@@ -6752,7 +6752,7 @@ function nestRun() {
   const selNow = selectedShapeIds(), textBlocks = nestTextBlocks(doc.shapes.filter(sh => sh.type === 'text' && visible(sh) && editable(sh) && !owner.has(sh.id) && (!selNow.size || selNow.has(sh.id))));
   const fmt = $('nestSaleFmt')?.checked ? saleFormat($('nestSize').value.toUpperCase()) : null;   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める */
   const nestWith = bottomMm => nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null, bottomMm });
-  const bottom = $('printRuler')?.checked !== false ? rulerBottomMm(margin) : 0; let res = nestWith(bottom);   /* 100mm の目盛りを入れるときは、用紙の下を空けて並べる */
+  const bottom = !fmt && printRulerOn() ? rulerBottomMm(margin) : 0; let res = nestWith(bottom);   /* 100mm の目盛りを入れるときは、用紙の下を空けて並べる */
   if (bottom && res.unplaced.length) { const all = nestWith(0); if (all.unplaced.length < res.unplaced.length) res = all; }   /* 空けると入らない縦長の型紙があるときは、空けずに並べる（印刷では、目盛りの帯の分だけページが増える） */
   const pieces = [...pcs.map((c, i) => { const ids = [...owner].filter(([, k]) => k === i).map(([id]) => id); return c.shared ? { ids: [...new Set([...ids, ...c.ids])], shared: true, extra: c.parts.map((p, k) => ({ ...p.shape, id: p.from + '~part' + k })) } : { ids }; }), ...textBlocks.map(b => ({ ids: b.ids }))];   /* 共有の辺は、どちらの型紙にも入れる。一部だけが辺になった線（extra）は、その部分を写す */
   const bb = bboxOfDoc(doc), origin = bb && Number.isFinite(bb.maxX) ? { x: bb.maxX + 30, y: bb.minY } : { x: 0, y: 0 };
@@ -6861,7 +6861,7 @@ function packSelectedToTabs() {
   const items = packItems(); if (!items.length) { $('hint').textContent = t('packNone'); return; }
   const key = $('paper').value, a3 = key.startsWith('a3'), [pw, ph] = NEST_PAPERS[a3 ? 'a3' : 'a4'], sizeName = a3 ? 'A3' : 'A4';
   const packWith = bottomMm => packSets(items.map(it => ({ id: it.id, w: it.w, h: it.h })), pw, ph, { margin, gap, copies, orient: 'auto', bottomMm });
-  const bottom = $('printRuler')?.checked !== false ? rulerBottomMm(margin) : 0; let res = packWith(bottom); if (bottom && !res.ok) res = packWith(0);   /* 100mm の目盛りの分を下に空ける。空けると入らないときは、空けない */
+  const bottom = printRulerOn() ? rulerBottomMm(margin) : 0; let res = packWith(bottom); if (bottom && !res.ok) res = packWith(0);   /* 100mm の目盛りの分を下に空ける。空けると入らないときは、空けない */
   if (!res.ok) { const big = items.find(it => it.id === res.tooBig?.[0]); $('hint').textContent = res.reason === 'tooBig' && big ? t('packTooBig', { size: sizeName, w: big.w.toFixed(1), h: big.h.toFixed(1) }) : t('packNone'); return; }
   const merge = $('packMerge').checked, byId = new Map(items.map(it => [it.id, it])), orient = t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait');
   let removed = 0, nParts = 0; cancel(); const first = tabs.length;
@@ -6892,9 +6892,13 @@ function restoreSupportLines() {
 }
 function openNestWin() { $('nestCard').hidden = false; setCardWin('nestCard', true); nestPreview = null; nestOpen = { seq: -1, n: 0, marks: [] }; $('nestApply').disabled = true; $('nestResult').textContent = ''; $('hint').textContent = t('nestOpened'); draw(); }
 /** 印刷の範囲とページの割り付け（実際の印刷 printPages・PDF 書き出し・印刷ガイド・出力の枚数・「1ページに収める」で同じ計算）。計算の本体は formats.js の printPagesPlan（寸法の数字の箱・印刷補正・空のページを出さない）。base＝図面（target）。 */
+/** 図面に自前の定規があるか（事業主 2026-12-03・決定A「自前の定規がある型紙では 100mm の目盛りを足さない」）：販売用の書式（定型句「販売型紙（一式）」・用紙に並べるの書式）の「50 mm」、または「50mm目盛」の注意書きが、見えている層にあれば true。 */
+function ownRulerIn(d = doc) { const shown = s => !d?.layers || d.layers.find(l => l.id === s.layer)?.visible !== false; return (d?.shapes || []).some(s => s.type === 'text' && shown(s) && (/^50\s*mm$/.test(String(s.text || '').trim()) || /50\s*mm\s*目盛/.test(String(s.text || '')))); }
+/** 印刷・PDF に 100mm の目盛りを入れるか：「100mmの目盛りを入れる」に印があり、図面に自前の定規が無いとき（定規が二重にならない）。 */
+function printRulerOn(d = doc) { return $('printRuler')?.checked !== false && !ownRulerIn(d); }
 function printPlan(base, shapes, holes) {
   const b0 = bboxOfDoc({ ...base, shapes, holes }); if (!b0) return null;
-  const calib = $('outCalib')?.checked ? calibration : null, pageMm = PAGES[$('paper').value] || PAGES.a4, r = printPagesPlan(b0, shapes, pageMm, 10, calib, $('printRuler')?.checked !== false ? { doc: base, shapes, holes } : null);
+  const calib = $('outCalib')?.checked ? calibration : null, pageMm = PAGES[$('paper').value] || PAGES.a4, r = printPagesPlan(b0, shapes, pageMm, 10, calib, printRulerOn(base) ? { doc: base, shapes, holes } : null);
   return { ...r, calib, pageMm };
 }
 /** 印刷ガイド（事業主の要望 2026-11-11「印刷ガイド機能があったらいい」）：いま印刷・書き出しされるものの範囲に、印刷1ページぶんの範囲を重ねて出す。1ページに収まれば緑、分かれるなら赤とページ数。画面だけ（印刷・書き出しには出ない）。
@@ -7829,6 +7833,61 @@ function savePhrase() {
   phrases = r.items; if (!persistPhrases()) return; renderPhraseList(r.name); $('hint').textContent = t('phraseSaved', { name: r.name });
 }
 function deletePhrase() { const name = $('phraseSel').value; if (!name) return; if (!phrases.some(p => p.name === name)) { $('hint').textContent = t('phraseBuiltinKeep', { name }); return; } phrases = removePhrase(phrases, name);   /* 標準の句は消せない（同じ名前で保存すれば上書き） */ if (!persistPhrases()) return; $('phraseName').value = ''; $('phraseText').value = ''; renderPhraseList(''); $('hint').textContent = t('phraseDeleted', { name }); }
+/** 図面にある「販売型紙（一式）」：題（『…』型紙）の文字のまとまりと、「50 mm」の定規のまとまり。無ければ []。 */
+function saleSetInDoc() {
+  const texts = doc.shapes.filter(s => s.type === 'text' && groupIdOf(s)), gids = new Set();
+  const title = texts.find(s => /^『.*』\s*型紙/.test(String(s.text || '').trim())), ruler = texts.find(s => /^50\s*mm$/.test(String(s.text || '').trim()));
+  for (const s of [title, ruler]) if (s) gids.add(groupIdOf(s));
+  return gids.size ? doc.shapes.filter(s => gids.has(groupIdOf(s))) : [];
+}
+const SALE_AUTO_GAP = 3, SALE_AUTO_PAIR = { a4: 'a4l', a4l: 'a4', a3: 'a3l', a3l: 'a3' };
+/** 書式の箱（w×h）を、用紙 pageMm の中で、ほかの図形 others・穴 holes に重ならず、右下にいちばん近い所に置ける左上の点。置けなければ null。
+ *  用紙の左上＝ほかの図形の範囲の左上から線の端の余裕 2mm 手前（printPagesPlan と同じ）。書式は、その範囲の左上より左・上には出さない（出すと用紙の位置がずれる）。 */
+function saleAutoSpot(others, holes, pageMm, w, h) {
+  const b = bboxOfDoc({ ...doc, shapes: others, holes }); if (!b) return null;
+  if (b.maxX - b.minX + 2 > pageMm.w || b.maxY - b.minY + 2 > pageMm.h) return null;   /* 型紙だけで、もう1枚に入らない */
+  const ox = b.minX - 2, oy = b.minY - 2, W = Math.ceil(pageMm.w), H = Math.ceil(pageMm.h), occ = new Uint8Array(W * H), G = SALE_AUTO_GAP;
+  const mark = (x, y, r) => { const cx = Math.floor(x - ox), cy = Math.floor(y - oy); for (let j = Math.max(0, cy - r); j <= Math.min(H - 1, cy + r); j++) for (let i = Math.max(0, cx - r); i <= Math.min(W - 1, cx + r); i++) occ[j * W + i] = 1; };
+  const segs = [];
+  for (const s of others) {
+    if (s.type === 'text' || s.type === 'dimension' || s.type === 'image') { const r = bboxOf(s); for (let y = r.minY; y <= r.maxY + 0.5; y += 0.5) for (let x = r.minX; x <= r.maxX + 0.5; x += 0.5) mark(Math.min(x, r.maxX), Math.min(y, r.maxY), G); continue; }
+    let pts; try { pts = flattenShape(s, 0.1); } catch { continue; }
+    for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], c = pts[k], n = Math.max(1, Math.ceil(Math.hypot(c.x - a.x, c.y - a.y) / 0.5)); segs.push([a, c]); for (let q = 0; q <= n; q++) mark(a.x + (c.x - a.x) * q / n, a.y + (c.y - a.y) * q / n, G); }
+  }
+  for (const p of holes) mark(p.x, p.y, G);
+  const sum = new Int32Array((W + 1) * (H + 1));   /* 埋まったマスの数の累積（四角の中が空きかを一度に見る） */
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) sum[(j + 1) * (W + 1) + i + 1] = occ[j * W + i] + sum[j * (W + 1) + i + 1] + sum[(j + 1) * (W + 1) + i] - sum[j * (W + 1) + i];
+  const filled = (i, j, w2, h2) => sum[(j + h2) * (W + 1) + i + w2] - sum[j * (W + 1) + i + w2] - sum[(j + h2) * (W + 1) + i] + sum[j * (W + 1) + i];
+  const inside = p => { let c = false; for (const [a, d] of segs) if ((a.y > p.y) !== (d.y > p.y) && p.x < (d.x - a.x) * (p.y - a.y) / (d.y - a.y) + a.x) c = !c; return c; };   /* 型紙の中（外形の内側）には置かない */
+  const bw = Math.ceil(w), bh = Math.ceil(h), i0 = Math.ceil(b.minX - ox), j0 = Math.ceil(b.minY - oy), i1 = W - 1 - bw, j1 = H - 1 - bh; if (i1 < i0 || j1 < j0) return null;
+  const cands = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cands.push([i, j, (i1 - i) ** 2 + (j1 - j) ** 2]);
+  cands.sort((p, q) => p[2] - q[2]);   /* 用紙の右下（いつも同じ場所）から近い順 */
+  for (const [i, j] of cands) if (!filled(i, j, bw, bh) && !inside({ x: ox + i + bw / 2, y: oy + j + bh / 2 })) return { x: ox + i, y: oy + j };
+  return null;
+}
+/** 販売用の書式を、印刷の用紙の中で型紙に重ならない所へ、ボタン1つで置く（事業主 2026-12-03 決定A「毎回、位置調整しなくてすむように」「自動で置く＋二重にしない」）。
+ *  図面にもう一式があれば、それを動かす（書き換えた作品名などはそのまま・二重に置かない）。無ければ、定型句の欄の本文（販売型紙（一式）を選んでいないときは標準の本文）で新しく置く。
+ *  用紙は「出力」の用紙の向きから試し、入らなければ同じ大きさの縦横を変えて試す（変えたときは用紙の欄も変える）。置いた後は、図面に自前の定規があるので、印刷・PDF の 100mm の目盛りは足さない（printRulerOn）。 */
+function saleAutoPlace() {
+  const have = saleSetInDoc(), haveIds = new Set(have.map(s => s.id));
+  const layer = doc.layers.find(l => l.id === 'guide' && l.visible && !l.locked)?.id || doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked)?.id || doc.layers.find(l => l.visible && !l.locked)?.id;
+  if (!have.length && !layer) { $('hint').textContent = t('noLayer'); return; }
+  const set = have.length ? null : saleSetFor(SALE_SET_PHRASE, $('phraseSel').value === SALE_SET_PHRASE ? $('phraseText').value : saleFormat('A4').text);
+  const fresh = set ? set.shapes(set.w, set.h, 0, layer).map(({ saleFmt, ...s }) => s) : [], block = have.length ? have : fresh;
+  const bb = bboxOfDoc({ shapes: block, holes: [] }); if (!bb) return;
+  const { shapes, holes } = exportTargets($('outHoles').checked), others = shapes.filter(s => !haveIds.has(s.id));
+  const key0 = PAGES[$('paper').value] ? $('paper').value : 'a4';
+  let spot = null, key = key0; for (const k of [key0, SALE_AUTO_PAIR[key0]]) { spot = saleAutoSpot(others, holes, PAGES[k], bb.maxX - bb.minX, bb.maxY - bb.minY); if (spot) { key = k; break; } }
+  if (!spot) { $('hint').textContent = t(others.length ? 'saleAutoNoRoom' : 'saleAutoNoPattern'); return; }
+  const dx = spot.x - bb.minX, dy = spot.y - bb.minY;
+  cancel(); commit(() => {
+    if (have.length) { doc.shapes = doc.shapes.map(s => haveIds.has(s.id) ? translate(s, dx, dy) : s); selected = new Set(haveIds); return; }
+    const ids = [], rulerFrom = fresh.findIndex(s => s.type === 'line'); let groupId = nextGroupId(doc.shapes);
+    fresh.forEach((sh, i) => { if (i === rulerFrom && i > 0) groupId = nextGroupId(doc.shapes); const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, ...translate(sh, dx, dy), groupId }); ids.push(id); }); selected = new Set(ids);
+  });
+  if (key !== $('paper').value) $('paper').value = key;   /* 用紙の向きを変えた（印刷ガイドは下の draw で描き直す） */
+  renderLayers(); draw(); $('hint').textContent = t('saleAutoPlaced', { paper: $('paper').selectedOptions?.[0]?.textContent || key });
+}
 function placePhrase(at) {
   const lines = phraseLines($('phraseText').value); if (!lines.some(Boolean)) { $('hint').textContent = t('phraseEmpty'); return; }
   const layer = doc.layers.find(l => l.id === 'guide' && l.visible && !l.locked)?.id || doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked)?.id || doc.layers.find(l => l.visible && !l.locked)?.id;
@@ -9131,7 +9190,7 @@ function initPhrases() {
   $('phraseHistDel').onclick = () => { const i = Number($('phraseHistSel').value); if (!phraseHistory[i]) { $('hint').textContent = t('phraseHistEmpty'); return; } phraseHistory = phraseHistory.filter((_, k) => k !== i); persistPhraseHistory(); renderPhraseHistory(); $('hint').textContent = t('phraseHistDeleted'); };
   $('phraseFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { importPhrasesText(await f.text()); } catch { $('hint').textContent = t('phraseFileInvalid'); } });
   $('phraseSel').addEventListener('change', () => renderPhraseList($('phraseSel').value));
-  $('phraseSave').onclick = savePhrase; $('phraseDelete').onclick = deletePhrase; $('phrasePlace').onclick = () => setMode('phrase');
+  $('phraseSave').onclick = savePhrase; $('phraseDelete').onclick = deletePhrase; $('phrasePlace').onclick = () => setMode('phrase'); $('phraseAutoPlace').onclick = saleAutoPlace;
   $('textEditArea').addEventListener('keydown', e => { e.stopPropagation?.(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); closeTextEdit(true); } else if (e.key === 'Escape') { e.preventDefault(); closeTextEdit(false); } });   /* メモ帳：Enter は改行、Ctrl+Enter で決定、Esc で取り消し */
   for (const ev of ['input', 'click', 'keyup', 'focus']) $('textEditArea').addEventListener(ev, updateTextEditStat);   /* 何行目・何文字目かを、いつも出す */
   $('textEditOk').onclick = () => closeTextEdit(true); $('textEditCancel').onclick = () => closeTextEdit(false);
