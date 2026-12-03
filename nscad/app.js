@@ -7837,8 +7837,9 @@ function builtinPhrases() {
 function allPhrases() { const names = new Set(phrases.map(p => p.name)); return [...phrases, ...builtinPhrases().filter(p => !names.has(p.name))]; }
 function renderPhraseList(selectName) {
   const sel = $('phraseSel'), keep = selectName ?? sel.value; sel.textContent = ''; const all = allPhrases();
-  for (const [label, list] of [[t('phraseMine'), all.filter(p => !p.builtin)], [t('phraseBuiltin'), all.filter(p => p.builtin)]]) { if (!list.length) continue; const g = document.createElement('optgroup'); g.label = label; for (const p of list) { const o = document.createElement('option'); o.value = p.name; o.textContent = p.name; g.appendChild(o); } sel.appendChild(g); }   /* 自分で保存した句 → 標準の句（仕様） */
-  sel.value = all.some(p => p.name === keep) ? keep : (all[0]?.name || '');
+  const top = all.filter(p => p.name === SALE_SET_PHRASE), rest = all.filter(p => p.name !== SALE_SET_PHRASE);   /* 販売型紙（一式）は、いちばん上の段に（事業主 2026-12-03 決定A「この定型文を最上段に」。自分で上書き保存した句でも上） */
+  for (const [label, list] of [[t('phraseSaleTop'), top], [t('phraseMine'), rest.filter(p => !p.builtin)], [t('phraseBuiltin'), rest.filter(p => p.builtin)]]) { if (!list.length) continue; const g = document.createElement('optgroup'); g.label = label; for (const p of list) { const o = document.createElement('option'); o.value = p.name; o.textContent = p.name; g.appendChild(o); } sel.appendChild(g); }   /* 自分で保存した句 → 標準の句（仕様） */
+  sel.value = all.some(p => p.name === keep) ? keep : (rest[0]?.name || all[0]?.name || '');   /* 前に選んだ句が無ければ、今までどおり（販売型紙（一式）は選ばない：選んだままだと、欄に打った文まで書式＋定規で置かれる。事業主 2026-12-03 決定A「上に出すだけ」） */
   const cur = all.find(p => p.name === sel.value); if (cur) { $('phraseName').value = cur.name; $('phraseText').value = cur.text; $('phraseFont').value = cur.font || 'gothic'; if (cur.size) $('phraseSize').value = String(cur.size); }   /* 句が覚えている書体・大きさ（覚えていなければ、欄はそのまま） */
 }
 function savePhrase() {
