@@ -46,7 +46,6 @@ h1 { font-size: 1.3rem; font-weight: 700; color: var(--accent); letter-spacing: 
 .card .value.accent { color: var(--accent); }
 .card .value.green { color: var(--green); }
 .card .misc { font-size: .75rem; color: var(--text-sub); margin-top: 4px; }
-.misc-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: .7rem; background: #c0392b; color: #fff; vertical-align: middle; }
 .mode-bar { display: flex; gap: 8px; margin-bottom: 14px; }
 .mode-btn { padding: 7px 18px; border-radius: 18px; border: 1px solid var(--border); background: transparent; color: var(--text-sub); font-size: .85rem; cursor: pointer; }
 .mode-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -391,7 +390,7 @@ function setMeta(data, tail) {
   el.style.color = warn ? "var(--red)" : "";
 }
 
-// 雑所得（フリマ・中古品）として扱うチャネル。⛔ 家族カレンダーのフリマ判定（オーダー進捗GAS FC_FLEA_RE）とそろえる
+// フリマのチャネル（カードの「うちフリマ」に使う）。⛔ 家族カレンダーのフリマ判定（オーダー進捗GAS FC_FLEA_RE）とそろえる
 var MISC_INCOME_CHANNELS = ["mercari", "rakuma", "yahoo", "yahoo_fleamarket"];
 function isMiscIncomeChannel(id) { return MISC_INCOME_CHANNELS.indexOf(id) >= 0; }
 
@@ -404,18 +403,18 @@ function render(data) {
   document.querySelector(".summary-cards .card .label").textContent = "受注件数（" + months.length + "ヶ月）";
   document.querySelectorAll(".summary-cards .card .label")[1].textContent = "売上金額（" + months.length + "ヶ月・解析分）";
 
-  // フリマ（メルカリ個人・ラクマ・Yahoo!フリマ）は作家が試用した中古品の扱いで、雑所得として申告する（2026-12-03 事業主決定）。
-  // 事業の売上とは合算せず、カードの下に別に出す。メルカリShops は店の販売なので事業の売上に入れる
+  // フリマ（メルカリ個人・ラクマ・Yahoo!フリマ）の売上は2025年と同じく事業所得（2026-12-03 夜 事業主決定A）。
+  // 合計に含め、カードの下に「うちフリマ」を添える。メルカリShops は店の販売なのでフリマに数えない
   var totalC = 0, totalA = 0, active = 0, miscC = 0, miscA = 0;
   channels.forEach(function (ch) {
+    totalC += ch.totalCount; totalA += ch.totalAmount;
     if (isMiscIncomeChannel(ch.id)) { miscC += ch.totalCount; miscA += ch.totalAmount; }
-    else { totalC += ch.totalCount; totalA += ch.totalAmount; }
     if (ch.totalCount > 0) active++;
   });
   document.getElementById("sum-count").textContent = totalC.toLocaleString() + " 件";
   document.getElementById("sum-amount").textContent = yen(totalA);
-  document.getElementById("sum-count-misc").textContent = miscC ? "＋雑所得（フリマ・中古品） " + miscC.toLocaleString() + " 件" : "";
-  document.getElementById("sum-amount-misc").textContent = miscC ? "＋雑所得（フリマ・中古品） " + yen(miscA) : "";
+  document.getElementById("sum-count-misc").textContent = miscC ? "うちフリマ " + miscC.toLocaleString() + " 件" : "";
+  document.getElementById("sum-amount-misc").textContent = miscC ? "うちフリマ " + yen(miscA) : "";
   document.getElementById("sum-active").textContent = active + " / " + channels.length;
 
   // グラフ（月別積み上げ）
@@ -467,8 +466,7 @@ function render(data) {
       : '<span class="ch-mark" style="background:' + st.color + '">' + st.mark + "</span>";
     var tr = document.createElement("tr");
     tr.innerHTML =
-      '<td><span class="ch-chip">' + mark + ch.name + "</span>"
-      + (isMiscIncomeChannel(ch.id) ? '<span class="misc-tag" title="作家が試用した中古品の扱い。事業の売上に含めず、雑所得として申告">雑所得</span>' : "") + "</td>"
+      '<td><span class="ch-chip">' + mark + ch.name + "</span></td>"
       + '<td class="num">' + ch.totalCount.toLocaleString() + "</td>"
       + '<td class="num">' + yen(ch.totalAmount) + "</td>"
       + '<td class="num sub">' + ch.amountCoverage + "%</td>";
