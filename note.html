@@ -112,6 +112,10 @@ h1{font-size:clamp(26px,4.4vw,38px);font-weight:700;letter-spacing:.04em;margin-
 .card-title{font-size:16px;line-height:1.65;font-weight:700}
 .card-sum{font-size:13px;line-height:1.75;font-weight:400;color:var(--color-text-sub)}
 .card-more{margin-top:auto;font-size:12px;color:var(--color-text-mute);letter-spacing:.06em}
+/* 有料記事の札（note-data.json の price が 1 円以上の記事だけ） */
+.paid-badge{position:absolute;top:10px;left:10px;z-index:2;padding:4px 10px;border-radius:999px;
+  background:var(--color-accent-dark);color:#fff;font-size:12px;font-weight:700;letter-spacing:.08em}
+.card-price{font-size:13px;font-weight:700;color:var(--color-accent-dark)}
 
 .more-wrap{text-align:center;margin-top:40px}
 .btn{
@@ -227,13 +231,17 @@ footer{
           ' onerror="this.remove()">'
         : ph;
       var thumbCls = 'thumb' + (it.imageSource === 'sns' ? ' is-sns' : '');
+      var price = Number(it.price) || 0;
+      var yen = price > 0 ? '¥' + price.toLocaleString('ja-JP') : '';
       return '<a class="card" href="' + esc(it.url) + '" target="_blank" rel="noopener">' +
-             '<div class="' + thumbCls + '">' + img + '</div>' +
+             '<div class="' + thumbCls + '">' + img +
+               (price > 0 ? '<span class="paid-badge">有料</span>' : '') + '</div>' +
              '<div class="card-body">' +
                '<span class="card-date">' + fmtDate(it.date) + '</span>' +
                '<span class="card-title">' + esc(title) + '</span>' +
                (it.summary ? '<span class="card-sum">' + esc(it.summary) + '</span>' : '') +
-               '<span class="card-more">note で読む →</span>' +
+               (price > 0 ? '<span class="card-price">有料記事（' + yen + '）・冒頭は無料で読めます</span>' : '') +
+               '<span class="card-more">' + (price > 0 ? 'note で購入・試し読み →' : 'note で読む →') + '</span>' +
              '</div></a>';
     }).join('');
     elList.insertAdjacentHTML('beforeend', html);
