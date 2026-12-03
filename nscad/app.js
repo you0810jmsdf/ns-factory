@@ -6673,14 +6673,27 @@ let nestPreview = null;
 /** 販売用の型紙の書式（事業主 2026-12-02 決定A「標準書式としてA4用紙の固定した位置にこの定型句を入れたものを、部品として読みだした方がよい？統一感が出せる」）：
  *  用紙の印刷できる範囲の右下に、題・版と日付・注意書き・サイトと利用条件（BOOTH で販売中の馬蹄型コインケースの型紙と同じ文）と、50mm の定規を置く。
  *  文字と定規は「ガイド」の層（印刷に出る・定型句と同じ）。saleFmt の印を付ける。返す値：{ w, h（かたまりの幅・高さ mm）, shapes(W, H, margin)（用紙の左上を原点にした図形・id なし） }。 */
-const SALE_FMT_W = 100;
-function saleFormat(sizeName = 'A4', date = new Date(), lines = null) {
+const SALE_FMT_W = 100, SALE_WORK_MARK = '（作品名）';
+/** 販売型紙の題に入れる作品名（事業主 2026-12-03「作品名は、ファイル名を自動読み込みできませんか？」→ 決定A「型紙ファイルだけ整えて入れる」）：
+ *  図面の名前（タブ名）が「（型紙）」で始まるときだけ、「（型紙）」と先頭の日付（6〜8桁と _ か -）を外し、「_」を空白にする（販売部\BOOTH出品\make_booth_set.mjs の scan と同じ）。
+ *  ほかの図面は null（受注の図面はファイル名にお客様名があるので、販売用の PDF に出さない）。 */
+function saleWorkName(name = tabs[activeTab]?.name) {
+  const s = String(name || '').trim(); if (!/^（型紙）/.test(s)) return null;
+  return s.replace(/^（型紙）/, '').replace(/^\d{6,8}[_-]?/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim() || null;
+}
+/** 「（作品名）」を作品名に置き換えた文と、書式の幅（SALE_FMT_W）に収まる文字の大きさ（長い名前は小さくする・最小 4mm）。置き換えるものが無ければ、そのまま。 */
+function saleFillWork(text, size, work) {
+  if (!work || !String(text || '').includes(SALE_WORK_MARK)) return { text, size };
+  const out = String(text).split(SALE_WORK_MARK).join(work), w = textWidthMm({ text: out, sizeMm: size });
+  return { text: out, size: w > SALE_FMT_W ? Math.max(4, Math.floor(size * SALE_FMT_W / w * 10) / 10) : size };
+}
+function saleFormat(sizeName = 'A4', date = new Date(), lines = null, work = null) {
   const d = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const rows = [[7, '『（作品名）』型紙'], [5, `v1.0 / ${d}`], [4], [3, `※${sizeName}用紙・等倍（100%）印刷指定`], [3, '※印刷後、定規の50mm目盛が実寸50mmであることを確認'], [3, '部品リスト・必要枚数：（部品名）×1 / （部品名）×1'], [3, '推奨革厚：（部品名） 1.5〜2.0mm / （部品名） 1.0mm 等'], [3, '縫い目ピッチ：3.95mm'], [3], [3, '公式サイト https://you0810jmsdf.github.io/ns-factory/'], [3, '個人利用のみ可／商用利用・再配布禁止'], [3, "@2026 N's factory"], [3]];
   const text = rows.slice(0, -1).map(r => r[1] || '').join('\n');   /* 定型句の欄に出す本文（空の行＝すき間） */
   let k = 0; const use = lines ? lines.map(l => l.trim() ? [[7, 5][k++] || 3, l] : [k <= 2 ? 4 : 3]) : rows;   /* lines＝定型句の欄で書き換えた本文（事業主 2026-12-03「目盛りが消えてしまう」：行をまとめて行の数が変わると、書式でなくふつうの定型句になって定規が付かなかった）。行の数は自由：1行目は7mm・2行目は5mm・ほかは3mm、空の行はすき間。定規はいつも最後に付く */
   let y = 0; const texts = [];
-  for (const [size, t] of use) { y += size; if (t) { texts.push({ y, size, text: t }); y += size * 0.4; } }
+  for (const [size0, t0] of use) { const { text: t, size } = saleFillWork(t0, size0, work); y += size; if (t) { texts.push({ y, size, text: t }); y += size * 0.4; } }   /* work＝作品名（「（型紙）」の図面だけ）。「（作品名）」だけを置き換える */
   const rulerY = y + 4, h = rulerY + 1;   /* 定規：50mm の線と、5mm ごとの目盛（10mm ごとは長く）。右に「50 mm」 */
   return { w: SALE_FMT_W, h, text, shapes(W, H, margin, layer = 'guide') {
     const x0 = W - margin - SALE_FMT_W, y0 = H - margin - h, out = [];
@@ -6750,7 +6763,7 @@ function nestRun() {
   for (const sh of doc.shapes) { if (!visible(sh) || !editable(sh) || partSrc.has(sh.id)) continue; const own0 = own.findIndex(o => o.has(sh.id)); if (own0 >= 0) { owner.set(sh.id, own0); continue; } let b; try { b = bboxOf(sh); } catch { continue; } if (![b.minX, b.maxX, b.minY, b.maxY].every(Number.isFinite)) continue; const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }; let best = -1; polys.forEach((poly, i) => { if (nestInside(c, poly) && (best < 0 || areas[i] < areas[best])) best = i; }); if (best >= 0) owner.set(sh.id, best); }
   /* 型紙の外の文字（どの型紙の中にも無い文字）：近い行どうしのまとまりごとに、囲みの四角を1個として並べる（回転はさせない）。図形を選んで並べるときは、選んだ文字だけ */
   const selNow = selectedShapeIds(), textBlocks = nestTextBlocks(doc.shapes.filter(sh => sh.type === 'text' && visible(sh) && editable(sh) && !owner.has(sh.id) && (!selNow.size || selNow.has(sh.id))));
-  const fmt = $('nestSaleFmt')?.checked ? saleFormat($('nestSize').value.toUpperCase()) : null;   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める */
+  const fmt = $('nestSaleFmt')?.checked ? saleFormat($('nestSize').value.toUpperCase(), new Date(), null, saleWorkName()) : null;   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める。作品名は、並べる前の元の図面の名前から */
   const nestWith = bottomMm => nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null, bottomMm });
   const bottom = !fmt && printRulerOn() ? rulerBottomMm(margin) : 0; let res = nestWith(bottom);   /* 100mm の目盛りを入れるときは、用紙の下を空けて並べる */
   if (bottom && res.unplaced.length) { const all = nestWith(0); if (all.unplaced.length < res.unplaced.length) res = all; }   /* 空けると入らない縦長の型紙があるときは、空けずに並べる（印刷では、目盛りの帯の分だけページが増える） */
@@ -7805,9 +7818,9 @@ async function copySpecFromDesign() {
    題・版と日付・注意書き・縫い目ピッチ・サイトと利用条件・50mm の定規まで、文字の大きさを分けて全部入る。「用紙に並べる」の販売用の書式と同じ部品＝saleFormat） */
 const SALE_SET_PHRASE = '販売型紙（一式）';
 /** 「販売型紙（一式）」を選んでいれば、欄の本文（書き換え・行の増減も可）で書式一式を返す（定規はいつも付く）。ほかの句なら null。 */
-function saleSetFor(name, text) {
+function saleSetFor(name, text, work = saleWorkName()) {
   if (name !== SALE_SET_PHRASE) return null; const lines = String(text || '').replace(/\r/g, '').split('\n');
-  return lines.some(l => l.trim()) ? saleFormat('A4', new Date(), lines) : null;
+  return lines.some(l => l.trim()) ? saleFormat('A4', new Date(), lines, work) : null;   /* 題の「（作品名）」に、図面の名前（「（型紙）」の図面だけ）を入れる */
 }
 const JHCS_PATTERN_NOTICE = "【サンプル】この行を消して、ご自分の文に書き換えてお使いください\nジョイフル本田カルチャースクール　テキスト\n課題：パスケース（Ver.2026.9.8）\n公式サイト：https://you0810jmsdf.github.io/ns-factory/JHCS.html\n@2026 N's factory　個人の利用のみ可／複製再配布禁止";
 function builtinPhrases() {
@@ -7869,7 +7882,9 @@ function saleAutoSpot(others, holes, pageMm, w, h) {
  *  図面にもう一式があれば、それを動かす（書き換えた作品名などはそのまま・二重に置かない）。無ければ、定型句の欄の本文（販売型紙（一式）を選んでいないときは標準の本文）で新しく置く。
  *  用紙は「出力」の用紙の向きから試し、入らなければ同じ大きさの縦横を変えて試す（変えたときは用紙の欄も変える）。置いた後は、図面に自前の定規があるので、印刷・PDF の 100mm の目盛りは足さない（printRulerOn）。 */
 function saleAutoPlace() {
-  const have = saleSetInDoc(), haveIds = new Set(have.map(s => s.id));
+  const work = saleWorkName(), fill = s => { if (s.type !== 'text') return s; const f = saleFillWork(s.text, s.sizeMm, work); return f.text === s.text ? s : { ...s, text: f.text, sizeMm: f.size }; };   /* 図面の一式に「（作品名）」が残っていれば、作品名を入れる（書き換えた題はそのまま） */
+  cancel(); selected = new Set();   /* 選んでいる図形があると、印刷・書き出しは選んだものだけになる（2回目に押すと、前に置いた書式だけが選ばれていて「型紙がありません」になった）。図面全体で計算する */
+  const have = saleSetInDoc().map(fill), haveIds = new Set(have.map(s => s.id)), haveById = new Map(have.map(s => [s.id, s]));
   const layer = doc.layers.find(l => l.id === 'guide' && l.visible && !l.locked)?.id || doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked)?.id || doc.layers.find(l => l.visible && !l.locked)?.id;
   if (!have.length && !layer) { $('hint').textContent = t('noLayer'); return; }
   const set = have.length ? null : saleSetFor(SALE_SET_PHRASE, $('phraseSel').value === SALE_SET_PHRASE ? $('phraseText').value : saleFormat('A4').text);
@@ -7881,9 +7896,9 @@ function saleAutoPlace() {
   if (!spot) { $('hint').textContent = t(others.length ? 'saleAutoNoRoom' : 'saleAutoNoPattern'); return; }
   const dx = spot.x - bb.minX, dy = spot.y - bb.minY;
   cancel(); commit(() => {
-    if (have.length) { doc.shapes = doc.shapes.map(s => haveIds.has(s.id) ? translate(s, dx, dy) : s); selected = new Set(haveIds); return; }
+    if (have.length) { doc.shapes = doc.shapes.map(s => haveIds.has(s.id) ? translate(haveById.get(s.id), dx, dy) : s); return; }   /* 選ばない：選んだままだと、印刷ガイドの枠が書式の分だけになる */
     const ids = [], rulerFrom = fresh.findIndex(s => s.type === 'line'); let groupId = nextGroupId(doc.shapes);
-    fresh.forEach((sh, i) => { if (i === rulerFrom && i > 0) groupId = nextGroupId(doc.shapes); const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, ...translate(sh, dx, dy), groupId }); ids.push(id); }); selected = new Set(ids);
+    fresh.forEach((sh, i) => { if (i === rulerFrom && i > 0) groupId = nextGroupId(doc.shapes); const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, ...translate(sh, dx, dy), groupId }); ids.push(id); });
   });
   if (key !== $('paper').value) $('paper').value = key;   /* 用紙の向きを変えた（印刷ガイドは下の draw で描き直す） */
   if ($('printGuide')) $('printGuide').checked = true;   /* 置いた所が正しいか分かるように、印刷される用紙の枠（印刷ガイド）を出す（事業主 2026-12-03 決定A「A4 用紙の枠がどこにあるのかわからない」） */
