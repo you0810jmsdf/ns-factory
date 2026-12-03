@@ -566,6 +566,11 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
         <input type="date" id="f-end">
       </div>
     </div>
+    <!-- 金額（税込）。家族カレンダーの月・年の売上合計に使う（2026-12-03）。公開の一覧には出ない（GAS が伏せる） -->
+    <div class="field">
+      <label>金額（税込・円）</label>
+      <input type="text" id="f-amount" inputmode="numeric" placeholder="例: 38000（空欄＝未入力）">
+    </div>
     <div class="field">
       <label>Drive フォルダID（任意）</label>
       <input type="text" id="f-folder" placeholder="Googleドライブのフォルダid">
@@ -1619,6 +1624,7 @@ async function openModal(id) {
     document.getElementById('f-status').value = r['ステータス']||'受付中';
     document.getElementById('f-start').value  = toInputDate(r['受付日']||'');
     document.getElementById('f-end').value    = toInputDate(r['予定完了日']||'');
+    document.getElementById('f-amount').value = r['金額']||'';
     document.getElementById('f-folder').value = r['DriveフォルダID']||'';
     document.getElementById('f-memo').value   = r['メモ（非公開）']||'';
     setCustomerSelect(r['顧客ID']||'');
@@ -1639,6 +1645,7 @@ async function openModal(id) {
     document.getElementById('f-status').value = '受付中';
     document.getElementById('f-start').value  = new Date().toISOString().slice(0,10);
     document.getElementById('f-end').value    = '';
+    document.getElementById('f-amount').value = '';
     document.getElementById('f-folder').value = '';
     document.getElementById('f-memo').value   = '';
     setCustomerSelect('');
@@ -1983,6 +1990,7 @@ async function saveRecord(retried) {
     status:     document.getElementById('f-status').value,
     startDate:  document.getElementById('f-start').value,
     endDate:    document.getElementById('f-end').value,
+    amount:     document.getElementById('f-amount').value.trim(),   // GAS が数字にそろえる（空＝未入力）
     folderId:   document.getElementById('f-folder').value.trim(),
     memo:       document.getElementById('f-memo').value.trim(),
     timeline:   getTlRows(),
