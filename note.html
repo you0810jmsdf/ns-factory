@@ -85,6 +85,11 @@ h1{font-size:clamp(26px,4.4vw,38px);font-weight:700;letter-spacing:.04em;margin-
 .count{font-size:13px;color:var(--color-text-mute);white-space:nowrap}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:26px}
+/* 有料記事は一番上に別の区画で並べ、無料の記事と分ける */
+.sec-head{display:flex;align-items:baseline;gap:12px;margin:0 0 16px;padding-bottom:8px;border-bottom:1px solid var(--color-border)}
+.sec-head h2{margin:0;font-size:18px;font-weight:700;letter-spacing:.06em}
+.sec-head .sec-note{font-size:13px;color:var(--color-text-mute)}
+.sec-paid{margin-bottom:44px}
 .card{
   background:var(--paper);border:1px solid var(--color-border);border-radius:var(--radius-lg);
   overflow:hidden;box-shadow:var(--shadow-sm);
@@ -178,6 +183,12 @@ footer{
     <span class="count" id="count">読み込み中…</span>
   </div>
 
+  <section class="sec-paid" id="paidSec" hidden>
+    <div class="sec-head"><h2>有料記事</h2><span class="sec-note">冒頭は無料で試し読みできます</span></div>
+    <div id="paidList" class="grid"></div>
+  </section>
+
+  <div class="sec-head" id="freeHead" hidden><h2>無料で読める記事</h2></div>
   <div id="list" class="grid"></div>
   <div id="msg"></div>
 
@@ -197,7 +208,10 @@ footer{
 <script>
 (function () {
   var PAGE = 24;
-  var all = [], filtered = [], shown = 0;
+  var all = [], filtered = [], shown = 0, paid = [];
+  var elPaidSec = document.getElementById('paidSec');
+  var elPaidList = document.getElementById('paidList');
+  var elFreeHead = document.getElementById('freeHead');
   var elList = document.getElementById('list');
   var elMsg = document.getElementById('msg');
   var elCount = document.getElementById('count');
@@ -219,10 +233,9 @@ footer{
     });
   }
 
-  function render(reset) {
-    if (reset) { elList.innerHTML = ''; shown = 0; }
-    var next = filtered.slice(shown, shown + PAGE);
-    var html = next.map(function (it) {
+  function isPaid(it) { return (Number(it.price) || 0) > 0; }
+
+  function cardHtml(it) {
       var title = cleanTitle(it.title);
       // 画像が落ちてもカードが白く抜けないよう、必ず下に屋号を敷いておく
       var ph = '<span class="ph">N&#39;S FACTORY</span>';
@@ -243,17 +256,34 @@ footer{
                (price > 0 ? '<span class="card-price">有料記事（' + yen + '）・冒頭は無料で読めます</span>' : '') +
                '<span class="card-more">' + (price > 0 ? 'note で購入・試し読み →' : 'note で読む →') + '</span>' +
              '</div></a>';
-    }).join('');
+  }
+
+  // 有料記事の区画（件数が少ないので全件を一度に出す・検索語で絞り込む）
+  function renderPaid(q) {
+    var list = !q ? paid : paid.filter(function (it) {
+      return String(it.title || '').toLowerCase().indexOf(q) >= 0;
+    });
+    elPaidList.innerHTML = list.map(cardHtml).join('');
+    elPaidSec.hidden = !list.length;
+    elFreeHead.hidden = !list.length;   // 有料の区画が無いときは見出しを出さない（今までどおりの見た目）
+  }
+
+  function render(reset) {
+    if (reset) { elList.innerHTML = ''; shown = 0; }
+    var next = filtered.slice(shown, shown + PAGE);
+    var html = next.map(cardHtml).join('');
     elList.insertAdjacentHTML('beforeend', html);
     shown += next.length;
     elMoreWrap.hidden = shown >= filtered.length;
-    elCount.textContent = filtered.length
-      ? '全 ' + filtered.length + ' 記事中 ' + shown + ' 件を表示'
+    var paidShown = elPaidList.children.length;
+    elCount.textContent = (filtered.length || paidShown)
+      ? (paidShown ? '有料 ' + paidShown + ' 件・' : '') + '無料 ' + filtered.length + ' 記事中 ' + shown + ' 件を表示'
       : '一致する記事がありません';
   }
 
   function applyFilter() {
     var q = elQ.value.trim().toLowerCase();
+    renderPaid(q);
     filtered = !q ? all : all.filter(function (it) {
       return String(it.title || '').toLowerCase().indexOf(q) >= 0;
     });
@@ -295,6 +325,9 @@ footer{
       });
       if (d && d.profileUrl) document.getElementById('profileLink').href = d.profileUrl;
       if (!all.length) throw new Error('記事が0件です');
+      paid = all.filter(isPaid);
+      all = all.filter(function (it) { return !isPaid(it); });
+      renderPaid('');
       filtered = all;
       render(true);
     })
