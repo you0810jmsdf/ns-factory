@@ -1874,37 +1874,46 @@ tr.row-out-stock td{
       <!-- 確定申告までに調べること（2026-12-03 事業主決定A）。fetch_email_receipts.py の tax_todo を月ごとのカードで出す。
            スマホで読めるよう、表ではなくカードを縦に積む。下の表はスマホでは畳んでおく。 -->
       <style>
-        .rc-todo{margin:0 0 16px}
-        .rc-todo-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:0 0 8px}
-        .rc-todo-head h3{margin:0;font-size:15px;color:#6b3a1f}
-        .rc-todo-sum{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
-        .rc-todo-chip{font-size:12px;border-radius:999px;padding:3px 10px;background:#f6efe7;color:#5a3a1f;border:1px solid #e6d5c3}
-        .rc-todo-note{font-size:11px;color:#8a6a4a;margin:0 0 10px;line-height:1.6}
-        .rc-todo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
-        .rc-todo-card{border:1px solid #e6d5c3;border-radius:12px;background:#fffdfb;padding:10px 12px}
-        .rc-todo-card.ok{background:#f3faf3;border-color:#cfe6cf}
-        .rc-todo-card h4{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px;font-size:14px;color:#6b3a1f}
-        .rc-todo-n{font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;background:#fbe3d6;color:#8a3a1a}
-        .rc-todo-card.ok .rc-todo-n{background:#dcefdc;color:#2e7d32}
-        .rc-todo-card ul{list-style:none;margin:0;padding:0}
-        .rc-todo-card li{display:flex;gap:6px;font-size:13px;line-height:1.5;padding:5px 0;border-top:1px dashed #eee3d6;word-break:break-word}
-        .rc-todo-card li:first-child{border-top:none}
-        .rc-todo-k{flex:0 0 auto;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;height:fit-content;white-space:nowrap}
+        .rc-todo{margin:0 0 16px;max-width:860px}
+        .rc-todo-head h3{margin:0 0 4px;font-size:16px;color:#6b3a1f}
+        .rc-todo-note{font-size:12px;color:#8a6a4a;margin:0 0 10px;line-height:1.6}
+        .rc-todo-box{border:1px solid #e6d5c3;border-radius:12px;background:#fffdfb;margin:0 0 8px}
+        .rc-todo-box > summary{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;list-style:none;font-size:15px}
+        .rc-todo-box > summary::-webkit-details-marker{display:none}
+        .rc-todo-box > summary::after{content:'▸';margin-left:auto;color:#b08a66}
+        .rc-todo-box[open] > summary::after{content:'▾'}
+        .rc-todo-sumtext{font-weight:700;color:#5a3a1f}
+        .rc-todo-n{font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;background:#f6efe7;color:#8a5a3a}
+        .rc-todo-hint{font-size:12px;color:#8a6a4a;padding:0 14px 6px;line-height:1.6}
+        .rc-todo-box ul{list-style:none;margin:0;padding:0 14px 10px}
+        .rc-todo-box li{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:1.6;padding:8px 0;border-top:1px solid #f0e6da}
+        .rc-todo-text{flex:1 1 auto;word-break:break-word}
+        .rc-todo-sub{display:block;font-size:12px;color:#8a6a4a}
+        .rc-todo-mon{flex:0 0 auto;max-width:45%;text-align:right;font-size:13px;color:#6b3a1f;font-weight:700}
+        .rc-todo-k{flex:0 0 auto;font-size:13px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap}
         .rc-k-receipt{background:#eef3fb;color:#2c4f86}
         .rc-k-audit{background:#fff1e0;color:#8a5200}
         .rc-k-mf{background:#fde8e8;color:#9a2b2b}
         .rc-k-recurring{background:#efeaf8;color:#55408a}
+        .rc-ox th,.rc-ox td{border-bottom:1px solid #f0e6d8;padding:6px 4px;text-align:center;white-space:nowrap}
+        .rc-ox th{font-size:12px;color:#6b3a1f;border-bottom:2px solid #eadccf;min-width:34px}
+        .rc-ox .rc-ox-name{position:sticky;left:0;background:#fffdfb;text-align:left;padding:6px 10px 6px 4px;font-weight:700;color:#5a3a1f;z-index:1;max-width:150px;white-space:normal;line-height:1.3}
+        .rc-ox .rc-ox-name a{color:#6b3a1f}
+        .rc-ox td.o{color:#2e7d32;font-weight:700;font-size:16px;cursor:pointer}
+        .rc-ox td.x{color:#c0392b;font-weight:700;font-size:16px;background:#fff4f2;cursor:pointer}
+        .rc-ox td.n{color:#c9b9a6}
+        .rc-ox td.o:hover,.rc-ox td.x:hover{outline:2px solid #c9a96e;outline-offset:-2px}
+        .rc-ox tr.rc-ox-group td{background:#f6efe7;text-align:left;font-size:12px;font-weight:700;color:#8a5a3a;padding:4px 6px}
         #rcMatrixDetails > summary{cursor:pointer;font-size:13px;font-weight:700;color:#6b3a1f;margin:4px 0 10px}
         @media (max-width:640px){
-          .rc-todo-grid{grid-template-columns:1fr}
-          .rc-todo-card li{font-size:14px}
+          .rc-todo-box li{flex-direction:column;gap:2px}
+          .rc-todo-mon{max-width:none;text-align:left}
         }
       </style>
-      <div class="rc-todo" id="rcTaxTodo"></div>
       <details id="rcMatrixDetails" open>
-        <summary>月別・サービス別の証憑の表（PC向け）</summary>
+        <summary>🧾 証憑の取得状況（○ 取れている　× 取れていない　－ 対象なし　… 今月・クリックで詳細）</summary>
       <div style="overflow-x:auto">
-        <table id="rcMatrixTable" style="border-collapse:collapse;width:100%;min-width:640px;font-size:13px">
+        <table id="rcMatrixTable" class="rc-ox" style="border-collapse:collapse;font-size:13px">
           <thead>
             <tr id="rcMatrixHead"></tr>
           </thead>
@@ -1912,6 +1921,7 @@ tr.row-out-stock td{
         </table>
       </div>
       </details>
+      <div class="rc-todo" id="rcTaxTodo"></div>
       <div style="font-size:11px;color:#8a6a4a;margin-top:10px">最終チェック日時: <span id="rcCheckedAt">—</span></div>
     </div>
 
@@ -6665,6 +6675,34 @@ const RC_TODO_KINDS = {
 };
 const RC_TODO_ORDER = ['mf', 'audit', 'receipt', 'recurring'];
 
+// 月の並びを「1〜7月・9月」のように縮める
+function rcMonthRange(ms) {
+  const n = [...new Set(ms.map(m => Number(m.slice(5, 7))))].sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < n.length; i++) {
+    let j = i;
+    while (j + 1 < n.length && n[j + 1] === n[j] + 1) j++;
+    out.push(j - i >= 2 ? `${n[i]}〜${n[j]}月` : (j > i ? `${n[i]}・${n[j]}月` : `${n[i]}月`));
+    i = j;
+  }
+  return out.join('・');
+}
+
+// 同じ内容を1行にまとめるための見出し（日付・金額・件数を外す）
+function rcTodoKey(x) {
+  if (x.kind === 'receipt') return `${RC_SUB_LABELS[x.sub] || x.sub}：${x.text}`;
+  if (x.kind === 'mf') return '仕訳が少ない（MF の「連携サービスから入力」に登録待ちが残っている疑い）';
+  if (x.kind === 'audit') {
+    return x.text
+      .replace(/\s*\d{4}\/\d{2}\/\d{2}\s*¥[\d,]+/g, '')
+      .replace(/（証憑\d+件あるのにMFに無い）/, '（証憑はあるのにMFに無い）')
+      .replace(/（MFに\d+件・証憑フォルダに無い）/, '（MFにあるのに証憑が無い）');
+  }
+  return x.text.replace(/ が仕訳帳に無い$/, '');
+}
+
+// 確定申告までに調べること（2026-12-03・同日に種類ごとのまとめ表示へ変更）。
+// data.tax_todo = {year, months, todo:{YYYY-MM:[{kind,sub?,text,n?}]}, mfFile, mfDate, total}
 function rcRenderTaxTodo(t) {
   const box = document.getElementById('rcTaxTodo');
   if (!box) return;
@@ -6674,39 +6712,43 @@ function rcRenderTaxTodo(t) {
       : '';
     return;
   }
-  const months = (t.months || []).slice().reverse();   // 新しい月を上に
-  const totals = {};
-  months.forEach(m => (t.todo[m] || []).forEach(x => { totals[x.kind] = (totals[x.kind] || 0) + 1; }));
-  const chips = RC_TODO_ORDER.filter(k => totals[k])
-    .map(k => `<span class="rc-todo-chip">${RC_TODO_KINDS[k].label} ${totals[k]}件</span>`).join('');
-  const itemText = x => {
-    let s = x.kind === 'receipt' ? `${RC_SUB_LABELS[x.sub] || x.sub}：${x.text}` : x.text;
-    if (x.n > 1) s += `（${x.n}件）`;
-    return rcEscapeHtml(s);
+  // kind → 見出し → {months:[], detail:[]}
+  const groups = {};
+  (t.months || []).forEach(m => (t.todo[m] || []).forEach(x => {
+    let list = [x];
+    // 登録待ちの月にまとめた定期払いの1行は、項目ごとに戻す
+    const mm = x.kind === 'recurring' && x.text.match(/^定期払い \d+件が仕訳帳に無い[^：]*：(.+)$/);
+    if (mm) list = mm[1].split('・').map(name => ({ kind: 'recurring', text: name }));
+    list.forEach(y => {
+      const g = (groups[y.kind] = groups[y.kind] || {});
+      const k = rcTodoKey(y);
+      const e = (g[k] = g[k] || { months: [], detail: [] });
+      e.months.push(m);
+      if (y.kind === 'mf') e.detail.push(`${Number(m.slice(5, 7))}月 ${y.text.replace(/。.*$/, '')}`);
+    });
+  }));
+  const kinds = RC_TODO_ORDER.filter(k => groups[k]);
+  const hint = {
+    mf: 'MF の「連携サービスから入力」で登録すると消えます。ここを先に片付けると、定期払いの多くも消えます。',
+    audit: '科目違いは MF で科目を直す。証憑が無いものは各サービスから領収書を取る。',
+    receipt: '各サービスの画面から手で取りに行く証憑です。',
+    recurring: '毎月あるはずの引き落としが仕訳帳に無い月です。口座明細を「対象外」にしていないか確かめます。',
   };
-  const cards = months.map(m => {
-    const items = (t.todo[m] || []).slice()
-      .sort((a, b) => RC_TODO_ORDER.indexOf(a.kind) - RC_TODO_ORDER.indexOf(b.kind));
-    const [y, mo] = m.split('-');
-    const title = `${y}年${Number(mo)}月`;
-    if (!items.length) {
-      return `<div class="rc-todo-card ok"><h4>${title}<span class="rc-todo-n">✓ なし</span></h4></div>`;
-    }
-    const lis = items.map(x => {
-      const k = RC_TODO_KINDS[x.kind] || { label: x.kind, cls: '' };
-      return `<li><span class="rc-todo-k ${k.cls}">${k.label}</span><span>${itemText(x)}</span></li>`;
-    }).join('');
-    return `<div class="rc-todo-card"><h4>${title}<span class="rc-todo-n">${items.length}件</span></h4><ul>${lis}</ul></div>`;
+  const boxes = kinds.map(k => {
+    const ent = Object.entries(groups[k]).sort((a, b) => b[1].months.length - a[1].months.length);
+    const total = ent.reduce((s, [, e]) => s + e.months.length, 0);
+    const K = RC_TODO_KINDS[k];
+    const rows = ent.map(([key, e]) => `
+      <li><span class="rc-todo-text">${rcEscapeHtml(key)}${e.detail.length ? `<span class="rc-todo-sub">${e.detail.map(rcEscapeHtml).join(' / ')}</span>` : ''}</span>
+        <span class="rc-todo-mon">${rcMonthRange(e.months)}</span></li>`).join('');
+    return `<details class="rc-todo-box">
+      <summary><span class="rc-todo-k ${K.cls}">${K.label}</span><span class="rc-todo-sumtext">${ent.length}項目</span><span class="rc-todo-n">延べ${total}件</span></summary>
+      <div class="rc-todo-hint">${hint[k] || ''}</div><ul>${rows}</ul></details>`;
   }).join('');
   box.innerHTML = `
-    <div class="rc-todo-head"><h3>📋 確定申告までに調べること（${rcEscapeHtml(String(t.year))}年分）</h3>
-      <span style="font-size:12px;color:#8a6a4a">合計 ${t.total || 0}件</span></div>
-    <div class="rc-todo-sum">${chips}</div>
-    <div class="rc-todo-note">
-      照合に使った MF の仕訳帳: ${rcEscapeHtml(t.mfFile || '—')}（取得 ${rcEscapeHtml(t.mfDate || '—')}）。
-      上から順に片付けると早く済みます：<b>登録待ち</b>（MF の「連携サービスから入力」）→ <b>経費点検</b>（科目違い・証憑なし）→ <b>証憑</b>（手で取りに行く）→ <b>定期払い</b>（引き落としの抜け）。
-    </div>
-    <div class="rc-todo-grid">${cards}</div>`;
+    <div class="rc-todo-head"><h3>📋 確定申告までに調べること（${rcEscapeHtml(String(t.year))}年分）</h3></div>
+    <div class="rc-todo-note">上から順に片付けると早く済みます。タップすると中身が開きます。照合に使った MF の仕訳帳：${rcEscapeHtml(t.mfFile || '—')}（取得 ${rcEscapeHtml(t.mfDate || '—')}）</div>
+    ${boxes || '<div class="rc-todo-note">調べることはありません。</div>'}`;
 }
 
 function rcRenderMatrix(data) {
@@ -6716,9 +6758,6 @@ function rcRenderMatrix(data) {
 
   rcRenderHealth(data.health);
   rcRenderTaxTodo(data.tax_todo);
-  // スマホでは表を畳んでおく（横に長く読めないため）。PCでは開いたまま。
-  const det = document.getElementById('rcMatrixDetails');
-  if (det && window.matchMedia && window.matchMedia('(max-width: 640px)').matches) det.open = false;
 
   const subs = data.subscriptions || [];
   const months = data.months || [];
@@ -6729,44 +6768,49 @@ function rcRenderMatrix(data) {
     monthSelect.value = months.includes(current) ? current : (months[0] || '');
   }
 
-  // 列見出しを請求書発行サイトへの直接リンクにする（guide.url がある列のみ）。
-  // URLは月によらず同じなので先頭月の行から引く。
-  const firstRow = (data.matrix && data.matrix[months[0]]) || {};
-  head.innerHTML = '<th style="text-align:left;padding:8px;border-bottom:2px solid #eadccf">月</th>' +
-    subs.map(s => {
-      const label = RC_SUB_LABELS[s] || s;
-      const url = firstRow[s] && firstRow[s].guide && firstRow[s].guide.url;
-      const inner = url
-        ? `<a href="${rcEscapeHtml(url)}" target="_blank" rel="noopener" title="請求書発行サイトを開く" style="color:#6b3a1f;text-decoration:underline;font-weight:700">${label} ↗</a>`
-        : label;
-      return `<th style="text-align:center;padding:8px;border-bottom:2px solid #eadccf">${inner}</th>`;
-    }).join('');
+  // 2026-12-03 事業主指示：○×で一目で分かる表にする。行＝サービス、列＝月（古い月→新しい月）。
+  // ○ 取得済み／× 取れていない（クリックで取り方）／－ 対象なし（その月は無い・他の列を参照）。
+  const cols = months.slice().reverse();
+  const NONE = ['なし', 'Apple経由（apple列参照）', 'SoftBank合算（mobile列参照）', 'お知らせ待ち（毎月1日）'];
+  const INCOME = ['joyfulhonda', 'creema', 'minne', 'stores', 'rakuma', 'yahoo'];
+  const mark = (sub, cell) => {
+    if (!cell) return 'n';
+    if (cell.status === '取得済み') return 'o';
+    if (NONE.includes(cell.status)) return 'n';
+    if (INCOME.includes(sub) || sub === 'camera' || sub === 'manual_pick' || sub === 'car_insurance') return 'n';   // 毎月あるとは限らない
+    if (cell.status === '未対応') return 'n';   // その月はまだ見張っていなかった列
+    return 'x';
+  };
+  const yy = m => m.slice(2, 4), mo = m => Number(m.slice(5, 7));
+  head.innerHTML = '<th class="rc-ox-name">サービス</th>' +
+    cols.map((m, i) => `<th title="${m}">${(i === 0 || mo(m) === 1) ? yy(m) + '/' : ''}${mo(m)}月</th>`).join('');
 
-  body.innerHTML = months.map(month => {
-    const row = (data.matrix && data.matrix[month]) || {};
-    const cells = subs.map(sub => {
-      const cell = row[sub] || { status: '未対応', count: 0 };
-      const ok = cell.status === '取得済み';
-      const guideSteps = (cell.guide && cell.guide.steps) || '';
-      const hasGuideInfo = !!(cell.guide && cell.guide.url) ||
-        (!!guideSteps && guideSteps !== '取得手順未登録。情報が確定次第追記予定。');
-      const clickable = (ok && cell.count > 0) || hasGuideInfo;
-      const bg = ok ? '#e8f5e9' : '#f5f0ea';
-      const color = ok ? '#2e7d32' : '#8a6a4a';
-      const cursor = clickable ? 'pointer' : 'default';
-      const records = cell.records || [];
-      // 金額表示は amount_text を優先する。
-      // amount は「円建てのときだけ入る数値」（会計ツールへ送る値）。ドル建ての証憑は
-      // amount=null のまま amount_text に "$110.00" が入る。ここで「¥—」と出すと
-      // 本文には金額が書いてあるのに空欄に見える（2026-08-22 事業主指摘）。
-      const label = ok && records.length > 0
-        ? records.map(r => `<div>${r.subject || '—'} ${rcAmountLabel(r)}</div>`).join('')
-        : cell.status;
-      return `<td style="text-align:center;padding:8px;border-bottom:1px solid #f0e6d8;background:${bg};color:${color};cursor:${cursor}"
-        ${clickable ? `onclick="rcOpenModal('${month}','${sub}')"` : ''}>${label}</td>`;
+  const firstRow = (data.matrix && data.matrix[months[0]]) || {};
+  const rowHtml = sub => {
+    const label = RC_SUB_LABELS[sub] || sub;
+    const url = firstRow[sub] && firstRow[sub].guide && firstRow[sub].guide.url;
+    const name = url ? `<a href="${rcEscapeHtml(url)}" target="_blank" rel="noopener" title="請求書の取得先を開く">${rcEscapeHtml(label)} ↗</a>` : rcEscapeHtml(label);
+    const cells = cols.map(m => {
+      const cell = ((data.matrix || {})[m] || {})[sub];
+      let k = mark(sub, cell);
+      // 今月はまだ途中なので、取れていなくても × にしない（「…」＝これから）
+      const now = m === months[0] && k === 'x';
+      if (now) k = 'n';
+      const sym = k === 'o' ? '○' : k === 'x' ? '×' : now ? '…' : '－';
+      const tip = cell ? `${m} ${label}：${cell.status}${cell.count ? `（${cell.count}件）` : ''}` : '';
+      return `<td class="${k}" title="${rcEscapeHtml(tip)}"${k !== 'n' ? ` onclick="rcOpenModal('${m}','${sub}')"` : ''}>${sym}</td>`;
     }).join('');
-    return `<tr><td style="padding:8px;border-bottom:1px solid #f0e6d8;font-weight:700;color:#6b3a1f">${month}</td>${cells}</tr>`;
-  }).join('');
+    return `<tr><td class="rc-ox-name">${name}</td>${cells}</tr>`;
+  };
+  const spend = subs.filter(s => !INCOME.includes(s));
+  const income = subs.filter(s => INCOME.includes(s));
+  // 見出し行は左の列に文字を置く（横にずらしても見えるよう、左端に固定する）
+  const groupRow = t => `<tr class="rc-ox-group"><td class="rc-ox-name" style="background:#f6efe7;white-space:nowrap">${t}</td><td colspan="${cols.length}"></td></tr>`;
+  body.innerHTML = groupRow('経費') + spend.map(rowHtml).join('') +
+    (income.length ? groupRow('収入（売上のあった月だけ○）') + income.map(rowHtml).join('') : '');
+  // スマホで横にはみ出すときは、新しい月（右端）が見える位置から始める
+  const wrap = body.closest('div');
+  if (wrap) { wrap.scrollLeft = wrap.scrollWidth; setTimeout(() => { wrap.scrollLeft = wrap.scrollWidth; }, 50); }
 }
 
 function rcOpenModal(month, sub) {
