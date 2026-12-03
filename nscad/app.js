@@ -2124,6 +2124,21 @@ function offerPcHint() {
   box.hidden = done || !isPhoneView();
   if ($('pcHintClose')) $('pcHintClose').onclick = () => { box.hidden = true; try { localStorage.setItem(PC_HINT_KEY, '1'); } catch { /* 省略 */ } };
 }
+/** 最初に開いたとき：図面の真ん中に「何を作りますか？」の入口を出す（2026-12-04 事業主「何を作るかの入口も作って」・使いやすさ点検の案A。開いた人の6割が何もせず閉じていた）。
+ *  窓（モーダル）にはしない（11-30 事業主決定A「最初に開いたとき窓は出さない」）。選べるのは4つ：見本の型紙（型紙・図形ライブラリ）／寸法を入れて自動で作る（レシピ）／白紙から描く／1分の使い方（はじめに）。
+ *  何かボタンを押す・図面を触る・× を押すと閉じ、次からは出さない（leather-cad.startDone）。図面に図形があるときは出さない。数えるのはボタンの名前だけ（startLib など・全ボタン共通の数え）。 */
+const START_KEY = 'leather-cad.startDone';
+function startEntryDone() { const box = $('startEntry'); if (!box || box.hidden) return; box.hidden = true; try { localStorage.setItem(START_KEY, '1'); } catch { /* 省略 */ } }
+function offerStartEntry() {
+  const box = $('startEntry'); if (!box) return; let done = false; try { done = localStorage.getItem(START_KEY) === '1'; } catch { /* 読めなければ出す */ }
+  box.hidden = done || (doc?.shapes?.length || 0) > 0;
+  const pick = (id, fn) => { if ($(id)) $(id).onclick = () => { startEntryDone(); fn(); }; };
+  pick('startLib', () => openSidePanel($('libCard')));
+  pick('startRecipe', () => openSidePanel($('recipeCard')));
+  pick('startBlank', () => {});
+  pick('startTour', () => showTour(true));
+  pick('startClose', () => {});
+}
 function showTour(force = false) {
   if (!force && tourIsDone()) return; let i = 0; const N = 6;
   const close = () => { $('tourDialog').close(); if ($('tourSkipAlways').checked) tourSetDone(); else if ($('tourHint')) $('tourHint').hidden = false; };
@@ -4862,7 +4877,7 @@ const countUse = (kind, fromClick = false) => {
   const k = String(kind || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 24); if (!k) return;
   const now = Date.now();
   if (/^ctx[-_]/.test(k)) { if (fromClick && now - lastCtxUseAt < 150) return; if (!fromClick) lastCtxUseAt = now; }   /* 右クリックの項目は、押した1回が「項目の処理が数える ctx_名前」と「全ボタン共通の数え（項目の id＝ctx-名前）」の2つで数えられていた（GA4 の記録でも二重に出ていた）→ 共通の数えは、直前（150ms 以内）に項目の処理が数えていれば数えない（2026-10-28 利用モニタで気づいた） */
-  if (!/^(boot_|idle_|tour_s\d|pcHint)/.test(k)) idleWatch.acted = true;   /* 起動の記録・自動で出る案内の1枚目・スマホの「PC で開くと…」を閉じたのは、操作に数えない */
+  if (!/^(boot_|idle_|tour_s\d|pcHint)/.test(k)) { idleWatch.acted = true; startEntryDone(); }   /* 起動の記録・自動で出る案内の1枚目・スマホの「PC で開くと…」を閉じたのは、操作に数えない。何か操作したら「何を作りますか」は閉じる */
   track.event('ncad_use', { kind: k });
 };
 function initCounting() {
@@ -11289,7 +11304,18 @@ let modHelpOn = true; try { if (localStorage.getItem('leather-cad.modHelp') === 
 function refreshModHelp() {
   const el = $('modHelp'); if (!el) return; if (!modHelpOn || tutRunning) { el.hidden = true; return; } const key = 'modHelp.' + mode, txt = t(key);
   if (txt === key) { el.hidden = true; return; }
-  el.hidden = false; el.innerHTML = txt.split('\n').map(line => { const m = /^(.*?)[：:] *(.*)$/.exec(line) || [line, line, ''], kind = /Shift/.test(m[1]) && /Alt/.test(m[1]) ? 'sa' : /Shift/.test(m[1]) ? 's' : /Alt/.test(m[1]) ? 'a' : 'n'; return `<div data-k="${kind}"><b>${m[1]}</b>：${m[2]}</div>`; }).join('');
+  el.hidden = false; el.innerHTML = `<button type="button" class="mh-close" title="${t('modHelpClose')}" aria-label="close">×</button>` + txt.split('\n').map(line => { const m = /^(.*?)[：:] *(.*)$/.exec(line) || [line, line, ''], kind = /Shift/.test(m[1]) && /Alt/.test(m[1]) ? 'sa' : /Shift/.test(m[1]) ? 's' : /Alt/.test(m[1]) ? 'a' : 'n'; return `<div data-k="${kind}"><b>${m[1]}</b>：${m[2]}</div>`; }).join('');
+  const x = el.querySelector?.('.mh-close'); if (x) x.onclick = closeModHelp;
+}
+/** 操作の補助の右上の ×（2026-12-04 事業主「解除ができずスマホでは扱いにくい・閉じるボタンをつけては？再開する場合のアナウンスも」）：
+ *  「表示」の「操作の補助」のチェックを外したのと同じ（覚えておく）。閉じたら、下の案内に出し直し方を出す。 */
+function closeModHelp() {
+  modHelpOn = false; try { localStorage.setItem('leather-cad.modHelp', 'off'); } catch { /* 保存できなくても続ける */ }
+  if ($('showModHelp')) $('showModHelp').checked = false; refreshModHelp(); countUse('modHelpClose');
+  if ($('hint')) $('hint').textContent = t('modHelpClosed');
+  const el = $('modHelp'); if (!el) return;   /* 下の案内は1行で切れる（スマホは特に）→ 同じ場所に8秒だけ出し直し方を出す（ツールを替えれば消える） */
+  el.hidden = false; el.innerHTML = `<div data-k="n" class="mh-note">${t('modHelpClosed')}</div>`;
+  setTimeout(() => { if (!modHelpOn && el.querySelector?.('.mh-note')) el.hidden = true; }, 8000);
 }
 function syncModHelpKeys(e) { const el = $('modHelp'); if (el) el.setAttribute('data-mods', (e.shiftKey ? 's' : '') + (e.altKey ? 'a' : '')); }
 document.addEventListener?.('keydown', syncModHelpKeys); document.addEventListener?.('keyup', syncModHelpKeys);
@@ -12404,7 +12430,7 @@ function touchPinchUp(e) {
   pinch = null; gesture = null; if (canvas.hasPointerCapture?.(e.pointerId)) canvas.releasePointerCapture(e.pointerId); draw(); return true;   /* 2本指の操作は、指を離しても、クリックにしない */
 }
 canvas.addEventListener('pointerdown', drawOnce(e => {
-  idleWatch.touched = true;   /* 開いて何もしない人の数え：図面を触った */
+  idleWatch.touched = true; startEntryDone();   /* 開いて何もしない人の数え：図面を触った（描き始めたので「何を作りますか」も閉じる） */
   hideVertexMenu();   /* 頂点メニューは、図面を押したら閉じる */
   if (touchPinchDown(e)) return;
   longPressStart(e); hideCtxMenu(); hideRoundHoleBar(); /* 窓が出ているときに、図をクリックしたら、聞いている途中の操作はやめる */ /* 右クリックのメニューは、ほかをクリックしたら閉じる */
@@ -13301,7 +13327,7 @@ initCounting(); initPresence();
 tabLock?.check(); syncMultiTabBar(); if (tabIsPrimary()) offerRestore(); else { restoreSkipped = true; offerRestore([AUTOSAVE_SUB_KEY]); }   /* 別のタブが主なら、前回の続きは出さない（主のタブの保存を、副が消さない）。「このタブで続ける」か、主のタブが閉じたら出す */
 autosaveReady = true; startTabWatch();
 window.addEventListener?.('beforeunload', e => { flushPendingAutosave(); if (unsavedNotAutosaved()) { e.preventDefault(); e.returnValue = ''; } });   /* 自動保存に乗っていない未保存の変更（大きすぎ・保存できない）があるときだけ、閉じる・更新・再読み込みの前にブラウザの確認を出す。自動保存が効いていれば出さない */
-offerTour(); offerPcHint();   /* 最初に開いたとき、窓は何も出さない：案内は小さなボタン、利用登録は保存・書き出し・印刷のとき（regGuard）。2026-11-30 事業主決定A（11-24 の「最初に開いたとき必須」を上書き） */
+offerTour(); offerPcHint(); offerStartEntry();   /* 最初に開いたとき、窓は何も出さない：案内は小さなボタン、利用登録は保存・書き出し・印刷のとき（regGuard）。2026-11-30 事業主決定A（11-24 の「最初に開いたとき必須」を上書き） */
 registration.refresh?.()?.then?.(() => { presenceApi?.setReg?.(regPresenceInfo()); });   /* 取り消された登録は、1日1回の確認で未登録に戻る→次の保存・書き出し・印刷のときに聞く */
 /* 起動の見張り（index.html の boot-watch）を終え、起動にかかった時間の区分だけを匿名で数える（5秒未満・5〜20秒・20〜60秒・60秒以上・見張りの知らせが出たか） */
 try { const bd = globalThis.__ncadBootDone?.(); if (bd) { countUse(bd.ms < 5000 ? 'boot_lt5s' : bd.ms < 20000 ? 'boot_5to20s' : bd.ms < 60000 ? 'boot_20to60s' : 'boot_gt60s'); if (bd.warned) countUse('boot_warned'); } } catch { /* 数えられなくても起動は続ける */ }
