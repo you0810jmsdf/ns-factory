@@ -2887,7 +2887,7 @@ function buildRingOffersBlock(group) {
         if (String(r[u] || '').trim()) { usedUrls.add(String(r[u]).trim().split('?')[0]); const c = shopCode(r[u]); if (c) usedCodes.add(c); }
       });
     });
-    purchases.forEach(p => { if (p.shop) usedShops.add(normShop(p.shop)); });
+    purchases.forEach(p => { if (p.shop) usedShops.add(normShop(p.shop)); if (p.shop_code) usedCodes.add(p.shop_code); });   // 楽天・Yahoo は店コードでも照合
     const isUsed = o => usedUrls.has(String(o.url || '').split('?')[0]) || (shopCode(o.url) && usedCodes.has(shopCode(o.url))) || usedShops.has(normShop(o.shop));
     const usedCount = offers.filter(isUsed).length;
     if (usedCount) sum.textContent += `（使用実績 ${usedCount}件を上に表示）`;
@@ -2917,7 +2917,9 @@ function buildRingOffersBlock(group) {
   }
   if (purchases.length) {
     const det = mk('details', null, 'ring-offers');
-    det.appendChild(mk('summary', `AliExpress の購入記録 ${purchases.length}件`));
+    const mkLabel = { rakuten: '楽天', yahoo: 'Yahoo' };
+    const byMk = {}; purchases.forEach(p => { const m = mkLabel[p.market] || 'AliExpress'; byMk[m] = (byMk[m] || 0) + 1; });
+    det.appendChild(mk('summary', `購入記録 ${purchases.length}件（` + Object.entries(byMk).map(([m, n]) => `${m} ${n}`).join('・') + '）'));
     const tw = mk('div', null, 'ring-offers-wrap');
     const tb = document.createElement('table');
     const hr = document.createElement('tr');
@@ -2927,8 +2929,9 @@ function buildRingOffersBlock(group) {
       const tr = document.createElement('tr');
       tr.appendChild(mk('td', p.order_date || '—'));
       const td = document.createElement('td');
-      if (p.item_url) { const a = document.createElement('a'); a.href = p.item_url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = p.shop || '店名なし'; td.appendChild(a); }
-      else td.appendChild(document.createTextNode(p.shop || '店名なし'));
+      const shopTxt = `${mkLabel[p.market] || 'AliExpress'}｜${p.shop || '店名なし'}`;
+      if (p.item_url) { const a = document.createElement('a'); a.href = p.item_url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = shopTxt; td.appendChild(a); }
+      else td.appendChild(document.createTextNode(shopTxt));
       td.appendChild(mk('div', [p.item_name, p.sku].filter(Boolean).join(' ／ '), 'muted'));
       tr.appendChild(td);
       tr.appendChild(mk('td', [...new Set((p.keys || []).filter(k => keys.has(k)).map(colorOf))].join('・')));

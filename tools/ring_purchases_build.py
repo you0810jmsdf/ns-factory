@@ -114,6 +114,9 @@ def main(argv):
             r["keys"] = keys_for(r["ring_guess"], stock)
             recs.append(r)
     finish_shipping(recs)
+    if OUT.exists():   # 楽天・Yahoo の分（ring_purchases_mail.py が書く）は残す
+        old = json.loads(C.read_plain(OUT, C.admin_pass()))
+        recs += [r for r in old.get("records", []) if r.get("source") in ("rakuten", "yahoo")]
     recs.sort(key=lambda r: (str(r.get("order_date") or ""), str(r["order_no"])))
     at = datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M")
     payload = {"_note": "AliExpress のリング購入記録（Gmail の通知と注文履歴ページを照合）。仕入れ値なので暗号化して置く。tools/ring_purchases_build.py",
