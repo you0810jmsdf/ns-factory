@@ -437,9 +437,9 @@ def main(argv):
             log("22:30〜翌1:00 は ns-factory に push しない（履歴の書き換えの時間帯）。書いたファイルは次の回に push する")
         else:
             data = OFFERS_ENC.read_bytes()
-            # 同じ回に ring_purchases_mail.py が購入記録を書き換えていれば、それも一緒に push する（2026-12-03）
-            pur_rel = "order_estimate/ring-purchases.enc.json"
-            pur = (ROOT / pur_rel).read_bytes() if git("diff", "--quiet", "HEAD", "--", pur_rel, check=False).returncode else None
+            # 同じ回に ring_purchases_mail.py（購入記録）・ring_source_fill.py（購入先）が書き換えていれば、一緒に push する（2026-12-03）
+            extra = {rel: (ROOT / rel).read_bytes() for rel in ("order_estimate/ring-purchases.enc.json", "order_estimate/ring-source.enc.json")
+                     if git("diff", "--quiet", "HEAD", "--", rel, check=False).returncode}
             msg = f"auto: リング仕入れ先の巡回 {run_id}（変化{len(changes)}件・暗号化）"
             for i in range(3):
                 # 毎回 origin/main の上に、生成したファイル1つだけのコミットを作り直して push する（旧履歴を積み直さない）
@@ -447,9 +447,9 @@ def main(argv):
                 git("reset", "-q", "--hard", "origin/main")
                 OFFERS_ENC.write_bytes(data)
                 git("add", OFFERS_REL)
-                if pur is not None:
-                    (ROOT / pur_rel).write_bytes(pur)
-                    git("add", pur_rel)
+                for rel, b in extra.items():
+                    (ROOT / rel).write_bytes(b)
+                    git("add", rel)
                 if not git("diff", "--cached", "--quiet", check=False).returncode:
                     log("変更なし（push しない）")
                     break
