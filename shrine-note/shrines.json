@@ -14325,7 +14325,9 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/hakusan.jpg",
+        "note": "祀られる神様を描いた想像図（AI生成）。背景は実在の神社の雰囲気を描いたもので、実際の景観やご神体とは異なります。"
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『白山比咩神社』と約12m以内で一致（2026-10-12 確認）。"
@@ -14435,7 +14437,9 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/keta.jpg",
+        "note": "祀られる神様を描いた想像図（AI生成）。背景は実在の神社の雰囲気を描いたもので、実際の景観やご神体とは異なります。"
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記が見つからなかったため、住所検索の値のまま（社殿の位置は目視で未確認）。"
@@ -14536,7 +14540,9 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/yahiko.jpg",
+        "note": "祀られる神様を描いた想像図（AI生成）。背景は実在の神社の雰囲気を描いたもので、実際の景観やご神体とは異なります。"
       },
       "checked": "2026-10-12",
       "note_geo": "住所検索の点は国土地理院の注記『彌彦神社』から約798m離れていたため、注記の位置に合わせた（2026-10-12 確認）。"
@@ -15309,7 +15315,9 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/kotohira.jpg",
+        "note": "祀られる神様を描いた想像図（AI生成）。背景は実在の神社の雰囲気を描いたもので、実際の景観やご神体とは異なります。"
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『金刀比羅宮』と約6m以内で一致（2026-10-12 確認）。"
@@ -21381,7 +21389,9 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/takebe.jpg",
+        "note": "祀られる神様を描いた想像図（AI生成）。背景は実在の神社の雰囲気を描いたもので、実際の景観やご神体とは異なります。"
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『建部大社』と約40m以内で一致（2026-10-12 確認）。"
@@ -26780,7 +26790,9 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/kashiigu.jpg",
+        "note": "祀られる神様を描いた想像図（AI生成）。背景は実在の神社の雰囲気を描いたもので、実際の景観やご神体とは異なります。"
       },
       "checked": "2026-10-16",
       "note_geo": "OpenStreetMap の神社の位置と約80m以内で一致（2026-10-16 確認）。"
