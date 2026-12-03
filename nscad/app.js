@@ -2115,6 +2115,15 @@ function offerTour() {
   $('tourHintOpen').onclick = () => { box.hidden = true; showTour(true); };
   $('tourHintClose').onclick = () => { box.hidden = true; tourSetDone(); };
 }
+/** スマホで開いたとき：「PC で開くと使いやすい」と画面の上に1回だけ出す（2026-12-04 事業主決定A・開いて何もしない人の対策）。
+ *  出すのは「指で操作する・幅が 768px 未満」の画面だけ（PC・タブレットには出さない）。× で閉じると次からは出さない。この帯を閉じても「操作した」には数えない（idleWatch）。 */
+const PC_HINT_KEY = 'leather-cad.pcHintDone';
+function isPhoneView() { try { return !!globalThis.matchMedia?.('(pointer: coarse)')?.matches && Number(globalThis.innerWidth || 9999) < 768; } catch { return false; } }
+function offerPcHint() {
+  const box = $('pcHint'); if (!box) return; let done = false; try { done = localStorage.getItem(PC_HINT_KEY) === '1'; } catch { /* 読めなければ出す */ }
+  box.hidden = done || !isPhoneView();
+  if ($('pcHintClose')) $('pcHintClose').onclick = () => { box.hidden = true; try { localStorage.setItem(PC_HINT_KEY, '1'); } catch { /* 省略 */ } };
+}
 function showTour(force = false) {
   if (!force && tourIsDone()) return; let i = 0; const N = 6;
   const close = () => { $('tourDialog').close(); if ($('tourSkipAlways').checked) tourSetDone(); else if ($('tourHint')) $('tourHint').hidden = false; };
@@ -4853,7 +4862,7 @@ const countUse = (kind, fromClick = false) => {
   const k = String(kind || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 24); if (!k) return;
   const now = Date.now();
   if (/^ctx[-_]/.test(k)) { if (fromClick && now - lastCtxUseAt < 150) return; if (!fromClick) lastCtxUseAt = now; }   /* 右クリックの項目は、押した1回が「項目の処理が数える ctx_名前」と「全ボタン共通の数え（項目の id＝ctx-名前）」の2つで数えられていた（GA4 の記録でも二重に出ていた）→ 共通の数えは、直前（150ms 以内）に項目の処理が数えていれば数えない（2026-10-28 利用モニタで気づいた） */
-  if (!/^(boot_|idle_|tour_s\d)/.test(k)) idleWatch.acted = true;   /* 起動の記録・自動で出る案内の1枚目は、操作に数えない */
+  if (!/^(boot_|idle_|tour_s\d|pcHint)/.test(k)) idleWatch.acted = true;   /* 起動の記録・自動で出る案内の1枚目・スマホの「PC で開くと…」を閉じたのは、操作に数えない */
   track.event('ncad_use', { kind: k });
 };
 function initCounting() {
@@ -13292,7 +13301,7 @@ initCounting(); initPresence();
 tabLock?.check(); syncMultiTabBar(); if (tabIsPrimary()) offerRestore(); else { restoreSkipped = true; offerRestore([AUTOSAVE_SUB_KEY]); }   /* 別のタブが主なら、前回の続きは出さない（主のタブの保存を、副が消さない）。「このタブで続ける」か、主のタブが閉じたら出す */
 autosaveReady = true; startTabWatch();
 window.addEventListener?.('beforeunload', e => { flushPendingAutosave(); if (unsavedNotAutosaved()) { e.preventDefault(); e.returnValue = ''; } });   /* 自動保存に乗っていない未保存の変更（大きすぎ・保存できない）があるときだけ、閉じる・更新・再読み込みの前にブラウザの確認を出す。自動保存が効いていれば出さない */
-offerTour();   /* 最初に開いたとき、窓は何も出さない：案内は小さなボタン、利用登録は保存・書き出し・印刷のとき（regGuard）。2026-11-30 事業主決定A（11-24 の「最初に開いたとき必須」を上書き） */
+offerTour(); offerPcHint();   /* 最初に開いたとき、窓は何も出さない：案内は小さなボタン、利用登録は保存・書き出し・印刷のとき（regGuard）。2026-11-30 事業主決定A（11-24 の「最初に開いたとき必須」を上書き） */
 registration.refresh?.()?.then?.(() => { presenceApi?.setReg?.(regPresenceInfo()); });   /* 取り消された登録は、1日1回の確認で未登録に戻る→次の保存・書き出し・印刷のときに聞く */
 /* 起動の見張り（index.html の boot-watch）を終え、起動にかかった時間の区分だけを匿名で数える（5秒未満・5〜20秒・20〜60秒・60秒以上・見張りの知らせが出たか） */
 try { const bd = globalThis.__ncadBootDone?.(); if (bd) { countUse(bd.ms < 5000 ? 'boot_lt5s' : bd.ms < 20000 ? 'boot_5to20s' : bd.ms < 60000 ? 'boot_20to60s' : 'boot_gt60s'); if (bd.warned) countUse('boot_warned'); } } catch { /* 数えられなくても起動は続ける */ }
