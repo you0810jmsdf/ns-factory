@@ -8,7 +8,7 @@ import { tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, 
 import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
-import { RULER_NOTE, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } from './formats.js';
+import { RULER_NOTE, rulerBottomMm, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } from './formats.js';
 import { svgToShapes, dxfToShapesFull } from './importers.js';
 import { beamStudioSvg, leathercraftDxf, importLeathercraft, recoverArcs, attachHoles } from './interop.js';
 import { buildPanels, applyFolds, project, collisions, viewMatrix, orthoViews, viewsToSvg, defaultCamera, v3, unfold, triangulate } from './sim3d.js';
@@ -4778,7 +4778,7 @@ function drawPrintOverlay() {
   const shapes = doc.shapes.filter(visible), overlapMm = 10, pageMm = PAGES[$('paper').value] || PAGES.a4;
   const holes = $('outHoles').checked ? doc.holes.filter(holeVisible) : [];
   const b = bboxOfDoc({ ...doc, shapes, holes }); if (!b) return;
-  const layout = printLayout(b, pageMm, overlapMm, null);
+  const layout = printPagesPlan(b, shapes, pageMm, overlapMm, null, $('printRuler')?.checked !== false ? { doc, shapes, holes } : null);
   ctx.save(); ctx.setLineDash([4 / scale, 3 / scale]); ctx.lineWidth = 1 / scale; ctx.strokeStyle = 'rgba(255,90,90,0.5)'; ctx.fillStyle = 'rgba(255,120,120,0.7)'; ctx.font = `${12 / scale}px system-ui, sans-serif`;
   layout.pages.forEach((p, i) => { ctx.strokeRect(p.x, p.y, p.w, p.h); ctx.fillText(`${i + 1}/${layout.pages.length}  ${p.col + 1}-${p.row + 1}`, p.x + 2, p.y + 12 / scale); });
   ctx.restore();
@@ -4819,7 +4819,7 @@ function applyMeasured() {
 function initOutput() {
   $('exportSvg').onclick = exportSvg; $('exportDxf').onclick = exportDxf; $('exportLcc').onclick = exportLcc; $('exportPdf').onclick = exportPdf; $('exportPng').onclick = exportPng; $('print').onclick = () => printPages(); if ($('printFitDims')) $('printFitDims').onclick = () => { fitDimsToOnePage(); draw(); };
   restorePrintLines();   /* 印刷・PDF の線の太さの欄（覚えた値を戻す） */
-  for (const id of ['printGuide', 'paper', 'outHoles']) $(id)?.addEventListener('change', () => draw());   /* 印刷ガイドの出し入れ・用紙・縫い穴のチェックで、ガイドを描き直す */
+  for (const id of ['printGuide', 'paper', 'outHoles', 'printRuler']) $(id)?.addEventListener('change', () => draw());   /* 印刷ガイドの出し入れ・用紙・縫い穴のチェックで、ガイドを描き直す */
   canvas.addEventListener('dragover', e => { e.preventDefault(); });
   canvas.addEventListener('drop', e => { e.preventDefault(); const file = e.dataTransfer?.files?.[0]; if (file) openFile(file); });
   $('placeScale').onclick = placeScale; $('applyMeasured').onclick = applyMeasured; $('resetCalib').onclick = () => { measuredCalibration = {fx:1,fy:1}; saveCalibration({ fx: 1, fy: 1 }); $('measX').value = $('measY').value = '100'; };
@@ -6751,7 +6751,9 @@ function nestRun() {
   /* 型紙の外の文字（どの型紙の中にも無い文字）：近い行どうしのまとまりごとに、囲みの四角を1個として並べる（回転はさせない）。図形を選んで並べるときは、選んだ文字だけ */
   const selNow = selectedShapeIds(), textBlocks = nestTextBlocks(doc.shapes.filter(sh => sh.type === 'text' && visible(sh) && editable(sh) && !owner.has(sh.id) && (!selNow.size || selNow.has(sh.id))));
   const fmt = $('nestSaleFmt')?.checked ? saleFormat($('nestSize').value.toUpperCase()) : null;   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める */
-  const res = nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null });
+  const nestWith = bottomMm => nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null, bottomMm });
+  const bottom = $('printRuler')?.checked !== false ? rulerBottomMm(margin) : 0; let res = nestWith(bottom);   /* 100mm の目盛りを入れるときは、用紙の下を空けて並べる */
+  if (bottom && res.unplaced.length) { const all = nestWith(0); if (all.unplaced.length < res.unplaced.length) res = all; }   /* 空けると入らない縦長の型紙があるときは、空けずに並べる（印刷では、目盛りの帯の分だけページが増える） */
   const pieces = [...pcs.map((c, i) => { const ids = [...owner].filter(([, k]) => k === i).map(([id]) => id); return c.shared ? { ids: [...new Set([...ids, ...c.ids])], shared: true, extra: c.parts.map((p, k) => ({ ...p.shape, id: p.from + '~part' + k })) } : { ids }; }), ...textBlocks.map(b => ({ ids: b.ids }))];   /* 共有の辺は、どちらの型紙にも入れる。一部だけが辺になった線（extra）は、その部分を写す */
   const bb = bboxOfDoc(doc), origin = bb && Number.isFinite(bb.maxX) ? { x: bb.maxX + 30, y: bb.minY } : { x: 0, y: 0 };
   nestPreview = { res, pieces, origin, polys, sizeName: $('nestSize').value.toUpperCase(), fmt };
@@ -6794,7 +6796,7 @@ function nestApplyCopies() {
       mergePayload(nd, { ...orig, shapes: orig.shapes.map(fn), holes: orig.holes.map(fn), fills: fills.length ? fills : undefined, tools: src.tools, layers: src.layers }, { at: { x: 0, y: 0 }, scale: 1, freshId }); n++;
     }
     if (merge) removed += unifyPackLines(nd).removed || 0;
-    if (nestPreview.fmt) { ensureLayer(nd, 'guide'); for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH, res.margin)) nd.shapes.push({ ...s, id: freshId(nd.shapes, 's') }); }   /* 販売用の書式（右下・空けておいた所） */
+    if (nestPreview.fmt) { ensureLayer(nd, 'guide'); for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH - res.bottomMm, res.margin)) nd.shapes.push({ ...s, id: freshId(nd.shapes, 's') }); }   /* 販売用の書式（右下・空けておいた所） */
     const W = res.sheetW, H = res.sheetH;   /* 用紙の枠（点線）：用紙に収まっているかを目で確かめるため、ガイドの層に入れる（事業主の要望 2026-11-11。ガイドの層は印刷・書き出しに出ない）。置いたあとに足すので、線の統合の対象にならない */
     nd.shapes.push({ id: freshId(nd.shapes, 's'), layer: 'guide', type: 'polyline', closed: true, lineStyle: 'dashed', color: 'blue', noOutput: true, points: [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }] });
     rebuildSnaps(); tabs[activeTab].dirty = true;
@@ -6819,7 +6821,7 @@ function nestApply() {
     const ox = origin.x + k * (res.sheetW + 20), oy = origin.y;
     for (const it of sh.items) { const ids = pieces[it.id].ids; if (!ids.length) continue; if (pieces[it.id].shared) { skippedShared++; continue; } selected = new Set(ids); transformSelected(o => translate(it.angle ? rotate(o, it.angle, it.center) : o, it.dx + ox, it.dy + oy), { rotates: it.angle !== 0 }); ids.forEach(id => moved.add(id)); }
   });
-  if (nestPreview.fmt) commit(() => { ensureLayer(doc, 'guide'); res.sheets.forEach((sh, k) => { const ox = origin.x + k * (res.sheetW + 20), oy = origin.y; for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH, res.margin)) doc.shapes.push(translate({ ...s, id: freshId(doc.shapes, 's') }, ox, oy)); }); });   /* 販売用の書式も、用紙の枠の右下へ */
+  if (nestPreview.fmt) commit(() => { ensureLayer(doc, 'guide'); res.sheets.forEach((sh, k) => { const ox = origin.x + k * (res.sheetW + 20), oy = origin.y; for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH - res.bottomMm, res.margin)) doc.shapes.push(translate({ ...s, id: freshId(doc.shapes, 's') }, ox, oy)); }); });   /* 販売用の書式も、用紙の枠の右下へ */
   if (undo.length > n0 + 1) undo.splice(n0 + 1);   /* 型紙ごとの移動を、元に戻す1回にまとめる */
   selected = moved; nestPreview = null; $('nestApply').disabled = true; refreshInfo(); draw();
   $('hint').textContent = t('nestDone', { n: res.sheets.reduce((a, sh) => a + sh.items.length, 0) - skippedShared }) + nestSyncPaper(res, sizeName) + (skippedShared ? ' ' + t('nestSharedMoveSkip', { n: skippedShared }) : '');
@@ -6858,7 +6860,8 @@ function packSelectedToTabs() {
   if (!(margin >= 0) || !(gap >= 0) || (copies !== null && !(copies >= 1 && Number.isInteger(copies)))) { $('hint').textContent = t('invalidNumber'); return; }
   const items = packItems(); if (!items.length) { $('hint').textContent = t('packNone'); return; }
   const key = $('paper').value, a3 = key.startsWith('a3'), [pw, ph] = NEST_PAPERS[a3 ? 'a3' : 'a4'], sizeName = a3 ? 'A3' : 'A4';
-  const res = packSets(items.map(it => ({ id: it.id, w: it.w, h: it.h })), pw, ph, { margin, gap, copies, orient: 'auto' });
+  const packWith = bottomMm => packSets(items.map(it => ({ id: it.id, w: it.w, h: it.h })), pw, ph, { margin, gap, copies, orient: 'auto', bottomMm });
+  const bottom = $('printRuler')?.checked !== false ? rulerBottomMm(margin) : 0; let res = packWith(bottom); if (bottom && !res.ok) res = packWith(0);   /* 100mm の目盛りの分を下に空ける。空けると入らないときは、空けない */
   if (!res.ok) { const big = items.find(it => it.id === res.tooBig?.[0]); $('hint').textContent = res.reason === 'tooBig' && big ? t('packTooBig', { size: sizeName, w: big.w.toFixed(1), h: big.h.toFixed(1) }) : t('packNone'); return; }
   const merge = $('packMerge').checked, byId = new Map(items.map(it => [it.id, it])), orient = t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait');
   let removed = 0, nParts = 0; cancel(); const first = tabs.length;
@@ -6891,7 +6894,7 @@ function openNestWin() { $('nestCard').hidden = false; setCardWin('nestCard', tr
 /** 印刷の範囲とページの割り付け（実際の印刷 printPages・PDF 書き出し・印刷ガイド・出力の枚数・「1ページに収める」で同じ計算）。計算の本体は formats.js の printPagesPlan（寸法の数字の箱・印刷補正・空のページを出さない）。base＝図面（target）。 */
 function printPlan(base, shapes, holes) {
   const b0 = bboxOfDoc({ ...base, shapes, holes }); if (!b0) return null;
-  const calib = $('outCalib')?.checked ? calibration : null, pageMm = PAGES[$('paper').value] || PAGES.a4, r = printPagesPlan(b0, shapes, pageMm, 10, calib);
+  const calib = $('outCalib')?.checked ? calibration : null, pageMm = PAGES[$('paper').value] || PAGES.a4, r = printPagesPlan(b0, shapes, pageMm, 10, calib, $('printRuler')?.checked !== false ? { doc: base, shapes, holes } : null);
   return { ...r, calib, pageMm };
 }
 /** 印刷ガイド（事業主の要望 2026-11-11「印刷ガイド機能があったらいい」）：いま印刷・書き出しされるものの範囲に、印刷1ページぶんの範囲を重ねて出す。1ページに収まれば緑、分かれるなら赤とページ数。画面だけ（印刷・書き出しには出ない）。

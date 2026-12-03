@@ -70,12 +70,12 @@ function pkSpread(rects, W, H, gap) {
  *  sheetW×sheetH：用紙（mm・向きは orient で決まる）／margin：印刷余白（四辺）／gap：部品どうしのすき間（0 なら辺がぴったり接する）／copies：作るセット数（null＝1枚に入るだけ）／orient：'auto'（縦・横を試して良い方）・'portrait'・'landscape'。
  *  戻り値 { ok:true, orient, sheetW, sheetH, margin, gap, perSheet（1枚に入るセット数・0＝1セットが1枚に入らず分けた）, sets（全部のセット数）, sheets:[[{ itemId, copy, x, y }]]（x・y は用紙の左上から・余白込み）, usage（印刷できる範囲の使用率 0〜1） }
  *  または { ok:false, reason:'empty' | 'tooBig', tooBig:[id] }。 */
-export function packSets(items, sheetW, sheetH, { margin = 0, gap = 0, copies = null, orient = 'auto' } = {}) {
+export function packSets(items, sheetW, sheetH, { margin = 0, gap = 0, copies = null, orient = 'auto', bottomMm = 0 } = {}) {
   if (!items.length) return { ok: false, reason: 'empty', tooBig: [] };
   const want = copies && copies > 0 ? Math.floor(copies) : null, tries = [];
   let bigAll = null;
   for (const o of orient === 'auto' ? ['portrait', 'landscape'] : [orient]) {
-    const SW = o === 'portrait' ? Math.min(sheetW, sheetH) : Math.max(sheetW, sheetH), SH = o === 'portrait' ? Math.max(sheetW, sheetH) : Math.min(sheetW, sheetH), W = SW - 2 * margin, H = SH - 2 * margin;
+    const SW = o === 'portrait' ? Math.min(sheetW, sheetH) : Math.max(sheetW, sheetH), SH = o === 'portrait' ? Math.max(sheetW, sheetH) : Math.min(sheetW, sheetH), W = SW - 2 * margin, H = SH - 2 * margin - bottomMm;   /* bottomMm＝用紙の下に空ける高さ（100mm の目盛り） */
     if (W <= 0 || H <= 0) { bigAll = bigAll || items.map(i => i.id); continue; }
     const big = items.filter(it => it.w > W + PK_EPS || it.h > H + PK_EPS); if (big.length) { bigAll = bigAll && bigAll.length <= big.length ? bigAll : big.map(i => i.id); continue; }
     const per = pkMaxSets(items, W, H, gap); let sheets;

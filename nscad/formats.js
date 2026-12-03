@@ -187,8 +187,14 @@ export function dimTextBox(s) {
 /** 印刷（printPages）・PDF 書き出し（docToPdf）・印刷ガイド・枚数表示が、同じ計算でページを決める。b0＝図形・穴の範囲（bboxOfDoc）、shapes＝出す図形（寸法の数字の箱を範囲に足す）。
  *  印刷補正（fx・fy）を掛け、線の端の余裕は始まり側にだけ 2mm 取る。前のページで全部印刷される（新しい面に内容が無い）ページは出さない（空の2ページ目）。ページの x・y は、印刷した大きさ（補正を掛けた mm）。
  *  収まる条件：幅×fx＋2 ≦ pageMm.w かつ 高さ×fy＋2 ≦ pageMm.h。ox・oy＝あと何 mm 小さくすれば収まるか。 */
-export function printPagesPlan(b0, shapes, pageMm, overlapMm = 10, calibration = null) {
-  if (!b0) return null; const b = { ...b0 };
+export function printPagesPlan(b0, shapes, pageMm, overlapMm = 10, calibration = null, ruler = null) {
+  if (!b0) return null;
+  if (ruler) {   /* 100mm の目盛りは、いつも用紙の右下の同じ場所（事業主 2026-12-03「どの型紙でも、いつも用紙の同じ場所」・決定A）。その場所に図面などが来るときだけ、用紙の下 RULER_BAND_MM を目盛りの専用の帯にして、図面はその上に割り付ける。ruler＝{ doc, shapes, holes } */
+    const full = printPagesPlan(b0, shapes, pageMm, overlapMm, calibration), slot = rulerFixed(pageMm);
+    if (!slot || !full.pages.length || !Number.isFinite(full.pages[0].x) || !Number.isFinite(full.pages[0].y) || rulerSlot({ ...ruler, page: full.pages[0], pageMm, fx: full.fx, fy: full.fy, crosses: cornerCrosses(pageMm, pageMm.h, overlapMm) })) return { ...full, ruler: slot };
+    return { ...printPagesPlan(b0, shapes, { w: pageMm.w, h: pageMm.h - RULER_BAND_MM }, overlapMm, calibration), pageMm, ruler: slot };   /* pages の h＝図面が使える高さ（帯の上まで） */
+  }
+  const b = { ...b0 };
   for (const s of shapes || []) { const r = dimTextBox(s); if (r) { b.minX = Math.min(b.minX, r.minX); b.maxX = Math.max(b.maxX, r.maxX); b.minY = Math.min(b.minY, r.minY); b.maxY = Math.max(b.maxY, r.maxY); } }
   const fx = calibration?.fx ?? 1, fy = calibration?.fy ?? 1, layout = printLayout(b, pageMm, overlapMm, calibration), x0 = b.minX * fx - 2, y0 = b.minY * fy - 2, stepX = pageMm.w - overlapMm, stepY = pageMm.h - overlapMm, mx = b.maxX * fx, my = b.maxY * fy;
   const pages = layout.pages.filter(p => (p.col === 0 || mx > x0 + (p.col - 1) * stepX + pageMm.w) && (p.row === 0 || my > y0 + (p.row - 1) * stepY + pageMm.h));
@@ -200,15 +206,19 @@ export function pageSvg(doc, page, { pageMm = { w: 190, h: 277 }, overlapMm = 10
   const fx = calibration?.fx || 1, fy = calibration?.fy || 1;
   const content = docToSvg(doc, { includeHoles, marginMm: 0, fontFamily, holeDot, lineColors: 'paper', printLines, mainMm, strokeMm }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   const cross = (x, y) => `<path d="M${f(x - 4)} ${f(y)}L${f(x + 4)} ${f(y)}M${f(x)} ${f(y - 4)}L${f(x)} ${f(y + 4)}" stroke="#888" stroke-width="0.15" fill="none"/>`;
-  const marks = [[page.x + overlapMm, page.y + overlapMm], [page.x + pageMm.w - overlapMm, page.y + overlapMm], [page.x + overlapMm, page.y + pageMm.h - overlapMm], [page.x + pageMm.w - overlapMm, page.y + pageMm.h - overlapMm]].map(([x, y]) => cross(x, y)).join('');
+  const areaH = Math.min(page.h ?? pageMm.h, pageMm.h), banded = areaH < pageMm.h - 1e-9;   /* 帯を空けるページは、図面が使える高さ＝areaH。ページの x・y は、印刷した大きさの mm */
+  const marks = cornerCrosses(pageMm, areaH, overlapMm).map(([x, y]) => cross(page.x + x, page.y + y)).join('');
   const text = `<text x="${f(page.x + 2)}" y="${f(page.y + pageMm.h - 2)}" font-size="3" font-family="${esc(fontFamily)}" fill="#888">${esc(label)}</text>`;
   let rulerSvg = '';
-  if (ruler) {   /* 100mm の目盛り（縮み印刷に気づくため）：図面などに触れない空きに置く（呼ぶ側が、最初のページだけ ruler を true にする） */
-    const layerShapes = doc.shapes.filter(s => doc.layers.find(l => l.id === s.layer)?.visible && !s.holeLink), holes = includeHoles ? holesOnShapes(doc, layerShapes) : [], noteMm = [...RULER_NOTE].reduce((a, c) => a + (c.charCodeAt(0) < 128 ? 0.6 : 1.0), 0) * 2.2;
-    const slot = rulerSlot({ shapes: layerShapes, holes, doc, page, pageMm, fx, fy, noteMm, crosses: [[overlapMm, overlapMm], [pageMm.w - overlapMm, overlapMm], [overlapMm, pageMm.h - overlapMm], [pageMm.w - overlapMm, pageMm.h - overlapMm]] });
-    if (slot) { const parts = rulerParts(slot), ox = page.x * fx, oy = page.y * fy, txt = t => `<text x="${f(ox + t.x)}" y="${f(oy + t.y)}" font-size="${t.size}" font-family="${esc(fontFamily)}" fill="#000" transform="rotate(${t.angleDeg} ${f(ox + t.x)} ${f(oy + t.y)})">${esc(t.kind === 'label' ? t.text : RULER_NOTE)}</text>`;
-      rulerSvg = `<g id="ruler100" stroke="#000" stroke-width="${f(strokeMm)}" fill="none">${parts.lines.map(([x1, y1, x2, y2]) => `<path d="M${f(ox + x1)} ${f(oy + y1)}L${f(ox + x2)} ${f(oy + y2)}"/>`).join('')}</g>${parts.texts.map(txt).join('')}`; } }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(pageMm.w * fx)}mm" height="${f(pageMm.h * fy)}mm" viewBox="${f(page.x * fx)} ${f(page.y * fy)} ${f(pageMm.w * fx)} ${f(pageMm.h * fy)}"><g transform="scale(${f(fx)} ${f(fy)})">${content}${marks}${text}</g>${rulerSvg}</svg>`;
+  if (ruler) {   /* 100mm の目盛り（縮み印刷に気づくため）：用紙の右下の決まった場所に置く（呼ぶ側が、最初のページだけ ruler を true にする） */
+    const layerShapes = doc.shapes.filter(s => doc.layers.find(l => l.id === s.layer)?.visible && !s.holeLink), holes = includeHoles ? holesOnShapes(doc, layerShapes) : [];
+    const slot = banded ? rulerFixed(pageMm) : rulerSlot({ shapes: layerShapes, holes, doc, page, pageMm, fx, fy, crosses: cornerCrosses(pageMm, areaH, overlapMm) });
+    if (slot) { const parts = rulerAt(slot, page),   /* 出力先の座標でのページの左上＝下の viewBox の始まり */
+      txt = t => `<text x="${f(t.x)}" y="${f(t.y)}" font-size="${t.size}" font-family="${esc(fontFamily)}" fill="#000" transform="rotate(${t.angleDeg} ${f(t.x)} ${f(t.y)})">${esc(t.kind === 'label' ? t.text : RULER_NOTE)}</text>`;
+      rulerSvg = `<g id="ruler100" stroke="#000" stroke-width="${f(strokeMm)}" fill="none">${parts.lines.map(([x1, y1, x2, y2]) => `<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}"/>`).join('')}</g>${parts.texts.map(txt).join('')}`; } }
+  const clipId = `area${page.col ?? 0}-${page.row ?? 0}`, drawn = `<g transform="scale(${f(fx)} ${f(fy)})">${content}</g>`;
+  const body = banded ? `<clipPath id="${clipId}"><rect x="${f(page.x)}" y="${f(page.y - 10)}" width="${f(pageMm.w)}" height="${f(areaH + 10)}"/></clipPath><g clip-path="url(#${clipId})">${drawn}</g>` : drawn;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(pageMm.w)}mm" height="${f(pageMm.h)}mm" viewBox="${f(page.x)} ${f(page.y)} ${f(pageMm.w)} ${f(pageMm.h)}">${body}${marks}${text}${rulerSvg}</svg>`;
 }
 /** L 字の校正スケール（100mm×100mm・10mm ごとの目盛・文字）を図形配列で返す。レイヤーは guide。 */
 export function calibrationScale(origin = { x: 0, y: 0 }, layer = 'guide', lengthMm = 100) {
@@ -287,10 +297,17 @@ const PT = 72 / 25.4, PAPER = { a4: [595.276, 841.89], a3: [841.89, 1190.551] };
    PDF の「印刷のとき拡大・縮小しない」の指定は、Edge では読まれず、「ページに合わせる」が初期値で縮んで印刷される。縮んだら、目盛りが100mmにならないので、気づける。 ===== */
 export const RULER_NOTE = 'この線が100mmになるように、実際のサイズ（100%）で印刷してください';
 export const RULER_NOTE_EN = 'Print at 100% (actual size): this line must measure 100 mm';
-/** 目盛りを置く場所を決める。ページ（印刷した大きさの mm・左上が原点）の中で、図面の線・穴・文字・寸法・位置合わせの十字に触れない空きを探す（横向き→縦向きの順・右下から）。
- *  items＝{ shapes, holes, doc }（図面の座標）、page＝{x, y}（印刷した大きさでのページの原点）、pageMm＝{w, h}、fx・fy＝印刷補正、noteMm＝一文の長さ（mm）、crosses＝[[x, y]]（ページの座標）。
- *  戻り値 { orient: 'h'|'v', x, y, u（線の方向の長さ）, v（直角の方向の長さ）} か、空きが無ければ null。 */
-export function rulerSlot({ shapes, holes = [], doc, page, pageMm, fx = 1, fy = 1, noteMm = 80, crosses = [] }) {
+/** 目盛りの場所と大きさ（mm）。U＝線の方向（線 100mm と「100mm」・一文が入る長さ）、V＝直角の方向。BAND＝場所がふさがるときに、用紙の下に空ける高さ。 */
+const RULER_U = 116, RULER_V = 10;
+export const RULER_BAND_MM = 11;
+/** 目盛りの、用紙の中の決まった場所（ページの左上からの mm）：右下。右はしは、右下の位置合わせの十字の手前。用紙が小さくて入らなければ null。 */
+export function rulerFixed(pageMm) { const x = pageMm.w - 16 - RULER_U, y = pageMm.h - RULER_V; return x >= 0 && y >= 0 ? { orient: 'h', x, y, u: RULER_U, v: RULER_V } : null; }
+/** 型紙を用紙に並べる機能が、下に空けておく高さ（mm）。margin＝並べるときの余白。印刷できる範囲（上下 5mm ずつ内側）と線の端の余裕 2mm を引いた中に、帯の上まで収まるようにする。 */
+export const rulerBottomMm = margin => Math.max(0, RULER_BAND_MM + 12 - 2 * margin);
+const cornerCrosses = (pageMm, areaH, overlapMm) => [[overlapMm, overlapMm], [pageMm.w - overlapMm, overlapMm], [overlapMm, areaH - overlapMm], [pageMm.w - overlapMm, areaH - overlapMm]];
+/** 決まった場所が空いているか。図面の線・穴・文字・寸法・位置合わせの十字に触れなければ、その場所を返し、触れれば null。
+ *  items＝{ shapes, holes, doc }（図面の座標）、page＝{x, y}（印刷した大きさでのページの原点）、pageMm＝{w, h}、fx・fy＝印刷補正、crosses＝[[x, y]]（ページの座標）。 */
+export function rulerSlot({ shapes, holes = [], doc, page, pageMm, fx = 1, fy = 1, crosses = [] }) {
   const gw = Math.ceil(pageMm.w) + 2, gh = Math.ceil(pageMm.h) + 2, occ = new Uint8Array(gw * gh);
   const P = p => ({ x: p.x * fx - page.x, y: p.y * fy - page.y });
   const mark = (x, y, r = 1) => { const cx = Math.floor(x), cy = Math.floor(y); for (let j = cy - r; j <= cy + r; j++) for (let i = cx - r; i <= cx + r; i++) if (i >= 0 && j >= 0 && i < gw && j < gh) occ[j * gw + i] = 1; };
@@ -312,12 +329,7 @@ export function rulerSlot({ shapes, holes = [], doc, page, pageMm, fx = 1, fy = 
   for (const [x, y] of crosses) rect(x - 5, y - 5, x + 5, y + 5, 0);
   const S = new Int32Array((gw + 1) * (gh + 1)); for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) S[(j + 1) * (gw + 1) + i + 1] = occ[j * gw + i] + S[j * (gw + 1) + i + 1] + S[(j + 1) * (gw + 1) + i] - S[j * (gw + 1) + i];
   const free = (x, y, w, h) => { const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y)), x1 = Math.min(gw, Math.ceil(x + w)), y1 = Math.min(gh, Math.ceil(y + h)); return S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0] === 0; };
-  const U = Math.max(116, Math.ceil(noteMm) + 6), V = 10;
-  for (const orient of ['h', 'v']) {
-    const w = orient === 'h' ? U : V, h = orient === 'h' ? V : U;
-    for (let y = Math.floor(pageMm.h - h - 1); y >= 1; y--) for (let x = Math.floor(pageMm.w - w - 1); x >= 1; x--) if (free(x, y, w, h)) return { orient, x, y, u: U, v: V };
-  }
-  return null;
+  const slot = rulerFixed(pageMm); return slot && free(slot.x, slot.y, slot.u, slot.v) ? slot : null;
 }
 /** 目盛りの絵（ページの座標・mm）。lines＝[x1,y1,x2,y2]、texts＝[{x,y,text,size,angleDeg,kind}]（kind: 'label'＝「100mm」・'note'＝一文）。 */
 export function rulerParts(slot) {
@@ -327,6 +339,12 @@ export function rulerParts(slot) {
   const lab = map(104.5, 4.2), note = map(2, 8.8);
   return { lines, texts: [{ ...lab, text: '100mm', size: 2.5, angleDeg: ang, kind: 'label' }, { ...note, text: '', size: 2.2, angleDeg: ang, kind: 'note' }] };
 }
+/** 目盛りの絵を、出力先の座標にする。⛔ PDF（docToPdf）も印刷（pageSvg）も、目盛りの位置は必ずここを通す（tests/ruler_position.test.js が、両方の位置が同じかを見張る）。
+ *  slot は「ページの左上」からの mm。origin＝出力先の座標で、そのページの左上。足し忘れると、図面が原点から離れているほど目盛りがずれる（2026-12-03 の PDF の不具合）。 */
+export function rulerAt(slot, origin) {
+  const { lines, texts } = rulerParts(slot), { x, y } = origin;
+  return { lines: lines.map(([x1, y1, x2, y2]) => [x1 + x, y1 + y, x2 + x, y2 + y]), texts: texts.map(t => ({ ...t, x: t.x + x, y: t.y + y })) };
+}
 /** 文書から PDF（Uint8Array）を返す。用紙 A4/A3（landscape 可）、余白 10mm、STEP 5 の分割と印刷補正を反映。文字は ASCII のみ（それ以外は、textImages＝図形 id → 白黒画像（1ビット）が渡されていれば画像として置き、無ければ警告に数えて省略）。 */
 /** holeDot：0 より大きいと、穴も菱の線も真ん中の●（直径 holeDot mm・塗り）にする（印刷の「縫い穴を点で印刷する」と同じ）。 */
 export function docToPdf(doc, { paper = 'a4', landscape = false, marginMm = 10, overlapMm = 10, includeHoles = true, calibration = null, strokeMm = 0.1, holeDot = 0, textImages = null, printLines = false, mainMm = MAIN_LINE_MM, ruler = false } = {}) {
@@ -334,14 +352,15 @@ export function docToPdf(doc, { paper = 'a4', landscape = false, marginMm = 10, 
   const pageMm = { w: pw / PT - 2 * marginMm, h: ph / PT - 2 * marginMm };
   const layerShapes = doc.shapes.filter(s => doc.layers.find(l => l.id === s.layer)?.visible), shapes = layerShapes.filter(s => !s.holeLink), holes = includeHoles ? holesOnShapes(doc, layerShapes) : [];
   const b = bboxOfDoc({ ...doc, shapes, holes }) || { minX: 0, minY: 0, maxX: 10, maxY: 10 };
-  const layout = printPagesPlan(b, shapes, pageMm, overlapMm, calibration);   /* 印刷と同じページ割り（寸法の数字・印刷補正を含み、空のページは出さない）。ページの x・y は印刷した大きさ（補正を掛けた mm） */
+  const layout = printPagesPlan(b, shapes, pageMm, overlapMm, calibration, ruler ? { doc, shapes, holes } : null);   /* 印刷と同じページ割り（寸法の数字・印刷補正を含み、空のページは出さない）。ページの x・y は印刷した大きさ（補正を掛けた mm） */
   let skipped = 0;
   const n = v => (Math.round(v * 1000) / 1000).toString();
-  let rulerPlaced = false;   /* 100mm の目盛りを置けたか */
+  const rulerPlaced = !!(ruler && layout.ruler);   /* 100mm の目盛りを置けたか（用紙が小さくて入らないときだけ false） */
   const images = new Map(); let pageImgs = new Set();   /* 画像の部品（図形 id ごとに1つ・どのページでも使い回す）と、いまのページで使う画像 */
   const pageContent = page => {
     const X = x => n((x * fx - page.x + marginMm) * PT), Y = y => n(ph - (y * fy - page.y + marginMm) * PT), Xp = x => n((x - page.x + marginMm) * PT), Yp = y => n(ph - (y - page.y + marginMm) * PT);   /* X・Y＝図面の座標 → 用紙の位置。Xp・Yp＝ページの座標（印刷した大きさ）→ 用紙の位置（合わせ目の十字用） */
     const ops = [`${n(strokeMm * PT)} w 1 J 1 j`];
+    const areaH = Math.min(page.h ?? pageMm.h, pageMm.h), clip = areaH < pageMm.h - 1e-9 ? `q 0 ${n(ph - (marginMm + areaH) * PT)} ${n(pw)} ${n((marginMm + areaH) * PT)} re W n` : '';   /* 帯を空けるページは、図面が帯にはみ出さないように切る */
     const K = 0.5523, dot = (cx, cy, r) => { const k = r * K; return `${X(cx + r)} ${Y(cy)} m ${X(cx + r)} ${Y(cy + k)} ${X(cx + k)} ${Y(cy + r)} ${X(cx)} ${Y(cy + r)} c ${X(cx - k)} ${Y(cy + r)} ${X(cx - r)} ${Y(cy + k)} ${X(cx - r)} ${Y(cy)} c ${X(cx - r)} ${Y(cy - k)} ${X(cx - k)} ${Y(cy - r)} ${X(cx)} ${Y(cy - r)} c ${X(cx + k)} ${Y(cy - r)} ${X(cx + r)} ${Y(cy - k)} ${X(cx + r)} ${Y(cy)} c f`; };   /* 塗った●（4本の曲線。X・Y に印刷補正が入るので、補正が縦横で違えば●も同じに伸びる） */
     const imageOp = (s, im) => {   /* 日本語など ASCII 以外の文字：白黒画像（ImageMask・1ビット）。基準点（左・基準線）から、画像の左下までのずれ（offX・offY mm）を、文字の向きに回して置く */
       if (!images.has(s.id)) { let data = ''; for (let i = 0; i < im.bits.length; i += 8192) data += String.fromCharCode(...im.bits.subarray(i, i + 8192)); images.set(s.id, { name: 'Im' + (images.size + 1), id: add(`<< /Type /XObject /Subtype /Image /Width ${im.wPx} /Height ${im.hPx} /ImageMask true /BitsPerComponent 1 /Decode [0 1] /Length ${data.length} >>
@@ -363,19 +382,18 @@ endstream`) }); }
       const dashOn = s.lineStyle === 'dashed' ? `[${n(3 * PT)} ${n(2 * PT)}] 0 d ` : '', dashOff = s.lineStyle === 'dashed' ? ' [] 0 d' : '';
       return `${colorOn}${dashOn}${X(pts[0].x)} ${Y(pts[0].y)} m ${pts.slice(1).map(p => `${X(p.x)} ${Y(p.y)} l`).join(' ')}${s.closed || s.type === 'circle' ? ' h' : ''} S${dashOff}${colorOff}`;
     };
-    for (const s of shapes) ops.push(pathOps(s));
+    ops.push(clip); for (const s of shapes) ops.push(pathOps(s)); if (clip) ops.push('Q');
     if (ruler && page === layout.pages[0]) {   /* 100mm の目盛り（縮み印刷に気づくため）：最初のページの、図面などに触れない空きに置く */
-      const note = textImages?.get?.('__ruler_note'), noteMm = note ? note.wMm : RULER_NOTE_EN.length * 2.2 * 0.52, crosses = [[overlapMm, overlapMm], [pageMm.w - overlapMm, overlapMm], [overlapMm, pageMm.h - overlapMm], [pageMm.w - overlapMm, pageMm.h - overlapMm]];
-      const slot = rulerSlot({ shapes, holes, doc, page, pageMm, fx, fy, noteMm, crosses }); rulerPlaced = !!slot;
-      if (slot) { const parts = rulerParts(slot); ops.push('q 0 0 0 RG 0 0 0 rg ' + n(strokeMm * PT) + ' w'); for (const [x1, y1, x2, y2] of parts.lines) ops.push(`${Xp(x1)} ${Yp(y1)} m ${Xp(x2)} ${Yp(y2)} l S`);
+      const note = textImages?.get?.('__ruler_note'), slot = layout.ruler;
+      if (slot) { const parts = rulerAt(slot, page); ops.push('q 0 0 0 RG 0 0 0 rg ' + n(strokeMm * PT) + ' w'); for (const [x1, y1, x2, y2] of parts.lines) ops.push(`${Xp(x1)} ${Yp(y1)} m ${Xp(x2)} ${Yp(y2)} l S`);
         const tm = (t, text) => { const a = t.angleDeg === 90 ? '0 -1 1 0' : '1 0 0 1'; return `BT /F1 ${n(t.size * PT)} Tf ${a} ${Xp(t.x)} ${Yp(t.y)} Tm (${text.replace(/[\\()]/g, c => '\\' + c)}) Tj ET`; };
-        for (const t of parts.texts) { if (t.kind === 'label') ops.push(tm(t, t.text)); else if (note) { const sc = { ...note, wMm: note.wMm / fx, hMm: note.hMm / fy, offX: note.offX / fx, offY: note.offY / fy }; ops.push(imageOp({ id: '__ruler_note', x: (t.x + page.x) / fx, y: (t.y + page.y) / fy, angleDeg: t.angleDeg }, sc)); } else ops.push(tm({ ...t, size: 2.2 }, RULER_NOTE_EN)); }
+        for (const t of parts.texts) { if (t.kind === 'label') ops.push(tm(t, t.text)); else if (note) { const sc = { ...note, wMm: note.wMm / fx, hMm: note.hMm / fy, offX: note.offX / fx, offY: note.offY / fy }; ops.push(imageOp({ id: '__ruler_note', x: t.x / fx, y: t.y / fy, angleDeg: t.angleDeg }, sc)); } else ops.push(tm({ ...t, size: 2.2 }, RULER_NOTE_EN)); }
         ops.push('Q'); } }
-    ops.push('1 0 0 RG'); if (holeDot > 0) ops.push('1 0 0 rg');
+    ops.push(clip); ops.push('1 0 0 RG'); if (holeDot > 0) ops.push('1 0 0 rg');
     for (const h of holes) { const a = holeAppearance(h, doc); if (!a) continue; if (holeDot > 0) { ops.push(dot(h.x, h.y, holeDot / 2)); continue; } if (a.kind === 'dot' || a.kind === 'circle') { const r = a.width / 2, pts = Array.from({ length: 17 }, (_, i) => ({ x: h.x + r * Math.cos(i / 8 * Math.PI), y: h.y + r * Math.sin(i / 8 * Math.PI) })); ops.push(`${X(pts[0].x)} ${Y(pts[0].y)} m ${pts.slice(1).map(p => `${X(p.x)} ${Y(p.y)} l`).join(' ')} S`); } else { const local = a.kind === 'slit' ? [{ x: -a.width / 2, y: 0 }, { x: a.width / 2, y: 0 }] : [{ x: -a.width / 2, y: 0 }, { x: 0, y: -a.height / 2 }, { x: a.width / 2, y: 0 }, { x: 0, y: a.height / 2 }]; const pts = local.map(p => { const q = rotate(p, h.angleDeg); return { x: q.x + h.x, y: q.y + h.y }; }); ops.push(`${X(pts[0].x)} ${Y(pts[0].y)} m ${pts.slice(1).map(p => `${X(p.x)} ${Y(p.y)} l`).join(' ')}${a.kind === 'slit' ? '' : ' h'} S`); } }
-    ops.push('0 0 0 RG'); if (holeDot > 0) ops.push('0 0 0 rg');
+    ops.push('0 0 0 RG'); if (holeDot > 0) ops.push('0 0 0 rg'); if (clip) ops.push('Q');
     // 合わせ目の十字
-    for (const [x, y] of [[page.x + overlapMm, page.y + overlapMm], [page.x + pageMm.w - overlapMm, page.y + overlapMm], [page.x + overlapMm, page.y + pageMm.h - overlapMm], [page.x + pageMm.w - overlapMm, page.y + pageMm.h - overlapMm]]) ops.push(`${Xp(x - 4)} ${Yp(y)} m ${Xp(x + 4)} ${Yp(y)} l ${Xp(x)} ${Yp(y - 4)} m ${Xp(x)} ${Yp(y + 4)} l S`);   /* 十字は、ページの座標（印刷した大きさ）で描く */
+    for (const [x, y] of [[page.x + overlapMm, page.y + overlapMm], [page.x + pageMm.w - overlapMm, page.y + overlapMm], [page.x + overlapMm, page.y + areaH - overlapMm], [page.x + pageMm.w - overlapMm, page.y + areaH - overlapMm]]) ops.push(`${Xp(x - 4)} ${Yp(y)} m ${Xp(x + 4)} ${Yp(y)} l ${Xp(x)} ${Yp(y - 4)} m ${Xp(x)} ${Yp(y + 4)} l S`);   /* 十字は、ページの座標（印刷した大きさ）で描く */
     return ops.filter(Boolean).join('\n');
   };
   const objects = [];

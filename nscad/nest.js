@@ -154,7 +154,7 @@ export function nestBalanceSheet(items, bounds) {
   items.forEach((it, i) => { it.dx += sh[i].x; it.dy += sh[i].y; it.points = it.points.map(q => ({ x: q.x + sh[i].x, y: q.y + sh[i].y })); });
 }
 export function nestPieces(pieces, opts = {}) {
-  const { sheetW = 210, sheetH = 297, margin = 10, gap = 3, cell = 2, rotate = true, orient = 'auto', timeMs = 1500, trials = 60, seed = 1, reserve = null } = opts, balance = !!opts.balance && !reserve;   /* reserve＝{ w, h }（mm）：用紙の印刷できる範囲の右下に、型紙を置かない範囲を空ける（販売用の書式・事業主 2026-12-02 決定A）。空けるときは、見映えを整える（すき間を広げる）はしない（空けた範囲に入るため） */
+  const { sheetW = 210, sheetH = 297, margin = 10, gap = 3, cell = 2, rotate = true, orient = 'auto', timeMs = 1500, trials = 60, seed = 1, reserve = null, bottomMm = 0 } = opts, balance = !!opts.balance && !reserve;   /* reserve＝{ w, h }（mm）：用紙の印刷できる範囲の右下に、型紙を置かない範囲を空ける（販売用の書式・事業主 2026-12-02 決定A）。空けるときは、見映えを整える（すき間を広げる）はしない（空けた範囲に入るため） */
   const orients = orient === 'portrait' ? [[sheetW, sheetH, 'portrait']] : orient === 'landscape' ? [[sheetH, sheetW, 'landscape']] : [[sheetW, sheetH, 'portrait'], [sheetH, sheetW, 'landscape']];
   const valid = pieces.filter(p => Array.isArray(p.points) && p.points.length >= 3 && nstArea(p.points) > 1e-6), gc = Math.max(0, Math.ceil(gap / cell - 1e-9));
   const deadline = Date.now() + timeMs; let best = null;
@@ -167,7 +167,7 @@ export function nestPieces(pieces, opts = {}) {
   const orders = [valid.slice().sort((a, b) => info.get(b.id).area - info.get(a.id).area), valid.slice().sort((a, b) => Math.max(info.get(b.id).box.maxX - info.get(b.id).box.minX, info.get(b.id).box.maxY - info.get(b.id).box.minY) - Math.max(info.get(a.id).box.maxX - info.get(a.id).box.minX, info.get(a.id).box.maxY - info.get(a.id).box.minY)), valid.slice().sort((a, b) => info.get(b.id).perim - info.get(a.id).perim)];
   const rnd = nstMulberry(seed);
   for (const [pw, ph, name] of orients) {
-    const gw = Math.floor((pw - 2 * margin) / cell + 1e-9), gh = Math.floor((ph - 2 * margin) / cell + 1e-9); if (gw < 1 || gh < 1) continue;
+    const gw = Math.floor((pw - 2 * margin) / cell + 1e-9), gh = Math.floor((ph - 2 * margin - bottomMm) / cell + 1e-9); if (gw < 1 || gh < 1) continue;
     const resv = reserve && reserve.w > 0 && reserve.h > 0 ? { x0: Math.max(0, gw - Math.ceil(reserve.w / cell - 1e-9)), y0: Math.max(0, gh - Math.ceil(reserve.h / cell - 1e-9)) } : null;
     let bestHere = null;
     for (let t = 0; t < Math.max(orders.length, trials); t++) {
@@ -178,16 +178,16 @@ export function nestPieces(pieces, opts = {}) {
     if (bestHere && (!best || bestHere.score < best.r.score)) best = { r: bestHere, pw, ph, name };
   }
   if (!best) return { orient: orient === 'landscape' ? 'landscape' : 'portrait', sheetW, sheetH, margin, gap, sheets: [], unplaced: pieces.map(p => p.id), usage: 0, wasteRatio: 1 };
-  const { r, pw, ph, name } = best, usableArea = (pw - 2 * margin) * (ph - 2 * margin);
+  const { r, pw, ph, name } = best, usableArea = (pw - 2 * margin) * (ph - 2 * margin - bottomMm);
   const sheets = r.sheets.map(sh => {
     const items = sh.placed.map(pl => {
       const R = rasters.get(pl.piece.id)[pl.ri], I = info.get(pl.piece.id), x0 = margin + pl.gx * cell, y0 = margin + pl.gy * cell, dx = x0 - R.minX, dy = y0 - R.minY;
       return { id: pl.piece.id, angle: R.angle, center: I.center, dx, dy, points: R.rp.map(q => ({ x: q.x + dx, y: q.y + dy })) };
     });
-    if (gap <= 1e-9 && items.length > 1) nstCompactSheet(items, { minX: margin, minY: margin, maxX: pw - margin, maxY: ph - margin }, cell * 3);   /* 間隔 0：ぴったり接するまで寄せる */
-    if (balance) nestBalanceSheet(items, { minX: margin, minY: margin, maxX: pw - margin, maxY: ph - margin });   /* 見映えを整える：すき間を均等に広げて、中央へ */
+    if (gap <= 1e-9 && items.length > 1) nstCompactSheet(items, { minX: margin, minY: margin, maxX: pw - margin, maxY: ph - margin - bottomMm }, cell * 3);   /* 間隔 0：ぴったり接するまで寄せる */
+    if (balance) nestBalanceSheet(items, { minX: margin, minY: margin + bottomMm / 2, maxX: pw - margin, maxY: ph - margin - bottomMm / 2 });   /* 見映えを整える：すき間を均等に広げて、中央へ */
     return { items, usedArea: items.reduce((s, it) => s + nstArea(it.points), 0) };
   });
   const total = sheets.reduce((s, sh) => s + sh.usedArea, 0), usage = sheets.length ? total / (sheets.length * usableArea) : 0;
-  return { orient: name, sheetW: pw, sheetH: ph, margin, gap, reserve, sheets, unplaced: r.unplaced.concat(pieces.filter(p => !valid.includes(p)).map(p => p.id)), usage, wasteRatio: sheets.length ? 1 - usage : 1 };
+  return { orient: name, sheetW: pw, sheetH: ph, margin, gap, reserve, bottomMm, sheets, unplaced: r.unplaced.concat(pieces.filter(p => !valid.includes(p)).map(p => p.id)), usage, wasteRatio: sheets.length ? 1 - usage : 1 };
 }
