@@ -196,6 +196,20 @@
       h1.id = half.length; h2.id = half.length + 1; h1.twin = h2.id; h2.twin = h1.id; half.push(h1, h2);
       nodes[a].out.push(h1.id); nodes[b].out.push(h2.id);
     });
+    // 行き止まりの線（片方の端がどこにもつながらない線。目印の線が輪郭の外へ伸びている所など）は面を囲まないので、
+    // 端から順に取り除く。残すと輪郭を往復でたどり、図にトゲが出て、幅×高さ（四角形）も広がる（2026-12-04）。
+    (function pruneDangling() {
+      var gone = {}, deg = nodes.map(function (n) { return n.out.length; }), stack = [];
+      deg.forEach(function (d, i) { if (d === 1) stack.push(i); });
+      while (stack.length) {
+        var v = stack.pop(); if (deg[v] !== 1) continue;
+        var hid = nodes[v].out.filter(function (id) { return !gone[id]; })[0]; if (hid == null) continue;
+        var hh = half[hid]; gone[hh.id] = gone[hh.twin] = 1; deg[v]--; deg[hh.to]--;
+        if (deg[hh.to] === 1) stack.push(hh.to);
+      }
+      nodes.forEach(function (n) { n.out = n.out.filter(function (id) { return !gone[id]; }); });
+      half.forEach(function (h) { if (gone[h.id]) h.used = true; });
+    })();
     nodes.forEach(function (n) { n.out.sort(function (x, y) { return half[x].ang - half[y].ang; }); n.pos = {}; n.out.forEach(function (id, i) { n.pos[id] = i; }); });
 
     // ── つながった集まりごとに分ける ──
