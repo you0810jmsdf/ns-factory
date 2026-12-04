@@ -4674,13 +4674,26 @@ function pdfTextImages(shapes) {
   }
   return out;
 }
+/** 応援（OFUSE）の案内：PDF の書き出しか印刷の直後に、この端末で1回だけ出す。×か「応援する」で閉じ、二度と出さない（2026-12-04 事業主決定A。役に立ったと感じた直後がいちばん応援しやすい） */
+const SUPPORT_NUDGE_KEY = 'leather-cad.supportNudge.v1';
+function supportNudge() {
+  try { if (localStorage.getItem(SUPPORT_NUDGE_KEY)) return; } catch { return; }   /* 記録を読めない環境では出さない（毎回出てしまうため） */
+  if (typeof document === 'undefined' || !document.body || document.querySelector('.support-nudge')) return;
+  try { localStorage.setItem(SUPPORT_NUDGE_KEY, String(Date.now())); } catch { return; }
+  const box = document.createElement('div'); box.className = 'support-nudge'; box.setAttribute('role', 'status');
+  const p = document.createElement('div'); p.textContent = t('supportNudgeMsg');
+  const a = document.createElement('a'); a.href = 'https://ofuse.me/e8c38b87'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('supportNudgeBtn');
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', t('supportNudgeClose'));
+  const close = () => box.remove(); a.addEventListener('click', () => setTimeout(close, 0)); x.addEventListener('click', close);
+  box.append(p, a, x); document.body.appendChild(box);
+}
 function exportPdf() {
   const { shapes, holes } = exportTargets($('outHoles').checked); if (exportIsEmpty(shapes, holes)) return;
   if (!regGuard('pdf', 'dl')) return;
   const paper = $('paper').value, pdfDoc = zipperOutDoc(vectorOutDoc()), ruler = printRulerOn(pdfDoc), textImages = pdfTextImages(pdfDoc.shapes);
   if (ruler) for (const [k, v] of pdfTextImages([{ id: '__ruler_note', type: 'text', text: RULER_NOTE, sizeMm: 2.2, x: 0, y: 0, angleDeg: 0 }])) textImages.set(k, v);   /* 100mm の目盛りの一文（日本語）は、文字と同じく画像にする */
   const bytes = docToPdf(pdfDoc, { textImages, ruler, paper: paper.startsWith('a3') ? 'a3' : 'a4', landscape: paper.endsWith('l'), includeHoles: $('outHoles').checked, calibration: $('outCalib').checked ? calibration : null, holeDot: printDotMm(), marginMm: 5, printLines: true, mainMm: printLineWidths().mainMm, strokeMm: printLineWidths().thinMm });   /* 実線は黒・外形の線は太く（白黒プリンタで、青の細線が点線に見えた） */   /* 余白は印刷と同じ 5mm（印刷範囲 200×287） */
-  exportFile('leather-pattern.pdf', bytes, 'application/pdf', saved => { $('hint').textContent = t('pdfExported', { n: bytes.pages, s: bytes.skippedText }) + (ruler && !bytes.rulerPlaced ? ' ' + t('rulerNoSpace') : '') + outScopeNote() + dedupeNote() + savedTo(saved); });
+  exportFile('leather-pattern.pdf', bytes, 'application/pdf', saved => { $('hint').textContent = t('pdfExported', { n: bytes.pages, s: bytes.skippedText }) + (ruler && !bytes.rulerPlaced ? ' ' + t('rulerNoSpace') : '') + outScopeNote() + dedupeNote() + savedTo(saved); setTimeout(supportNudge, 1200); });
 }
 /** 図面を PNG に描いてダウンロード。dpi 指定・白背景／透明。画素数が 5,000 万を超えるときは dpi を落とす。 */
 /** PNG 書き出しの余白（mm）。寸法の範囲（bbox）には、寸法線と補助線しか入らず、数字（文字）は含まれない：端にある寸法の数字が、2mm の余白からはみ出して、切れたり、ぎりぎりで読みにくかった。
@@ -4826,7 +4839,7 @@ function printPages(target, { dots = true } = {}) {
   $('hint').textContent = t('printHint', { n: layout.pages.length }) + (own ? outScopeNote() : '');
   measuredCalibration = { fx: calib?.fx ?? 1, fy: calib?.fy ?? 1 };
   if (typeof window.alert === 'function') window.alert(t('printHint', { n: layout.pages.length }) + (own ? outScopeNote() : ''));
-  if (typeof window.print === 'function') window.print();
+  if (typeof window.print === 'function') { window.print(); setTimeout(supportNudge, 1200); }   /* 印刷の画面を閉じたあとに、応援の案内を1回だけ */
   return layout;
 }
 function placeScale() { const b = bboxOfDoc(doc), o = b ? { x: b.minX, y: b.maxY + 20 } : { x: 0, y: 0 }; const layer = doc.layers.find(l => l.id === 'guide' && l.visible && !l.locked) ? 'guide' : null; cancel(); commit(() => { const ids = []; for (const s of calibrationScale(o, layer || activeLayer)) { const id = freshId(doc.shapes, 's'); doc.shapes.push({ ...s, id }); ids.push(id); } selected = new Set(ids); }); $('hint').textContent = t('scalePlaced'); }
