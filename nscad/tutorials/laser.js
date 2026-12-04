@@ -40,6 +40,7 @@ export const TUTORIALS_LASER = {
       "click": "[data-tool=\"select\"]",
       "mode": "select",
       "card": "outputCard",
+      "show": "#exportPreset",
       "value": {
         "#exportPreset": "beam"
       },
