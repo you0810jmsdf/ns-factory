@@ -167,7 +167,7 @@ main{padding:0 10px 60px}
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <div id="msg"></div>
 <div id="printArea"></div>
-<input type="file" id="areaFile" accept=".json,application/json" hidden>
+<input type="file" id="areaFile" accept=".json,application/json" multiple hidden>
 
 <script>
 'use strict';
@@ -663,7 +663,7 @@ function drawArea() {
     <div class="row"><span class="kv" style="margin:0">使用量に入れる数字：</span><label><input type="radio" name="aBasis" value="outline"${AR.basis === 'rect' ? '' : ' checked'}> 輪郭（実際に使う面積）</label><label><input type="radio" name="aBasis" value="rect"${AR.basis === 'rect' ? ' checked' : ''}> 四角形（端切れ込み）</label></div>
     <div class="row"><label>裁断ロスの割り増し <input type="number" id="aLoss" min="0" max="300" step="5" inputmode="numeric" value="${AR.loss}">％</label></div>
     <div id="aSum">${areaSummaryHtml()}</div>
-    <div class="row"><button class="btn" data-act="areaApply">この数字を使用量に入れる</button><button class="btn sub" data-act="areaPdf">面積の根拠をPDFで保存</button></div>
+    <div class="row"><button class="btn" data-act="areaApply">この数字を使用量に入れる</button><button class="btn sub" data-act="areaAdd">別の図面を足す（型紙が複数の図面にわたるとき）</button><button class="btn sub" data-act="areaPdf">面積の根拠をPDFで保存</button></div>
     <div class="anote">${areaNotes().map(x => '・' + esc(x)).join('<br>')}<br>・「使用量に入れる」の後、「この作品の結び付けを保存」を押すと、図面の名前と面積も一緒に記録されます。</div>`);
 }
 // N's CAD で革を塗ってある部品は、その革を選んでおく（塗りの texture＝材料の棚の革の番号）。作品に無い革は下書きに足す
@@ -688,16 +688,43 @@ function areaFillHtml() {
   if ((AR.fillUnknown || []).length) a.push('図面の塗りの革が材料の棚にありません：' + AR.fillUnknown.map(esc).join('・'));
   return a.length ? `<div class="kv" id="aFill">${a.join('<br>')}</div>` : '';
 }
-async function areaLoad(file) {
+// 型紙が複数の図面にわたるとき（2026-12-04 事業主指示）：図面ごとに計算し、横に並べて1枚の図にまとめる。
+// 部品の番号は通しにし、層は図面ごとに別の層として扱う（同じ名前の層でも図面が違えば別）
+function areaMerge(list) {
+  const GAP = 20, shiftPt = (q, dx, dy) => ({ x: q.x + dx, y: q.y + dy }), shiftBox = (b, dx, dy) => ({ minX: b.minX + dx, minY: b.minY + dy, maxX: b.maxX + dx, maxY: b.maxY + dy });
+  const top = Math.min(...list.map(x => x.res.bbox.minY)); let x0 = null, no = 0;
+  const out = { parts: [], solid: [], skipped: {}, outerCount: 0, innerCount: 0, open: 0, small: 0, tol: list[0].res.tol, fills: [], layerNames: {} };
+  list.forEach((x, n) => { const r = x.res, dx = x0 === null ? 0 : x0 + GAP - r.bbox.minX, dy = top - r.bbox.minY, multi = list.length > 1, lk = id => multi ? 'f' + (n + 1) + ':' + id : id;
+    r.parts.forEach(pt => out.parts.push(Object.assign({}, pt, { no: pt.inner ? 0 : ++no, pts: pt.pts.map(q => shiftPt(q, dx, dy)), probe: shiftPt(pt.probe, dx, dy), bbox: shiftBox(pt.bbox, dx, dy), layer: pt.layer ? lk(pt.layer) : pt.layer, file: x.file })));
+    (r.solid || []).forEach(l => out.solid.push(Object.assign({}, l, { pts: l.pts.map(q => shiftPt(q, dx, dy)) })));
+    Object.entries(r.skipped || {}).forEach(([k, v]) => { const kk = k.indexOf('層:') === 0 ? '層:' + lk(k.slice(2)) : k; out.skipped[kk] = (out.skipped[kk] || 0) + v; });
+    out.outerCount += r.outerCount; out.innerCount += r.innerCount; out.open += r.open || 0; out.small += r.small || 0;
+    Object.entries(x.layerNames).forEach(([id, nm]) => { out.layerNames[lk(id)] = multi ? '図面' + (n + 1) + ' ' + nm : nm; });
+    (x.doc.fills || []).forEach(f => { if (f && Array.isArray(f.points)) out.fills.push(Object.assign({}, f, { points: f.points.map(q => shiftPt(q, dx, dy)) })); });
+    x0 = r.bbox.maxX + dx; });
+  const xs = out.parts.flatMap(p => [p.bbox.minX, p.bbox.maxX]), ys = out.parts.flatMap(p => [p.bbox.minY, p.bbox.maxY]);
+  out.bbox = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  return out;
+}
+async function areaRead(file) {
   const text = await file.text(); let doc;
-  try { doc = JSON.parse(text); } catch (e) { throw new Error("N's CAD の保存ファイル（.json）を選んでください"); }
+  try { doc = JSON.parse(text); } catch (e) { throw new Error(file.name + "：N's CAD の保存ファイル（.json）を選んでください"); }
   const res = NSFCadArea.analyze(doc);
-  if (!res.parts.length) throw new Error('閉じた輪郭が見つかりませんでした（線の端が 0.5mm より離れている可能性があります）');
-  const first = areaLeathers()[0];
+  if (!res.parts.length) throw new Error(file.name + '：閉じた輪郭が見つかりませんでした（線の端が 0.5mm より離れている可能性があります）');
   const layerNames = {}; (doc.layers || []).forEach(l => { if (l && l.id) layerNames[l.id] = l.name || l.id; });
-  AR = { res, file: file.name, on: {}, to: {}, loss: AREA_LOSS_DEFAULT, basis: 'outline', layerNames };
-  res.parts.forEach((pt, i) => { AR.on[i] = !pt.inner; AR.to[i] = first ? first.i : ''; });
-  areaFromFills(doc);
+  return { file: file.name, doc, res, layerNames };
+}
+async function areaLoad(files, add) {
+  const got = [];
+  for (const f of files) got.push(await areaRead(f));
+  const keep = add && AR ? AR : null, list = (keep ? keep.list : []).concat(got);
+  const m = areaMerge(list), first = areaLeathers()[0];
+  AR = { res: m, list, file: list.map(x => x.file).join('＋'), on: {}, to: {}, loss: keep ? keep.loss : AREA_LOSS_DEFAULT, basis: keep ? keep.basis : 'outline', layerNames: m.layerNames };
+  const n0 = keep ? keep.res.parts.length : 0;     // 足したときは、前からある部品の「数える」「どの革の分か」をそのまま残す（新しい部品は後ろに付く）
+  m.parts.forEach((pt, i) => { if (i < n0) { AR.on[i] = keep.on[i]; AR.to[i] = keep.to[i]; } else { AR.on[i] = !pt.inner; AR.to[i] = first ? first.i : ''; } });
+  const before = Object.assign({}, AR.to);
+  areaFromFills({ fills: m.fills });
+  if (keep) for (let i = 0; i < n0; i++) AR.to[i] = before[i];
   drawArea();
 }
 function areaApply() {
@@ -723,10 +750,11 @@ function areaPdf() {                 // 根拠シートを印刷用に組み、�
   window.addEventListener('afterprint', back);
   window.print();
 }
+let areaAdding = false;               // 「別の図面を足す」から開いたときは、今の図に足す
 $('areaFile').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0]; e.target.value = '';
-  if (!f) return;
-  try { toast('面積を計算しています…', 60000); await new Promise(r => setTimeout(r, 30)); await areaLoad(f); toast('計算しました'); }
+  const fs = [...(e.target.files || [])]; e.target.value = ''; const add = areaAdding; areaAdding = false;
+  if (!fs.length) return;
+  try { toast('面積を計算しています…', 60000); await new Promise(r => setTimeout(r, 30)); await areaLoad(fs, add); toast('計算しました（図面 ' + AR.list.length + ' 枚）'); }
   catch (err) { console.error(err); toast('うまくいきませんでした：' + err.message, 8000); }
 });
 document.addEventListener('change', e => {
@@ -1411,6 +1439,7 @@ document.addEventListener('click', async e => {
     else if (el.dataset.act === 'openingSet') { const v = Number($('opDs').value), id = el.dataset.id; if (!($('opDs').value !== '' && v >= 0)) { toast('いまある量（ds）を入れてください'); return; }
       el.disabled = true; await saveLedger('Leather ledger: 棚卸し ' + id + ' = ' + v + 'ds', j => { j.opening[id] = { ds: v, date: todayIso() }; }); render(); openMat('leather:' + id); toast('在庫を合わせました'); }
     else if (el.dataset.act === 'areaPick') { if (!window.NSFCadArea) { toast('面積の計算部品を読み込めていません。読み込み直してください'); return; } $('areaFile').click(); }
+    else if (el.dataset.act === 'areaAdd') { areaAdding = true; $('areaFile').click(); }
     else if (el.dataset.act === 'areaClose') { AR = null; closeSheet(); }
     else if (el.dataset.act === 'areaApply') { areaApply(); }
     else if (el.dataset.act === 'areaPdf') { areaPdf(); }
