@@ -12681,11 +12681,11 @@ function loadSideRecent() { if (!sideRecentKeys) { sideRecentKeys = []; try { co
 function noteSideRecent(key) { if (!key) return; const list = loadSideRecent(), i = list.indexOf(key); if (i >= 0) list.splice(i, 1); list.unshift(key); if (list.length > SIDE_RECENT_SAVE) list.length = SIDE_RECENT_SAVE; try { localStorage.setItem(SIDE_RECENT_KEY, JSON.stringify(list)); } catch { /* 保存できなくても、この画面の間は覚える */ } }
 function initSideRecent() { $('ctxMenu')?.addEventListener?.('click', e => { const b = e.target?.closest?.('button'); if (b && b.closest?.('[id^="ctxFly-"]')) noteSideRecent(sideItemKey(b)); }); }   /* 右クリックで押した項目も覚える（一覧の写しを押したときは、元の項目のクリックがここへ届く） */
 /** 右クリックメニューの入れ物（flyout）の中の、いま出る項目を、順に fn(要素, 'button' | 'title') へ渡す。パネルの一覧（renderSideMenu）と、右クリックの「最近使った」（fillCtxRecent）が、同じ見方（いま出る・押せる）を使うための共通の歩き方。
- *  いま出ない項目（hidden）・押せない項目（disabled）は渡さない（面取りの「丸・角」だけは、右クリックでは押して開くので、パネルでは最初から並べる）。面取りの見出しボタン（ctx-chamfer）は、押す項目でなく見出しとして渡す。 */
+ *  いま出ない項目（hidden）・押せない項目（disabled）は渡さない（押して開くたたみ＝面取りの「丸・角」と「選んだ図形」の3つは、パネルでは最初から並べる）。たたみの見出しボタンは、押す項目でなく見出しとして渡す。 */
 function walkCtxItems(el, fn) {
   for (const c of el?.children ? [...el.children] : []) {
-    if (c.hidden && c.id !== 'ctxChamferSub') continue;
-    if (c.tagName === 'BUTTON') { if (c.disabled) continue; fn(c, c.id === 'ctx-chamfer' ? 'title' : 'button'); }
+    if (c.hidden && !isCtxSub(c)) continue;
+    if (c.tagName === 'BUTTON') { if (c.disabled) continue; fn(c, isCtxSubHead(c) ? 'title' : 'button'); }
     else if (c.classList?.contains('ctx-title')) fn(c, 'title'); else walkCtxItems(c, fn);
   }
 }
@@ -12731,7 +12731,7 @@ function renderSideMenu() {
   const mine = src => { const x = src.cloneNode(true); x.removeAttribute?.('id'); x.hidden = false; return x; };
   const pool = new Map(), cats = [], item = (c, key) => { const x = mine(c); x.onclick = () => { noteSideRecent(key); c.click(); scheduleSideMenu(); }; return x; };   /* pool：キー → いま押せる元の項目（「最近使った」の写しの元） */
   const collect = (el, out) => walkCtxItems(el, (c, kind) => {
-    if (kind === 'title') { if (c.id === 'ctx-chamfer') { const h = document.createElement('div'); h.className = 'ctx-title'; h.textContent = c.textContent; out.push(h); } else out.push(mine(c)); }
+    if (kind === 'title') { if (c.tagName === 'BUTTON') { const h = document.createElement('div'); h.className = 'ctx-title'; h.textContent = c.textContent; out.push(h); } else out.push(mine(c)); }
     else { const key = sideItemKey(c); if (key) pool.set(key, c); out.push(item(c, key)); }
   });
   for (const [cat] of CTX_CATS) {
@@ -12816,9 +12816,25 @@ function fillCtxCards() {
 /** 右クリックメニューの階層化（事業主 2026-10-26「右クリックメニューはこれから膨れ上がるので、…単語ベースのカテゴリとし」「カテゴリをクリックするとどんどん詳細なメニューが出るイメージ」「いっそのこと全部右クリックでもいい」）。
  *  メニューは、カテゴリの一覧（HTML の ctxTree）。カテゴリを押すと、その中の項目が横に開く（スマホ幅は下に開く）。項目のボタン・id・処理・キーは、いままでどおり（起動時に、入れ物の中へ移すだけ）。
  *  カード（右列の窓）の項目は、fillCtxCards が ctxCards に作ってから、分類ごとに、カテゴリの入れ物（ctxCards-カテゴリ）へ配る。項目が1つも見えないカテゴリは出さない。 */
-const CTX_CATS = [['sel', ['ctxSel', 'ctx-move', 'ctx-center', 'ctx-center-y', 'ctx-center-x', 'ctx-dedupe', 'ctx-unpaint', 'ctx-guides', 'ctx-textfont']], ['layer', ['ctxLayersTitle', 'ctxLayers']], ['stitch', ['ctx-stitch', 'ctx-mark', 'ctx-koma', 'ctx-holes-back', 'ctx-lines-to-holes', 'ctx-unlink-lines', 'ctx-lattice', 'ctx-round', 'ctx-diamond', 'ctx-lattice-round', 'ctxSelStitch', 'ctx-holeshape']], ['patch', ['ctx-patch', 'ctx-rpatch', 'ctx-rcolor', 'ctx-rsplit', 'ctx-outline']], ['sim', []], ['parts', ['ctx-lib', 'ctx-zipper']], ['draw', ['ctx-chamfer', 'ctxChamferSub', 'ctx-offsettool', 'ctx-offset', 'ctx-offset-solid', 'ctx-mirror', 'ctx-trim', 'ctx-divide', 'ctx-tangent']], ['out', ['ctx-nest']]];   /* 編集の道具（面取り・オフセット・線対称・トリム）は作図オプションへ、外周の線だけ選ぶはパッチワークへ（事業主 2026-10-26） */
+const CTX_CATS = [['sel', ['ctxSel', 'ctx-move', 'ctx-textfont']], ['layer', ['ctxLayersTitle', 'ctxLayers']], ['stitch', ['ctx-stitch', 'ctx-mark', 'ctx-koma', 'ctx-holes-back', 'ctx-lines-to-holes', 'ctx-unlink-lines', 'ctx-lattice', 'ctx-round', 'ctx-diamond', 'ctx-lattice-round', 'ctxSelStitch', 'ctx-holeshape']], ['patch', ['ctx-patch', 'ctx-rpatch', 'ctx-rcolor', 'ctx-rsplit', 'ctx-outline']], ['sim', []], ['parts', ['ctx-lib', 'ctx-zipper']], ['draw', ['ctx-chamfer', 'ctxChamferSub', 'ctx-offsettool', 'ctx-offset', 'ctx-offset-solid', 'ctx-mirror', 'ctx-trim', 'ctx-divide', 'ctx-tangent']], ['out', ['ctx-nest']]];   /* 編集の道具（面取り・オフセット・線対称・トリム）は作図オプションへ、外周の線だけ選ぶはパッチワークへ（事業主 2026-10-26） */
 const CTX_CARD_CAT = { infoCard: 'sel', hwEditCard: 'parts', layerCard: 'layer' },   /* 分類「レイヤー」＝選んだ図形の移動先（層の一覧）＋レイヤーの窓（事業主 2026-10-28「図形選択→右クリック→レイヤー→移動→移動先レイヤー選択」） */ CTX_SIDE_CAT = { shape: 'draw', stitch: 'stitch', color: 'sim', fold: 'sim', parts: 'parts', out: 'out' };   /* 「色」「2つ折り」「3つ折り」は、1つのカテゴリ「シミュレーション」（事業主 2026-10-26「シミュレーションの中に「色」「２つ折り」「３つ折り」を入れる」） */
 const ctxCatOfCard = c => CTX_CARD_CAT[c?.id] || CTX_SIDE_CAT[sideGroupOf(c)] || 'draw';
+/** 「選んだ図形」のたたみ（2026-12-05 事業主「右クリックの図形」＝項目が一列に24もあって、よく使うものが探しにくい）：表に残すのは、コピー・削除・反転・回転・拡大縮小・移動・文字・情報。
+ *  残りは、消さずに「線を整える」「中心を合わせる」「その他」へたたむ（見出しを押すと下に開く。開くのは1つだけ。メニューを出し直すと閉じる）。並びは [たたみ, 見出しボタン, 中へ移すもの]。 */
+const CTX_SUBS = [['ctxSubLines', 'ctxSubLinesHead', ['ctxSelBoxLines', 'ctx-dedupe']], ['ctxSubCenter', 'ctxSubCenterHead', ['ctx-center', 'ctx-center-y', 'ctx-center-x']], ['ctxSubOther', 'ctxSubOtherHead', ['ctxSelBoxOther', 'ctx-unpaint', 'ctx-guides']]];
+const isCtxSub = el => el.id === 'ctxChamferSub' || CTX_SUBS.some(x => x[0] === el.id);
+const isCtxSubHead = el => el.id === 'ctx-chamfer' || CTX_SUBS.some(x => x[1] === el.id);
+function setCtxSub(openId) { for (const [subId, headId] of CTX_SUBS) { const sub = $(subId), head = $(headId); if (sub) sub.hidden = subId !== openId; head?.setAttribute?.('aria-expanded', String(subId === openId)); } }
+function initCtxSubs() {
+  const fly = $('ctxFly-sel'); if (!fly) return;
+  for (const [subId, headId, ids] of CTX_SUBS) {
+    const sub = $(subId), head = $(headId); if (!sub || !head) continue;
+    for (const id of ids) { const el = $(id); if (el) sub.appendChild(el); }
+    fly.appendChild(head); fly.appendChild(sub);   /* 「情報」などのカードの項目より下に置く（表の項目が、ひと続きになる） */
+    head.onclick = e => { e?.stopPropagation?.(); setCtxSub(sub.hidden ? subId : null); fitCtxFly('sel'); };
+  }
+  setCtxSub(null);
+}
 function initCtxTree() {
   for (const [cat, ids] of CTX_CATS) {
     const fly = $('ctxFly-' + cat), btn = $('ctxCatBtn-' + cat); if (!fly || !btn) continue;
@@ -12826,6 +12842,7 @@ function initCtxTree() {
     const cards = $('ctxCards-' + cat); if (cards) fly.appendChild(cards);   /* カードの入れ物は、いつも最後 */
     btn.onclick = e => { e?.stopPropagation?.(); toggleCtxCat(cat); };
   }
+  initCtxSubs();
   for (const id of ['ctxPatchTitle', 'ctxCardsTitle', 'ctxCards']) { const el = $(id); if (el) el.hidden = true; }   /* 旧い（平らな）見出し・入れ物は使わない */
 }
 function closeCtxCats() { for (const [cat] of CTX_CATS) { const fly = $('ctxFly-' + cat), box = $('ctxCat-' + cat); if (fly) { fly.hidden = true; if (fly.style) fly.style.top = ''; } box?.classList?.remove('open'); box?.classList?.remove('flip'); } }
@@ -12834,7 +12851,12 @@ function toggleCtxCat(cat) {
   fly.hidden = false; box?.classList?.add('open');
   const r = fly.getBoundingClientRect?.(), W = globalThis.window?.innerWidth || 0, H = globalThis.window?.innerHeight || 0;   /* 画面の右・下からはみ出すときは、左へ開く・上へずらす */
   if (r && W && r.right > W - 8) { box?.classList?.add('flip'); }
-  const r2 = fly.getBoundingClientRect?.(); if (r2 && H && r2.bottom > H - 8 && fly.style) fly.style.top = Math.min(0, -(r2.bottom - (H - 8)) - 4) + 'px';
+  fitCtxFly(cat);
+}
+/** 開いた入れ物が、画面の下にはみ出すときは、上へずらす（中のたたみを開いて背が伸びたときも、やり直す）。 */
+function fitCtxFly(cat) {
+  const fly = $('ctxFly-' + cat), H = globalThis.window?.innerHeight || 0; if (!fly?.style) return;
+  fly.style.top = ''; const r = fly.getBoundingClientRect?.(); if (r && H && r.bottom > H - 8) fly.style.top = Math.min(0, -(r.bottom - (H - 8)) - 4) + 'px';
 }
 function distributeCtxCards() {
   const src = $('ctxCards'), items = src?.children ? [...src.children] : [];
@@ -12849,16 +12871,20 @@ function distributeCtxCards() {
 }
 const ctxLiveCount = el => { let n = 0; for (const x of el?.children ? [...el.children] : []) { if (x.hidden) continue; if (x.tagName === 'BUTTON' || typeof x.onclick === 'function') n++; else n += ctxLiveCount(x); } return n; };
 function updateCtxTree() { closeCtxCats(); for (const [cat] of CTX_CATS) { const box = $('ctxCat-' + cat), fly = $('ctxFly-' + cat); if (box && fly) box.hidden = !ctxLiveCount(fly); } }
-/** 左メニュー「選択中」の操作を、右クリックメニューの先頭にカテゴリ別に並べる（事業主 2026-10-26「左の選択中のメニューは右クリックにカテゴリにわけて登録して。ごちゃごちゃして見にくい」）。
+/** 左メニュー「選択中」の操作を、右クリックメニューの「選んだ図形」「目打ち・縫い穴」に並べる（事業主 2026-10-26「左の選択中のメニューは右クリックにカテゴリにわけて登録して。ごちゃごちゃして見にくい」）。
  *  実行は左の同じボタンの処理（クリックを渡す）なので、キー操作・無効の条件は変わらない。出すのは、いま押せるものだけ。左の並びは class inCtx で隠す（ボタンは残す）。 */
-const CTX_SEL_GROUPS = [['ctxSelEdit', ['copy', 'delete', 'deleteKeepHoles', 'toPath', 'unroll']], ['ctxSelTransform', ['mirrorX', 'mirrorY', 'rotate', 'scaleOpen', 'attachLeft', 'symCheck', 'alignTexts']], ['ctxSelLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelHoles', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']], ['ctxSelGroup', ['group', 'ungroup']]];
+const CTX_SEL_GROUPS = [['ctxSel', ['copy', 'delete', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen']], ['ctxSelBoxLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelBoxOther', ['deleteKeepHoles', 'toPath', 'unroll', 'attachLeft', 'symCheck', 'alignTexts', 'group', 'ungroup']], ['ctxSelStitch', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']]];   /* [入れ先, 左のボタン]。ctxSel＝表、Box の2つ＝たたみの中、ctxSelStitch＝目打ち・縫い穴 */
 function initCtxSel() { for (const id of CTX_SEL_GROUPS.flatMap(g => g[1])) $(id)?.classList?.add('inCtx'); document.querySelector?.('[data-i18n="selection"]')?.classList?.add('inCtx'); }
 function fillCtxSel() {
-  const box = $('ctxSel'), sbox = $('ctxSelStitch'); box.textContent = ''; if (sbox) sbox.textContent = ''; if (!selected.size) return;   /* 何も選んでいなければ、選択中の項目は出さない（右メニューの項目だけで開いたとき） */
-  for (const [title, ids] of CTX_SEL_GROUPS) {
-    const to = title === 'ctxSelHoles' && sbox ? sbox : box;   /* 穴の操作は「目打ち・縫い穴」の中へ（事業主 2026-11-14「縫い穴に一本化」：穴のことは1か所で探せるように）。「菱目・丸目をまとめて変える」（ctx-holeshape）は、この小見出しのすぐ下に続く */
-    const live = ids.map(id => ({ id, b: $(id) })).filter(x => x.b && !x.b.disabled && !x.b.hidden); if (!live.length && !(to === sbox && $('ctx-holeshape')?.hidden === false)) continue;
-    const h = document.createElement('div'); h.className = 'ctx-title'; h.textContent = t(title); to.appendChild(h);
+  for (const [boxId] of CTX_SEL_GROUPS) { const el = $(boxId); if (el) el.textContent = ''; }
+  if (!selected.size) return;   /* 何も選んでいなければ、選択中の項目は出さない（右メニューの項目だけで開いたとき） */
+  for (const [boxId, ids] of CTX_SEL_GROUPS) {
+    const to = $(boxId); if (!to) continue;
+    const live = ids.map(id => ({ id, b: $(id) })).filter(x => x.b && !x.b.disabled && !x.b.hidden);
+    if (boxId === 'ctxSelStitch') {   /* 穴の操作は「目打ち・縫い穴」の中へ（事業主 2026-11-14「縫い穴に一本化」：穴のことは1か所で探せるように）。「菱目・丸目をまとめて変える」（ctx-holeshape）は、この小見出しのすぐ下に続く */
+      if (!live.length && $('ctx-holeshape')?.hidden !== false) continue;
+      const h = document.createElement('div'); h.className = 'ctx-title'; h.textContent = t('ctxSelHoles'); to.appendChild(h);
+    }
     for (const { id, b } of live) {
       const x = document.createElement('button'), lab = t(id === 'attachLeft' ? 'attachMenu' : id), key = b.querySelector?.('kbd.key')?.textContent;
       x.dataset.ctxFor = id; x.title = b.title || ''; x.textContent = lab; if (key) { const k = document.createElement('kbd'); k.className = 'key'; k.textContent = key; x.appendChild(k); }
@@ -12869,6 +12895,7 @@ function fillCtxSel() {
 /** 右クリックメニューの中身を、いまの選択に合わせて作り直す（出すかどうかは別）。右クリックの表示（showCtxMenu）と、パネルの一覧（renderSideMenu）が、同じ項目を使うための共通の準備。 */
 function prepareCtxMenu() {
   $('ctx-holeshape').hidden = !(selected.size && doc.holes.length); fillCtxSel(); fillCtxLayers(); fillCtxCards(); $('ctx-lib').hidden = selected.size < 1; $('ctx-zipper').hidden = !zipperTargets().length; $('ctx-zipper-edit').hidden = !zipperSelected().length; $('ctx-move').hidden = !hasMoveTarget(); $('ctx-center').hidden = $('ctx-center-y').hidden = $('ctx-center-x').hidden = !selectedShapeIds().size; { const lp = latticePieceIds().size, rh = latticeRoundHoleIds().size, dh = latticeRoundHoleIds('diamond').size; $('ctx-lattice').hidden = !lp; $('ctx-round').hidden = !rh; $('ctx-diamond').hidden = !dh; $('ctx-lattice-round').hidden = !(lp && rh); } $('ctx-offset').hidden = $('ctx-offset-solid').hidden = !selectedShapeIds().size; $('ctx-mirror').hidden = !doc.shapes.some(s => selected.has(s.id) && editable(s)); $('ctxChamferSub').hidden = true; $('ctx-unpaint').hidden = !selectionHasPaint(); $('ctx-guides').hidden = !guideLineIds().size; $('ctx-outline').hidden = !selectedShapeIds().size; $('ctx-dedupe').hidden = !selectedShapeIds().size; $('ctx-textfont').hidden = !pickedTexts().length; $('ctx-holeshape').hidden = !(selected.size && doc.holes.length);   /* 穴のある図面で、何か選んでいるとき（範囲に穴があるかは、窓の中で数える＝右クリックを重くしない） */
+  setCtxSub(null); for (const [subId, headId] of CTX_SUBS) { const head = $(headId), sub = $(subId); if (head && sub) head.hidden = !ctxLiveCount(sub); }   /* たたみは閉じた状態で出す。中に押せるものが無い見出しは出さない */
   distributeCtxCards(); updateCtxTree();
 }
 function showCtxMenu(e) {
