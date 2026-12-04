@@ -584,6 +584,8 @@ function areaSvg(forPrint) {
     const on = !!AR.on[i], col = pt.inner ? '#dddddd' : AREA_COLORS[(pt.no - 1) % AREA_COLORS.length];
     body += `<path d="${path(pt.pts)}" fill="${on ? col : 'none'}" fill-opacity="${pt.inner ? 0.9 : 0.75}" stroke="${on ? '#333' : '#aaa'}" stroke-width="${(fs / 14).toFixed(2)}"${on ? '' : ` stroke-dasharray="${(fs / 4).toFixed(1)}"`}/>`;
   });
+  (AR.fillPolys || []).forEach(f => { if (!AR.on[f.i]) return;     // 図面の塗り（革ごとの色）を部品の上に重ねる
+    body += `<path d="${path(f.pts)}" fill="${fillColor(f.tex)}" fill-opacity="0.9" stroke="#fff" stroke-width="${(fs / 30).toFixed(2)}"/>`; });
   if (forPrint) (r.solid || []).forEach(l => {   // 根拠PDFの図には、図面の実線（数える層の、破線でない線）をすべて重ねて描く
     body += `<path d="M${l.pts.map(q => q.x.toFixed(2) + ' ' + q.y.toFixed(2)).join('L')}${l.closed ? 'Z' : ''}" fill="none" stroke="#333" stroke-width="${(fs / 22).toFixed(2)}"/>`; });
   r.parts.forEach((pt, i) => { if (pt.inner && !AR.on[i]) return;
@@ -595,7 +597,10 @@ function areaSvg(forPrint) {
 function insidePoly(pt, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
 function areaTotals() {              // 革（下書きの行）ごとの合計
   const by = {}, byRect = {}; let all = 0, allRect = 0;
-  AR.res.parts.forEach((pt, i) => { if (!AR.on[i]) return; const rc = pt.w * pt.h; all += pt.areaMm2; allRect += rc; const k = AR.to[i]; if (k === '' || k == null) return; by[k] = (by[k] || 0) + pt.areaMm2; byRect[k] = (byRect[k] || 0) + rc; });
+  AR.res.parts.forEach((pt, i) => { if (!AR.on[i]) return; const rc = pt.w * pt.h; all += pt.areaMm2; allRect += rc;
+    const sp = (AR.split || {})[i] || {}; let rest = pt.areaMm2;      // 塗り分けた部品は、塗った面積を革ごとに（四角形は面積の割合で分ける）
+    Object.entries(sp).forEach(([k, a]) => { by[k] = (by[k] || 0) + a; byRect[k] = (byRect[k] || 0) + rc * a / pt.areaMm2; rest -= a; });
+    const k = AR.to[i]; if (k === '' || k == null || rest <= 0) return; by[k] = (by[k] || 0) + rest; byRect[k] = (byRect[k] || 0) + rc * rest / pt.areaMm2; });
   return { by, byRect, all, allRect };
 }
 // 使用量に入れる元の面積：'outline'＝輪郭そのもの（実際に使う面積）／'rect'＝部品を囲む四角形（四角く切り出すときの端切れ込み）
@@ -630,7 +635,8 @@ function areaRows(forPrint) {
     const target = forPrint ? (AR.on[i] && AR.to[i] !== '' && AR.to[i] != null && draft.items[AR.to[i]] ? esc(itemLabel(draft.items[AR.to[i]]).name) : '—')
       : `<select data-ato="${i}"${AR.on[i] ? '' : ' disabled'}><option value="">（入れない）</option>${ls.map(x => `<option value="${x.i}"${String(AR.to[i]) === String(x.i) ? ' selected' : ''}>${esc(itemLabel(x.it).name)}</option>`).join('')}</select>`;
     if (forPrint && !AR.on[i]) return '';
-    return `<tr class="${pt.inner ? 'in' : ''}"><td>${forPrint ? '' : `<input type="checkbox" data-aon="${i}"${AR.on[i] ? ' checked' : ''} aria-label="数える">`}</td><td><span class="sw" style="background:${col}"></span>${name}</td><td>${pt.w.toFixed(1)} × ${pt.h.toFixed(1)}</td><td>${mm2(pt.areaMm2)}</td><td>${dsFmt(pt.ds)}</td><td>${dsFmt(pt.w * pt.h / 10000)}</td><td style="text-align:left">${target}</td></tr>`; }).join('');
+    const sp = (AR.split || {})[i], spTxt = sp ? '<div class="kv" style="margin:2px 0 0">塗り分け：' + Object.entries(sp).map(([k, a]) => esc(itemLabel(draft.items[k]).name) + ' ' + dsFmt(a / 10000) + 'ds').join('・') + (pt.areaMm2 - Object.values(sp).reduce((s, v) => s + v, 0) > 1 ? '／塗っていない残り ' + dsFmt((pt.areaMm2 - Object.values(sp).reduce((s, v) => s + v, 0)) / 10000) + 'ds は' + (forPrint ? '右の革' : '上で選んだ革') : '') + '</div>' : '';
+    return `<tr class="${pt.inner ? 'in' : ''}"><td>${forPrint ? '' : `<input type="checkbox" data-aon="${i}"${AR.on[i] ? ' checked' : ''} aria-label="数える">`}</td><td><span class="sw" style="background:${col}"></span>${name}</td><td>${pt.w.toFixed(1)} × ${pt.h.toFixed(1)}</td><td>${mm2(pt.areaMm2)}</td><td>${dsFmt(pt.ds)}</td><td>${dsFmt(pt.w * pt.h / 10000)}</td><td style="text-align:left">${target}${spTxt}</td></tr>`; }).join('');
 }
 function areaSummaryHtml() {
   const t = areaTotals(), ls = areaLeathers();
@@ -669,21 +675,42 @@ function drawArea() {
 // N's CAD で革を塗ってある部品は、その革を選んでおく（塗りの texture＝材料の棚の革の番号）。作品に無い革は下書きに足す
 function areaFromFills(doc) {
   const fills = (doc.fills || []).filter(f => f && f.texture && Array.isArray(f.points) && f.points.length > 2);
-  AR.fillPicked = []; AR.fillUnknown = [];
+  AR.fillPicked = []; AR.fillUnknown = []; AR.split = AR.split || {}; AR.fillPolys = [];
   if (!fills.length || !draft) return;
-  const shoe = pts => { let a = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j].x * pts[i].y - pts[i].x * pts[j].y; return Math.abs(a) / 2; };
-  AR.res.parts.forEach((pt, i) => { if (pt.inner) return;
-    const by = {};                       // この部品の中にある塗りを、革ごとに面積で合計
-    fills.forEach(f => { const inN = f.points.filter(q => insidePoly(q, pt.pts)).length; if (inN * 2 < f.points.length) return; by[f.texture] = (by[f.texture] || 0) + (Number(f.area) || shoe(f.points)); });
-    const tex = Object.keys(by).sort((a, b) => by[b] - by[a])[0]; if (!tex) return;
+  const idxOf = tex => {                 // 塗りの革（材料の棚の番号）→ 下書きの行。作品に無い革は足す
     const m = S.matByKey['leather:' + tex];
-    if (!m) { if (!AR.fillUnknown.includes(tex)) AR.fillUnknown.push(tex); return; }
+    if (!m) { if (!AR.fillUnknown.includes(tex)) AR.fillUnknown.push(tex); return null; }
     let k = draft.items.findIndex(it => it.t === 'leather' && it.id === m.id);
     if (k < 0) { draft.items.push({ t: 'leather', id: m.id, src: 'manual' }); draft.dirty = true; k = draft.items.length - 1; }
-    AR.to[i] = k; const nm = itemLabel(draft.items[k]).name; if (!AR.fillPicked.includes(nm)) AR.fillPicked.push(nm); });
+    const nm = itemLabel(draft.items[k]).name; if (!AR.fillPicked.includes(nm)) AR.fillPicked.push(nm); return k; };
+  const fb = fills.map(f => { const xs = f.points.map(q => q.x), ys = f.points.map(q => q.y); return { f, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }; });
+  AR.res.parts.forEach((pt, i) => { if (pt.inner) return;
+    const mine = fb.filter(x => { const inN = x.f.points.filter(q => insidePoly(q, pt.pts)).length; return inN * 2 >= x.f.points.length; });
+    if (!mine.length) return;
+    mine.forEach(x => AR.fillPolys.push({ i, tex: x.f.texture, pts: x.f.points }));
+    // 塗りは重ねて描くことがある（下地の革の上にパッチ）。部品の中を細かい点で調べ、いちばん上の塗りの革を数えて面積を分ける
+    const b = pt.bbox, step = Math.max(1, Math.sqrt((b.maxX - b.minX) * (b.maxY - b.minY) / 60000)), cnt = {}; let n = 0;
+    for (let y = b.minY + step / 2; y < b.maxY; y += step) for (let x = b.minX + step / 2; x < b.maxX; x += step) {
+      const q = { x, y }; if (!insidePoly(q, pt.pts)) continue; n++;
+      for (let j = mine.length - 1; j >= 0; j--) { const m = mine[j]; if (x < m.minX || x > m.maxX || y < m.minY || y > m.maxY || !insidePoly(q, m.f.points)) continue; cnt[m.f.texture] = (cnt[m.f.texture] || 0) + 1; break; } }
+    if (!n) return;
+    const by = {}; Object.keys(cnt).forEach(t => { by[t] = pt.areaMm2 * cnt[t] / n; });
+    const texs = Object.keys(by).sort((a, b) => by[b] - by[a]); if (!texs.length) return;
+    const sum = texs.reduce((a, t) => a + by[t], 0);
+    if (texs.length === 1 && sum >= pt.areaMm2 * 0.9) { const k = idxOf(texs[0]); if (k !== null) AR.to[i] = k; return; }   // 1つの革で塗りつぶした部品
+    // 格子・パッチワークのように、1つの部品の中で革を塗り分けたもの（2026-12-04 事業主指示）：塗った面積を革ごとに分けて数える。
+    // 塗っていない残り（縫い代・縁など）は「どの革の分か」で選んだ革に入れる
+    const sp = {}; texs.forEach(t => { const k = idxOf(t); if (k !== null) sp[k] = (sp[k] || 0) + Math.min(by[t], pt.areaMm2); });
+    const tot = Object.values(sp).reduce((a, v) => a + v, 0);
+    if (tot > pt.areaMm2) Object.keys(sp).forEach(k => { sp[k] = sp[k] * pt.areaMm2 / tot; });
+    if (Object.keys(sp).length) AR.split[i] = sp; });
 }
+const FILL_COLORS = ['#d6336c', '#f4a6c0', '#7048e8', '#2f9e44', '#e8590c', '#1c7ed6', '#a87b4f', '#495057'];
+function fillColor(tex) { const ts = [...new Set((AR.fillPolys || []).map(f => f.tex))]; return FILL_COLORS[Math.max(ts.indexOf(tex), 0) % FILL_COLORS.length]; }
 function areaFillHtml() {
-  const a = [];
+  const a = [], ts = [...new Set((AR.fillPolys || []).map(f => f.tex))];
+  if (ts.length) a.push('図の色：' + ts.map(t => { const m = S.matByKey['leather:' + t]; return `<span class="sw" style="background:${fillColor(t)}"></span>${esc(m ? (m.color ? m.group + ' ' + m.color : m.name) : t)}`; }).join('　'));
+  if (Object.keys(AR.split || {}).length) a.push('1つの部品の中で革を塗り分けた部品は、塗った面積を革ごとに分けて数えています（表の「塗り分け」）。');
   if ((AR.fillPicked || []).length) a.push('図面の塗りから革を選びました：' + AR.fillPicked.map(esc).join('・') + '（下の表で直せます）');
   if ((AR.fillUnknown || []).length) a.push('図面の塗りの革が材料の棚にありません：' + AR.fillUnknown.map(esc).join('・'));
   return a.length ? `<div class="kv" id="aFill">${a.join('<br>')}</div>` : '';
@@ -719,7 +746,7 @@ async function areaLoad(files, add) {
   for (const f of files) got.push(await areaRead(f));
   const keep = add && AR ? AR : null, list = (keep ? keep.list : []).concat(got);
   const m = areaMerge(list), first = areaLeathers()[0];
-  AR = { res: m, list, file: list.map(x => x.file).join('＋'), on: {}, to: {}, loss: keep ? keep.loss : AREA_LOSS_DEFAULT, basis: keep ? keep.basis : 'outline', layerNames: m.layerNames };
+  AR = { res: m, list, file: list.map(x => x.file).join('＋'), on: {}, to: {}, loss: keep ? keep.loss : AREA_LOSS_DEFAULT, basis: keep ? keep.basis : 'outline', layerNames: m.layerNames, split: {} };
   const n0 = keep ? keep.res.parts.length : 0;     // 足したときは、前からある部品の「数える」「どの革の分か」をそのまま残す（新しい部品は後ろに付く）
   m.parts.forEach((pt, i) => { if (i < n0) { AR.on[i] = keep.on[i]; AR.to[i] = keep.to[i]; } else { AR.on[i] = !pt.inner; AR.to[i] = first ? first.i : ''; } });
   const before = Object.assign({}, AR.to);
@@ -731,7 +758,7 @@ function areaApply() {
   const t = areaTotals(), keys = Object.keys(t.by);
   if (!keys.length) { toast('どの革にも入れていません。「どの革の分か」を選んでください'); return; }
   keys.forEach(k => { const it = draft.items[k]; if (!it) return; it.q = areaUse(areaBase(t, k));
-    it.calc = { file: AR.file, mm2: Math.round(t.by[k]), ds: Math.round(t.by[k] / 100) / 100, rectMm2: Math.round(t.byRect[k]), rectDs: Math.round(t.byRect[k] / 100) / 100, basis: AR.basis, loss: AR.loss, parts: AR.res.parts.filter((pt, i) => AR.on[i] && String(AR.to[i]) === String(k)).length, date: new Date().toISOString().slice(0, 10) }; });
+    it.calc = { file: AR.file, mm2: Math.round(t.by[k]), ds: Math.round(t.by[k] / 100) / 100, rectMm2: Math.round(t.byRect[k]), rectDs: Math.round(t.byRect[k] / 100) / 100, basis: AR.basis, loss: AR.loss, parts: AR.res.parts.filter((pt, i) => AR.on[i] && (String(AR.to[i]) === String(k) || ((AR.split || {})[i] || {})[k])).length, date: new Date().toISOString().slice(0, 10) }; });
   draft.dirty = true; closeSheet(); renderPair(S.q.trim().toLowerCase());
   toast('使用量に入れました。「この作品の結び付けを保存」で保存してください', 6000);
 }
