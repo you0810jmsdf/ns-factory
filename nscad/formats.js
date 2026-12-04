@@ -323,13 +323,17 @@ export function rulerSlot({ shapes, holes = [], doc, page, pageMm, fx = 1, fy = 
   }
   /* 型紙の輪郭（実線で一周つながるもの）の内側も、ふさぐ（型紙の中に目盛りを置くと、切り抜く範囲に入ってしまう）。輪郭の外にできたすき間（型紙と型紙のあいだ）は、空きのまま */
   const fillPoly = pts => { const ys = pts.map(p => p.y), j0 = Math.max(0, Math.floor(Math.min(...ys))), j1 = Math.min(gh - 1, Math.ceil(Math.max(...ys))); for (let j = j0; j <= j1; j++) { const yc = j + 0.5, xs = []; for (let k = 0; k < pts.length; k++) { const p = pts[k], q = pts[(k + 1) % pts.length]; if ((p.y <= yc && q.y > yc) || (q.y <= yc && p.y > yc)) xs.push(p.x + (yc - p.y) / (q.y - p.y) * (q.x - p.x)); } xs.sort((u, v) => u - v); for (let m = 0; m + 1 < xs.length; m += 2) for (let i = Math.max(0, Math.floor(xs[m])); i <= Math.min(gw - 1, Math.floor(xs[m + 1])); i++) occ[j * gw + i] = 1; } };
+  const slot = rulerFixed(pageMm); if (!slot) return null;
+  /* Trace outlines only from lines that can reach the ruler slot (owner 2026-12-04 "heavy, does not move": 837 lines -> about 3 s per redraw with the print guide on).
+     An outline that overlaps the slot always contains a line in the slot's height band, right of the slot's left edge (a ray to the right from a point inside meets the enclosing outline), so the result is the same as tracing from every line. */
+  const near = s => { let b; try { b = bboxOf(s); } catch { return true; } return b.maxY * fy - page.y >= slot.y - 2 && b.minY * fy - page.y <= slot.y + slot.v + 2 && b.maxX * fx - page.x >= slot.x - 2; };
   const solid = shapes.filter(isMainLine), covered = new Set();
-  for (const sh of solid) { if (covered.has(sh.id)) continue; let poly = null; try { poly = outlinePolygon(solid, sh.id); } catch { poly = null; } if (!poly) continue; for (const id of poly.ids) covered.add(id); fillPoly(poly.points.map(P)); }
+  for (const sh of solid) { if (covered.has(sh.id) || !near(sh)) continue; let poly = null; try { poly = outlinePolygon(solid, sh.id); } catch { poly = null; } if (!poly) continue; for (const id of poly.ids) covered.add(id); fillPoly(poly.points.map(P)); }
   for (const h of holes) { const p = P(h); mark(p.x, p.y, 1); }
   for (const [x, y] of crosses) rect(x - 5, y - 5, x + 5, y + 5, 0);
   const S = new Int32Array((gw + 1) * (gh + 1)); for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) S[(j + 1) * (gw + 1) + i + 1] = occ[j * gw + i] + S[j * (gw + 1) + i + 1] + S[(j + 1) * (gw + 1) + i] - S[j * (gw + 1) + i];
   const free = (x, y, w, h) => { const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y)), x1 = Math.min(gw, Math.ceil(x + w)), y1 = Math.min(gh, Math.ceil(y + h)); return S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0] === 0; };
-  const slot = rulerFixed(pageMm); return slot && free(slot.x, slot.y, slot.u, slot.v) ? slot : null;
+  return free(slot.x, slot.y, slot.u, slot.v) ? slot : null;
 }
 /** 目盛りの絵（ページの座標・mm）。lines＝[x1,y1,x2,y2]、texts＝[{x,y,text,size,angleDeg,kind}]（kind: 'label'＝「100mm」・'note'＝一文）。 */
 export function rulerParts(slot) {
