@@ -1688,7 +1688,7 @@ document.addEventListener('click', (e) => {
   else if (t.dataset.back) { backToShrine(); }
   else if (t.dataset.route) { routeAction(t.dataset.route); }
   else if (t.dataset.emaki) { openEmaki(selected); }
-  else if (t.dataset.visit) { stamps.add(t.dataset.visit); }
+  else if (t.dataset.visit) { stamps.add(t.dataset.visit); setTimeout(ofuseNudge, 1800); }
   else if (t.dataset.unvisit) { const v = stamps.get(t.dataset.unvisit); if (v && v.photoId) { photos.del(v.photoId).catch(() => {}); thumbURLs.delete(v.photoId); } stamps.remove(t.dataset.unvisit); }
   else if (t.dataset.ppick) { pickFor = t.dataset.ppick; $('photoIn').click(); }
   else if (t.dataset.pshare) { shareStamp(t.dataset.pshare); }
@@ -1976,6 +1976,27 @@ $('fbLink').addEventListener('click', (e) => { e.preventDefault(); openFeedback(
   const cr = document.querySelector('footer.credit');
   if (cr) { const syncCreditH = () => { const h = cr.offsetHeight; if (h) document.documentElement.style.setProperty('--credit-h', h + 'px'); }; syncCreditH(); if (typeof ResizeObserver === 'function') new ResizeObserver(syncCreditH).observe(cr); else addEventListener('resize', syncCreditH); }
 }
+/* 応援（OFUSE）の案内：スタンプを押した直後に、この端末で1回だけ出す。×か「応援する」で閉じ、二度と出さない（2026-12-04 事業主決定A） */
+const OFUSE_NUDGE_KEY = 'shrineMap.ofuseNudge.v1';
+function ofuseNudge() {
+  try { if (localStorage.getItem(OFUSE_NUDGE_KEY)) return; } catch (_) { return; }
+  if (document.querySelector('.ofuse-nudge')) return;
+  const done = () => { try { localStorage.setItem(OFUSE_NUDGE_KEY, String(Date.now())); } catch (_) {} };
+  const box = document.createElement('div');
+  box.className = 'ofuse-nudge'; box.setAttribute('role', 'status');
+  const p = document.createElement('div');
+  p.textContent = TX('参拝の記録、おつかれさまでした。この特集は無料で公開しています。役に立ったら、応援メッセージをいただけると励みになります（任意）。', 'Nice visit! This feature is free. If it helped, a message of support on OFUSE would mean a lot (optional; the page is in Japanese).');
+  const a = document.createElement('a');
+  a.href = 'https://ofuse.me/e8c38b87'; a.target = '_blank'; a.rel = 'noopener';
+  a.textContent = TX('♡ OFUSE で応援する', '♡ Support on OFUSE');
+  const x = document.createElement('button');
+  x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', TX('閉じる', 'Close'));
+  const close = () => { done(); box.remove(); };
+  a.addEventListener('click', () => setTimeout(close, 0)); x.addEventListener('click', close);
+  box.append(p, a, x); document.body.appendChild(box);
+  done();
+}
+if (EN && $('btnOfuse')) { $('btnOfuse').textContent = '♡ Support'; $('btnOfuse').title = 'This feature is free. If it helped, you can send a message of support on OFUSE (message only or with a tip; optional). The OFUSE page is in Japanese.'; }
 if (EN && $('ofuseLink')) { $('ofuseLink').textContent = 'Support on OFUSE'; $('ofuseLink').title = 'This page is free. If it helped, you can send a message of support on OFUSE (message only or with a tip; optional). The OFUSE page is in Japanese.'; }
 $('btnLang').textContent = EN ? U('langToggle', '日本語') : 'English';
 $('btnLang').addEventListener('click', () => {
