@@ -744,7 +744,9 @@ const PAIR_TYPES = [['', 'すべて'], ['leather', '革'], ['kanagu', '金具'],
 function pairMats() {               // 右に並べる材料：すべての材料と、色・厚みが未確定の系統（使った作品が多い順）
   const list = S.mats.map(m => ({ key: m.key, t: m.t, name: m.color ? m.group + ' ' + m.color : m.name, img: m.img, sub: m.stockText, works: m.works }));
   Object.entries(S.seriesWorks || {}).forEach(([g, ws]) => list.push({ key: 'series:' + g, t: 'leather', name: g + '（色・厚みが未確定）', img: '', sub: '', works: ws }));
-  list.sort((a, b) => b.works.length - a.works.length || a.name.localeCompare(b.name, 'ja'));
+  // 金具は、在庫数が入っているもの（実際に買ったもの）を上に、在庫が未入力のもの（買っていない候補）を下に置く（2026-12-04 事業主指示）
+  const unbought = x => { const m = S.matByKey[x.key]; return m && m.t === 'kanagu' && String(m.row.stock).trim() === '' ? 1 : 0; };
+  list.sort((a, b) => unbought(a) - unbought(b) || b.works.length - a.works.length || a.name.localeCompare(b.name, 'ja'));
   // 糸だけは番号順（在庫表の並び）にする。糸の入っていた位置はそのままで、中身だけ番号順に入れ直す
   const ord = {}; S.mats.forEach((m, i) => { ord[m.key] = i; });
   const th = list.filter(x => x.t === 'thread').sort((a, b) => ord[a.key] - ord[b.key]); let k = 0;
