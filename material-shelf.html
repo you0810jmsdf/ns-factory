@@ -119,7 +119,8 @@ main{padding:0 10px 60px}
 .pedit{flex:1 1 100%;min-width:0}.pedit .mat{margin-top:5px}.pedit .cost{margin-top:6px}
 .pall{font-size:11px;font-weight:400;display:flex;align-items:center;gap:2px;white-space:nowrap}
 .pcol h3{flex-wrap:wrap}
-@media(max-width:699px){.pc{position:relative}.pc:has(.padd){padding-bottom:28px}.padd{position:absolute;right:4px;bottom:3px;margin:0}}
+@media(max-width:699px){.pc{position:relative;flex-direction:column;align-items:flex-start;gap:3px;padding:5px 4px;border-bottom:1px solid var(--line)}.pc span{display:block;-webkit-line-clamp:unset;overflow:visible;font-size:13px;line-height:1.35;word-break:break-all}.pc small{font-size:11.5px}.pc:has(.padd){padding-bottom:30px}.padd{position:absolute;right:4px;bottom:4px;margin:0}}
+/* スマホは写真が小さく文字が頼りなので、名前を打ち切らずに全文を出す（2026-12-05 事業主指摘） */
 .pc.hit{border-color:var(--gold);background:#fff6da}
 .pair.on .pc:not(.sel):not(.hit){opacity:.32}
 .pair.on .pc:not(.sel):not(.hit):has(.padd){opacity:.8}
@@ -840,7 +841,7 @@ function renderPair(q, jump) {
   if (hitMats.size) mats = mats.filter(m => hitMats.has(m.key)).concat(mats.filter(m => !hitMats.has(m.key)));
   const cats = [...new Set(S.works.map(w => w.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
   const wHtml = works.map(w => { const u = safeUrl(w.mainPhoto), n = (S.links[w.id] || []).length;
-    return `<div role="button" tabindex="0" class="pc${w.id === selWork ? ' sel' : ''}${hitWorks.has(w.id) ? ' hit' : ''}" data-pw="${esc(w.id)}">${u ? `<img loading="lazy" src="${esc(u + (u.includes('?') ? '&' : '?') + 'sz=w160')}" alt="">` : '<i></i>'}<span>${esc((w.name || '').slice(0, 40))}<small>${esc(w.id.replace('NF', ''))}・材料 ${n}件</small></span></div>`; }).join('');
+    return `<div role="button" tabindex="0" class="pc${w.id === selWork ? ' sel' : ''}${hitWorks.has(w.id) ? ' hit' : ''}" data-pw="${esc(w.id)}">${u ? `<img loading="lazy" src="${esc(u + (u.includes('?') ? '&' : '?') + 'sz=w160')}" alt="">` : '<i></i>'}<span>${esc(w.name || '')}<small>${esc(w.id.replace('NF', ''))}・材料 ${n}件</small></span></div>`; }).join('');
   const mHtml = mats.map(m => `<div role="button" tabindex="0" class="pc${m.key === selMat ? ' sel' : ''}${hitMats.has(m.key) ? ' hit' : ''}" data-pm="${esc(m.key)}">${m.img ? `<img loading="lazy" src="${esc(m.img)}" alt="">` : '<i></i>'}<span>${esc(m.name)}<small>${m.sub ? esc(m.sub) + '・' : ''}作品 ${m.works.length}点</small></span>${selWork && !hitMats.has(m.key) && S.matByKey[m.key] ? `<b class="padd" data-padd="${esc(m.key)}">＋足す</b>` : ''}</div>`).join('');
   // 上の要約
   let sum = '<span class="kv" style="margin:0">作品か材料を押してください。</span>';
