@@ -51,32 +51,32 @@
     {
       "say": "tut.holeshape.3",
       "value": {
-        "#holeShapeScope": "range",
-        "#holeShapeKind": "round",
-        "#holeShapeD": "1.5"
+        "#holeToolExisting": "round-3-2"
       }
     },
     {
-      "click": "#holeShapeApply",
+      "click": "#holeToolExistingApply",
       "wait": 1000
     },
     {
       "say": "tut.holeshape.4",
       "value": {
-        "#holeShapeKind": "diamond",
-        "#holeShapeOnlyRound": true,
-        "#holeShapeOnlyDiamond": false
+        "#holeToolExisting": "diamond-3.95-2"
       }
     },
     {
-      "click": "#holeShapeApply",
+      "click": "#holeToolExistingApply",
       "wait": 1000
     },
     {
-      "value": {
-        "#holeShapeOnlyRound": false,
-        "#holeShapeOnlyDiamond": true
-      },
+      "click": "#holeShapeCard .s-rev",
+      "wait": 1000
+    },
+    {
+      "click": "#holeShapeCard .s-fwd",
+      "wait": 600
+    },
+    {
       "click": "#holeShapeWinClose"
     }
   ]
