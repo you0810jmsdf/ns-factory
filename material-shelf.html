@@ -15,7 +15,11 @@
   読むもの: works-data.json ／ order_estimate/ の leather-stock.csv・leather-catalog.json・kanagu-stock.csv・
             ring-price-stock.csv・stitch-thread-stock.csv・work-materials.json（作品と材料の結び付け）
   書くもの: work-materials.json（結び付け）と kanagu-stock.csv（金具の在庫数・発注点・新しい金具）だけ。
-            ⛔ 革・リング・糸の在庫CSVは書き換えない（登録画面の在庫引当と管理画面の仕事）。
+            革の在庫CSV（leather-stock.csv の stock_pct）は、次の2つでだけ増減する（2026-12-04 事業主決定A：残量％を1か所に集める）。
+              ・作品の使用量（ds）を保存したとき … その革の半裁1枚の ds で％に直して引く（NF2026_695 より後の作品だけ）。
+                引いた％は結び付けの pct に残し、保存し直しても差分だけ直す（作品登録の目安％と二重に引かない）
+              ・仕入れを「在庫に足す」とき … 半裁1枚で100％足す（A4 など1枚単位の仕入れは足さない）。戻すと引く
+            ⛔ リング・糸の在庫CSVは書き換えない（登録画面の在庫引当と管理画面の仕事）。
   保存は GitHub Contents API（鍵は assets/js/github-token.js を管理画面・登録画面と共用）。
   写真は Google ドライブ（作品）と各CSVの画像URL（材料）をそのまま表示し、手元にコピーを持たない。
 -->
@@ -487,8 +491,18 @@ function renderBuy(q) {
     <div class="anote">・在庫の ds は「棚卸しで合わせた量 ＋ その後の仕入れ − その後に作品へ入れた使用量」で出します。革の棚で革を開き、「いまの量に合わせる」で今ある量を1回入れると、その革の ds の在庫が出るようになります。<br>・合わせた日より前の仕入れは、足しても在庫には数えません（仕入れの記録としては残ります）。</div>
     <div class="sec">確認済み（${done.length}件）</div>${dHtml}`;
 }
-function buyPatch(keys, fn, message) {
-  return saveLedger(message, j => { j.purchases.forEach(x => { if (keys.includes(x.key)) fn(x); }); }).then(() => { render(); toast('保存しました'); });
+// 仕入れを「在庫に足す」→ 半裁1枚ごとに残量％を100足す／未確認に戻す → 引く（A4 など1枚単位の仕入れは数えない）
+const isHideBuy = x => x && x.leatherId && x.unit !== '枚';
+async function buyPatch(keys, fn, message) {
+  const delta = {};
+  await saveLedger(message, j => { j.purchases.forEach(x => { if (!keys.includes(x.key)) return;
+    const was = x.status === 'ok' && isHideBuy(x) ? { id: x.leatherId, n: Number(x.qty) || 1 } : null;
+    fn(x);
+    const now = x.status === 'ok' && isHideBuy(x) ? { id: x.leatherId, n: Number(x.qty) || 1 } : null;
+    if (was) delta[was.id] = (delta[was.id] || 0) - 100 * was.n;
+    if (now) delta[now.id] = (delta[now.id] || 0) + 100 * now.n; }); });
+  const res = await adjustLeatherPct(delta, message.replace('Leather ledger', 'Leather stock'));
+  render(); toast('保存しました' + res.note);
 }
 
 // ====== 棚卸し：いまの在庫を 数量×単価 で金額にする ======
@@ -1218,17 +1232,95 @@ async function ghUpdate(path, message, mutate) {
     catch (e) { if (e.status === 409 && i === 0) continue; throw e; }
   }
 }
+// ====== 革の残量％（leather-stock.csv の stock_pct）を増減する（2026-12-04 事業主決定A） ======
+const LSTOCK_PATH = 'order_estimate/leather-stock.csv';
+const STOCK_FROM = 2026 * 10000 + 695;   // この作品より後（NF2026_696〜）だけ、使用量で残量％を引く。それより前は使用量の記録だけ
+const workSeq = wid => { const m = /^NF(\d{4})_(\d+)/.exec(String(wid || '')); return m ? +m[1] * 10000 + +m[2] : 0; };
+function rawCells(line) {                 // 1行をセルに分ける（クォートはそのまま残す＝書き戻しで形を変えない）
+  const out = []; let cur = '', q = false;
+  for (const c of line) { if (c === '"') q = !q; if (c === ',' && !q) { out.push(cur); cur = ''; } else cur += c; }
+  out.push(cur); return out;
+}
+function halfDsOf(id) {                   // その革の半裁1枚の ds（最後に記録した半裁の仕入れから）。分からなければ 0
+  let best = null;
+  S.ledger.purchases.forEach(x => { if (x.leatherId !== id || x.unit === '枚' || x.status === 'skip' || !(Number(x.ds) > 0)) return;
+    if (!best || String(x.date || '') >= String(best.date || '')) best = x; });
+  return best ? Number(best.ds) / (Number(best.qty) || 1) : 0;
+}
+// delta = { 革id: 足す％（引くときは負） }。在庫表の該当セルだけを書き換える。0 未満にはしない。
+// 空欄（未入力）の革は、足すときだけ 0 から数える（引くときは空欄のまま）。戻り値 applied は実際に動いた％
+async function adjustLeatherPct(delta, message) {
+  const ids = Object.keys(delta).filter(k => delta[k]);
+  const applied = {}; if (!ids.length) return { applied, note: '' };
+  const text = await ghUpdate(LSTOCK_PATH, message, cur => {
+    Object.keys(applied).forEach(k => delete applied[k]);
+    const eol = cur.includes('\r\n') ? '\r\n' : '\n', lines = cur.split(eol);
+    const head = rawCells(lines[0].replace(/^﻿/, '')), ci = head.indexOf('stock_pct'), ii = head.indexOf('id');
+    if (ci < 0 || ii < 0) throw new Error('leather-stock.csv に id・stock_pct の列がありません');
+    for (let i = 1; i < lines.length; i++) {
+      if (!lines[i]) continue;
+      const c = rawCells(lines[i]), id = c[ii].replace(/^"|"$/g, '');
+      if (!(id in delta) || !delta[id]) continue;
+      const s = c[ci].replace(/^"|"$/g, '').trim();
+      if (s === '' && delta[id] < 0) continue;
+      const before = s === '' ? 0 : Number(s); if (!Number.isFinite(before)) continue;
+      const after = Math.max(0, Math.round(before + delta[id]));
+      if (after === before && s !== '') continue;
+      c[ci] = String(after); lines[i] = c.join(','); applied[id] = after - before;
+    }
+    return lines.join(eol);
+  });
+  refreshLeatherPct(text);
+  const miss = ids.filter(k => !(k in applied));
+  return { applied, note: Object.keys(applied).length ? '・革の残量％を ' + Object.keys(applied).length + '件直しました' : '' ,
+    miss };
+}
+function refreshLeatherPct(text) {        // 画面の「残り○%」を在庫表に合わせる
+  const by = Object.fromEntries(parseCsv(text).rows.map(r => [r.id, r.stock_pct]));
+  S.mats.forEach(m => { if (m.t !== 'leather' || !(m.id in by)) return; const pct = by[m.id] === '' ? null : Number(by[m.id]);
+    m.pctText = pct === null ? '未入力' : '残り ' + pct + '%'; m.low = pct !== null && pct <= 10; });
+  computeLeatherDs();
+}
+// 作品の使用量（ds）→ 残量％の増減。old＝保存前の結び付け、items＝保存する結び付け（items の pct を書き込む）
+function planWorkPct(wid, old, items) {
+  const oldPct = {}; (old || []).forEach(o => { if (o.t === 'leather' && o.id && Number(o.pct) > 0) oldPct[o.id] = (oldPct[o.id] || 0) + Number(o.pct); });
+  const delta = {}, want = {}, warn = [];
+  const on = workSeq(wid) > STOCK_FROM;
+  items.forEach(it => { if (it.t !== 'leather' || !it.id) return;
+    const was = oldPct[it.id] || 0; let w = was;
+    if (on && Number(it.q) > 0) { const h = halfDsOf(it.id);
+      if (h > 0) w = Math.round(Number(it.q) / h * 100); else warn.push((S.matByKey['leather:' + it.id] || {}).name || it.id); }
+    want[it.id] = w; if (w !== was) delta[it.id] = -(w - was); });
+  Object.keys(oldPct).forEach(id => { if (!(id in want)) delta[id] = oldPct[id]; });   // 外した革は引いた分を戻す
+  return { delta, want, warn, on };
+}
 async function saveWork() {
   const wid = draft.wid, items = draft.items.map(it => { const o = { t: it.t, id: it.id || '' }; if (it.series) o.series = it.series; if (Number(it.q) > 0) o.q = Number(it.q); if (it.calc) o.calc = it.calc; o.src = it.src || 'manual'; return o; });
   // 手で触った作品は、作り直し（build_work_materials.py）で上書きされないよう、全行を manual にする
   items.forEach(o => { o.src = 'manual'; });
   toast('保存中…', 20000);
-  const text = await ghUpdate(LINKS_PATH, `Work materials: ${wid} via material shelf`, cur => {
-    const data = cur ? JSON.parse(cur) : { version: 1, links: {} };
-    data.links = data.links || {};
-    if (items.length) data.links[wid] = items; else delete data.links[wid];
-    return JSON.stringify(data, null, 1) + '\n';
-  });
+  // 先に残量％を直し（実際に動いた％を知るため）、次に結び付けへ「引いた％」を残す。結び付けの保存に失敗したら残量％を戻す
+  const plan = planWorkPct(wid, S.links[wid], items);
+  const res = await adjustLeatherPct(plan.delta, `Leather stock: ${wid} usage via material shelf`);
+  const oldPct = {}; (S.links[wid] || []).forEach(o => { if (o.t === 'leather' && o.id && Number(o.pct) > 0) oldPct[o.id] = (oldPct[o.id] || 0) + Number(o.pct); });
+  const seen = {};
+  items.forEach(o => { if (o.t !== 'leather' || !o.id || seen[o.id]) return; seen[o.id] = 1;
+    const p = (oldPct[o.id] || 0) - (res.applied[o.id] || 0); if (p > 0) o.pct = p; });
+  let text;
+  try {
+    text = await ghUpdate(LINKS_PATH, `Work materials: ${wid} via material shelf`, cur => {
+      const data = cur ? JSON.parse(cur) : { version: 1, links: {} };
+      data.links = data.links || {};
+      if (items.length) data.links[wid] = items; else delete data.links[wid];
+      return JSON.stringify(data, null, 1) + '\n';
+    });
+  } catch (e) {
+    const back = {}; Object.entries(res.applied).forEach(([k, v]) => { back[k] = -v; });
+    try { await adjustLeatherPct(back, `Leather stock: ${wid} revert (link save failed)`); } catch (e2) { e.message += '（残量％を戻せませんでした。管理画面で確認してください）'; }
+    throw e;
+  }
+  if (plan.warn.length) setTimeout(() => toast('半裁の ds が分からないので、残量％は引いていません：' + plan.warn.join('・') + '（仕入れで半裁の ds を入れると引けます）', 9000), 3600);
+  else if (!plan.on && items.some(o => o.t === 'leather' && Number(o.q) > 0)) setTimeout(() => toast('NF2026_695 までの作品なので、残量％は引かずに使用量だけ記録しました', 6000), 3600);
   S.links = JSON.parse(text).links;
   if ((draft.hours || '') !== (draft.hours0 || '')) {      // 製作時間が変わったときだけ、別ファイルに記録する
     const h = Number(draft.hours) || 0;
@@ -1239,7 +1331,7 @@ async function saveWork() {
     S.hours = JSON.parse(t2).hours || {}; draft.hours0 = draft.hours; draft.hoursNote = '';
   }
   computeUsage(); G = null; draft.items = JSON.parse(JSON.stringify(S.links[wid] || [])); draft.dirty = false;
-  render(); if (!draft.inPair) drawWork(); toast('保存しました（' + wid + '）');
+  render(); if (!draft.inPair) drawWork(); toast('保存しました（' + wid + '）' + res.note);
 }
 async function saveKanagu(id, patch, isNew) {
   toast('保存中…', 20000);

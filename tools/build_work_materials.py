@@ -145,6 +145,11 @@ def main():
                     items.append({"t": "leather", "id": "", "series": series, "src": "name"})
                     count["name_series"] += 1
                     rows.append([wid, w.get("name", ""), mat, col, "系統まで（色・厚みが決まらない）: " + series])
+        # 作品登録で実際に引いた残量％（pct）は作り直しても残す（材料の棚で二重に引かないため・2026-12-04）
+        old_pct = {(x.get("t"), x.get("id")): x["pct"] for x in old.get(wid, []) if x.get("pct")}
+        for x in items:
+            if (x["t"], x.get("id")) in old_pct:
+                x["pct"] = old_pct[(x["t"], x.get("id"))]
         if items:
             links[wid] = items
 

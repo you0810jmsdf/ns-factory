@@ -3245,6 +3245,9 @@ async function matAllocateStock(productId) {
         if (isNaN(before)) { lines.push('⚠ 革 ' + row.name + ' の在庫%が数値でないため減算スキップ'); return false; }
         const after = Math.max(0, Math.round((before - l.pct) * 10) / 10);
         cells[idx] = String(after);
+        // 実際に引いた％を結び付けに残す（材料の棚で CAD の使用量を入れたとき、差分だけ直して二重に引かないため・2026-12-04）
+        const li = linkItems.find(x => x.t === 'leather' && x.id === l.id);
+        if (li && before - after > 0) li.pct = Math.round(((li.pct || 0) + before - after) * 10) / 10;
         return '✅ 革 ' + row.name + ': ' + before + '% → ' + after + '%';
       });
       cur = r.text;
