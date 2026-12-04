@@ -6774,7 +6774,7 @@ function saleFillWork(text, size, work) {
 }
 function saleFormat(sizeName = 'A4', date = new Date(), lines = null, work = null) {
   const d = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  const rows = [[7, '『（作品名）』型紙'], [5, `v1.0 / ${d}`], [4], [3, `※${sizeName}用紙・等倍（100%）印刷指定`], [3, '※印刷後、定規の50mm目盛が実寸50mmであることを確認'], [3, '部品リスト・必要枚数：（部品名）×1 / （部品名）×1'], [3, '推奨革厚：（部品名） 1.5〜2.0mm / （部品名） 1.0mm 等'], [3, '縫い目ピッチ：3.95mm'], [3], [3, '公式サイト https://you0810jmsdf.github.io/ns-factory/'], [3, '個人利用のみ可／商用利用・再配布禁止'], [3, "@2026 N's factory"], [3]];
+  const rows = [[7, '『（作品名）』型紙'], [5, `v1.0 / ${d}`], [4], [3, `※${sizeName}用紙・等倍（100%）印刷指定`], [3, '※印刷後、定規の50mm目盛が実寸50mmであることを確認'], [3, '部品リスト・必要枚数：図面のとおり'], [3, '推奨革厚：2.3mm'], [3, '縫い目ピッチ：3.95mm'], [3], [3, '公式サイト https://you0810jmsdf.github.io/ns-factory/'], [3, '個人利用のみ可／商用利用・再配布禁止'], [3, "@2026 N's factory"], [3]];
   const text = rows.slice(0, -1).map(r => r[1] || '').join('\n');   /* 定型句の欄に出す本文（空の行＝すき間） */
   let k = 0; const use = lines ? lines.map(l => l.trim() ? [[7, 5][k++] || 3, l] : [k <= 2 ? 4 : 3]) : rows;   /* lines＝定型句の欄で書き換えた本文（事業主 2026-12-03「目盛りが消えてしまう」：行をまとめて行の数が変わると、書式でなくふつうの定型句になって定規が付かなかった）。行の数は自由：1行目は7mm・2行目は5mm・ほかは3mm、空の行はすき間。定規はいつも最後に付く */
   let y = 0; const texts = [];
