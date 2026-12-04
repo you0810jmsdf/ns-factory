@@ -2069,10 +2069,10 @@ let restoreChoices = [];
 function showRestoreOffer(info, all = null) {
   const sel = $('restoreGen'); restoreChoices = all && all.length > 1 ? all : [];
   if (sel) { sel.textContent = ''; sel.hidden = !restoreChoices.length; restoreChoices.forEach((c, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = (c.generation ? t('restoreGenOld') : t('restoreGenLatest')) + ' ' + restoreWhen(c) + ' · ' + c.shapes + ' ' + t('restoreGenShapes'); sel.appendChild(o); }); sel.value = String(Math.max(0, restoreChoices.indexOf(info))); }
-  pendingRestore = info; $('restoreInfo').textContent = t('restoreInfo', { when: restoreWhen(info), n: info.shapes, tabs: info.tabs.length }) + (info.key === AUTOSAVE_SUB_KEY ? ' ' + t('restoreFromSub') : '') + (info.generation ? ' ' + t('restoreGenNote') : ''); $('restoreBar').hidden = false;
+  pendingRestore = info; $('restoreInfo').textContent = t('restoreInfo', { when: restoreWhen(info), n: info.shapes, tabs: info.tabs.length }) + (info.key === AUTOSAVE_SUB_KEY ? ' ' + t('restoreFromSub') : '') + (info.generation ? ' ' + t('restoreGenNote') : ''); $('restoreBar').hidden = false; placePcHint();
 }
 function restoreAutosave() {
-  const info = pendingRestore; if (!info) return; pendingRestore = null; $('restoreBar').hidden = true; snapshotTab();
+  const info = pendingRestore; if (!info) return; pendingRestore = null; $('restoreBar').hidden = true; placePcHint(); snapshotTab();
   info.sigs = info.tabs.map(tb => docSig(JSON.stringify(tb.doc)));   /* 図面を整える（migrateDoc など）前の中身の署名：保管した履歴と照らす */
   if (info.key === AUTOSAVE_SUB_KEY && !info.generation) { try { localStorage.removeItem(AUTOSAVE_SUB_KEY); } catch { /* 無視 */ } }   /* 副の保存は、戻したら片付ける（主の保存は、次の自動保存が上書きする） */
   const nextUp = readRestoreCandidates(restoreKeysNow().filter(k => k !== info.key))[0] || null;   /* 主の保存と副の保存の両方があったときの、もう一方（復元のあとの自動保存が上書きする前に読んでおく） */
@@ -2082,7 +2082,7 @@ function restoreAutosave() {
   activeTab = -1; switchTab(base + info.active); if (!info.tabs[info.active].view) fit(); /* 見ていた位置が保存に無い古いデータだけ、全体表示 */ $('hint').textContent = t('restored'); noticeGaps(); undoAttaching = true; const attached = Promise.all([attachSavedUndo(info, base), attachSavedFiles(info, base)]); flushAutosave(); attached.then(() => { if (lastAutosaveAt) scheduleUndoSave(lastAutosaveAt); }); /* 復元しただけで閉じても、次の起動で履歴・行き先が合うよう、新しい時刻で保管し直す */
   if (nextUp) showRestoreOffer(nextUp);   /* もう一方も続けて出す */
 }
-function discardAutosave() { const gen = !!pendingRestore?.generation, key = pendingRestore?.key || AUTOSAVE_KEY; pendingRestore = null; $('restoreBar').hidden = true; if (gen) { try { localStorage.removeItem(key); } catch { /* 無視 */ } offerRestore(restoreKeysNow()); return; }   /* 世代を選んでいるとき：その世代だけ捨てて、ほかの候補を出す */
+function discardAutosave() { const gen = !!pendingRestore?.generation, key = pendingRestore?.key || AUTOSAVE_KEY; pendingRestore = null; $('restoreBar').hidden = true; placePcHint(); if (gen) { try { localStorage.removeItem(key); } catch { /* 無視 */ } offerRestore(restoreKeysNow()); return; }   /* 世代を選んでいるとき：その世代だけ捨てて、ほかの候補を出す */
   if (key === AUTOSAVE_KEY && !tabIsPrimary()) return; try { localStorage.removeItem(key); for (const gk of genKeys(key)) localStorage.removeItem(gk); } catch { /* 無視 */ } clearUndoRecord(key === AUTOSAVE_KEY ? undefined : UST_SUB_KEY).catch(() => {}); flushAutosave(); offerRestore(restoreKeysNow().filter(k => k !== key)); }
 /** 別のブラウザのタブでも開いているとき（このタブが副）の警告。副のタブは、自動保存・履歴の保管・「捨てる」をしない。 */
 function syncMultiTabBar() { const bar = $('multiTabBar'); if (bar) bar.hidden = tabIsPrimary(); }
@@ -2119,10 +2119,19 @@ function offerTour() {
  *  出すのは「指で操作する・幅が 768px 未満」の画面だけ（PC・タブレットには出さない）。× で閉じると次からは出さない。この帯を閉じても「操作した」には数えない（idleWatch）。 */
 const PC_HINT_KEY = 'leather-cad.pcHintDone';
 function isPhoneView() { try { return !!globalThis.matchMedia?.('(pointer: coarse)')?.matches && Number(globalThis.innerWidth || 9999) < 768; } catch { return false; } }
+/** スマホで「前回の続きがあります」の帯が出ているときは、PC案内の帯をその下へずらす（2026-12-04 事業主「直して公開」・同じ場所に重なって続きの帯が隠れていた） */
+function placePcHint() {
+  const p = $('pcHint'), r = $('restoreBar'); if (!p?.style) return;
+  p.style.top = (r && !r.hidden) ? (Number(r.offsetTop || 0) + Number(r.offsetHeight || 0) + 6) + 'px' : '10px';
+  const s = $('startEntry'); if (!s?.style) return; s.style.marginTop = '';   /* 「何を作りますか？」と重なるときは、その分だけ下げる */
+  if (p.hidden || s.hidden || !p.getBoundingClientRect || !s.getBoundingClientRect) return;
+  const over = p.getBoundingClientRect().bottom + 6 - s.getBoundingClientRect().top; if (over > 0) s.style.marginTop = Math.ceil(over) + 'px';
+}
 function offerPcHint() {
   const box = $('pcHint'); if (!box) return; let done = false; try { done = localStorage.getItem(PC_HINT_KEY) === '1'; } catch { /* 読めなければ出す */ }
   box.hidden = done || !isPhoneView();
-  if ($('pcHintClose')) $('pcHintClose').onclick = () => { box.hidden = true; try { localStorage.setItem(PC_HINT_KEY, '1'); } catch { /* 省略 */ } };
+  placePcHint();
+  if ($('pcHintClose')) $('pcHintClose').onclick = () => { box.hidden = true; placePcHint(); try { localStorage.setItem(PC_HINT_KEY, '1'); } catch { /* 省略 */ } };
 }
 /** 最初に開いたとき：図面の真ん中に「何を作りますか？」の入口を出す（2026-12-04 事業主「何を作るかの入口も作って」・使いやすさ点検の案A。開いた人の6割が何もせず閉じていた）。
  *  窓（モーダル）にはしない（11-30 事業主決定A「最初に開いたとき窓は出さない」）。選べるのは4つ：見本の型紙（型紙・図形ライブラリ）／寸法を入れて自動で作る（レシピ）／白紙から描く／1分の使い方（はじめに）。
@@ -2139,6 +2148,7 @@ function offerStartEntry() {
   pick('startBlank', () => {});
   pick('startTour', () => showTour(true));
   pick('startClose', () => {});
+  placePcHint();
 }
 function showTour(force = false) {
   if (!force && tourIsDone()) return; let i = 0; const N = 6;
