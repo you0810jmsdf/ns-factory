@@ -496,9 +496,9 @@ const isHideBuy = x => x && x.leatherId && x.unit !== '枚';
 async function buyPatch(keys, fn, message) {
   const delta = {};
   await saveLedger(message, j => { j.purchases.forEach(x => { if (!keys.includes(x.key)) return;
-    const was = x.status === 'ok' && isHideBuy(x) ? { id: x.leatherId, n: Number(x.qty) || 1 } : null;
+    const was = x.status === 'ok' && isHideBuy(x) ? { id: x.leatherId, n: 1 } : null;   // 台帳の1行＝半裁1枚（qty は ds の数）
     fn(x);
-    const now = x.status === 'ok' && isHideBuy(x) ? { id: x.leatherId, n: Number(x.qty) || 1 } : null;
+    const now = x.status === 'ok' && isHideBuy(x) ? { id: x.leatherId, n: 1 } : null;   // 台帳の1行＝半裁1枚（qty は ds の数）
     if (was) delta[was.id] = (delta[was.id] || 0) - 100 * was.n;
     if (now) delta[now.id] = (delta[now.id] || 0) + 100 * now.n; }); });
   const res = await adjustLeatherPct(delta, message.replace('Leather ledger', 'Leather stock'));
@@ -1241,11 +1241,18 @@ function rawCells(line) {                 // 1行をセルに分ける（クォ�
   for (const c of line) { if (c === '"') q = !q; if (c === ',' && !q) { out.push(cur); cur = ''; } else cur += c; }
   out.push(cur); return out;
 }
-function halfDsOf(id) {                   // その革の半裁1枚の ds（最後に記録した半裁の仕入れから）。分からなければ 0
-  let best = null;
-  S.ledger.purchases.forEach(x => { if (x.leatherId !== id || x.unit === '枚' || x.status === 'skip' || !(Number(x.ds) > 0)) return;
-    if (!best || String(x.date || '') >= String(best.date || '')) best = x; });
-  return best ? Number(best.ds) / (Number(best.qty) || 1) : 0;
+// その革の半裁1枚の ds。仕入れ台帳の実績の平均で決める（2026-12-04 事業主指示「最近の実績から半裁の大きさを平均した値を使う」）
+//   ① その革の半裁の仕入れの平均 → ② 同じ系列（名前の色を除いた部分）の平均 → ③ この1年の半裁の仕入れ全部の平均。無ければ 0
+//   仕入れ台帳の1行＝半裁1枚（qty は ds の数なので枚数には使わない）
+const HALF_DS_DAYS = 365;
+function halfDsOf(id) {
+  const hides = S.ledger.purchases.filter(x => x.leatherId && x.unit !== '枚' && x.status !== 'skip' && Number(x.ds) > 0);
+  const avg = a => a.length ? Math.round(a.reduce((s, x) => s + Number(x.ds), 0) / a.length) : 0;
+  const grp = i => ((S.matByKey['leather:' + i] || {}).group || '').trim();
+  const since = new Date(Date.now() - HALF_DS_DAYS * 86400000).toISOString().slice(0, 10);
+  return avg(hides.filter(x => x.leatherId === id))
+    || (grp(id) ? avg(hides.filter(x => grp(x.leatherId) === grp(id))) : 0)
+    || avg(hides.filter(x => String(x.date || '') >= since));
 }
 // delta = { 革id: 足す％（引くときは負） }。在庫表の該当セルだけを書き換える。0 未満にはしない。
 // 空欄（未入力）の革は、足すときだけ 0 から数える（引くときは空欄のまま）。戻り値 applied は実際に動いた％
