@@ -205,7 +205,7 @@ const KANAGU_CATEGORIES = ['ホック','カシメ','ボタン','バックル','�
 const FINISHES = ['アンティークゴールド','ピンクゴールド','高級ゴールド','高級ニッケル','黒ニッケル','艶ブラック','真鍮生地','アンティーク','ゴールド','シルバー','ニッケル','ブラック','真鍮','KC金','ブロンズ','クローム','ホワイト','ブラウン','ネイビー','レッド','グレー'];
 
 // ====== 状態 ======
-let S = { works: [], workById: {}, mats: [], matByKey: {}, links: {}, ledger: { opening: {}, purchases: [] }, invAll: false, shelf: 'pair', pair: { sel: null, cat: '', type: '' }, filter: 'all', q: '', kanaguRows: [] };
+let S = { works: [], workById: {}, mats: [], matByKey: {}, links: {}, ledger: { opening: {}, purchases: [] }, invAll: false, shelf: 'pair', pair: { sel: null, cat: '', type: '', gap: '' }, filter: 'all', q: '', kanaguRows: [] };
 
 // ====== 小道具 ======
 const $ = id => document.getElementById(id);
@@ -819,6 +819,9 @@ function pairMats() {               // 右に並べる材料：すべての材�
   const th = list.filter(x => x.t === 'thread').sort((a, b) => ord[a.key] - ord[b.key]); let k = 0;
   return list.map(x => x.t === 'thread' ? th[k++] : x);
 }
+// 結び付けの足りない作品（2026-12-05 事業主指示）：'none'＝材料が1件も無い／'cost'＝材料はあるが使用量か単価が欠けて原価が出ない
+const workMissing = wid => (S.links[wid] || []).filter(it => itemCost(it) === null).length;
+const workGap = wid => !(S.links[wid] || []).length ? 'none' : workMissing(wid) ? 'cost' : '';
 const pairItemKey = it => it.id ? it.t + ':' + it.id : 'series:' + it.series;
 function renderPair(q, jump) {
   const P = S.pair, full = pairMats(), matByKey = Object.fromEntries(full.map(m => [m.key, m]));
@@ -833,7 +836,7 @@ function renderPair(q, jump) {
   const hitWorks = new Set(selMat ? matByKey[selMat].works : []);
   // 左：作品（新しい順）。絞り込みに外れても、選んだ物とつながる物は必ず出す
   let works = S.works.slice().reverse().filter(w => w.id === selWork || hitWorks.has(w.id) ||
-    ((!P.cat || w.category === P.cat) && (!q || (w.id + ' ' + w.name + ' ' + (w.material || '') + ' ' + (w.color || '')).toLowerCase().includes(q))));
+    ((!P.cat || w.category === P.cat) && (!P.gap || workGap(w.id) === P.gap) && (!q || (w.id + ' ' + w.name + ' ' + (w.material || '') + ' ' + (w.color || '')).toLowerCase().includes(q))));
   if (hitWorks.size) works = works.filter(w => hitWorks.has(w.id)).concat(works.filter(w => !hitWorks.has(w.id)));
   // 検索の文字が選んだ作品に当てはまるとき（作品番号で作品を探した）は、材料の列をその文字で絞らない（12-03「リングが出てこない」）
   const sw = selWork && S.workById[selWork], qm = q && sw && (sw.id + ' ' + sw.name + ' ' + (sw.material || '') + ' ' + (sw.color || '')).toLowerCase().includes(q) ? '' : q;
@@ -841,7 +844,7 @@ function renderPair(q, jump) {
   if (hitMats.size) mats = mats.filter(m => hitMats.has(m.key)).concat(mats.filter(m => !hitMats.has(m.key)));
   const cats = [...new Set(S.works.map(w => w.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
   const wHtml = works.map(w => { const u = safeUrl(w.mainPhoto), n = (S.links[w.id] || []).length;
-    return `<div role="button" tabindex="0" class="pc${w.id === selWork ? ' sel' : ''}${hitWorks.has(w.id) ? ' hit' : ''}" data-pw="${esc(w.id)}">${u ? `<img loading="lazy" src="${esc(u + (u.includes('?') ? '&' : '?') + 'sz=w160')}" alt="">` : '<i></i>'}<span>${esc(w.name || '')}<small>${esc(w.id.replace('NF', ''))}・材料 ${n}件</small></span></div>`; }).join('');
+    return `<div role="button" tabindex="0" class="pc${w.id === selWork ? ' sel' : ''}${hitWorks.has(w.id) ? ' hit' : ''}" data-pw="${esc(w.id)}">${u ? `<img loading="lazy" src="${esc(u + (u.includes('?') ? '&' : '?') + 'sz=w160')}" alt="">` : '<i></i>'}<span>${esc(w.name || '')}<small>${esc(w.id.replace('NF', ''))}・材料 ${n}件${n && P.gap === 'cost' ? `（未入力 ${workMissing(w.id)}）` : ''}</small></span></div>`; }).join('');
   const mHtml = mats.map(m => `<div role="button" tabindex="0" class="pc${m.key === selMat ? ' sel' : ''}${hitMats.has(m.key) ? ' hit' : ''}" data-pm="${esc(m.key)}">${m.img ? `<img loading="lazy" src="${esc(m.img)}" alt="">` : '<i></i>'}<span>${esc(m.name)}<small>${m.sub ? esc(m.sub) + '・' : ''}作品 ${m.works.length}点</small></span>${selWork && !hitMats.has(m.key) && S.matByKey[m.key] ? `<b class="padd" data-padd="${esc(m.key)}">＋足す</b>` : ''}</div>`).join('');
   // 上の要約
   let sum = '<span class="kv" style="margin:0">作品か材料を押してください。</span>';
@@ -857,7 +860,7 @@ function renderPair(q, jump) {
   const keepSel = jump && P.sel ? { id: P.sel.kind === 'work' ? 'pl' : 'pr', top: $(P.sel.kind === 'work' ? 'pl' : 'pr') ? $(P.sel.kind === 'work' ? 'pl' : 'pr').scrollTop : 0 } : null;
   $('main').innerHTML = `<div class="psum" id="psum">${sum}</div>
     <div class="pair${P.sel ? ' on' : ''}" id="pair">
-      <div class="pcol"><h3>作品 ${works.length}<select id="pairCat" aria-label="作品の種類"><option value="">すべての種類</option>${cats.map(c => `<option${c === P.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></h3><div class="plist" id="pl">${wHtml || '<div class="empty">当てはまる作品がありません。</div>'}</div></div>
+      <div class="pcol"><h3>作品 ${works.length}<select id="pairCat" aria-label="作品の種類"><option value="">すべての種類</option>${cats.map(c => `<option${c === P.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select id="pairGap" aria-label="結び付けの足りない作品だけ"><option value="">結び付け：すべて</option><option value="none"${P.gap === 'none' ? ' selected' : ''}>材料なしだけ</option><option value="cost"${P.gap === 'cost' ? ' selected' : ''}>原価が出ないだけ</option></select></h3><div class="plist" id="pl">${wHtml || '<div class="empty">当てはまる作品がありません。</div>'}</div></div>
       <div class="pcol"><h3>材料 ${mats.length}${selWork ? '' : `<label class="pall"><input type="checkbox" id="pairAll"${P.all ? ' checked' : ''}>未使用も</label>`}<select id="pairType" aria-label="材料の種類">${PAIR_TYPES.map(([k, l]) => `<option value="${k}"${k === P.type ? ' selected' : ''}>${l}</option>`).join('')}</select></h3><div class="plist" id="pr">${mHtml || '<div class="empty">作品に結ばれた材料がありません。</div>'}</div></div>
       <svg id="plines" aria-hidden="true"></svg></div>`;
   if (keep) { $('pl').scrollTop = keep.l; $('pr').scrollTop = keep.r; }
@@ -1526,6 +1529,7 @@ document.addEventListener('input', e => {
   if ($('saveNote')) $('saveNote').textContent = '変更があります（未保存）';
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'pairGap') { S.pair.gap = e.target.value; renderPair(S.q.trim().toLowerCase()); }
   if (e.target.id === 'pairCat') { S.pair.cat = e.target.value; renderPair(S.q.trim().toLowerCase()); }
   if (e.target.id === 'invAll') { S.invAll = e.target.checked; renderShelf(); }
   if (e.target.id === 'pairAll') { S.pair.all = e.target.checked; renderPair(S.q.trim().toLowerCase()); }
