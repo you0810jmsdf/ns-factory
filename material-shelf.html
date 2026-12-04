@@ -618,7 +618,7 @@ function areaYenSum(t, ls) {         // 単価のある革の合計。1件でも
 }
 function areaLayerGroups() {         // 数える部品を、輪郭のいちばん長い部分が属する層でまとめる（層が同じ部品は同じ革のことが多い）
   const g = {}, order = [];
-  AR.res.parts.forEach((pt, i) => { if (pt.inner || !AR.on[i]) return; const ids = pt.layer ? [pt.layer] : [], key = ids.join('+') || '?';
+  AR.res.parts.forEach((pt, i) => { if (pt.inner || !AR.on[i] || (AR.split || {})[i]) return; const ids = pt.layer ? [pt.layer] : [], key = ids.join('+') || '?';
     if (!g[key]) { g[key] = { key, name: ids.map(id => (AR.layerNames || {})[id] || id).join('＋') || '（層なし）', idx: [], nos: [] }; order.push(key); }
     g[key].idx.push(i); g[key].nos.push(pt.no); });
   return order.map(k => g[k]);
@@ -635,7 +635,7 @@ function areaRows(forPrint) {
     const target = forPrint ? (AR.on[i] && AR.to[i] !== '' && AR.to[i] != null && draft.items[AR.to[i]] ? esc(itemLabel(draft.items[AR.to[i]]).name) : '—')
       : `<select data-ato="${i}"${AR.on[i] ? '' : ' disabled'}><option value="">（入れない）</option>${ls.map(x => `<option value="${x.i}"${String(AR.to[i]) === String(x.i) ? ' selected' : ''}>${esc(itemLabel(x.it).name)}</option>`).join('')}</select>`;
     if (forPrint && !AR.on[i]) return '';
-    const sp = (AR.split || {})[i], spTxt = sp ? '<div class="kv" style="margin:2px 0 0">塗り分け：' + Object.entries(sp).map(([k, a]) => esc(itemLabel(draft.items[k]).name) + ' ' + dsFmt(a / 10000) + 'ds').join('・') + (pt.areaMm2 - Object.values(sp).reduce((s, v) => s + v, 0) > 1 ? '／塗っていない残り ' + dsFmt((pt.areaMm2 - Object.values(sp).reduce((s, v) => s + v, 0)) / 10000) + 'ds は' + (forPrint ? '右の革' : '上で選んだ革') : '') + '</div>' : '';
+    const sp = (AR.split || {})[i], spTxt = sp ? '<div class="kv" style="margin:2px 0 0">塗り分け：' + Object.entries(sp).map(([k, a]) => esc(itemLabel(draft.items[k]).name) + ' ' + dsFmt(a / 10000) + 'ds').join('・') + (pt.areaMm2 - Object.values(sp).reduce((s, v) => s + v, 0) > 1 ? '／塗っていない残り ' + dsFmt((pt.areaMm2 - Object.values(sp).reduce((s, v) => s + v, 0)) / 10000) + 'ds は' + (AR.to[i] === '' || AR.to[i] == null ? '<b style="color:var(--red)">まだどの革にも入っていません。上でパッチの革を選んでください</b>' : (forPrint ? '右の革' : '上で選んだ革')) : '') + '</div>' : '';
     return `<tr class="${pt.inner ? 'in' : ''}"><td>${forPrint ? '' : `<input type="checkbox" data-aon="${i}"${AR.on[i] ? ' checked' : ''} aria-label="数える">`}</td><td><span class="sw" style="background:${col}"></span>${name}</td><td>${pt.w.toFixed(1)} × ${pt.h.toFixed(1)}</td><td>${mm2(pt.areaMm2)}</td><td>${dsFmt(pt.ds)}</td><td>${dsFmt(pt.w * pt.h / 10000)}</td><td style="text-align:left">${target}${spTxt}</td></tr>`; }).join('');
 }
 function areaSummaryHtml() {
@@ -703,7 +703,11 @@ function areaFromFills(doc) {
     const sp = {}; texs.forEach(t => { const k = idxOf(t); if (k !== null) sp[k] = (sp[k] || 0) + Math.min(by[t], pt.areaMm2); });
     const tot = Object.values(sp).reduce((a, v) => a + v, 0);
     if (tot > pt.areaMm2) Object.keys(sp).forEach(k => { sp[k] = sp[k] * pt.areaMm2 / tot; });
-    if (Object.keys(sp).length) AR.split[i] = sp; });
+    if (!Object.keys(sp).length) return;
+    AR.split[i] = sp;
+    // 塗っていない残りの革：塗った革が2種類以上なら、少ない方（パッチ側）を初めの候補に。1種類だけなら空にして選んでもらう
+    const ks = Object.keys(sp).sort((a, b) => sp[a] - sp[b]);
+    AR.to[i] = ks.length > 1 ? Number(ks[0]) : ''; });
 }
 const FILL_COLORS = ['#d6336c', '#f4a6c0', '#7048e8', '#2f9e44', '#e8590c', '#1c7ed6', '#a87b4f', '#495057'];
 function fillColor(tex) { const ts = [...new Set((AR.fillPolys || []).map(f => f.tex))]; return FILL_COLORS[Math.max(ts.indexOf(tex), 0) % FILL_COLORS.length]; }
@@ -789,7 +793,7 @@ document.addEventListener('change', e => {
   if (!AR) return;
   if (d.aon !== undefined) { AR.on[+d.aon] = e.target.checked; drawArea(); }
   else if (d.ato !== undefined) { AR.to[+d.ato] = e.target.value; drawArea(); }
-  else if (d.alay !== undefined) { if (e.target.value === '*') return; const g = areaLayerGroups().find(x => x.key === d.alay); if (g) g.idx.forEach(i => { AR.to[i] = e.target.value; }); drawArea(); }
+  else if (d.alay !== undefined) { if (e.target.value === '*') return; const g = areaLayerGroups().find(x => x.key === d.alay); if (g) g.idx.forEach(i => { if (!(AR.split || {})[i]) AR.to[i] = e.target.value; }); drawArea(); }   // 塗り分けた部品の残りは、表で部品ごとに選ぶ
   else if (e.target.name === 'aBasis') { AR.basis = e.target.value; AR.loss = AR.basis === 'rect' ? 0 : AREA_LOSS_DEFAULT; drawArea(); }   // 四角形は端切れを含むので、割り増しは0から
   else if (e.target.id === 'aLoss') { const v = Number(e.target.value); AR.loss = v >= 0 && v <= 300 ? v : AREA_LOSS_DEFAULT; $('aSum').innerHTML = areaSummaryHtml(); }
 });
