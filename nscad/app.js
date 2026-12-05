@@ -5968,6 +5968,7 @@ function initColors() {
   $('threadSearch').addEventListener('input', renderColors); $('threadSel').addEventListener('change', renderColors);
   $('applyThread').onclick = applyThread; $('pinThread').onclick = () => { const id = $('threadSel').value; if (!id) return; colorPins = colorPins.includes(id) ? colorPins.filter(x => x !== id) : [...colorPins, id]; persistPins(); renderColors(); };
   $('metalClear').onclick = () => applyMetal(null); $('eraseFill').onclick = () => startPaint({ kind: 'eraseFill' });
+  $('colorHelp').onclick = () => { const c = $('colorCard'), on = !c.dataset.help; if (on) c.dataset.help = '1'; else delete c.dataset.help; $('colorHelp').setAttribute?.('aria-pressed', String(on)); };   /* 色の窓の説明は「？」を押したときだけ出す（2026-12-05 事業主「色の窓」） */
   $('paintSection').onclick = paintSectionAuto; $('flowPaint').onclick = paintSectionAuto;
   $('leatherHex').addEventListener('change', () => { const raw = String($('leatherHex').value).trim().replace(/^#/, ''), v = /^[0-9a-fA-F]{3}$/.test(raw) ? '#' + raw.split('').map(c => c + c).join('') : /^[0-9a-fA-F]{6}$/.test(raw) ? '#' + raw : null; if (v) { $('leatherHex').value = v.toUpperCase(); applyLeather(v.toUpperCase()); } });   /* FFFFFF・#fff・#FFFFFF のどれでも（事業主 2026-10-24「白に塗りつぶせない」） */
   $('textureSearch').addEventListener('input', renderTextures); $('textureSel').addEventListener('change', renderTextures);
