@@ -644,8 +644,12 @@ function bezierLength(s,t=1) {
     return (b-a)/2*xs.reduce((sum,x,i)=>{const v=derivative(s,(a+b)/2+x*(b-a)/2);return sum+ws[i]*Math.hypot(v.x,v.y);},0);
   };
   const rec=(a,b,whole,n)=>{const m=(a+b)/2,l=integrate(a,m),r=integrate(m,b);return n>=18 || Math.abs(l+r-whole)<1e-9 ? l+r : rec(a,m,l,n+1)+rec(m,b,r,n+1);};
-  return rec(0,t,integrate(0,t),0);
+  if (t!==1) return rec(0,t,integrate(0,t),0);
+  /* 全長（t=1）は、8つの座標が同じなら覚えた答えを返す（事業主 2026-12-05「待機ボタンばっかりでてくる」：ベジェ 2045 本の図面で、線の端・長さを求めるたびに全長を積分し直して、操作のたびに数秒止まった）。答えは同じ */
+  const key=s.x1+','+s.y1+','+s.c1x+','+s.c1y+','+s.c2x+','+s.c2y+','+s.x2+','+s.y2, hit=BEZ_LEN_MEMO.get(key); if (hit!==undefined) return hit;
+  const v=rec(0,1,integrate(0,1),0); if (BEZ_LEN_MEMO.size>=20000) BEZ_LEN_MEMO.clear(); BEZ_LEN_MEMO.set(key,v); return v;
 }
+const BEZ_LEN_MEMO=new Map();
 /** 図形または chainShapes の経路から弧長(mm)を返す。 */
 export function arcLength(s) {
   if (s.items) return s.items.reduce((n,i)=>n+arcLength(i.shape),0);
@@ -741,7 +745,9 @@ export function contourFrom(shapes, startId, { tol = 0.01, gapTol = 0.2 } = {}) 
   const open = shapes.filter(s => s.type !== 'circle' && !s.closed), start = shapes.find(s => s.id === startId);
   if (!start) return [];
   if (start.type === 'circle' || start.closed || !open.includes(start)) return [startId];
-  const len = new Map(open.map(s => [s.id, arcLength(s)])), at = (s, end) => pointAtLength(s, end ? len.get(s.id) : 0);
+  /* 端の点は、図形ごとに1回だけ求めて覚える（事業主 2026-12-05「待機ボタンばっかりでてくる」：線 2711 本・ベジェ 2045 本の図面で、輪郭を1つたどるたびに、
+     すべての線の両端をベジェの長さの計算からやり直していて、印刷の目盛りの置き場所を探すだけで数秒止まった）。答えは同じ */
+  const len = new Map(open.map(s => [s.id, arcLength(s)])), atMemo = new Map(), at = (s, end) => { let m = atMemo.get(s); if (!m) atMemo.set(s, m = [null, null]); const k = end ? 1 : 0; return m[k] || (m[k] = pointAtLength(s, end ? len.get(s.id) : 0)); };
   const turn = (a, b) => Math.abs(((a - b + 540) % 360) - 180); /* 2つの向きの差（0〜180度） */
   const seen = new Set([startId]), order = [startId]; let closed = false;
   for (const firstExit of [1, 0]) {
