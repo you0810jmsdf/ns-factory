@@ -50,6 +50,7 @@ QUERIES = ["バインダー金具", "システム手帳 リング 金具", "シ�
            "ミニ6 リング 金具", "バイブル リング 金具", "A5 リング 金具 6穴", "A6 リング 金具", "手帳 リング 交換"]
 MAX_PAGES = 30
 MAX_UNIT_PRICE = 10000
+PRICE_BASIS = "min"   # 値段の取り方。変えたら前回と比べない（取り方の違いを値変わりと見せない）
 
 PLANNER_RE = {
     "Micro5": r"マイクロ\s*5|micro\s*5|(?<![A-Za-z0-9])M5(?![0-9])|ミニ\s*5|5穴",
@@ -62,6 +63,9 @@ KLAUSE_RE = r"クラウゼ|krause|klause"
 HARDWARE_RE = r"金具|メカニズム|mechanism|バインダーリング|リング金具|binder|クラウゼ|krause|とじ具|綴じ具|リング部品|リングパーツ"
 # 手帳そのもの（革の手帳・カバー）やリフィルは除く
 EXCLUDE_RE = r"本革|牛革|ヌメ革|革製|レザー手帳|手帳カバー|ikuvina|イクニコ|リフィル(?!交換)|ルーズリーフ用紙"
+# 金具でない出品（説明文の「リング」「ポケット」「金具」で拾っていたスマホケース・シール帳など。2026-12-05 誤検知の修正）
+NOT_RING_RE = (r"スマホ|スマートフォン|携帯|iPhone|Pixel|ピクセル|Galaxy|ギャラクシー|Xperia|AQUOS|arrows|ショルダー|"
+               r"シール帳|シールブック|ステッカー|フォトアルバム|トレカ|カードケース")
 COLOR_RE = {
     "pinkgold": r"ピンクゴールド|ローズゴールド|rose\s*gold|pink\s*gold",
     "gold": r"(?<!ピンク)(?<!ローズ)(?<!アンティーク)ゴールド|(?<!rose )(?<!pink )gold|金色|金メッキ",
@@ -113,7 +117,10 @@ def text_sizes(t):
 def classify(name, caption):
     t = nfkc(name + " " + (caption or "")).replace("　", " ")
     n = nfkc(name)
-    if not re.search(HARDWARE_RE, t, re.I) or re.search(EXCLUDE_RE, n, re.I):
+    if re.search(EXCLUDE_RE, n, re.I) or re.search(NOT_RING_RE, n, re.I):
+        return None
+    # 金具であることは商品名で確かめる（説明文だけの「金具」は、ケースや雑貨の付属品のことが多い。2026-12-05）
+    if not (re.search(HARDWARE_RE, n, re.I) or (re.search(r"リング|ring", n, re.I) and re.search(HARDWARE_RE, t, re.I))):
         return None
     # 2穴・3穴・30穴などのファイル用金具だけの出品は除く（5穴・6穴の書きが無いもの）
     if re.search(r"(?<!\d)(?:2|3|4|9|20|26|30)穴", n) and not re.search(r"(?<!\d)[56]穴", n):
@@ -193,12 +200,15 @@ def rakuten_items(env, log):
 
 
 def rakuten_offer(it, at):
-    price = int(it.get("itemPrice") or 0)
+    # 選択肢（入数・色・穴数など）のある出品は、itemPrice が代表の選択肢の値段で、日によって別の選択肢（2セットなど）に
+    # 入れ替わる。12-04 に Micro5 の約20件が一斉に約2倍と出たのはこれ。買える選択肢の最安（itemPriceMin3）で比べる（2026-12-05）
+    price = int(it.get("itemPriceMin3") or it.get("itemPriceMin2") or it.get("itemPriceMin1") or it.get("itemPrice") or 0)
     pmax = int(it.get("itemPriceMax3") or it.get("itemPriceMax1") or price)
     rate = int(it.get("pointRate") or 1)
     postage = "送料込み" if int(it.get("postageFlag") or 0) == 0 else "送料別"
     return {"site": "rakuten", "shop": it.get("shopName", ""), "item_code": it["itemCode"], "item_name": it.get("itemName", ""),
-            "url": clean_url(it.get("itemUrl", "")), "price": price, "price_max": pmax,
+            "url": clean_url(it.get("itemUrl", "")), "price": price, "price_max": max(pmax, price), "price_basis": PRICE_BASIS,
+            "item_price": int(it.get("itemPrice") or 0),
             "shipping_label": postage, "shipping_jpy": 0 if postage == "送料込み" else None,
             "point_rate": rate, "points": price * rate // 100, "in_stock": int(it.get("availability") or 0) == 1,
             "review_count": int(it.get("reviewCount") or 0), "review_avg": float(it.get("reviewAverage") or 0), "fetched_at": at}
@@ -302,9 +312,11 @@ def diff(prev, cur, at):
             a, b = p.get(field), o.get(field)
             if a is None or b is None or a == b:
                 continue
+            if field == "price" and p.get("price_basis") != o.get("price_basis"):
+                continue   # 値段の取り方が前回と違う（2026-12-05 の切り替えの回など）
             changes.append({"at": at, "site": o["site"], "shop": o["shop"], "item_code": o["item_code"], "url": o["url"],
                             "item_name": o["item_name"], "keys": o.get("keys", []), "field": field, "label": label,
-                            "before": a, "after": b})
+                            "before": a, "after": b, **({"price_basis": o.get("price_basis")} if o.get("price_basis") else {})})
     return changes
 
 
@@ -316,9 +328,21 @@ def fmt_val(field, v):
     return str(v)
 
 
+def still_true(c, cur):
+    """前の回の変化が、今もそのとおりか（今の候補にあり、今の値が変化の後の値のまま）。
+    リングに当てはまらなくなった出品（スマホケースなど）や、選択肢の入れ替わりで戻った値段の赤印を消す（2026-12-05）"""
+    o = cur.get(f'{c.get("site")}:{c.get("item_code")}')
+    if not o:
+        return False
+    if c.get("site") == "rakuten" and c.get("field") == "price" and not c.get("price_basis"):
+        return False   # 代表の選択肢の値段（itemPrice）で比べていた頃の値段の変化は、取り方が違うので残さない
+    return o.get(c.get("field")) == c.get("after")
+
+
 def build_payload(offers, prev_payload, changes, at, run_id, counts):
+    cur = {offer_id(o): o for o in offers}
     old = [c for c in (prev_payload or {}).get("changes", [])
-           if c.get("at", "") >= (now() - timedelta(days=KEEP_CHANGES_DAYS)).strftime("%Y-%m-%d")]
+           if c.get("at", "") >= (now() - timedelta(days=KEEP_CHANGES_DAYS)).strftime("%Y-%m-%d") and still_true(c, cur)]
     runs = ((prev_payload or {}).get("runs", []) + [{"at": at, "run_id": run_id, **counts, "changes": len(changes)}])[-60:]
     return {"_note": "リングの仕入れ先の候補（楽天・Yahoo・登録済みの店）。tools/ring_watch.py が毎日書き直す。仕入れ値なので暗号化して置く",
             "updated_at": at, "run_id": run_id, "offers": offers, "changes": old + changes, "runs": runs}
