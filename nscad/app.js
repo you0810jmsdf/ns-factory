@@ -7410,7 +7410,7 @@ function applyScale() {
   $('scaleX').value = $('scaleY').value = '100'; $('scaleAngle').value = '0';
   $('hint').textContent = !angle ? t(curved ? 'scaleToPoly' : 'scaled', { x: px, y: py }) : scales ? t('scaledRotated', { x: px, y: py, a: angle }) : t('rotDone', { a: angle }); refreshScaleCard(true);
 }
-$('scaleApply').onclick = applyScale; $('pitchFit').onclick = pitchFit; $('pitchFitSel').onclick = pitchFit; $('dupMerge').onclick = mergeOverlaps;
+$('scaleApply').onclick = applyScale; $('pitchFit').onclick = pitchFit; $('pitchFitSel').onclick = pitchFit; $('dupMerge').onclick = mergeOverlaps; $('dupHide').onclick = hideDupWarning;
 for (const id of ['scaleX', 'scaleY', 'scaleW', 'scaleH']) $(id).addEventListener('input', () => syncScaleInput(id));
 /** 金具の編集カード：金具（外形に hw を持つ図形のグループ）を全体まで選んでいるときだけ出す。規格・リング径・角度を変えて「作り直す」と、位置はそのままで金具を作り直す。 */
 let hwEditKey = '', hwEditArmed = 0;
@@ -9586,20 +9586,25 @@ function straightInfo(s) {
   const dx = e[1].x - e[0].x, dy = e[1].y - e[0].y, len = Math.hypot(dx, dy); if (!(len > 1e-6)) return null;
   return { s, a: e[0], b: e[1], len, u: { x: dx / len, y: dy / len }, th: (((Math.atan2(dy, dx) * 180 / Math.PI) % 180) + 180) % 180 };
 }
-/** 2本の直線が、同じ直線の上にあって、長さの途中が重なっているか（端がちょうど接するだけは、重なりでない）。 */
-function collinearOverlap(A, B) {
-  const off = q => Math.abs((q.x - A.a.x) * A.u.y - (q.y - A.a.y) * A.u.x); if (off(B.a) > DUP_LINE_TOL || off(B.b) > DUP_LINE_TOL) return false;
+/** 2本の直線が、同じ直線の上で重なっている長さ (mm)。同じ直線の上に無ければ -1。 */
+function collinearOverlapLen(A, B) {
+  const off = q => Math.abs((q.x - A.a.x) * A.u.y - (q.y - A.a.y) * A.u.x); if (off(B.a) > DUP_LINE_TOL || off(B.b) > DUP_LINE_TOL) return -1;
   const t1 = (B.a.x - A.a.x) * A.u.x + (B.a.y - A.a.y) * A.u.y, t2 = (B.b.x - A.a.x) * A.u.x + (B.b.y - A.a.y) * A.u.y;
-  return Math.min(A.len, Math.max(t1, t2)) - Math.max(0, Math.min(t1, t2)) > 0.01;
+  return Math.min(A.len, Math.max(t1, t2)) - Math.max(0, Math.min(t1, t2));
 }
+/** 2本の直線が、同じ直線の上にあって、長さの途中が重なっているか（端がちょうど接するだけは、重なりでない）。 */
+function collinearOverlap(A, B) { return collinearOverlapLen(A, B) > 0.01; }
+/** 菱目の並び（経路）が別々の2本の線が、端で少しだけ重なっているときは、重なりに数えない長さ (mm)（事業主 2026-12-05 決定A「線をまとめられないと警告あり。ずっと警告を消せない」：
+ *  A5 Slim の上下の辺で、97穴と91穴の2本の経路の線が、つなぎ目で 0.59mm 重なっていた。どちらを延ばしても縮めても菱目がずれるので、まとめられず、警告が消えなかった）。 */
+const DUP_PATH_END_TOL = 1;
 /** 同じ層・同じ線種・同じ色で重なっている図形の組を返す（[{ ids }]・2本以上の組だけ）。座標がまったく同じ図形（線・円弧・円・2点の折れ線）に加え、同じ直線の上で長さの途中が重なった線（直線・2点の折れ線）も、同じ組にする（A と B、B と C が重なれば A・B・C で1組）。 */
-function findOverlaps(list) {
+function findOverlaps(list, pathsOf = null) {
   const byStyle = new Map(); for (const s of list) { const k = [s.layer, s.lineStyle || '', s.color || ''].join('|'); if (!byStyle.has(k)) byStyle.set(k, []); byStyle.get(k).push(s); }
   const out = [];
   for (const sub of byStyle.values()) {
     const g = dedupeShapeGroups(sub), parent = new Map(sub.map(s => [s.id, s.id])), find = id => { while (parent.get(id) !== id) { parent.set(id, parent.get(parent.get(id))); id = parent.get(id); } return id; }, join = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(rb, ra); };
     for (const ids of g.groups.values()) for (const id of ids.slice(1)) join(ids[0], id);
-    const segs = sub.map(straightInfo).filter(Boolean).sort((p, q) => p.th - q.th), n = segs.length, tryJoin = (A, B) => { if (find(A.s.id) !== find(B.s.id) && collinearOverlap(A, B)) join(A.s.id, B.s.id); };
+    const segs = sub.map(straightInfo).filter(Boolean).sort((p, q) => p.th - q.th), n = segs.length, tryJoin = (A, B) => { if (find(A.s.id) === find(B.s.id)) return; const len = collinearOverlapLen(A, B); if (!(len > 0.01)) return; if (len <= DUP_PATH_END_TOL && pathsOf && separatePaths(pathsOf, A.s.id, B.s.id)) return; join(A.s.id, B.s.id); };   /* 経路が別々の線どうしの、端の 1mm 以下の重なりは数えない */
     for (let i = 0; i < n; i++) {
       for (let j = i + 1; j < n && segs[j].th - segs[i].th <= DUP_ANGLE_DEG; j++) tryJoin(segs[i], segs[j]);
       if (segs[i].th <= DUP_ANGLE_DEG) for (let j = n - 1; j > i && 180 - segs[j].th + segs[i].th <= DUP_ANGLE_DEG; j--) tryJoin(segs[i], segs[j]);   /* 0° と 180° のまたぎ（ほぼ水平の線） */
@@ -9608,6 +9613,17 @@ function findOverlaps(list) {
     for (const ids of comps.values()) if (ids.length > 1) out.push({ ids });
   }
   return out;
+}
+/** 2本の線が、どちらも菱目の経路に入っていて、同じ経路を共有していないか。pathsOf＝図形 id → 経路 id の Set。 */
+function separatePaths(pathsOf, a, b) { const pa = pathsOf.get(a), pb = pathsOf.get(b); return !!(pa?.size && pb?.size) && ![...pa].some(id => pb.has(id)); }
+function shapePathsMap() { const m = new Map(); for (const p of doc.paths) for (const id of p.shapeIds) { if (!m.has(id)) m.set(id, new Set()); m.get(id).add(p.id); } return m; }
+/** 重なりの組の見分け（並べた図形 id）。「×」で消した組は doc.dupHidden に入れて、図面といっしょに保存する（同じ組のあいだは出さない。線が増えるなど組が変われば、また出す） */
+const dupKey = g => [...g.ids].sort().join('+');
+/** 「×」：今の重なりの警告を消す（事業主 2026-12-05 決定A「警告をOFFにする操作ができるようにして」）。元に戻すで戻る。 */
+function hideDupWarning() {
+  if (!dupGroups.length) return; const keys = dupGroups.map(dupKey); cancel();
+  commit(() => { doc.dupHidden = [...new Set([...(doc.dupHidden || []), ...keys])]; });
+  $('hint').textContent = t('dupHidden', { n: keys.length });
 }
 function updateDupBar() { const bar = $('dupBar'); if (!bar) return; bar.hidden = !dupGroups.length || exporting; if (dupGroups.length) $('dupInfo').textContent = t('dupInfo', { n: dupGroups.length }); }
 /** 重なった図形を、赤く太く描く（警告）。 */
@@ -9925,7 +9941,7 @@ function rebuildSnaps() {
   magnetGuide = [...magnet.guide, ...loops, ...holeCenters].filter(c => { const k = c.x.toFixed(5) + ',' + c.y.toFixed(5); return seen.has(k) ? false : (seen.add(k), true); });
   junctions = $('showJunctions').checked ? classifyJunctions(shapes) : { joined: [], loose: [] };
   gaps = findGaps(shapes.filter(s => !s.holeLink)); gapAlert = null; gridPreview = null; dotPreview = null;
-  dupGroups = findOverlaps(shapes.filter(s => !s.holeLink)); updateDupBar();
+  const dupOff = new Set(doc.dupHidden || []); dupGroups = findOverlaps(shapes.filter(s => !s.holeLink), shapePathsMap()).filter(g => !dupOff.has(dupKey(g))); updateDupBar();
   // 折れ線の各辺、円弧の円も候補にし、円弧の範囲外を除く。
   const edges = shapes.flatMap(s => s.type === 'polyline' ? s.points.slice(0, s.closed ? undefined : -1).map((p, i) => ({ type: 'line', x1: p.x, y1: p.y, x2: s.points[(i + 1) % s.points.length].x, y2: s.points[(i + 1) % s.points.length].y })) : [s]);
   const boxes = edges.map(edgeBox);
