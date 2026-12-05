@@ -7932,6 +7932,7 @@ function docPockets() {
 async function copySpecFromDesign() {
   const text = bookSpecText(bookSpecCapture(), docPockets(), docLeatherByRole()); if (!text) { $('hint').textContent = t('phraseSpecNone'); return; }
   const nm = $('phraseName').value.trim(); if (!nm || builtinPhrases().some(p => p.name === nm)) $('phraseName').value = t('phraseSpecName');   /* 名前が空か標準の句の名前のままなら「仕様（今の設計）」に（そのまま保存しても標準の句を上書きしない） */
+  $('phraseEdit').open = true;   /* 本文欄は「句を作る・直す」の中。閉じたままだと、欄を選んで写すことも、見て直すこともできない */
   $('phraseText').value = text; syncPhraseSizeNote();
   let ok = false; if (typeof document.execCommand === 'function') { try { $('phraseText').select(); ok = !!document.execCommand('copy'); } catch { /* 次へ */ } }   /* 先に本文欄を選んで同期で写す（クリックの最中でないと効かないので await の前。クリップボード API が拒否される環境でも動く） */
   if (!ok) { try { const clipboard = globalThis.navigator?.clipboard; if (clipboard?.writeText) { await clipboard.writeText(text); ok = true; } } catch { /* 手動コピー */ } }
@@ -8029,7 +8030,7 @@ function saleAutoPlace() {
   renderLayers(); draw(); $('hint').textContent = t('saleAutoPlaced', { paper: $('paper').selectedOptions?.[0]?.textContent || key });
 }
 function placePhrase(at) {
-  const lines = phraseLines($('phraseText').value); if (!lines.some(Boolean)) { $('hint').textContent = t('phraseEmpty'); return; }
+  const lines = phraseLines($('phraseText').value); if (!lines.some(Boolean)) { $('phraseEdit').open = true; $('hint').textContent = t('phraseEmpty'); return; }
   const layer = doc.layers.find(l => l.id === 'guide' && l.visible && !l.locked)?.id || doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked)?.id || doc.layers.find(l => l.visible && !l.locked)?.id;
   if (!layer) { $('hint').textContent = t('noLayer'); return; }
   const set = saleSetFor($('phraseSel').value, $('phraseText').value);   /* 販売型紙（一式）：クリックした所を左上にして、書式一式（文字の大きさ別＋定規）を1回で置く */
@@ -9326,7 +9327,7 @@ function initPhrases() {
   loadPhrases();
   $('phraseExport').onclick = exportPhrases; $('phraseImport').onclick = () => $('phraseFile').click();
   $('phraseHistSearch').addEventListener('input', renderPhraseHistory);
-  $('phraseHistLoad').onclick = () => { const it = phraseHistory[Number($('phraseHistSel').value)]; if (!it) { $('hint').textContent = t('phraseHistEmpty'); return; } $('phraseText').value = it.text; syncPhraseSizeNote(); $('hint').textContent = t('phraseHistLoaded'); };
+  $('phraseHistLoad').onclick = () => { const it = phraseHistory[Number($('phraseHistSel').value)]; if (!it) { $('hint').textContent = t('phraseHistEmpty'); return; } $('phraseEdit').open = true; $('phraseText').value = it.text; syncPhraseSizeNote(); $('hint').textContent = t('phraseHistLoaded'); };
   $('phraseHistDel').onclick = () => { const i = Number($('phraseHistSel').value); if (!phraseHistory[i]) { $('hint').textContent = t('phraseHistEmpty'); return; } phraseHistory = phraseHistory.filter((_, k) => k !== i); persistPhraseHistory(); renderPhraseHistory(); $('hint').textContent = t('phraseHistDeleted'); };
   $('phraseFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { importPhrasesText(await f.text()); } catch { $('hint').textContent = t('phraseFileInvalid'); } });
   $('phraseSel').addEventListener('change', () => renderPhraseList($('phraseSel').value));
