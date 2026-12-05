@@ -4708,7 +4708,7 @@ function exportSvg() {
   let outDoc = zipperOutDoc(vectorOutDoc()); outDoc = chainOutDoc(outDoc); const hasText = outDoc.shapes.some(s => s.type === 'text' && String(s.text ?? '').trim());   /* つながった線は、1本の続いた線にして出す（レーザーが境目で止まらない） */
   if (hasText) localFontsOnce();   /* PC の書体の一覧は、押した直後に頼む（保存の窓より先。あとからだと、ブラウザが断る） */
   let beamN = 0, notOutlined = 0;
-  const build = textPaths => { const svg = preset === 'beam' ? beamStudioSvg(outDoc, { textPaths, kerfMm: Number($('kerf').value) || 0, includeHoles: $('outHoles').checked, beamFix: !!$('outBeamFix')?.checked }) : docToSvg(outDoc, { textPaths, includeHoles: $('outHoles').checked, lineColors: $('outMono')?.checked ? 'mono' : $('outWhiteBlack')?.checked ? 'color-white-black' : 'color', fill: $('outFill').checked && viewShow.colors, textures: $('outFill').checked && viewShow.colors ? svgTextures() : null, textureMm: textureMm(), metalColor: metalHex, diamondFill: diamondMode() === 'fill', beamFix: !!$('outBeamFix')?.checked, holeDot: printDotMm(), holeDotStroke: true });   /* SVG の点は、線だけの丸（塗りの丸は、Beam Studio が画像として読む） */   /* 「縫い穴を点で出力する」は SVG にも効く（事業主 2026-10-30「印刷とPDFしか対応していないのでは？SVGも」：Beam Studio で読み込むと菱目のままだった） */
+  const build = textPaths => { const svg = preset === 'beam' ? beamStudioSvg(outDoc, { textPaths, engraveLayerIds: ['engrave'], kerfMm: Number($('kerf').value) || 0, includeHoles: $('outHoles').checked, beamFix: !!$('outBeamFix')?.checked }) : docToSvg(outDoc, { textPaths, includeHoles: $('outHoles').checked, lineColors: $('outMono')?.checked ? 'mono' : $('outWhiteBlack')?.checked ? 'color-white-black' : 'color', fill: $('outFill').checked && viewShow.colors, textures: $('outFill').checked && viewShow.colors ? svgTextures() : null, textureMm: textureMm(), metalColor: metalHex, diamondFill: diamondMode() === 'fill', beamFix: !!$('outBeamFix')?.checked, holeDot: printDotMm(), holeDotStroke: true });   /* SVG の点は、線だけの丸（塗りの丸は、Beam Studio が画像として読む） */   /* 「縫い穴を点で出力する」は SVG にも効く（事業主 2026-10-30「印刷とPDFしか対応していないのでは？SVGも」：Beam Studio で読み込むと菱目のままだった） */
   beamN = (svg.match(/data-beamfix=/g) || []).length; return svg; };   /* Beam Studio 補正をかけた層の数（標準の SVG も、方式「Beam Studio」も） */
   const data = hasText ? textOutlines(outDoc).then(r => { notOutlined = r.failed; return build(r.paths); }) : build(null);   /* 文字は、書体の輪郭の線にして出す（事業主 2026-11-13「SVG出力すると別のフォントになる（BeamboxⅡ）」）。文字が無ければ今までどおり */
   exportFile(preset === 'beam' ? 'leather-pattern-beam.svg' : 'leather-pattern.svg', data, 'image/svg+xml', saved => { $('hint').textContent = t('exported', { name: preset === 'beam' ? 'SVG (Beam Studio)' : 'SVG' }) + outScopeNote() + dedupeNote() + chainNote() + (beamN ? ' ' + t('outBeamFixNote', { n: beamN }) : '') + (notOutlined ? ' ' + t('outTextNotOutlined', { n: notOutlined }) : '') + savedTo(saved); });
@@ -6813,7 +6813,14 @@ function saleFormat(sizeName = 'A4', date = new Date(), lines = null, work = nul
     return out;
   } };
 }
-const NEST_PAPERS = { a4: [210, 297], a3: [297, 420] };
+const NEST_PAPERS = { a4: [210, 297], a3: [297, 420], board: [150, 450] };   /* board＝よく使う板 450×150（事業主 2026-12-05「用紙に並べるの選択として45cm×15cmを加えてほしい」） */
+/** 並べる枠：{ pw, ph（短い辺・長い辺）, name（結果と案内に出す名前） }。custom＝幅・高さの欄（事業主 2026-12-05「任意の大きさの枠（用紙）で並べたい」）。向きは「用紙の向き」の欄で決める。おかしな値は null */
+function nestSheet() {
+  const k = $('nestSize').value;
+  if (k === 'custom') { const w = Number($('nestW').value), h = Number($('nestH').value); if (!(w >= 10 && h >= 10 && w <= 3000 && h <= 3000)) return null; return { pw: Math.min(w, h), ph: Math.max(w, h), name: `${w}×${h}` }; }
+  const [pw, ph] = NEST_PAPERS[k] || NEST_PAPERS.a4; return { pw, ph, name: k === 'board' ? '450×150' : (NEST_PAPERS[k] ? k : 'a4').toUpperCase() };
+}
+function nestCustomShow() { const box = $('nestCustomBox'); if (box) box.hidden = $('nestSize').value !== 'custom'; }
 const NEST_HOLE_EDGE = 1;   /* mm */
 /** 点 p から、多角形 poly の辺までの、いちばん近い距離 (mm)。 */
 function nestEdgeDist(p, poly) { let d = Infinity; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[j], b = poly[i], vx = b.x - a.x, vy = b.y - a.y, L = vx * vx + vy * vy, u = L > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / L)) : 0; d = Math.min(d, Math.hypot(p.x - a.x - u * vx, p.y - a.y - u * vy)); } return d; }
@@ -6854,8 +6861,8 @@ function nestFootprint(c) {
   const hull = nestHull(pts); return hull.length >= 3 ? hull : c.points;
 }
 function nestRun() {
-  const num = id => Number($(id).value), margin = num('nestMargin'), gap = num('nestGap'), [pw, ph] = NEST_PAPERS[$('nestSize').value] || NEST_PAPERS.a4;
-  if (!(margin >= 0) || !(gap >= 0) || margin * 2 >= Math.min(pw, ph)) { $('hint').textContent = t('invalidNumber'); return; }
+  const num = id => Number($(id).value), margin = num('nestMargin'), gap = num('nestGap'), sheet = nestSheet(), { pw, ph } = sheet || { pw: 0, ph: 0 };
+  if (!sheet || !(margin >= 0) || !(gap >= 0) || margin * 2 >= Math.min(pw, ph)) { $('hint').textContent = t('invalidNumber'); return; }
   rememberNestOpts();
   const cands = nestCandidates(), clusters = adPieces(cands);
   /* 隣の型紙と線を共有して、外形の一周をたどれないかたまり（事業主 2026-12-02「用紙に並べてもパーツが欠ける」・決定A）：線で囲まれた区画を、1個ずつの型紙として並べる。共有の辺は、両方の型紙に写す（複製のときだけ） */
@@ -6872,13 +6879,13 @@ function nestRun() {
   for (const sh of doc.shapes) { if (!visible(sh) || !editable(sh) || partSrc.has(sh.id)) continue; const own0 = own.findIndex(o => o.has(sh.id)); if (own0 >= 0) { owner.set(sh.id, own0); continue; } let b; try { b = bboxOf(sh); } catch { continue; } if (![b.minX, b.maxX, b.minY, b.maxY].every(Number.isFinite)) continue; const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }; let best = -1; polys.forEach((poly, i) => { if (nestInside(c, poly) && (best < 0 || areas[i] < areas[best])) best = i; }); if (best >= 0) owner.set(sh.id, best); }
   /* 型紙の外の文字（どの型紙の中にも無い文字）：近い行どうしのまとまりごとに、囲みの四角を1個として並べる（回転はさせない）。図形を選んで並べるときは、選んだ文字だけ */
   const selNow = selectedShapeIds(), textBlocks = nestTextBlocks(doc.shapes.filter(sh => sh.type === 'text' && visible(sh) && editable(sh) && !owner.has(sh.id) && (!selNow.size || selNow.has(sh.id))));
-  const fmt = $('nestSaleFmt')?.checked ? saleFormat($('nestSize').value.toUpperCase(), new Date(), null, saleWorkName()) : null;   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める。作品名は、並べる前の元の図面の名前から */
+  const fmt = $('nestSaleFmt')?.checked ? saleFormat(sheet.name, new Date(), null, saleWorkName()) : null;   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める。作品名は、並べる前の元の図面の名前から */
   const nestWith = bottomMm => nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null, bottomMm });
   const bottom = !fmt && printRulerOn() ? rulerBottomMm(margin) : 0; let res = nestWith(bottom);   /* 100mm の目盛りを入れるときは、用紙の下を空けて並べる */
   if (bottom && res.unplaced.length) { const all = nestWith(0); if (all.unplaced.length < res.unplaced.length) res = all; }   /* 空けると入らない縦長の型紙があるときは、空けずに並べる（印刷では、目盛りの帯の分だけページが増える） */
   const pieces = [...pcs.map((c, i) => { const ids = [...owner].filter(([, k]) => k === i).map(([id]) => id); return c.shared ? { ids: [...new Set([...ids, ...c.ids])], shared: true, extra: c.parts.map((p, k) => ({ ...p.shape, id: p.from + '~part' + k })) } : { ids }; }), ...textBlocks.map(b => ({ ids: b.ids }))];   /* 共有の辺は、どちらの型紙にも入れる。一部だけが辺になった線（extra）は、その部分を写す */
   const bb = bboxOfDoc(doc), origin = bb && Number.isFinite(bb.maxX) ? { x: bb.maxX + 30, y: bb.minY } : { x: 0, y: 0 };
-  nestPreview = { res, pieces, origin, polys, sizeName: $('nestSize').value.toUpperCase(), fmt };
+  nestPreview = { res, pieces, origin, polys, sizeName: sheet.name, fmt };
   const orient = t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait'), n = res.sheets.reduce((a, sh) => a + sh.items.length, 0);
   $('nestResult').textContent = res.sheets.length ? t('nestResult', { sheets: res.sheets.length, size: nestPreview.sizeName, orient, usage: (res.usage * 100).toFixed(1), waste: (res.wasteRatio * 100).toFixed(1), n, un: res.unplaced.length ? t('nestUnplaced', { n: res.unplaced.length }) : '' }) + (res.sheets.some(sh => sh.noReserve) ? t('nestFmtSkip', { n: res.sheets.filter(sh => sh.noReserve).length }) : '') + nestOpenText() : t('nestNoFit') + nestOpenText();
   $('nestApply').disabled = !res.sheets.length; $('hint').textContent = $('nestResult').textContent; nestFitView(); draw();
@@ -6942,6 +6949,7 @@ function nestApplyCopies() {
 /** 「配置する」のあと、印刷・PDF の用紙（「出力」の「用紙」の欄）を、並べた結果と同じ大きさ・向きに合わせる（事業主 2026-11-19「シミュレーションではA4１枚に収まっているので、バグです」：
  *  並べた向きが A4 横でも、出力の用紙は A4 縦のままで、PDF が2ページに分かれた）。変えたときは、案内に足す文を返す。同じなら ''。 */
 function nestSyncPaper(res, sizeName, before = null) {   /* before：「配置する」を押す前の用紙（新しいタブを作ると、用紙の枠に合わせて先に変わるので、押す前の値と比べて案内を出す） */
+  if (sizeName !== 'A4' && sizeName !== 'A3') return '';   /* 板・自由な大きさ：印刷の用紙ではないので、出力の用紙は変えない（枠は点線で図面に出る） */
   const el = $('paper'), key = (sizeName === 'A3' ? 'a3' : 'a4') + (res.orient === 'landscape' ? 'l' : ''); if (!el || (before ?? el.value) === key) { if (el && el.value !== key) el.value = key; return ''; }
   el.value = key; if (typeof scheduleOutSummary === 'function') scheduleOutSummary();
   return ' ' + t('nestPaperSet', { paper: t({ a4: 'paperA4P', a4l: 'paperA4L', a3: 'paperA3P', a3l: 'paperA3L' }[key]) });
@@ -7103,18 +7111,21 @@ $('nestRun').onclick = nestRun; $('nestApply').onclick = nestApply;
 /* 「用紙に並べる」の設定（用紙・向き・余白・間隔・4つの印）を、この端末に覚える。「シミュレーションする」「配置する」を押したときの値を覚え、次に開いたときに戻す（事業主 2026-11-30「これも同じ、前回のを覚えさせて」） */
 const NEST_OPTS_KEY = 'leather-cad.nestOpts', NEST_OPT_CHECKS = { rotate: 'nestRotate', balance: 'nestBalance', copy: 'nestCopy', merge: 'nestMerge', saleFmt: 'nestSaleFmt' };
 function rememberNestOpts() {
-  const o = { size: $('nestSize').value, orient: $('nestOrient').value, margin: Number($('nestMargin').value), gap: Number($('nestGap').value) };
+  const o = { size: $('nestSize').value, orient: $('nestOrient').value, margin: Number($('nestMargin').value), gap: Number($('nestGap').value), w: Number($('nestW').value), h: Number($('nestH').value) };
   for (const [k, id] of Object.entries(NEST_OPT_CHECKS)) o[k] = !!$(id).checked;
   try { localStorage.setItem(NEST_OPTS_KEY, JSON.stringify(o)); } catch {}
 }
 function restoreNestOpts() {
   let o = null; try { o = JSON.parse(localStorage.getItem(NEST_OPTS_KEY) || 'null'); } catch {} if (!o || typeof o !== 'object') return;
-  if (typeof o.size === 'string' && NEST_PAPERS[o.size]) $('nestSize').value = o.size; if (['auto', 'portrait', 'landscape'].includes(o.orient)) $('nestOrient').value = o.orient;
+  if (typeof o.size === 'string' && (NEST_PAPERS[o.size] || o.size === 'custom')) $('nestSize').value = o.size;
+  for (const [k, id] of [['w', 'nestW'], ['h', 'nestH']]) if (typeof o[k] === 'number' && o[k] >= 10 && o[k] <= 3000) $(id).value = String(o[k]);
+  nestCustomShow(); if (['auto', 'portrait', 'landscape'].includes(o.orient)) $('nestOrient').value = o.orient;
   for (const [k, id] of [['margin', 'nestMargin'], ['gap', 'nestGap']]) if (typeof o[k] === 'number' && o[k] >= 0 && o[k] <= 100) $(id).value = String(o[k]);
   for (const [k, id] of Object.entries(NEST_OPT_CHECKS)) if (typeof o[k] === 'boolean') $(id).checked = o[k];
 }
 $('nestSaleFmt').checked = false;   /* 販売用の書式は、初めは切（覚えた設定があれば、次の行で戻す） */
 restoreNestOpts();
+$('nestSize').addEventListener('change', nestCustomShow);
 $('adRun').onclick = () => runAutoDims(); $('adClear').onclick = clearAutoDims; for (const id of ['adSize', 'adEdges', 'adCircles', 'adRadius', 'adHoles']) $(id).onchange = () => toggleAutoDimKind(id);   /* チェックの入れ外しで、その種類の自動寸法が出入りする */
 /** 金具を本体の線に着ける（事業主の希望 2026-10-18「金具をしっかり本体にくっつけたいが、隙間ができる」）：金具を選んで「線に着ける」→ 本体の線をクリックすると、金具の線に近い辺が線にぴったり着くよう、金具全体を動かす。「向きも合わせる」なら、辺が線と平行になるよう回してから。計算は geometry.js の attachToLine。 */
 function attachStart() {
@@ -9377,6 +9388,20 @@ function updateRackInfo() {
 }
 function saveRack() { try { localStorage.setItem(RACK_KEY, JSON.stringify(Object.fromEntries(RACK_FIELDS.map(id => [id, $(id).value])))); } catch { /* 覚えられなくても続ける */ } }
 function loadRack() { let v = null; try { v = JSON.parse(localStorage.getItem(RACK_KEY) || 'null'); } catch { v = null; } if (!v || typeof v !== 'object') return; for (const id of RACK_FIELDS) { const x = v[id]; if (typeof x === 'string' && x.trim() !== '' && Number(x) >= 0) $(id).value = x; } }
+/** ラックの前面の真ん中に、N's factory のロゴ（ライブラリの「フクロウ＋文字」）を刻印の層で置く（事業主 2026-12-05 決定A：切らずに彫る）。
+ *  置く場所＝前面の平らな所（左右のあられ組の内側・下の組み手の上・上の縁）から 3mm 内側。比率はそのまま、収まる最大の幅。10mm に満たなければ置かない */
+const RACK_LOGO_ID = 'logo-owl-text';
+function placeRackLogo(d, fr, T) {
+  const item = DATA_LIBRARY.items.find(it => it.id === RACK_LOGO_ID); if (!fr || !item) return 0;
+  const m = 3, zx0 = fr.center.x - fr.size.u / 2 + T + m, zx1 = fr.center.x + fr.size.u / 2 - T - m, zy0 = -(fr.size.v - m), zy1 = -(T + m);
+  const box = pl => { const ps = (pl.fills || []).flatMap(f => f.points), xs = ps.map(q => q.x), ys = ps.map(q => q.y); return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; };
+  const b1 = box(instantiateItem(item, { [item.fitWidth]: 100 })), r = (b1.y1 - b1.y0) / (b1.x1 - b1.x0), w = Math.min(zx1 - zx0, (zy1 - zy0) / r);
+  if (!(w >= 10)) return 0;
+  const pl = instantiateItem(item, { [item.fitWidth]: 100 * w / (b1.x1 - b1.x0) }), b = box(pl);
+  for (const s of pl.shapes) s.layer = 'engrave'; for (const f of pl.fills || []) f.layer = 'engrave';
+  mergePayload(d, { ...pl, layers: [{ id: 'engrave', name: t('rackEngraveLayer') }] }, { at: { x: (zx0 + zx1) / 2 - (b.x0 + b.x1) / 2, y: (zy0 + zy1) / 2 - (b.y0 + b.y1) / 2 } });
+  return w;
+}
 function makeRack() {
   const p = rackParams(), o = updateRackInfo(); if (o.error) { $('hint').textContent = $('rackInfo').textContent; return; }
   newTab(t('rackTab', { n: p.N }));
@@ -9384,9 +9409,10 @@ function makeRack() {
     const d = newDoc(); d.tools = loadTools();
     o.panels.forEach((pn, i) => {
       const id = freshId(d.shapes, 's'); d.shapes.push({ id, layer: 'pattern', type: 'polyline', closed: true, points: pn.poly, noKerf: true });   /* noKerf：Kerf はカードで補正済み（書き出しで重ねない） */
-      const name = pn.key === 'front' ? t('rack_front') : t('arare_' + pn.key), size = 4; d.shapes.push({ id: freshId(d.shapes, 's'), layer: 'guide', type: 'text', x: Math.round((pn.center.x - name.length * size / 2) * 100) / 100, y: Math.round((pn.center.y + size / 2) * 100) / 100, text: name, sizeMm: size, angleDeg: 0 });
+      const name = pn.key === 'front' ? t('rack_front') : t('arare_' + pn.key), size = 4; d.shapes.push({ id: freshId(d.shapes, 's'), layer: 'guide', type: 'text', x: Math.round((pn.center.x - name.length * size / 2) * 100) / 100, y: Math.round((pn.key === 'front' ? size + 2 : pn.center.y + size / 2) * 100) / 100, text: name, sizeMm: size, angleDeg: 0 });   /* 前面の名前は、ロゴと重ならないよう板の下に置く */
       d.parts.push({ id: 'rack-' + pn.key, name, thickness: p.T, shapeIds: [id], color: null, order: i });
     });
+    placeRackLogo(d, o.panels.find(q => q.key === 'front'), p.T);
     d.provenance = [{ source: 'rackBox', at: new Date().toISOString(), params: p }];
     doc = d; syncMarkLines(); selected.clear(); manualNext = null; nodeSel = null; refreshTools();
   });
