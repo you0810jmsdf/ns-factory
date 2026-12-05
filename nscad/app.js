@@ -12831,10 +12831,10 @@ function unplaceBdEdit() { const st = $('bdEditDialog').style; st.left = st.top 
 /** 見出し head をつかんで box を動かす共通の処理。4ピクセル動かしてから動き出す（クリック・ボタンは邪魔しない）。 */
 function makeDraggable(head, { box, start, move, done, reset }) {
   let d = null;
-  head.addEventListener('pointerdown', e => { if (e.target?.closest?.('button, select, input')) return; const r = box().getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, left: r.left, top: r.top, moved: false, pos: null }; head.setPointerCapture?.(e.pointerId); });
+  head.addEventListener('pointerdown', e => { if (e.target?.closest?.('button, select, input, #zipperBar summary')) return; const r = box().getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, left: r.left, top: r.top, moved: false, pos: null }; head.setPointerCapture?.(e.pointerId); });
   head.addEventListener('pointermove', e => { if (!d) return; if (!d.moved) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return; d.moved = true; start?.(d); } d.pos = move(e.clientX - d.dx, e.clientY - d.dy); });
   const end = () => { if (d?.moved && d.pos) done(d.pos); d = null; }; head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
-  head.addEventListener('dblclick', e => { if (e.target?.closest?.('button, select, input')) return; reset(); });
+  head.addEventListener('dblclick', e => { if (e.target?.closest?.('button, select, input, #zipperBar summary')) return; reset(); });
 }
 /** 折りの小窓の細かい説明（グレーの注）を、出す・隠す。初期は隠す（窓が大きすぎる・事業主 2026-10-24）。選んだ状態はブラウザに覚える。 */
 const FLOW_NOTES_KEY = 'leather-cad.flowNotes';
