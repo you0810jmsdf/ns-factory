@@ -540,7 +540,7 @@ def main(argv):
             # 同じ回に ring_purchases_mail.py（購入記録）・ring_source_fill.py（購入先）が書き換えていれば、一緒に push する（2026-12-03）
             extra = {rel: (ROOT / rel).read_bytes() for rel in ("order_estimate/ring-purchases.enc.json", "order_estimate/ring-source.enc.json")
                      if git("diff", "--quiet", "HEAD", "--", rel, check=False).returncode}
-            msg = f"auto: リング仕入れ先の巡回 {run_id}（変化{len(changes)}件・暗号化）"
+            msg = f"auto: リング仕入れ先の巡回 {run_id}（変化{len(changes)}件・暗号化） [{PRICE_VARIANT_VERSION}]"
             for i in range(3):
                 # 毎回 origin/main の上に、生成したファイル1つだけのコミットを作り直して push する（旧履歴を積み直さない）
                 git("fetch", "-q", "origin")
