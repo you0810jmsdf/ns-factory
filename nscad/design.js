@@ -1136,11 +1136,16 @@ function openEnds(s) {
  *  shapes は線として扱う図形（穴の目印の補助線などは呼ぶ側で除く）。戻り値は [{ a:{id,end,x,y}, b:{id,end,x,y}, d, x, y }]（a は配列の前のほうの図形・x,y は隙間の真ん中）。 */
 export function findGaps(shapes, max = 2, tol = 0.01) {
   const ends = []; (shapes || []).forEach((s, i) => openEnds(s).forEach((p, end) => ends.push({ id: s.id, i, end, x: p.x, y: p.y })));
-  const free = e => !ends.some(o => o.i !== e.i && Math.hypot(o.x - e.x, o.y - e.y) <= tol), seen = new Set(), out = [];
+  /* 近くのマス（max 角）にある端だけを比べる（事業主 2026-12-05「重すぎて操作できない」：線 2160 本・端 約4300 個の図面で、総当たりが操作のたびに約2.3秒）。
+     比べる相手を、ends の並び順のまま（同じ距離なら先の端を選ぶ）にするので、答えは総当たりと同じ */
+  const cs = Math.max(max, tol, 1e-6), cell = new Map(), ck = (gx, gy) => gx + ',' + gy;
+  ends.forEach((e, k) => { if (!Number.isFinite(e.x) || !Number.isFinite(e.y)) return; const key = ck(Math.floor(e.x / cs), Math.floor(e.y / cs)); if (!cell.has(key)) cell.set(key, []); cell.get(key).push(k); });
+  const near = e => { if (!Number.isFinite(e.x) || !Number.isFinite(e.y)) return []; const gx = Math.floor(e.x / cs), gy = Math.floor(e.y / cs), ks = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const c = cell.get(ck(gx + dx, gy + dy)); if (c) ks.push(...c); } return ks.sort((p, q) => p - q).map(k => ends[k]); };
+  const seen = new Set(), out = [];
   for (const e of ends) {
-    if (!free(e)) continue;
+    const cand = near(e); if (cand.some(o => o.i !== e.i && Math.hypot(o.x - e.x, o.y - e.y) <= tol)) continue;
     let best = null, bd = Infinity;
-    for (const o of ends) { if (o.i === e.i) continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d > tol && d <= max && d < bd) { bd = d; best = o; } }
+    for (const o of cand) { if (o.i === e.i) continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d > tol && d <= max && d < bd) { bd = d; best = o; } }
     if (!best) continue;
     const [a, b] = e.i < best.i ? [e, best] : [best, e], key = `${a.i}.${a.end}-${b.i}.${b.end}`; if (seen.has(key)) continue; seen.add(key);
     out.push({ a: { id: a.id, end: a.end, x: a.x, y: a.y }, b: { id: b.id, end: b.end, x: b.x, y: b.y }, d: bd, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });

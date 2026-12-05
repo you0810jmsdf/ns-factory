@@ -4867,7 +4867,7 @@ function drawPrintOverlay() {
   const shapes = doc.shapes.filter(visible), overlapMm = 10, pageMm = PAGES[$('paper').value] || PAGES.a4;
   const holes = $('outHoles').checked ? doc.holes.filter(holeVisible) : [];
   const b = bboxOfDoc({ ...doc, shapes, holes }); if (!b) return;
-  const layout = printPagesPlan(b, shapes, pageMm, overlapMm, null, printRulerOn(doc) ? { doc, shapes, holes } : null);
+  const layout = printPagesPlan(b, shapes, pageMm, overlapMm, null, printRulerOn(doc) ? { doc, shapes, holes, key: rulerMemoKey(shapes, holes) } : null);
   ctx.save(); ctx.setLineDash([4 / scale, 3 / scale]); ctx.lineWidth = 1 / scale; ctx.strokeStyle = 'rgba(255,90,90,0.5)'; ctx.fillStyle = 'rgba(255,120,120,0.7)'; ctx.font = `${12 / scale}px system-ui, sans-serif`;
   layout.pages.forEach((p, i) => { ctx.strokeRect(p.x, p.y, p.w, p.h); ctx.fillText(`${i + 1}/${layout.pages.length}  ${p.col + 1}-${p.row + 1}`, p.x + 2, p.y + 12 / scale); });
   ctx.restore();
@@ -5665,9 +5665,9 @@ function leatherItems(d, vis, move = s => s, extra = []) {   /* extra＝いっ�
   for (const sh of d.shapes.filter(sh => vis(sh) && (sh.closed || sh.type === 'circle'))) {   /* 図形ごとの塗り */
     const tex = textureOf(sh, d), part = tex ? null : (d.parts || []).find(p => p.color && p.shapeIds.includes(sh.id)), color = part?.color || sh.leather; if (!tex && !color) continue;
     const poly = outlinePolygon([move(sh)], sh.id)?.points, bb = poly ? null : bboxOf(move(sh));
-    items.push({ li: rank.get(sh.layer) || 0, area: poly ? leatherItemArea(poly) : bb ? Math.max(0, (bb.maxX - bb.minX) * (bb.maxY - bb.minY)) || 0 : 0, alpha: leatherAlpha(tex, color), hit: q => !!poly && insideRing(q, poly), draw: () => { path(move(sh)); ctx.save(); ctx.fillStyle = tex ? textureFill(tex) : color; ctx.fill(); ctx.restore(); } });
+    items.push({ li: rank.get(sh.layer) || 0, area: poly ? leatherItemArea(poly) : bb ? Math.max(0, (bb.maxX - bb.minX) * (bb.maxY - bb.minY)) || 0 : 0, alpha: leatherAlpha(tex, color), tex: !!tex, hit: q => !!poly && insideRing(q, poly), draw: () => { path(move(sh)); ctx.save(); ctx.fillStyle = tex ? textureFill(tex) : color; ctx.fill(); ctx.restore(); } });
   }
-  for (const r of leatherOutlineFills(d, vis, move)) items.push({ li: rank.get(r.layer) || 0, area: leatherItemArea(r.points), alpha: leatherAlpha(r.texture, r.color), hit: q => insideRing(q, r.points), draw: () => { ctx.beginPath(); r.points.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.save(); ctx.fillStyle = r.texture ? textureFill(r.texture) : r.color; ctx.fill(); ctx.restore(); } });   /* 一周の線（型紙の輪郭）の塗り */
+  for (const r of leatherOutlineFills(d, vis, move)) items.push({ li: rank.get(r.layer) || 0, area: leatherItemArea(r.points), alpha: leatherAlpha(r.texture, r.color), tex: !!r.texture, hit: q => insideRing(q, r.points), draw: () => { ctx.beginPath(); r.points.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.save(); ctx.fillStyle = r.texture ? textureFill(r.texture) : r.color; ctx.fill(); ctx.restore(); } });   /* 一周の線（型紙の輪郭）の塗り */
   items.push(...extra); items.sort((x, y) => (x.li || 0) - (y.li || 0) || y.area - x.area); attachClearCuts(items, d, vis);   /* 層の並びが先（手前の層ほど上）。同じ層の中は：大きい形が下・小さい形が上（本体の内側のポケットが、本体の下に隠れない・事業主の指摘 2026-10-18）。同じ面積は、並べた順のまま（安定ソート） */
   return items;
 }
@@ -6876,6 +6876,18 @@ function nestRun() {
   $('nestApply').disabled = !res.sheets.length; $('hint').textContent = $('nestResult').textContent; nestFitView(); draw();
 }
 /** 結果の用紙の枠が、ぜんぶ画面に入るよう、表示を移す（結果は図面の右はしの外に出るので、そのままでは画面の外で見えない・事業主 2026-10-29「用紙に並べる機能の使い方がまったくわからん」）。 */
+/** 画面のうち、「用紙に並べる」の窓に隠れない所 [x, y, 幅, 高さ]（窓の左・右・上・下の空きのうち、いちばん広い所）。窓が無い・位置が分からないときは、画面ぜんぶ */
+function nestFreeArea(vw, vh) {
+  let ax = 0, ay = 0, aw = vw, ah = vh;
+  try { const card = $('nestCard'), cr = card.dataset.win === '1' && card.getBoundingClientRect ? card.getBoundingClientRect() : null, cv = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null; if (cr && cv && cr.width > 0 && cr.height > 0) { const l = Math.max(0, cr.left - cv.left), r = Math.min(vw, cr.right - cv.left), tp = Math.max(0, cr.top - cv.top), bt = Math.min(vh, cr.bottom - cv.top); if (l < r && tp < bt) { const best = [[0, 0, l, vh], [r, 0, vw - r, vh], [0, 0, vw, tp], [0, bt, vw, vh - bt]].filter(a => a[2] > 160 && a[3] > 160).sort((p, q) => q[2] * q[3] - p[2] * p[3])[0]; if (best) [ax, ay, aw, ah] = best; } } } catch { /* 位置が分からないときは、画面ぜんぶを使う */ }
+  return [ax, ay, aw, ah];
+}
+/** 開いている図面の図形を、「用紙に並べる」の窓に隠れない所の中央に、収まる大きさで映す（再配置で作ったタブ用） */
+function nestFitDoc() {
+  const shapes = doc.shapes.filter(visible), b = bboxOfDoc({ ...doc, shapes, holes: doc.holes.filter(holeVisible) }); if (!b) return;
+  const vw = viewW(), vh = viewH(), [ax, ay, aw, ah] = nestFreeArea(vw, vh), w = Math.max(1, b.maxX - b.minX), h = Math.max(1, b.maxY - b.minY);
+  scale = Math.max(0.1, Math.min(100, (aw - 80) / w, (ah - 80) / h)); origin = { x: ax + aw / 2 - (b.minX + b.maxX) / 2 * scale, y: ay + ah / 2 - (b.minY + b.maxY) / 2 * scale };
+}
 function nestFitView() {
   if (!nestPreview || !nestPreview.res.sheets.length) return;
   const { res, origin: so } = nestPreview, n = res.sheets.length, vw = viewW(), vh = viewH();
@@ -6883,8 +6895,7 @@ function nestFitView() {
   for (const m of nestOpen.marks) { x0 = Math.min(x0, m.x - 10); y0 = Math.min(y0, m.y - 10); x1 = Math.max(x1, m.x + 10); y1 = Math.max(y1, m.y + 10); }   /* 並べられなかった型紙の切れ目（赤い輪）があるときは、輪も画面に入れる（用紙だけを映すと、輪が画面の外で見えない） */
   const w = x1 - x0, h = y1 - y0;
   /* 「用紙に並べる」の窓に隠れない所へ映す（事業主 2026-11-19「シミュレーション結果が見えない」：画面の真ん中に映すと、用紙が窓の下になった）。窓の左・右・上・下の空きのうち、いちばん広い所を使う */
-  let ax = 0, ay = 0, aw = vw, ah = vh;
-  try { const card = $('nestCard'), cr = card.dataset.win === '1' && card.getBoundingClientRect ? card.getBoundingClientRect() : null, cv = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null; if (cr && cv && cr.width > 0 && cr.height > 0) { const l = Math.max(0, cr.left - cv.left), r = Math.min(vw, cr.right - cv.left), tp = Math.max(0, cr.top - cv.top), bt = Math.min(vh, cr.bottom - cv.top); if (l < r && tp < bt) { const best = [[0, 0, l, vh], [r, 0, vw - r, vh], [0, 0, vw, tp], [0, bt, vw, vh - bt]].filter(a => a[2] > 160 && a[3] > 160).sort((p, q) => q[2] * q[3] - p[2] * p[3])[0]; if (best) [ax, ay, aw, ah] = best; } } } catch { /* 位置が分からないときは、画面ぜんぶを使う */ }
+  const [ax, ay, aw, ah] = nestFreeArea(vw, vh);
   scale = Math.max(0.1, Math.min(100, (aw - 80) / w, (ah - 110) / h)); origin = { x: ax + aw / 2 - (x0 + w / 2) * scale, y: ay + ah / 2 - (y0 + h / 2) * scale };
 }
 /** 「配置する」の、複製の形（事業主 2026-11-08「別のタブに作図ではなかったですか？」）：元の図形は動かさず、型紙ごとのコピー（中の菱目・線・スロットなどもいっしょに）を、回転・移動して、用紙1枚＝1つの新しいタブに並べる。
@@ -6914,8 +6925,10 @@ function nestApplyCopies() {
     const W = res.sheetW, H = res.sheetH;   /* 用紙の枠（点線）：用紙に収まっているかを目で確かめるため、ガイドの層に入れる（事業主の要望 2026-11-11。ガイドの層は印刷・書き出しに出ない）。置いたあとに足すので、線の統合の対象にならない */
     nd.shapes.push({ id: freshId(nd.shapes, 's'), layer: 'guide', type: 'polyline', closed: true, lineStyle: 'dashed', color: 'blue', noOutput: true, points: [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }] });
     rebuildSnaps(); tabs[activeTab].dirty = true;
+    nestFitDoc(); tabs[activeTab].scale = scale; tabs[activeTab].origin = origin;   /* どのタブも、開いたときに用紙が画面の中央に出るように、表示の位置を持たせる（事業主 2026-12-05「再配置したときに図面がとんでもないところに表示される。開いた画面の中央に配置して」：
+       2枚目からのタブは表示の位置を持たず、切り替えると、前のタブの位置のまま映っていた） */
   });
-  nestPreview = null; $('nestApply').disabled = true; switchTab(first); renderTabs(); fit(); const paperNote = nestSyncPaper(res, sizeName, paperBefore);
+  nestPreview = null; $('nestApply').disabled = true; switchTab(first); renderTabs(); draw(); const paperNote = nestSyncPaper(res, sizeName, paperBefore);
   $('hint').textContent = t('nestCopyDone', { size: sizeName, orient, sheets: res.sheets.length, n }) + (removed > 0.005 ? ' ' + t('packMerged', { mm: removed.toFixed(1) }) : '') + paperNote;
 }
 /** 「配置する」のあと、印刷・PDF の用紙（「出力」の「用紙」の欄）を、並べた結果と同じ大きさ・向きに合わせる（事業主 2026-11-19「シミュレーションではA4１枚に収まっているので、バグです」：
@@ -7010,9 +7023,12 @@ function openNestWin() { $('nestCard').hidden = false; setCardWin('nestCard', tr
 function ownRulerIn(d = doc) { const shown = s => !d?.layers || d.layers.find(l => l.id === s.layer)?.visible !== false; return (d?.shapes || []).some(s => s.type === 'text' && shown(s) && (/^50\s*mm$/.test(String(s.text || '').trim()) || /50\s*mm\s*目盛/.test(String(s.text || '')))); }
 /** 印刷・PDF に 100mm の目盛りを入れるか：「100mmの目盛りを入れる」に印があり、図面に自前の定規が無いとき（定規が二重にならない）。 */
 function printRulerOn(d = doc) { return $('printRuler')?.checked !== false && !ownRulerIn(d); }
+/** 100mm の目盛りの場所の答えを覚えておくための鍵（formats.js の rulerSlotMemo）：図面の版（commitSeq）と、出す図形・穴の id。図面を直す（commit）か、出すものが変われば、計算し直す。
+ *  確定していない動き（ドラッグ中）は図面の版が変わらないので、置いたとき（commit）に計算し直す。 */
+function rulerMemoKey(shapes, holes) { return commitSeq + '|' + shapes.map(s => s.id).join(',') + '|' + holes.map(h => h.id).join(','); }
 function printPlan(base, shapes, holes) {
   const b0 = bboxOfDoc({ ...base, shapes, holes }); if (!b0) return null;
-  const calib = $('outCalib')?.checked ? calibration : null, pageMm = PAGES[$('paper').value] || PAGES.a4, r = printPagesPlan(b0, shapes, pageMm, 10, calib, printRulerOn(base) ? { doc: base, shapes, holes } : null);
+  const calib = $('outCalib')?.checked ? calibration : null, pageMm = PAGES[$('paper').value] || PAGES.a4, r = printPagesPlan(b0, shapes, pageMm, 10, calib, printRulerOn(base) ? { doc: base, shapes, holes, key: base === doc ? rulerMemoKey(shapes, holes) : null } : null);
   return { ...r, calib, pageMm };
 }
 /** 印刷ガイド（事業主の要望 2026-11-11「印刷ガイド機能があったらいい」）：いま印刷・書き出しされるものの範囲に、印刷1ページぶんの範囲を重ねて出す。1ページに収まれば緑、分かれるなら赤とページ数。画面だけ（印刷・書き出しには出ない）。
@@ -9652,12 +9668,12 @@ function drawOverlaps() {
  *  残す1本：菱目の経路が付いた線＞ほかの図形とつながっている端が多い線＞長い線。経路が付いた線を延ばす必要があるとき・経路が付いた線が（同じ形でなく）2本以上あるときは、経路がずれるので、その組はそのままにして知らせる。元に戻すは1回。 */
 function mergeOverlaps() {
   const groups = dupGroups.filter(g => g.ids.every(id => { const s = doc.shapes.find(x => x.id === id); return s && editable(s); })); if (!groups.length) return;
-  const hasPath = s => doc.paths.some(p => p.shapeIds.includes(s.id)), sameShape = (p, q) => dedupeShapeGroups([p, q]).reps.length === 1, plan = []; let skipped = 0;
+  const hasPath = s => doc.paths.some(p => p.shapeIds.includes(s.id)), sameShape = (p, q) => dedupeShapeGroups([p, q]).reps.length === 1, plan = [], skippedGroups = []; let skipped = 0;
   for (const g of groups) {
     const members = g.ids.map(id => doc.shapes.find(x => x.id === id)).filter(Boolean); if (members.length < 2) continue;
-    const pathMembers = members.filter(hasPath); if (pathMembers.some(m => !sameShape(m, pathMembers[0]))) { skipped++; continue; }
+    const pathMembers = members.filter(hasPath); if (pathMembers.some(m => !sameShape(m, pathMembers[0]))) { skipped++; skippedGroups.push(g); continue; }
     if (members.every(m => sameShape(m, members[0]))) { const keep = pathMembers[0] ?? members[0]; plan.push({ keep, drop: new Set(members.filter(m => m !== keep).map(m => m.id)), ext0: 0, ext1: 0 }); continue; }   /* 同じ形：今までどおり */
-    const infos = new Map(members.map(m => [m.id, straightInfo(m)])); if ([...infos.values()].some(v => !v)) { skipped++; continue; }
+    const infos = new Map(members.map(m => [m.id, straightInfo(m)])); if ([...infos.values()].some(v => !v)) { skipped++; skippedGroups.push(g); continue; }
     const others = magnetPointsOf(doc.shapes.filter(x => visible(x) && !g.ids.includes(x.id))).ends, linked = m => { const I = infos.get(m.id); return [I.a, I.b].filter(q => others.some(o => Math.hypot(o.x - q.x, o.y - q.y) <= 1e-3)).length; };
     const keep = pathMembers[0] ?? [...members].sort((p, q) => linked(q) - linked(p) || infos.get(q.id).len - infos.get(p.id).len)[0], K = infos.get(keep.id);
     const ts = members.flatMap(m => { const I = infos.get(m.id); return [I.a, I.b].map(q => (q.x - K.a.x) * K.u.x + (q.y - K.a.y) * K.u.y); });
@@ -9672,7 +9688,10 @@ function mergeOverlaps() {
     }
     plan.push({ keep, drop: new Set(members.filter(m => m !== keep).map(m => m.id)), ext0, ext1, K });
   }
-  if (!plan.length) { $('hint').textContent = t('dupMergeNone', { s: skipped }); return; }
+  /* まとめられない組（菱目の経路が別々の線どうし：線を消す・延ばすと、経路が切れるか菱目がずれる）は、線はそのままにして、警告から外す（doc.dupHidden・「×」と同じ）。
+     事業主 2026-12-05「また線のまとめ失敗。そのままにしないでほしい」（20260930_A6_30mm_repair_belt：9穴の経路の線 30mm の中に、79穴の経路の、穴の無い最初の区間 25mm が重なっていた） */
+  const hideSkipped = () => { if (skippedGroups.length) doc.dupHidden = [...new Set([...(doc.dupHidden || []), ...skippedGroups.map(dupKey)])]; };
+  if (!plan.length) { if (skippedGroups.length) { cancel(); commit(hideSkipped); } $('hint').textContent = t('dupMergeNone', { s: skipped }); return; }
   cancel(); let removed = 0, trimmed = 0;
   commit(() => {
     for (const { keep, drop, ext0, ext1, K, trims } of plan) {
@@ -9690,6 +9709,7 @@ function mergeOverlaps() {
       for (const part of doc.parts) if (part.shapeIds.some(id => drop.has(id))) part.shapeIds = [...new Set(part.shapeIds.map(id => drop.has(id) ? keep.id : id))];
       doc.shapes = doc.shapes.filter(s => !drop.has(s.id)); selected = new Set([...selected].filter(id => !drop.has(id)));
     }
+    hideSkipped();
   });
   $('hint').textContent = [removed || skipped || !trimmed ? t(skipped ? 'dupMergedSkip' : 'dupMerged', { k: removed, n: plan.length, s: skipped }) : '', trimmed ? t('dupMergedTrim', { n: trimmed }) : ''].filter(Boolean).join(' ');   /* 短くしただけで、消した線が無いときは、「0 本をまとめました」と言わない */
 }
@@ -12192,7 +12212,10 @@ function drawSheetBody(lo, hi) {
   const stackRanks = [...new Set([...strokeList.map(rankOfStroke), ...opaqueItems.map(it => it.li || 0)])].sort((a, b) => a - b);
   /* 菱目（穴）は、その線と同じ層の番で描く：上の層の不透明な塗り（金具の台座・レバー・白い紙・質感）が穴の上に重なる＝実物どおり金具の下に隠れる（事業主 2026-11-05「貫通は重ね合わせの順番だけの問題です」：前は穴を最後に全部の上へ描いていた） */
   const holeAngle = faceAngler(doc, viewShow.stitch ? stitchFace() : 'front');   /* 「縫い目を見る」が入っていて、面が「裏」のときは、穴も裏向き（表の鏡像）に描く */
-  const holeRankOf = h => { const owner = doc.paths.find(p => p.id === h.pathId)?.shapeIds[0], s = owner ? doc.shapes.find(x => x.id === owner) : null; return s && visible(s) ? rankOfStroke(s) : null; }, holeRanks = new Map(doc.holes.map(h => [h, holeRankOf(h)]));
+  /* 穴は、穴をあけた型紙の革の塗り（色・質感）より上に描く（事業主 2026-12-05「色を付けると菱目が消える」：縫い線をガイドの層に引いた図面で、上の層の型紙に革の質感（不透明）を付けると、
+     その型紙の穴が自分の塗りの下に隠れた）。穴の位置を覆う革の質感の塗りのうち、いちばん手前の層の番まで上げる。金具（金属の塗り）・白い紙は、今までどおり穴の上に重なる */
+  const leatherCover = opaqueItems.filter(it => it.tex && !it.direct && typeof it.hit === 'function');   /* 革の質感だけ（白い紙＝白の塗りは、今までどおり奥の層の穴を隠す） */
+  const holeRankOf = h => { const owner = doc.paths.find(p => p.id === h.pathId)?.shapeIds[0], s = owner ? doc.shapes.find(x => x.id === owner) : null; if (!(s && visible(s))) return null; let r = rankOfStroke(s); for (const it of leatherCover) if ((it.li || 0) > r && it.hit({ x: h.x, y: h.y })) r = it.li || 0; return r; }, holeRanks = new Map(doc.holes.map(h => [h, holeRankOf(h)]));
   for (const r of stackRanks) {
     if (r !== stackRanks[0]) for (const it of opaqueItems) if ((it.li || 0) === r) { ctx.save(); ctx.globalAlpha = it.direct ? 1 : it.alpha; paintItem(it); ctx.restore(); }
     const layerStrokes = strokeList.filter(s => rankOfStroke(s) === r);

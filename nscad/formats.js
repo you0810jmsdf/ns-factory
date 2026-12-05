@@ -191,7 +191,7 @@ export function printPagesPlan(b0, shapes, pageMm, overlapMm = 10, calibration =
   if (!b0) return null;
   if (ruler) {   /* 100mm の目盛りは、いつも用紙の右下の同じ場所（事業主 2026-12-03「どの型紙でも、いつも用紙の同じ場所」・決定A）。その場所に図面などが来るときだけ、用紙の下 RULER_BAND_MM を目盛りの専用の帯にして、図面はその上に割り付ける。ruler＝{ doc, shapes, holes } */
     const full = printPagesPlan(b0, shapes, pageMm, overlapMm, calibration), slot = rulerFixed(pageMm);
-    if (!slot || !full.pages.length || !Number.isFinite(full.pages[0].x) || !Number.isFinite(full.pages[0].y) || rulerSlot({ ...ruler, page: full.pages[0], pageMm, fx: full.fx, fy: full.fy, crosses: cornerCrosses(pageMm, pageMm.h, overlapMm) })) return { ...full, ruler: slot };
+    if (!slot || !full.pages.length || !Number.isFinite(full.pages[0].x) || !Number.isFinite(full.pages[0].y) || rulerSlotMemo(ruler, { page: full.pages[0], pageMm, fx: full.fx, fy: full.fy, crosses: cornerCrosses(pageMm, pageMm.h, overlapMm) })) return { ...full, ruler: slot };
     return { ...printPagesPlan(b0, shapes, { w: pageMm.w, h: pageMm.h - RULER_BAND_MM }, overlapMm, calibration), pageMm, ruler: slot };   /* pages の h＝図面が使える高さ（帯の上まで） */
   }
   const b = { ...b0 };
@@ -305,6 +305,17 @@ export function rulerFixed(pageMm) { const x = pageMm.w - 16 - RULER_U, y = page
 /** 型紙を用紙に並べる機能が、下に空けておく高さ（mm）。margin＝並べるときの余白。印刷できる範囲（上下 5mm ずつ内側）と線の端の余裕 2mm を引いた中に、帯の上まで収まるようにする。 */
 export const rulerBottomMm = margin => Math.max(0, RULER_BAND_MM + 12 - 2 * margin);
 const cornerCrosses = (pageMm, areaH, overlapMm) => [[overlapMm, overlapMm], [pageMm.w - overlapMm, overlapMm], [overlapMm, areaH - overlapMm], [pageMm.w - overlapMm, areaH - overlapMm]];
+/** rulerSlot の答えを覚えておく（事業主 2026-12-05「重すぎて操作できない」：線 2160 本・曲線の多い図面で、描き直しのたびに（印刷ガイドと印刷の枠で2回）約1.4秒かかっていた）。
+ *  ruler.key（図面の版＋出す図形の id など・app.js が作る）と、ページの位置・用紙・補正が同じなら、前の答えを返す。key が無ければ、いつも計算する。図面（ruler.doc）ごとに4件まで。 */
+const RULER_MEMO = new WeakMap();
+export const rulerSlotStats = { calls: 0 };
+function rulerSlotMemo(ruler, args) {
+  if (!ruler.key || !ruler.doc || typeof ruler.doc !== 'object') { rulerSlotStats.calls++; return rulerSlot({ ...ruler, ...args }); }
+  const k = ruler.key + '|' + JSON.stringify([args.page.x, args.page.y, args.pageMm.w, args.pageMm.h, args.fx, args.fy, args.crosses]);
+  let list = RULER_MEMO.get(ruler.doc); if (!list) RULER_MEMO.set(ruler.doc, list = []);
+  const hit = list.find(m => m.k === k); if (hit) return hit.v;
+  rulerSlotStats.calls++; const v = rulerSlot({ ...ruler, ...args }); list.unshift({ k, v }); if (list.length > 4) list.pop(); return v;
+}
 /** 決まった場所が空いているか。図面の線・穴・文字・寸法・位置合わせの十字に触れなければ、その場所を返し、触れれば null。
  *  items＝{ shapes, holes, doc }（図面の座標）、page＝{x, y}（印刷した大きさでのページの原点）、pageMm＝{w, h}、fx・fy＝印刷補正、crosses＝[[x, y]]（ページの座標）。 */
 export function rulerSlot({ shapes, holes = [], doc, page, pageMm, fx = 1, fy = 1, crosses = [] }) {
