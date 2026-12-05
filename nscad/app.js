@@ -9355,7 +9355,7 @@ function makeArareBox() {
   cancel(); commit(() => {
     const d = newDoc(); d.tools = loadTools();
     o.panels.forEach((pn, i) => {
-      const id = freshId(d.shapes, 's'); d.shapes.push({ id, layer: 'pattern', type: 'polyline', closed: true, points: pn.poly });
+      const id = freshId(d.shapes, 's'); d.shapes.push({ id, layer: 'pattern', type: 'polyline', closed: true, points: pn.poly, noKerf: true });   /* noKerf：Kerf はカードで補正済み。Beam Studio の書き出しで、カーフ補正をもう一度かけない（二重になって凸が太く・凹が細くなる・事業主 2026-12-05 決定A） */
       const name = t('arare_' + pn.key), size = 4; d.shapes.push({ id: freshId(d.shapes, 's'), layer: 'guide', type: 'text', x: Math.round((pn.center.x - name.length * size / 2) * 100) / 100, y: Math.round((pn.center.y + size / 2) * 100) / 100, text: name, sizeMm: size, angleDeg: 0 });
       d.parts.push({ id: 'arare-' + pn.key, name, thickness: p.T, shapeIds: [id], color: null, order: i });
     });
