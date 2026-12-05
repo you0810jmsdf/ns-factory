@@ -723,13 +723,24 @@ export function shapeEndpoints(s) {
 }
 /** 図形どうしの交点を2つに分ける。joined＝両方の図形の端点どうしで接している点、loose＝どちらかの図形の途中で交差・接している点（T字を含む）。
  *  同じ点に両方あれば loose を優先。同じ図形の中（折れ線の頂点など）は数えない。戻り値 {joined:[{x,y}], loose:[{x,y}]}。 */
+/** 外接の四角 [x0, x1, y0, y1]（null は相手なし）が重なる（tol まで離れていてもよい）組 [i, j]（i < j）を、i・j の小さい順に返す。
+ *  総当たりの「!(a1 < b0 - tol || b1 < a0 - tol || a3 < b2 - tol || b3 < a2 - tol)」と同じ組を、x の順に並べて近いものだけ比べて求める（事業主 2026-12-05「待機ボタンばっかりでてくる」：線 2711 本の図面で、操作のたびに約360万組を比べていた）。
+ *  数でない値を含む四角は、総当たりと同じ判定でどの相手とも比べる。 */
+export function boxPairs(boxes, tol = 0) {
+  const hit = (a, b) => !(a[1] < b[0] - tol || b[1] < a[0] - tol || a[3] < b[2] - tol || b[3] < a[2] - tol), fin = b => b.every(Number.isFinite), ok = [], odd = [], out = [];
+  boxes.forEach((b, i) => { if (b) (fin(b) ? ok : odd).push(i); });
+  ok.sort((p, q) => boxes[p][0] - boxes[q][0] || p - q);
+  for (let k = 0; k < ok.length; k++) { const i = ok[k], a = boxes[i], lim = a[1] + tol; for (let m = k + 1; m < ok.length; m++) { const j = ok[m], b = boxes[j]; if (b[0] > lim) break; if (hit(a, b)) out.push(i < j ? [i, j] : [j, i]); } }
+  for (const i of odd) for (let j = 0; j < boxes.length; j++) { if (j === i || !boxes[j] || (odd.includes(j) && j < i)) continue; if (hit(boxes[i], boxes[j])) out.push(i < j ? [i, j] : [j, i]); }
+  return out.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+}
 export function classifyJunctions(shapes, tol = 0.01) {
   const ends = new Map(shapes.map(s => [s.id, shapeEndpoints(s)])), near = (id, p) => ends.get(id).some(q => distance(p, q) < tol);
   const edgesOf = s => s.type === 'polyline' ? s.points.slice(0, s.closed ? undefined : -1).map((p, i) => ({ type: 'line', x1: p.x, y1: p.y, x2: s.points[(i + 1) % s.points.length].x, y2: s.points[(i + 1) % s.points.length].y })) : [s];
   const edges = new Map(shapes.map(s => [s.id, edgesOf(s)])), boxes = new Map(shapes.map(s => [s.id, bboxOf(s)])), joined = new Map(), loose = new Map(), key = p => Math.round(p.x * 100) + ',' + Math.round(p.y * 100);
-  for (let i = 0; i < shapes.length; i++) for (let j = i + 1; j < shapes.length; j++) {
-    const A = shapes[i], B = shapes[j], a = boxes.get(A.id), b = boxes.get(B.id);
-    if (!a || !b || a.maxX < b.minX - tol || b.maxX < a.minX - tol || a.maxY < b.minY - tol || b.maxY < a.minY - tol) continue;
+  const box4 = shapes.map(s => { const b = boxes.get(s.id); return b ? [b.minX, b.maxX, b.minY, b.maxY] : null; });   /* 外接の四角が重なる組だけ、総当たりと同じ順に（答えも同じ） */
+  for (const [i, j] of boxPairs(box4, tol)) {
+    const A = shapes[i], B = shapes[j];
     for (const ea of edges.get(A.id)) for (const eb of edges.get(B.id)) {
       const ia = ea.type === 'arc' ? { ...ea, type: 'circle' } : ea, ib = eb.type === 'arc' ? { ...eb, type: 'circle' } : eb;
       for (const p of intersections(ia, ib)) {

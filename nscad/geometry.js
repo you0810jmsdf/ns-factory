@@ -741,13 +741,13 @@ export function chainShapes(shapes,tol=0.01,{through=false,exclude=null}={}) {
  *  分岐点（3本以上が集まる所）では、進行方向にいちばん滑らかにつながる線を選んで先へ進み、枝（突き当たる縦線など）には入らない。
  *  端が gapTol（mm）以内で少し離れているだけの所も、つながっているものとして越える（まず tol 以内を探し、無ければ gapTol 以内でいちばん近い端）。
  *  円・閉じた図形は、それ1つだけ。chainShapes（目打ち・オフセットなどの経路）とは別で、分岐点では止まらない。 */
-export function contourFrom(shapes, startId, { tol = 0.01, gapTol = 0.2 } = {}) {
+export function contourFrom(shapes, startId, { tol = 0.01, gapTol = 0.2, memo = null } = {}) {   /* memo：{ len: Map, at: Map }（図形→長さ・両端）。同じ図形の並びで何度もたどるとき（印刷の目盛りの置き場所探し）に、呼ぶ側が1つ作って渡す。図形を変えたら作り直す */
   const open = shapes.filter(s => s.type !== 'circle' && !s.closed), start = shapes.find(s => s.id === startId);
   if (!start) return [];
   if (start.type === 'circle' || start.closed || !open.includes(start)) return [startId];
   /* 端の点は、図形ごとに1回だけ求めて覚える（事業主 2026-12-05「待機ボタンばっかりでてくる」：線 2711 本・ベジェ 2045 本の図面で、輪郭を1つたどるたびに、
      すべての線の両端をベジェの長さの計算からやり直していて、印刷の目盛りの置き場所を探すだけで数秒止まった）。答えは同じ */
-  const len = new Map(open.map(s => [s.id, arcLength(s)])), atMemo = new Map(), at = (s, end) => { let m = atMemo.get(s); if (!m) atMemo.set(s, m = [null, null]); const k = end ? 1 : 0; return m[k] || (m[k] = pointAtLength(s, end ? len.get(s.id) : 0)); };
+  const lenMemo = memo?.len || new Map(), atMemo = memo?.at || new Map(), lenOf = s => { let v = lenMemo.get(s); if (v === undefined) lenMemo.set(s, v = arcLength(s)); return v; }, at = (s, end) => { let m = atMemo.get(s); if (!m) atMemo.set(s, m = [null, null]); const k = end ? 1 : 0; return m[k] || (m[k] = pointAtLength(s, end ? lenOf(s) : 0)); };
   const turn = (a, b) => Math.abs(((a - b + 540) % 360) - 180); /* 2つの向きの差（0〜180度） */
   const seen = new Set([startId]), order = [startId]; let closed = false;
   for (const firstExit of [1, 0]) {
@@ -772,8 +772,8 @@ export function contourFrom(shapes, startId, { tol = 0.01, gapTol = 0.2 } = {}) 
 }
 /** contourFrom でたどった輪郭を、向きをそろえた「経路」（chainShapes の要素と同じ形：{items, shapeIds, closed, reversed}）にする。2本以上でなければ null。
  *  オフセットの「つながった図形全体」用：分岐点では真っ直ぐ続く線を選び、枝は含めない。小さなすき間（gapTol 以内）は、そのまま点でつなぐ。 */
-export function contourChain(shapes, startId, { tol = 0.01, gapTol = 0.2 } = {}) {
-  const ids = contourFrom(shapes, startId, { tol, gapTol }); if (ids.length < 2) return null;
+export function contourChain(shapes, startId, { tol = 0.01, gapTol = 0.2, memo = null } = {}) {
+  const ids = contourFrom(shapes, startId, { tol, gapTol, memo }); if (ids.length < 2) return null;
   const list = ids.map(id => shapes.find(s => s.id === id)), end = (s, last) => pointAtLength(s, last ? arcLength(s) : 0), items = [];
   for (let i = 0; i < list.length; i++) {
     const s = list[i]; let reversed;
@@ -977,11 +977,11 @@ export function enclosedAreasAround(shapes, selectedIds, { gaps = [0.8, 2.5], ma
 /** 型紙の輪郭を、塗りつぶし用の多角形にする（革色を部品を作らずに付けるため・2026-10-18）。
  *  startId が閉じた図形（円・閉じた折れ線など）ならそれ自身。開いた線なら、端がつながった線を一周たどり（contourChain・すき間 gapTol まで越える）、出発点へ戻ってこなければ null。
  *  戻り値 { ids: 一周に入った図形の id, points: 多角形の点（mm・円弧やベジェは折れ線にする・最後の点は最初と重ねない） }。 */
-export function outlinePolygon(shapes, startId, { tol = 0.01, gapTol = 0.2, flat = 0.05 } = {}) {
+export function outlinePolygon(shapes, startId, { tol = 0.01, gapTol = 0.2, flat = 0.05, memo = null } = {}) {
   const start = shapes.find(s => s.id === startId); if (!start) return null;
   const tidy = pts => { const out = []; for (const q of pts) if (!out.length || distance(out.at(-1), q) > 1e-6) out.push({ x: q.x, y: q.y }); if (out.length > 1 && distance(out[0], out.at(-1)) <= 1e-6) out.pop(); return out.length >= 3 ? out : null; };
   if (start.type === 'circle' || start.closed) { const pts = tidy(flattenShape(start, flat)); return pts ? { ids: [start.id], points: pts } : null; }
-  const ch = contourChain(shapes, startId, { tol, gapTol });
+  const ch = contourChain(shapes, startId, { tol, gapTol, memo });
   if (!ch || ch.items.length < 2) { const raw = flattenShape(start, flat); if (raw.length >= 3 && distance(raw[0], raw.at(-1)) <= gapTol) { const pts = tidy(raw); return pts ? { ids: [start.id], points: pts } : null; } return null; } /* 1本の開いた線でも、端どうしが重なっていれば一周 */
   const raw = [];
   for (const it of ch.items) { const p = flattenShape(it.shape, flat).slice(); if (it.reversed) p.reverse(); raw.push(...p); }

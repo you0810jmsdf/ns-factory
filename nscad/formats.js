@@ -338,8 +338,8 @@ export function rulerSlot({ shapes, holes = [], doc, page, pageMm, fx = 1, fy = 
   /* Trace outlines only from lines that can reach the ruler slot (owner 2026-12-04 "heavy, does not move": 837 lines -> about 3 s per redraw with the print guide on).
      An outline that overlaps the slot always contains a line in the slot's height band, right of the slot's left edge (a ray to the right from a point inside meets the enclosing outline), so the result is the same as tracing from every line. */
   const near = s => { let b; try { b = bboxOf(s); } catch { return true; } return b.maxY * fy - page.y >= slot.y - 2 && b.minY * fy - page.y <= slot.y + slot.v + 2 && b.maxX * fx - page.x >= slot.x - 2; };
-  const solid = shapes.filter(isMainLine), covered = new Set();
-  for (const sh of solid) { if (covered.has(sh.id) || !near(sh)) continue; let poly = null; try { poly = outlinePolygon(solid, sh.id); } catch { poly = null; } if (!poly) continue; for (const id of poly.ids) covered.add(id); fillPoly(poly.points.map(P)); }
+  const solid = shapes.filter(isMainLine), covered = new Set(), memo = { len: new Map(), at: new Map() };   /* 輪郭をたどるたびに、すべての線の長さ・両端を求め直さない（事業主 2026-12-05「待機ボタンばっかりでてくる」） */
+  for (const sh of solid) { if (covered.has(sh.id) || !near(sh)) continue; let poly = null; try { poly = outlinePolygon(solid, sh.id, { memo }); } catch { poly = null; } if (!poly) continue; for (const id of poly.ids) covered.add(id); fillPoly(poly.points.map(P)); }
   for (const h of holes) { const p = P(h); mark(p.x, p.y, 1); }
   for (const [x, y] of crosses) rect(x - 5, y - 5, x + 5, y + 5, 0);
   const S = new Int32Array((gw + 1) * (gh + 1)); for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) S[(j + 1) * (gw + 1) + i + 1] = occ[j * gw + i] + S[j * (gw + 1) + i + 1] + S[(j + 1) * (gw + 1) + i] - S[j * (gw + 1) + i];
