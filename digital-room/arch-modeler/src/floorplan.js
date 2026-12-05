@@ -2,6 +2,7 @@
 // 壁・窓・ドアをキャンバス上で作図する。座標系は実寸(m)、画面上方向=北
 const GRID = 0.25;        // スナップ間隔(m)
 const SNAP_END = 0.3;     // 端点スナップ距離(m)
+import { bizCss, roomArea, roomContains, roomCenter } from './rooms.js';
 
 export class FloorplanEditor {
   /**
@@ -55,7 +56,8 @@ export class FloorplanEditor {
       wall: '壁: クリックで始点→クリックで確定（連続作図、右クリック/Escで終了）',
       window: '窓: 壁の上をクリックして配置',
       door: 'ドア: 壁の上をクリックして配置',
-      delete: '削除: 壁・開口部をクリックで削除'
+      room: '部屋: ドラッグで四角く囲む → 左の一覧で名前と事業の割合(%)を入れる',
+      delete: '削除: 壁・開口部・部屋をクリックで削除'
     };
     this.onStatus(hints[t] || '');
     this.draw();
@@ -159,6 +161,13 @@ export class FloorplanEditor {
       return;
     }
 
+    if (this.tool === 'room') {
+      this.roomDrag = { a: this.snap(p), b: this.snap(p) };
+      this.canvas.setPointerCapture(e.pointerId);
+      this.draw();
+      return;
+    }
+
     if (this.tool === 'window' || this.tool === 'door') {
       const wi = this.wallAt(p);
       if (wi >= 0) {
@@ -189,6 +198,13 @@ export class FloorplanEditor {
       if (wi >= 0) {
         this.state.walls.splice(wi, 1);
         this.onChange(); this.draw();
+        return;
+      }
+      const ri = this.roomAt(p);
+      if (ri >= 0 && confirm(`部屋「${this.state.rooms[ri].name}」を削除しますか？`)) {
+        this.state.rooms.splice(ri, 1);
+        this.selected = null;
+        this.onChange(); this.draw();
       }
       return;
     }
@@ -200,7 +216,9 @@ export class FloorplanEditor {
       this.dragging = op;
     } else {
       const wi = this.wallAt(p);
-      this.selected = wi >= 0 ? { type: 'wall', wall: wi } : null;
+      const ri = wi >= 0 ? -1 : this.roomAt(p);
+      this.selected = wi >= 0 ? { type: 'wall', wall: wi }
+        : ri >= 0 ? { type: 'room', room: ri } : null;
     }
     this.onChange();
     this.draw();
@@ -215,6 +233,7 @@ export class FloorplanEditor {
     }
     const p = this.evWorld(e);
     this.cursor = this.snap(p);
+    if (this.roomDrag) { this.roomDrag.b = this.cursor; this.draw(); return; }
 
     if (this.dragging) {
       const w = this.state.walls[this.dragging.wall];
@@ -228,6 +247,20 @@ export class FloorplanEditor {
   }
 
   onUp(e) {
+    if (this.roomDrag) {
+      const { a, b } = this.roomDrag;
+      this.roomDrag = null;
+      const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+      if (w >= 0.3 && h >= 0.3) {
+        const rooms = this.state.rooms;
+        rooms.push({ name: `部屋${rooms.length + 1}`, biz: 0, use: '',
+          rects: [{ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w, h }] });
+        this.selected = { type: 'room', room: rooms.length - 1 };
+        this.onStatus(`部屋を追加しました（${(w * h).toFixed(2)}㎡）。左の一覧で名前と事業の割合を入れてください`);
+        this.onChange();
+      }
+      this.draw();
+    }
     this.panning = null;
     this.dragging = null;
   }
@@ -244,9 +277,45 @@ export class FloorplanEditor {
     this.draw();
   }
 
+  /** 点を含む部屋の番号（小さい部屋を優先） */
+  roomAt(p) {
+    let best = -1, bestA = Infinity;
+    (this.state.rooms ?? []).forEach((r, i) => {
+      if (roomContains(r, p) && roomArea(r) < bestA) { best = i; bestA = roomArea(r); }
+    });
+    return best;
+  }
+
+  /** 今の階（なければ全階）の壁と部屋が画面に収まるように表示を合わせる */
+  fitView() {
+    const pts = [];
+    const add = f => {
+      for (const w of f.walls ?? []) pts.push([w.x1, w.y1], [w.x2, w.y2]);
+      for (const r of f.rooms ?? []) for (const q of r.rects) pts.push([q.x, q.y], [q.x + q.w, q.y + q.h]);
+    };
+    add({ walls: this.state.walls, rooms: this.state.rooms });
+    if (pts.length === 0) for (const f of this.state.floors ?? []) add(f);
+    if (pts.length === 0 || this.canvas.width === 0) return;
+    const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    this.origin = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+    const m = 60;
+    this.ppm = Math.max(8, Math.min(300, Math.min(
+      (this.canvas.width - m * 2) / Math.max(1, maxX - minX),
+      (this.canvas.height - m * 2) / Math.max(1, maxY - minY))));
+    this.draw();
+  }
+
+  getSelectedRoom() {
+    if (this.selected?.type !== 'room') return null;
+    return this.state.rooms?.[this.selected.room] ?? null;
+  }
+
   deleteSelected() {
     if (!this.selected) return;
-    if (this.selected.type === 'opening')
+    if (this.selected.type === 'room') {
+      this.state.rooms.splice(this.selected.room, 1);
+    } else if (this.selected.type === 'opening')
       this.state.walls[this.selected.wall].openings.splice(this.selected.index, 1);
     else
       this.state.walls.splice(this.selected.wall, 1);
@@ -266,6 +335,7 @@ export class FloorplanEditor {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     this.drawGrid();
+    this.drawRooms();
 
     // 下階のゴースト表示（薄いグレー）
     const ghost = this.state.ghostWalls;
@@ -296,8 +366,24 @@ export class FloorplanEditor {
       ctx.fillText(len.toFixed(2) + ' m', (a.x + b.x) / 2 + 8, (a.y + b.y) / 2 - 8);
     }
 
+    // 部屋のドラッグ中の枠
+    if (this.roomDrag) {
+      const a = this.toScreen(this.roomDrag.a), b = this.toScreen(this.roomDrag.b);
+      ctx.fillStyle = 'rgba(232,160,32,0.15)';
+      ctx.strokeStyle = '#e8a020';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      ctx.setLineDash([]);
+      const w = Math.abs(this.roomDrag.b.x - this.roomDrag.a.x), h = Math.abs(this.roomDrag.b.y - this.roomDrag.a.y);
+      ctx.fillStyle = '#d08800';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(`${w.toFixed(2)} × ${h.toFixed(2)} m = ${(w * h).toFixed(2)}㎡`, b.x + 8, b.y - 8);
+    }
+
     // カーソルスナップ点
-    if (this.cursor && (this.tool === 'wall')) {
+    if (this.cursor && (this.tool === 'wall' || this.tool === 'room')) {
       const s = this.toScreen(this.cursor);
       ctx.strokeStyle = '#e8a020';
       ctx.lineWidth = 1.5;
@@ -325,6 +411,53 @@ export class FloorplanEditor {
       ctx.strokeStyle = Math.abs(y % 1) < 1e-6 ? '#dde4ec' : '#eef2f7';
       ctx.beginPath(); ctx.moveTo(0, s.y); ctx.lineTo(canvas.width, s.y); ctx.stroke();
     }
+  }
+
+  /** 部屋の色塗り（壁の下に描く）と名前・割合の札 */
+  drawRooms() {
+    const { ctx } = this;
+    const rooms = this.state.rooms ?? [];
+    rooms.forEach((room, i) => {
+      const sel = this.selected?.type === 'room' && this.selected.room === i;
+      for (const r of room.rects) {
+        const a = this.toScreen({ x: r.x, y: r.y }), b = this.toScreen({ x: r.x + r.w, y: r.y + r.h });
+        ctx.fillStyle = bizCss(room.biz, 0.45);
+        ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        if (sel) {
+          ctx.strokeStyle = '#e8a020'; ctx.lineWidth = 3;
+          ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        }
+      }
+    });
+    rooms.forEach(room => {
+      const c = this.toScreen(roomCenter(room));
+      // 札を置く矩形の幅に収まる大きさまで文字を縮める（狭い部屋で隣と重ならないように）
+      let best = room.rects[0];
+      for (const r of room.rects) if (Math.abs(r.w * r.h) > Math.abs(best.w * best.h)) best = r;
+      const boxW = Math.abs(best.w) * this.ppm - 6;
+      const sub = `事業${room.biz}%・${roomArea(room).toFixed(2)}㎡`;
+      const fit = (text, bold, max) => {
+        let fs = max;
+        ctx.font = `${bold ? 'bold ' : ''}${fs}px sans-serif`;
+        const w = ctx.measureText(text).width;
+        if (w > boxW) fs = Math.floor(fs * boxW / w);
+        return fs;
+      };
+      const base = Math.max(10, Math.min(15, this.ppm * 0.28));
+      const fs1 = fit(room.name, true, base), fs2 = fit(sub, false, base - 1);
+      ctx.textAlign = 'center';
+      if (fs1 >= 7) {
+        ctx.fillStyle = '#1d2733';
+        ctx.font = `bold ${fs1}px sans-serif`;
+        ctx.fillText(room.name, c.x, c.y - 2);
+      }
+      if (fs2 >= 7) {
+        ctx.font = `${fs2}px sans-serif`;
+        ctx.fillStyle = '#3d4a5a';
+        ctx.fillText(sub, c.x, c.y + fs2 + 1);
+      }
+      ctx.textAlign = 'start';
+    });
   }
 
   drawWall(w, color) {

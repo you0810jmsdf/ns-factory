@@ -44,6 +44,9 @@
         <button id="btnDelFloor">この階を削除</button>
       </div>
       <label class="check"><input type="checkbox" id="ghostFloor" checked> 下階を下書き表示</label>
+      <div class="btnrow">
+        <button id="btnFit" title="壁と部屋が画面に収まるように表示を合わせます">全体を表示</button>
+      </div>
 
       <h2>作図ツール</h2>
       <div class="toolgrid">
@@ -51,8 +54,20 @@
         <button class="tool" data-tool="wall">壁</button>
         <button class="tool" data-tool="window">窓</button>
         <button class="tool" data-tool="door">ドア</button>
+        <button class="tool" data-tool="room">部屋</button>
         <button class="tool" data-tool="delete">削除</button>
       </div>
+
+      <h2>部屋と用途（事業に使う割合で色分け）</h2>
+      <div class="room-legend">
+        <span><i style="background:rgb(150,172,196)"></i>私用 0%</span>
+        <span><i style="background:rgb(244,178,64)"></i>半分 50%</span>
+        <span><i style="background:rgb(217,72,15)"></i>事業 100%</span>
+      </div>
+      <div id="roomList"></div>
+      <label>延床面積(㎡)・分母 <input type="number" id="grossArea" min="0" step="0.01" placeholder="空欄なら部屋の合計"></label>
+      <div id="roomSummary" class="info"></div>
+      <p class="hint">「部屋」ツールで床をドラッグして囲み、名前と事業に使う割合(%)を入れます。浴室・廊下などを部屋にしなくても、延床面積を入れれば分母に入ります。</p>
       <h2>壁の規定値</h2>
       <label>壁の高さ(m) <input type="number" id="wallHeight" value="2.4" min="1" max="10" step="0.1"></label>
       <label>壁の厚さ(m) <input type="number" id="wallThickness" value="0.15" min="0.05" max="0.5" step="0.01"></label>
@@ -106,6 +121,19 @@
 
     <!-- 3D用ツール -->
     <section id="panel3d" class="panel hidden">
+      <h2>表示</h2>
+      <label>表示する階
+        <select id="viewFloor"></select>
+      </label>
+      <label class="check"><input type="checkbox" id="showRooms" checked> 部屋の色分けを表示</label>
+      <label class="check"><input type="checkbox" id="showRoomLabels" checked> 部屋の名前と割合の札</label>
+      <div class="room-legend">
+        <span><i style="background:rgb(150,172,196)"></i>私用 0%</span>
+        <span><i style="background:rgb(244,178,64)"></i>半分 50%</span>
+        <span><i style="background:rgb(217,72,15)"></i>事業 100%</span>
+      </div>
+      <div id="roomSummary3d" class="info"></div>
+
       <h2>日照シミュレーション</h2>
       <label>日付 <input type="date" id="sunDate" value="2026-06-21"></label>
       <label>時刻 <span id="timeLabel">12:00</span>
@@ -206,12 +234,14 @@
         <tr><td>壁を描く</td><td>「壁」→ クリックで始点 → クリックで確定（右クリック/Escで終了）</td></tr>
         <tr><td>窓・ドア</td><td>ツール選択 → 壁の上をクリック。「選択」でドラッグ移動・寸法編集</td></tr>
         <tr><td>2階を作る</td><td>「階を追加」→ セレクタで階を切替。「下階を下書き表示」で位置合わせ</td></tr>
+        <tr><td>部屋の色分け</td><td>「部屋」→ 床をドラッグで囲む → 一覧で名前と事業の割合(%)。延床を入れると事業の割合を集計</td></tr>
         <tr><td>画面操作</td><td>ホイール＝ズーム／中ボタン or Alt＋ドラッグ＝移動</td></tr>
       </table>
 
       <h3>🌞 3Dビュー・日照（3Dタブ）</h3>
       <table>
         <tr><td>カメラ</td><td>左ドラッグ＝回転／ホイール＝ズーム／右ドラッグ＝移動</td></tr>
+        <tr><td>表示する階</td><td>「1Fだけ」で上の階と屋根を外し、1階の部屋の色を見る</td></tr>
         <tr><td>日照</td><td>日付・時刻スライダーで影が動く。「▶ 1日を再生」でアニメ</td></tr>
         <tr><td>家具</td><td>家具ボタン → 床をクリックで配置。ドラッグ移動・<kbd>R</kbd>回転・<kbd>Delete</kbd>削除</td></tr>
         <tr><td>磁石吸着</td><td>ドラッグ中、壁や他パーツに近づくと自動でぴったり吸着。<kbd>Shift</kbd>+ドラッグで吸着オフ</td></tr>

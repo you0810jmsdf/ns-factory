@@ -139,3 +139,15 @@ button.primary:hover { background: #1b5e20; }
   color: #2e7d32; cursor: pointer; text-decoration: underline;
 }
 .help-noresult { font-size: 12px; color: #7a8696; padding: 8px 4px; }
+
+/* 部屋と用途（事業に使う割合で色分け） */
+.room-legend { display: flex; gap: 10px; font-size: 11px; margin: 4px 0 6px; flex-wrap: wrap; }
+.room-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 3px; vertical-align: -2px; }
+#roomList { display: flex; flex-direction: column; gap: 3px; }
+.room-row { display: flex; align-items: center; gap: 4px; padding: 2px 3px; border-radius: 4px; border: 1px solid transparent; cursor: pointer; }
+.room-row.selected { border-color: #e8a020; background: #fff7e6; }
+.room-row input[type=text] { flex: 1; min-width: 0; font-size: 12px; padding: 2px 4px; }
+.room-row input[type=number] { width: 46px; font-size: 12px; padding: 2px 3px; }
+.room-row .room-area { font-size: 11px; color: #556; width: 52px; text-align: right; }
+.room-row button { padding: 0 6px; font-size: 12px; cursor: pointer; }
+.room-swatch { width: 12px; height: 12px; border-radius: 2px; flex: none; }

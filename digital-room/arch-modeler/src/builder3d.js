@@ -43,17 +43,20 @@ export function wallsBBox(walls) {
 /**
  * 建物全体（全階＋屋根）のグループを生成する
  * @param {object} state 共有状態
- * @param {object} opts {forExport, wallThicknessMin(m,0=実寸), includeFloor, includeRoof}
+ * @param {object} opts {forExport, wallThicknessMin(m,0=実寸), includeFloor, includeRoof,
+ *                       maxFloor(この階まで表示・0始まり。上の階と屋根は出さない)}
  */
 export function buildBuilding(state, opts = {}) {
   const { forExport = false, wallThicknessMin = 0,
-          includeFloor = true, includeRoof = true } = opts;
+          includeFloor = true, includeRoof = true, maxFloor = Infinity } = opts;
   const group = new THREE.Group();
   const levels = floorLevels(state);
   let topIdx = -1;
+  const cut = Number.isFinite(maxFloor); // 階を絞ったときは屋根を外して床の色を見せる
 
   state.floors.forEach((floor, i) => {
     if (floor.walls.length === 0) return;
+    if (i > maxFloor) return;
     topIdx = i;
     const fg = new THREE.Group();
     fg.position.y = levels[i];
@@ -68,7 +71,7 @@ export function buildBuilding(state, opts = {}) {
   });
 
   // 屋根（最上階の外接矩形に載せる）
-  if (includeRoof && topIdx >= 0 && state.roof && state.roof.type !== 'none') {
+  if (includeRoof && !cut && topIdx >= 0 && state.roof && state.roof.type !== 'none') {
     const top = state.floors[topIdx];
     const baseY = levels[topIdx] + levelHeight(top);
     const roof = buildRoof(state.roof, wallsBBox(top.walls), baseY);

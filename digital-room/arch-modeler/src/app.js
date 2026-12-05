@@ -14,11 +14,14 @@ import { computeStructure } from './structure.js';
 import { EXT_CATALOG, createExterior, defaultParams } from './exterior.js';
 import { searchHelp } from './helpdata.js';
 import { snapPosition, wallToBox } from './snap.js';
+import { summarize, buildRoomOverlay, bizCss, roomArea, rectArea } from './rooms.js';
 
 // ===== 共有状態（v2: 階層対応） =====
 const state = {
-  floors: [{ walls: [], furniture: [] }],
-  exterior: [],   // 外構: {type, x, z, rot, params}
+  floors: [{ walls: [], furniture: [], rooms: [] }],
+  exterior: [],
+  grossArea: 0,   // 延床面積(㎡)。0なら部屋の合計を分母にする
+  view: { maxFloor: Infinity, showRooms: true, showLabels: true },   // 外構: {type, x, z, rot, params}
   activeFloor: 0,
   roof: { type: 'gable', pitch: 30, overhang: 0.4 },
   showGhost: true,
@@ -28,6 +31,7 @@ const state = {
 Object.defineProperties(state, {
   walls: { get() { return state.floors[state.activeFloor].walls; } },
   furniture: { get() { return state.floors[state.activeFloor].furniture; } },
+  rooms: { get() { return state.floors[state.activeFloor].rooms; } },
   ghostWalls: {
     get() {
       return state.showGhost && state.activeFloor > 0
@@ -41,18 +45,21 @@ const setStatus = t => { $('statusbar').textContent = t; };
 
 // ===== 保存・読込 =====
 const STORAGE_KEY = 'kenchiku3d_autosave';
+const snapshot = () =>
+  ({ version: 2, floors: state.floors, roof: state.roof, exterior: state.exterior, grossArea: state.grossArea });
 function saveLocal() {
-  localStorage.setItem(STORAGE_KEY,
-    JSON.stringify({ version: 2, floors: state.floors, roof: state.roof, exterior: state.exterior }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot()));
 }
 /** v1形式({walls,furniture})も自動移行して読み込む */
 function loadData(data) {
   if (data.floors) {
-    state.floors = data.floors.map(f => ({ walls: f.walls ?? [], furniture: f.furniture ?? [] }));
+    state.floors = data.floors.map(f => ({ walls: f.walls ?? [], furniture: f.furniture ?? [], rooms: f.rooms ?? [] }));
   } else {
-    state.floors = [{ walls: data.walls ?? [], furniture: data.furniture ?? [] }];
+    state.floors = [{ walls: data.walls ?? [], furniture: data.furniture ?? [], rooms: [] }];
   }
-  if (state.floors.length === 0) state.floors = [{ walls: [], furniture: [] }];
+  if (state.floors.length === 0) state.floors = [{ walls: [], furniture: [], rooms: [] }];
+  state.grossArea = data.grossArea ?? 0;
+  state.view.maxFloor = Infinity;
   state.roof = data.roof ?? { type: 'gable', pitch: 30, overhang: 0.4 };
   state.exterior = data.exterior ?? [];
   state.activeFloor = 0;
@@ -61,6 +68,8 @@ function loadData(data) {
   rebuildFurniture();
   rebuildExterior();
   buildingDirty = true;
+  syncRoomPanel();
+  requestAnimationFrame(() => editor.fitView());
 }
 
 // ===== サンプル間取り（2階建て 8m×6m・切妻屋根） =====
@@ -148,6 +157,7 @@ function onModelChange() {
   clearHeatmap();
   if (!$('view3d').classList.contains('hidden')) refreshBuilding();
   syncOpeningPanel();
+  syncRoomPanel();
 }
 const editor = new FloorplanEditor($('canvas2d'), state, onModelChange, setStatus);
 
@@ -169,6 +179,78 @@ for (const [id, key] of [['opWidth', 'width'], ['opHeight', 'height'], ['opSill'
     if (!isNaN(v) && v >= 0) { o[key] = v; saveLocal(); buildingDirty = true; editor.draw(); }
   });
 }
+
+// ===== 部屋と用途（家事按分の色分け） =====
+const fmt = n => n.toFixed(2);
+function summaryText() {
+  const s = summarize(state);
+  if (s.rows.length === 0) return '部屋がまだありません。「部屋」ツールで床をドラッグして囲んでください';
+  const base = state.grossArea > 0 ? `延床 ${fmt(s.gross)}㎡` : `部屋の合計 ${fmt(s.gross)}㎡`;
+  return `事業に使う面積 ${fmt(s.bizArea)}㎡ ÷ ${base}\n＝ 事業 ${(s.ratio * 100).toFixed(2)}%・私用 ${(100 - s.ratio * 100).toFixed(2)}%`
+    + `\n（部屋の合計 ${fmt(s.roomTotal)}㎡・部屋の数 ${s.rows.length}）`;
+}
+function syncRoomPanel() {
+  const list = $('roomList');
+  if (!list) return;
+  const sel = editor.getSelectedRoom?.();
+  // 入力中の欄を作り直さない（文字入力が途切れるため）
+  if (!list.contains(document.activeElement)) {
+    list.innerHTML = '';
+    state.rooms.forEach((room, i) => {
+      const row = document.createElement('div');
+      row.className = 'room-row' + (room === sel ? ' selected' : '');
+      const sw = document.createElement('span');
+      sw.className = 'room-swatch';
+      sw.style.background = bizCss(room.biz);
+      const name = document.createElement('input');
+      name.type = 'text'; name.value = room.name; name.title = '部屋の名前';
+      name.addEventListener('input', () => { room.name = name.value; roomEdited(); });
+      const biz = document.createElement('input');
+      biz.type = 'number'; biz.min = 0; biz.max = 100; biz.step = 5; biz.value = room.biz;
+      biz.title = '事業に使う割合(%)';
+      biz.addEventListener('input', () => {
+        const v = parseFloat(biz.value);
+        if (!isNaN(v)) { room.biz = Math.max(0, Math.min(100, v)); sw.style.background = bizCss(room.biz); roomEdited(); }
+      });
+      const pct = document.createElement('span'); pct.textContent = '%';
+      const area = document.createElement('span');
+      area.className = 'room-area';
+      area.textContent = `${fmt(roomArea(room))}㎡`;
+      area.title = room.area > 0 ? `図面の室面積（囲んだ形では ${fmt(rectArea(room))}㎡）` : '囲んだ形の面積';
+      if (room.use) row.title = room.use;
+      const del = document.createElement('button');
+      del.textContent = '×'; del.title = 'この部屋を削除';
+      del.addEventListener('click', () => {
+        if (!confirm(`部屋「${room.name}」を削除しますか？`)) return;
+        state.rooms.splice(i, 1); editor.selected = null; editor.draw(); onModelChange();
+      });
+      row.addEventListener('click', e => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
+        editor.selected = { type: 'room', room: i }; editor.draw(); syncRoomPanel();
+      });
+      row.append(sw, name, biz, pct, area, del);
+      list.appendChild(row);
+    });
+    if (state.rooms.length === 0) {
+      list.innerHTML = '<p class="hint">この階には部屋がありません</p>';
+    }
+  }
+  if (document.activeElement !== $('grossArea')) $('grossArea').value = state.grossArea || '';
+  $('roomSummary').textContent = summaryText();
+  $('roomSummary3d').textContent = summaryText();
+}
+function roomEdited() {
+  saveLocal(); buildingDirty = true; editor.draw();
+  $('roomSummary').textContent = summaryText();
+  $('roomSummary3d').textContent = summaryText();
+  if (!$('view3d').classList.contains('hidden')) refreshBuilding();
+}
+$('grossArea').addEventListener('input', () => {
+  const v = parseFloat($('grossArea').value);
+  state.grossArea = isNaN(v) || v < 0 ? 0 : v;
+  roomEdited();
+});
+$('btnFit').addEventListener('click', () => editor.fitView());
 
 $('wallHeight').addEventListener('input', () => {
   state.defaults.wallHeight = parseFloat($('wallHeight').value) || 2.4;
@@ -196,17 +278,44 @@ function rebuildFloorSelect() {
     sel.appendChild(o);
   });
   sel.value = state.activeFloor;
+  // 3Dの「表示する階」
+  const vf = $('viewFloor');
+  vf.innerHTML = '';
+  const all = document.createElement('option');
+  all.value = 'all'; all.textContent = 'すべて（屋根あり）';
+  vf.appendChild(all);
+  state.floors.forEach((f, i) => {
+    const o = document.createElement('option');
+    o.value = i;
+    o.textContent = i === 0 ? '1Fだけ（上を外す）' : `${i + 1}Fまで（屋根を外す）`;
+    vf.appendChild(o);
+  });
+  vf.value = Number.isFinite(state.view.maxFloor) ? state.view.maxFloor : 'all';
 }
+$('viewFloor').addEventListener('change', () => {
+  const v = $('viewFloor').value;
+  state.view.maxFloor = v === 'all' ? Infinity : parseInt(v);
+  buildingDirty = true; refreshBuilding();
+});
+$('showRooms').addEventListener('change', () => {
+  state.view.showRooms = $('showRooms').checked;
+  buildingDirty = true; refreshBuilding();
+});
+$('showRoomLabels').addEventListener('change', () => {
+  state.view.showLabels = $('showRoomLabels').checked;
+  buildingDirty = true; refreshBuilding();
+});
 $('floorSelect').addEventListener('change', () => {
   state.activeFloor = parseInt($('floorSelect').value);
   editor.selected = null;
   editor.cancelDrawing();
   syncOpeningPanel();
+  syncRoomPanel();
   editor.draw();
   setStatus(`${state.activeFloor + 1}F を編集中`);
 });
 $('btnAddFloor').addEventListener('click', () => {
-  state.floors.push({ walls: [], furniture: [] });
+  state.floors.push({ walls: [], furniture: [], rooms: [] });
   state.activeFloor = state.floors.length - 1;
   rebuildFloorSelect();
   editor.draw();
@@ -299,7 +408,10 @@ function rebuildExterior() {
 function refreshBuilding() {
   if (!buildingDirty) return;
   if (buildingGroup) scene.remove(buildingGroup);
-  buildingGroup = buildBuilding(state, { includeFloor: true, includeRoof: true });
+  buildingGroup = buildBuilding(state, { includeFloor: true, includeRoof: true, maxFloor: state.view.maxFloor });
+  if (state.view.showRooms) {
+    buildingGroup.add(buildRoomOverlay(state, floorLevels(state), state.view.maxFloor, state.view.showLabels));
+  }
   scene.add(buildingGroup);
   buildingDirty = false;
   rebuildFurniture();
@@ -319,6 +431,7 @@ function rebuildFurniture() {
   furnitureGroup.clear();
   const levels = floorLevels(state);
   state.floors.forEach((floor, fi) => {
+    if (fi > state.view.maxFloor) return;
     floor.furniture.forEach((f, i) => {
       const obj = createFurniture(f.type);
       if (!obj) return;
@@ -875,13 +988,13 @@ $('helpSearch').addEventListener('input', () => {
 $('btnSample').addEventListener('click', loadSample);
 $('btnClear').addEventListener('click', () => {
   if (!confirm('全データを消去しますか？')) return;
-  loadData({ version: 2, floors: [{ walls: [], furniture: [] }], roof: state.roof });
+  loadData({ version: 2, floors: [{ walls: [], furniture: [], rooms: [] }], roof: state.roof });
   editor.draw();
   onModelChange();
 });
 $('btnSaveJson').addEventListener('click', () => {
   const blob = new Blob(
-    [JSON.stringify({ version: 2, floors: state.floors, roof: state.roof }, null, 1)],
+    [JSON.stringify(snapshot(), null, 1)],
     { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
