@@ -50,6 +50,7 @@ QUERIES = ["バインダー金具", "システム手帳 リング 金具", "シ�
            "ミニ6 リング 金具", "バイブル リング 金具", "A5 リング 金具 6穴", "A6 リング 金具", "手帳 リング 交換"]
 MAX_PAGES = 30
 MAX_UNIT_PRICE = 10000
+PRICE_VARIANT_VERSION = "explicit-single-v1"
 PRICE_BASIS = "min"   # 値段の取り方。変えたら前回と比べない（取り方の違いを値変わりと見せない）
 
 PLANNER_RE = {
@@ -65,7 +66,19 @@ HARDWARE_RE = r"金具|メカニズム|mechanism|バインダーリング|リン
 EXCLUDE_RE = r"本革|牛革|ヌメ革|革製|レザー手帳|手帳カバー|ikuvina|イクニコ|リフィル(?!交換)|ルーズリーフ用紙"
 # 金具でない出品（説明文の「リング」「ポケット」「金具」で拾っていたスマホケース・シール帳など。2026-12-05 誤検知の修正）
 NOT_RING_RE = (r"スマホ|スマートフォン|携帯|iPhone|Pixel|ピクセル|Galaxy|ギャラクシー|Xperia|AQUOS|arrows|ショルダー|"
-               r"シール帳|シールブック|ステッカー|フォトアルバム|トレカ|カードケース")
+               r"シールブック|ステッカー|フォトアルバム|トレカ|カードケース")
+# 「シール帳用」と書かれた金具単体は、完成品のシール帳とは別。
+PART_TITLE_RE = r"(?:バインダー|リング|システム手帳)\s*(?:用\s*)?金具|リング(?:メカニズム|パーツ|部品)|(?:ring|binder)\s+mechanism"
+EXACT_PLANNER_RE = {**PLANNER_RE,
+                    "Micro5": r"マイクロ\s*5|micro\s*5|(?<![A-Za-z0-9])M5(?![A-Za-z0-9])|ミニ\s*5",
+                    "Mini6": r"ミニ\s*6|mini\s*6|(?<![A-Za-z0-9])M6(?![A-Za-z0-9])",
+                    "other": r"(?<![A-Za-z0-9])(?:A[3478]|B[5678])(?![A-Za-z0-9])"}
+MM_RE = r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:mm|ミリ|㎜)"
+INNER_RE = r"(?:内径|inner\s+diameter)\s*[:=]?\s*約?\s*(?:φ|Φ|Ø)?\s*" + MM_RE
+OPTION_RE = (r"バリエーション|選択肢|(?:色|カラー|サイズ|内径|入数)(?:を|が)?(?:選択|選べ|から選)"
+             r"|(?:選べる|お選び)[^。\n]{0,12}(?:色|カラー|サイズ|内径|入数)|全\s*(?:[2-9]|[1-9]\d+)\s*(?:色|カラー|サイズ|種類)"
+             r"|\d+\s*(?:色|サイズ|種類)展開|options?\s*:|varia(?:nt|tion)s?\s*:")
+PACK_RE = r"(?<![\d.])(\d+)\s*(?:本|個|組|セット)(?!のネジ|のビス|ビス|ネジ|ねじ)"
 COLOR_RE = {
     "pinkgold": r"ピンクゴールド|ローズゴールド|rose\s*gold|pink\s*gold",
     "gold": r"(?<!ピンク)(?<!ローズ)(?<!アンティーク)ゴールド|(?<!rose )(?<!pink )gold|金色|金メッキ",
@@ -104,7 +117,8 @@ def row_key(r):
 # ── 出品の文字から型・内径・色を読む ──
 def text_sizes(t):
     out = set()
-    for m in re.finditer(r"(\d{1,2}(?:\.\d)?)\s*(?:mm|ミリ|㎜)", t, re.I):
+    t = nfkc(t)
+    for m in re.finditer(MM_RE, t, re.I):
         ctx = t[max(0, m.start() - 6):m.start()]
         if re.search(SIZE_SKIP_CTX, ctx) and not re.search(r"内径|リング径", ctx):
             continue
@@ -117,7 +131,8 @@ def text_sizes(t):
 def classify(name, caption):
     t = nfkc(name + " " + (caption or "")).replace("　", " ")
     n = nfkc(name)
-    if re.search(EXCLUDE_RE, n, re.I) or re.search(NOT_RING_RE, n, re.I):
+    if re.search(EXCLUDE_RE, n, re.I) or re.search(NOT_RING_RE, n, re.I) or (
+            "シール帳" in n and not re.search(PART_TITLE_RE, n, re.I)):
         return None
     # 金具であることは商品名で確かめる（説明文だけの「金具」は、ケースや雑貨の付属品のことが多い。2026-12-05）
     if not (re.search(HARDWARE_RE, n, re.I) or (re.search(r"リング|ring", n, re.I) and re.search(HARDWARE_RE, t, re.I))):
@@ -158,6 +173,50 @@ def match_keys(cls, stock):
                 and r["color_id"] in cls["colors"]:
             keys.append(row_key(r))
     return keys
+
+
+def exact_price_variant(o, item, caption, qty, keys):
+    """商品単位の価格を在庫行へ結び付けられるときだけ、比較用の識別子を返す。"""
+    name = nfkc(o["item_name"])
+    desc = nfkc(caption)
+    if len(keys) != 1 or not o["item_code"] or o["price"] <= 0 or not re.search(PART_TITLE_RE, name, re.I):
+        return None
+    t = name + "\n" + desc
+    if re.search(OPTION_RE, t, re.I):
+        return None
+
+    def matches(patterns, text):
+        return {k for k, rx in patterns.items() if re.search(rx, text, re.I)}
+
+    def inner(text):
+        return {float(x) for x in re.findall(INNER_RE, text, re.I)}
+
+    planners, sizes, colors = matches(EXACT_PLANNER_RE, name), inner(name), matches(COLOR_RE, name)
+    if any(len(x) != 1 for x in (planners, sizes, colors)) or "other" in planners:
+        return None
+    if (planners != matches(EXACT_PLANNER_RE, t) or sizes != inner(t) or colors != matches(COLOR_RE, t)
+            or text_sizes(name) != sizes):
+        return None
+    planner, diameter, color = next(iter(planners)), next(iter(sizes)), next(iter(colors))
+    if not (5 <= diameter <= 40) or keys[0].split("|")[::2] != [planner, color]:
+        return None
+    packs = {int(x) for x in re.findall(PACK_RE, t)}
+    if packs - {qty}:
+        return None
+
+    # 楽天で出品全体の最安と最高が違えば、特定の選択肢の価格とはみなさない。
+    if o["site"] == "rakuten":
+        vals = [item.get(k) for k in ("itemPriceMin3", "itemPriceMax3", "itemPriceMin1",
+                                     "itemPriceMax1", "itemPriceMin2", "itemPriceMax2")]
+        try:
+            amounts = [int(x or 0) for x in vals]
+        except (ValueError, TypeError):
+            return None
+        if amounts[:2] != [o["price"]] * 2 or any(v and v != o["price"] for v in amounts):
+            return None
+    elif o["site"] != "yahoo":
+        return None
+    return [PRICE_VARIANT_VERSION, keys[0], diameter, qty]
 
 
 def clean_url(u):
@@ -312,11 +371,16 @@ def diff(prev, cur, at):
             a, b = p.get(field), o.get(field)
             if a is None or b is None or a == b:
                 continue
-            if field == "price" and p.get("price_basis") != o.get("price_basis"):
-                continue   # 値段の取り方が前回と違う（2026-12-05 の切り替えの回など）
+            if field == "price" and (not exact_variant_is_current(o)
+                                      or not exact_variant_is_current(p)
+                                      or p.get("price_variant") != o.get("price_variant")
+                                      or p.get("price_basis") != o.get("price_basis")):
+                continue   # 同じ出品・型・内径・色・入数と確認できない価格は、候補の表示にとどめる
             changes.append({"at": at, "site": o["site"], "shop": o["shop"], "item_code": o["item_code"], "url": o["url"],
                             "item_name": o["item_name"], "keys": o.get("keys", []), "field": field, "label": label,
-                            "before": a, "after": b, **({"price_basis": o.get("price_basis")} if o.get("price_basis") else {})})
+                            "before": a, "after": b,
+                            **({"price_variant": o["price_variant"], "price_basis": o.get("price_basis")}
+                               if field == "price" else {})})
     return changes
 
 
@@ -328,14 +392,22 @@ def fmt_val(field, v):
     return str(v)
 
 
+def exact_variant_is_current(o):
+    v = o.get("price_variant") or []
+    return len(v) == 4 and v[0] == PRICE_VARIANT_VERSION and o.get("keys") == [v[1]]
+
+
 def still_true(c, cur):
     """前の回の変化が、今もそのとおりか（今の候補にあり、今の値が変化の後の値のまま）。
     リングに当てはまらなくなった出品（スマホケースなど）や、選択肢の入れ替わりで戻った値段の赤印を消す（2026-12-05）"""
     o = cur.get(f'{c.get("site")}:{c.get("item_code")}')
     if not o:
         return False
-    if c.get("site") == "rakuten" and c.get("field") == "price" and not c.get("price_basis"):
-        return False   # 代表の選択肢の値段（itemPrice）で比べていた頃の値段の変化は、取り方が違うので残さない
+    if c.get("field") == "price" and (not exact_variant_is_current(o)
+                                      or c.get("price_variant") != o.get("price_variant")
+                                      or c.get("keys") != o.get("keys")
+                                      or c.get("price_basis") != o.get("price_basis")):
+        return False   # 旧ルールの値変わり印や、同じ仕様と確認できなくなった印は残さない
     return o.get(c.get("field")) == c.get("after")
 
 
@@ -418,7 +490,8 @@ def main(argv):
         n = 0
         for it in items.values():
             o = conv(it, at)
-            cls = classify(o["item_name"], it.get("itemCaption") or it.get("description") or it.get("headLine") or "")
+            caption = "\n".join(it.get(k) or "" for k in ("itemCaption", "description", "headLine"))
+            cls = classify(o["item_name"], caption)
             if not cls:
                 continue
             keys = match_keys(cls, stock)
@@ -428,6 +501,9 @@ def main(argv):
             if o["price"] / q > MAX_UNIT_PRICE:   # 手帳そのもの（リング付きの革の手帳）を除く
                 continue
             o.update(keys=keys, match=cls, unit_qty=q, unit_price=round(o["price"] / q) if q else o["price"], qty_note=qnote)
+            variant = exact_price_variant(o, it, caption, q, keys)
+            if variant:
+                o["price_variant"] = variant
             offers.append(o)
             n += 1
         counts[site] = n
