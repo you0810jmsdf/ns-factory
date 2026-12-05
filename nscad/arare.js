@@ -18,7 +18,7 @@ export function arareSegments(L, pin, T) {
 }
 
 /** 辺の区切りごとの引っ込み（凸＝0・凹＝T）。own：両端が凸。plain：まっすぐ（継ぎ目なし） */
-const arareEdgeDepths = (L, pin, T, kind) => kind === 'plain' ? [{ a: 0, b: L, d: 0 }] : arareSegments(L, pin, T).map((s, i) => ({ ...s, d: ((i % 2 === 0) === (kind === 'own')) ? 0 : T }));
+export const arareEdgeDepths = (L, pin, T, kind) => kind === 'plain' ? [{ a: 0, b: L, d: 0 }] : arareSegments(L, pin, T).map((s, i) => ({ ...s, d: ((i % 2 === 0) === (kind === 'own')) ? 0 : T }));
 
 /** 幅 Lu・高さ Lv の板の外形（凹凸つき・左下 (0,0)・u 右・v 上）。edges：[下, 右, 上, 左] の 'own' | 'slot' | 'plain' */
 export function ararePanel(Lu, Lv, pin, T, edges) {
@@ -35,7 +35,7 @@ export function ararePanel(Lu, Lv, pin, T, edges) {
 }
 
 /** 続けて同じ点・一直線の途中の点を除く */
-function arareSimplify(pts) {
+export function arareSimplify(pts) {
   let p = pts.filter((q, i) => { const r = pts[(i + pts.length - 1) % pts.length]; return Math.abs(q.x - r.x) > ARARE_EPS || Math.abs(q.y - r.y) > ARARE_EPS; });
   let changed = true;
   while (changed && p.length > 3) {
@@ -48,12 +48,12 @@ function arareSimplify(pts) {
   return p;
 }
 
-/** 縦横だけの多角形を、外へ k 広げる（角はすべて直角） */
-export function offsetOrtho(pts, k) {
+/** 多角形（自分と交わらない）を、外へ k 広げる。各辺を k ずらし、隣どうしの交点を新しい角にする（直角なら角は k√2 外へ。ラックの側板の溝の丸・斜めの辺も同じ式） */
+export function offsetPolygon(pts, k) {
   if (!(k > 0)) return pts.map(p => ({ ...p }));
   let area = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a.x * b.y - b.x * a.y; }
-  const s = area > 0 ? 1 : -1, nrm = (a, b) => { const dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y); return { x: s * dy, y: -s * dx }; };
-  return pts.map((p, i) => { const a = pts[(i + pts.length - 1) % pts.length], c = pts[(i + 1) % pts.length], n1 = nrm(a, p), n2 = nrm(p, c); return { x: p.x + k * (n1.x + n2.x), y: p.y + k * (n1.y + n2.y) }; });
+  const s = area > 0 ? 1 : -1, nrm = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1; return { x: s * dy / L, y: -s * dx / L }; };
+  return pts.map((p, i) => { const a = pts[(i + pts.length - 1) % pts.length], c = pts[(i + 1) % pts.length], n1 = nrm(a, p), n2 = nrm(p, c), f = k / Math.max(0.2, 1 + n1.x * n2.x + n1.y * n2.y); return { x: p.x + f * (n1.x + n2.x), y: p.y + f * (n1.y + n2.y) }; });
 }
 
 export const ARARE_LIDS = ['lid', 'none', 'closed'];
@@ -83,7 +83,7 @@ export function arareBox({ W, D, H, pin, T, kerf = 0, lid = 'lid', gap = 5 }) {
   }
   const r4 = v => Math.round(v * 1e4) / 1e4;
   const panels = defs.map(d => {
-    const local = ararePanel(d.Lu, d.Lv, pin, T, d.edges), cut = offsetOrtho(local, kerf);
+    const local = ararePanel(d.Lu, d.Lv, pin, T, d.edges), cut = offsetPolygon(local, kerf);
     return { key: d.key, local, box3: d.box3, size: { u: d.Lu, v: d.Lv }, poly: cut.map(p => { const q = d.place(p.x, p.y); return { x: r4(q.x), y: r4(q.y) }; }), center: d.place(d.Lu / 2, d.Lv / 2) };
   });
   return { panels, inner, sideH: Hs };

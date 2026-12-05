@@ -21,6 +21,7 @@ import { varStep, varOutOfRange, instantiateItem, extractSelection, transformPay
 import { docToAiJson, validateActions, estimateYen, roughTokens } from './ai_schema.js';
 import { buildDoc, check, threadEstimate, defaultRecipe } from './autodesign.js';
 import { arareBox, ARARE_LIDS } from './arare.js';
+import { rackBox } from './rack.js';
 import { traceImage, scaleFromTwoPoints, scaleFromDpi } from './trace.js';
 import { DATA_LEATHER_COLORS } from './data/leather-colors.js';
 import { DATA_TEXTURES } from './data/textures.js';
@@ -9365,6 +9366,33 @@ function makeArareBox() {
   tabs[activeTab].doc = doc; pairLines = []; renderLayers(); renderSeams(); fit();
   $('hint').textContent = t('arareDone', { n: o.panels.length, t: p.T, k: p.kerf });
 }
+/* ディスプレイラック（名刺入れ用）（事業主 2026-12-05・欄は決定A：名刺入れの幅・高さ・厚み・数・板厚。板 450×150 を超えるラックは作らない）。計算は rack.js。値は覚える */
+const RACK_KEY = 'leather-cad.rack', RACK_FIELDS = ['rackIW', 'rackIH', 'rackID', 'rackN', 'rackT', 'rackPin', 'rackKerf'];
+function rackParams() { const n = id => Number($(id).value); return { IW: n('rackIW'), IH: n('rackIH'), ID: n('rackID'), N: n('rackN'), T: n('rackT'), pin: n('rackPin'), kerf: n('rackKerf') }; }
+function rackPartName(k) { return t(k === 'side' ? 'rack_side' : k === 'front' ? 'rack_front' : 'arare_' + k); }
+function updateRackInfo() {
+  const p = rackParams(), o = rackBox(p), out = $('rackInfo'); if (!out) return o; const fmt = v => String(Math.round(v * 10) / 10);
+  out.textContent = o.error === 'board' ? t('rackErrBoard', { part: rackPartName(o.part), w: fmt(o.w), h: fmt(o.h) }) : o.error ? t(o.error === 'pin' ? 'rackErrPin' : o.error === 'fit' ? 'rackErrFit' : 'rackErrSize') : t('rackInfo', { w: fmt(o.size.w), d: fmt(o.size.d), h: fmt(o.size.h), k: String(p.kerf) });
+  return o;
+}
+function saveRack() { try { localStorage.setItem(RACK_KEY, JSON.stringify(Object.fromEntries(RACK_FIELDS.map(id => [id, $(id).value])))); } catch { /* 覚えられなくても続ける */ } }
+function loadRack() { let v = null; try { v = JSON.parse(localStorage.getItem(RACK_KEY) || 'null'); } catch { v = null; } if (!v || typeof v !== 'object') return; for (const id of RACK_FIELDS) { const x = v[id]; if (typeof x === 'string' && x.trim() !== '' && Number(x) >= 0) $(id).value = x; } }
+function makeRack() {
+  const p = rackParams(), o = updateRackInfo(); if (o.error) { $('hint').textContent = $('rackInfo').textContent; return; }
+  newTab(t('rackTab', { n: p.N }));
+  cancel(); commit(() => {
+    const d = newDoc(); d.tools = loadTools();
+    o.panels.forEach((pn, i) => {
+      const id = freshId(d.shapes, 's'); d.shapes.push({ id, layer: 'pattern', type: 'polyline', closed: true, points: pn.poly, noKerf: true });   /* noKerf：Kerf はカードで補正済み（書き出しで重ねない） */
+      const name = pn.key === 'front' ? t('rack_front') : t('arare_' + pn.key), size = 4; d.shapes.push({ id: freshId(d.shapes, 's'), layer: 'guide', type: 'text', x: Math.round((pn.center.x - name.length * size / 2) * 100) / 100, y: Math.round((pn.center.y + size / 2) * 100) / 100, text: name, sizeMm: size, angleDeg: 0 });
+      d.parts.push({ id: 'rack-' + pn.key, name, thickness: p.T, shapeIds: [id], color: null, order: i });
+    });
+    d.provenance = [{ source: 'rackBox', at: new Date().toISOString(), params: p }];
+    doc = d; syncMarkLines(); selected.clear(); manualNext = null; nodeSel = null; refreshTools();
+  });
+  tabs[activeTab].doc = doc; pairLines = []; renderLayers(); renderSeams(); fit();
+  $('hint').textContent = t('rackDone', { t: p.T, k: p.kerf });
+}
 function drawCoverFromSpine() {
   const spec = binderSpec($('binderSpecSel').value) || BINDER_SPECS[0]; if (!spec) return;
   const r = renderSpineSim(); if (!r) return;
@@ -9405,7 +9433,8 @@ function initHardware() {
   for (const id of ['binderSpecSel', 'ringD']) $(id).addEventListener('change', onBinderChange); $('binderStdSel')?.addEventListener?.('change', onBinderStdPick); $('binderHwSel')?.addEventListener?.('change', onBinderHwPick); if ($('binderRegister')) $('binderRegister').onclick = openBinderRegister; $('partThickness').addEventListener('change', renderBinder);
   $('hwPlace').onclick = () => { hwPlaceKind = 'other'; setMode('hardware'); };
   $('binderPlace').onclick = () => { hwPlaceKind = 'binder'; setMode('hardware'); };
-  loadArare(); $('arareMake').onclick = () => { countUse('arare_box'); saveArare(); makeArareBox(); }; for (const id of ARARE_FIELDS) { $(id).addEventListener('input', updateArareInfo); $(id).addEventListener('change', () => { updateArareInfo(); saveArare(); }); } updateArareInfo();   /* あられ組木箱：寸法を変えるたびに内寸を出し直す */
+  loadArare(); $('arareMake').onclick = () => { countUse('arare_box'); saveArare(); makeArareBox(); }; for (const id of ARARE_FIELDS) { $(id).addEventListener('input', updateArareInfo); $(id).addEventListener('change', () => { updateArareInfo(); saveArare(); }); } updateArareInfo();
+  loadRack(); $('rackMake').onclick = () => { countUse('rack_box'); saveRack(); makeRack(); }; for (const id of RACK_FIELDS) { $(id).addEventListener('input', updateRackInfo); $(id).addEventListener('change', () => { updateRackInfo(); saveRack(); }); } updateRackInfo();   /* ディスプレイラック：寸法を変えるたびに外寸（または作れない理由）を出し直す */   /* あられ組木箱：寸法を変えるたびに内寸を出し直す */
   $('binderPlan').onclick = () => { const spec = binderSpec($('binderSpecSel').value); if (spec) { const d = Number($('ringD').value), cap = (k, which) => `<div class="view-cap" style="margin:10px 0 4px;font-weight:bold">${t(k)} <button type="button" data-place-view="${which}">${t('binderViewPlace')}</button></div>`; binderViewTarget = { spec, ringD: d }; showSvgDialog(cap('binderViewPlan', 'plan') + binderPlanSvg(spec, d) + cap('binderViewSide', 'side') + binderSideSvg(spec, d) + cap('binderViewFront', 'front') + binderFrontSvg(spec, d), spec.names.ja); for (const b of $('svgBody').querySelectorAll?.('[data-place-view]') || []) b.onclick = () => { placeBinderView(b.dataset.placeView); $('svgDialog').close(); }; } };
   $('binderData').onclick = () => { const spec = binderSpec($('binderSpecSel').value); if (spec) showBinderData(spec); };
   $('closeSvg').onclick = () => $('svgDialog').close();
@@ -12728,7 +12757,7 @@ canvas.addEventListener('pointermove', e => {
 const SIDE_TABS = ['shape', 'stitch', 'color', 'fold', 'parts', 'out'], SIDE_TAB_KEY = 'leather-cad.sideTab';
 let sideTab = 'shape';
 /** 右メニューのカードの並び（分類ごと・使う順）：三つ折りは「設計→断面図→設計（厚み）→3D」・出力は先頭。HTML の並びは変えず、起動時に DOM を並べ替える（カードの中身・イベントはそのまま）。 */
-const SIDE_ORDER = ['infoCard', 'hwEditCard', 'moveCard', 'scaleCard', 'vertexCard', 'arrayCard', 'alignCard', 'layerCard', 'textFontCard', 'drawCard', 'autoDimCard', 'markCard', 'stitchCard', 'holeShapeCard', 'nestCard', 'presetCard', 'patchCard', 'colorCard', 'foldDesignCard', 'foldSecCard', 'designCard', 'card3d', 'libCard', 'arareCard', 'binderCard', 'hwCard', 'outputCard', 'imgCard', 'recipeCard', 'voiceCard', 'aiCard', 'calcCard', 'phraseCard'];
+const SIDE_ORDER = ['infoCard', 'hwEditCard', 'moveCard', 'scaleCard', 'vertexCard', 'arrayCard', 'alignCard', 'layerCard', 'textFontCard', 'drawCard', 'autoDimCard', 'markCard', 'stitchCard', 'holeShapeCard', 'nestCard', 'presetCard', 'patchCard', 'colorCard', 'foldDesignCard', 'foldSecCard', 'designCard', 'card3d', 'libCard', 'arareCard', 'rackCard', 'binderCard', 'hwCard', 'outputCard', 'imgCard', 'recipeCard', 'voiceCard', 'aiCard', 'calcCard', 'phraseCard'];
 function orderSideCards() { const side = $('side'); if (!side?.appendChild) return; for (const id of SIDE_ORDER) { const el = $(id); if (el && el.parentElement === side) side.appendChild(el); } }
 const sideGroupOf = c => c?.dataset?.side || null;
 function showSideTab(name, { save = true } = {}) {
