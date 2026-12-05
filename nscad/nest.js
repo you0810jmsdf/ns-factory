@@ -178,7 +178,14 @@ export function nestPieces(pieces, opts = {}) {
     if (bestHere && (!best || bestHere.score < best.r.score)) best = { r: bestHere, pw, ph, name };
   }
   if (!best) return { orient: orient === 'landscape' ? 'landscape' : 'portrait', sheetW, sheetH, margin, gap, sheets: [], unplaced: pieces.map(p => p.id), usage: 0, wasteRatio: 1 };
-  const { r, pw, ph, name } = best, usableArea = (pw - 2 * margin) * (ph - 2 * margin - bottomMm);
+  const { pw, ph, name } = best, usableArea = (pw - 2 * margin) * (ph - 2 * margin - bottomMm); let r = best.r;
+  /* 書式の範囲を空けると入らない型紙（事業主 2026-12-05「販売用の書式を入れるを押すと、すべてのパーツでなく一部のパーツのみ表示して、並び替えられる」：
+     A5 Slim の約305×229mm の型紙2個が、右下を空けた A3 に入らず、外れていた）：書式を入れない用紙を足して、そこに並べる（noReserve。書式は入れない） */
+  if (reserve && r.unplaced.length) {
+    const gw = Math.floor((pw - 2 * margin) / cell + 1e-9), gh = Math.floor((ph - 2 * margin - bottomMm) / cell + 1e-9), left = new Set(r.unplaced);
+    const rest = valid.filter(p => left.has(p.id)).sort((a, b) => info.get(b.id).area - info.get(a.id).area), r2 = nstPack(rest, rasters, gw, gh, gc, 0, null);
+    if (r2.sheets.length) r = { ...r, sheets: [...r.sheets, ...r2.sheets.map(sh => ({ ...sh, noReserve: true }))], unplaced: r2.unplaced };
+  }
   const sheets = r.sheets.map(sh => {
     const items = sh.placed.map(pl => {
       const R = rasters.get(pl.piece.id)[pl.ri], I = info.get(pl.piece.id), x0 = margin + pl.gx * cell, y0 = margin + pl.gy * cell, dx = x0 - R.minX, dy = y0 - R.minY;
@@ -186,7 +193,7 @@ export function nestPieces(pieces, opts = {}) {
     });
     if (gap <= 1e-9 && items.length > 1) nstCompactSheet(items, { minX: margin, minY: margin, maxX: pw - margin, maxY: ph - margin - bottomMm }, cell * 3);   /* 間隔 0：ぴったり接するまで寄せる */
     if (balance) nestBalanceSheet(items, { minX: margin, minY: margin + bottomMm / 2, maxX: pw - margin, maxY: ph - margin - bottomMm / 2 });   /* 見映えを整える：すき間を均等に広げて、中央へ */
-    return { items, usedArea: items.reduce((s, it) => s + nstArea(it.points), 0) };
+    return { items, usedArea: items.reduce((s, it) => s + nstArea(it.points), 0), ...(sh.noReserve ? { noReserve: true } : {}) };
   });
   const total = sheets.reduce((s, sh) => s + sh.usedArea, 0), usage = sheets.length ? total / (sheets.length * usableArea) : 0;
   return { orient: name, sheetW: pw, sheetH: ph, margin, gap, reserve, bottomMm, sheets, unplaced: r.unplaced.concat(pieces.filter(p => !valid.includes(p)).map(p => p.id)), usage, wasteRatio: sheets.length ? 1 - usage : 1 };

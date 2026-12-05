@@ -6856,7 +6856,7 @@ function nestRun() {
   const bb = bboxOfDoc(doc), origin = bb && Number.isFinite(bb.maxX) ? { x: bb.maxX + 30, y: bb.minY } : { x: 0, y: 0 };
   nestPreview = { res, pieces, origin, polys, sizeName: $('nestSize').value.toUpperCase(), fmt };
   const orient = t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait'), n = res.sheets.reduce((a, sh) => a + sh.items.length, 0);
-  $('nestResult').textContent = res.sheets.length ? t('nestResult', { sheets: res.sheets.length, size: nestPreview.sizeName, orient, usage: (res.usage * 100).toFixed(1), waste: (res.wasteRatio * 100).toFixed(1), n, un: res.unplaced.length ? t('nestUnplaced', { n: res.unplaced.length }) : '' }) + nestOpenText() : t('nestNoFit') + nestOpenText();
+  $('nestResult').textContent = res.sheets.length ? t('nestResult', { sheets: res.sheets.length, size: nestPreview.sizeName, orient, usage: (res.usage * 100).toFixed(1), waste: (res.wasteRatio * 100).toFixed(1), n, un: res.unplaced.length ? t('nestUnplaced', { n: res.unplaced.length }) : '' }) + (res.sheets.some(sh => sh.noReserve) ? t('nestFmtSkip', { n: res.sheets.filter(sh => sh.noReserve).length }) : '') + nestOpenText() : t('nestNoFit') + nestOpenText();
   $('nestApply').disabled = !res.sheets.length; $('hint').textContent = $('nestResult').textContent; nestFitView(); draw();
 }
 /** 結果の用紙の枠が、ぜんぶ画面に入るよう、表示を移す（結果は図面の右はしの外に出るので、そのままでは画面の外で見えない・事業主 2026-10-29「用紙に並べる機能の使い方がまったくわからん」）。 */
@@ -6894,7 +6894,7 @@ function nestApplyCopies() {
       mergePayload(nd, { ...orig, shapes: orig.shapes.map(fn), holes: orig.holes.map(fn), fills: fills.length ? fills : undefined, tools: src.tools, layers: src.layers }, { at: { x: 0, y: 0 }, scale: 1, freshId }); n++;
     }
     if (merge) removed += unifyPackLines(nd).removed || 0;
-    if (nestPreview.fmt) { ensureLayer(nd, 'guide'); for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH - res.bottomMm, res.margin)) nd.shapes.push({ ...s, id: freshId(nd.shapes, 's') }); }   /* 販売用の書式（右下・空けておいた所） */
+    if (nestPreview.fmt && !sh.noReserve) { ensureLayer(nd, 'guide'); for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH - res.bottomMm, res.margin)) nd.shapes.push({ ...s, id: freshId(nd.shapes, 's') }); }   /* 販売用の書式（右下・空けておいた所） */
     const W = res.sheetW, H = res.sheetH;   /* 用紙の枠（点線）：用紙に収まっているかを目で確かめるため、ガイドの層に入れる（事業主の要望 2026-11-11。ガイドの層は印刷・書き出しに出ない）。置いたあとに足すので、線の統合の対象にならない */
     nd.shapes.push({ id: freshId(nd.shapes, 's'), layer: 'guide', type: 'polyline', closed: true, lineStyle: 'dashed', color: 'blue', noOutput: true, points: [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }] });
     rebuildSnaps(); tabs[activeTab].dirty = true;
@@ -6919,7 +6919,7 @@ function nestApply() {
     const ox = origin.x + k * (res.sheetW + 20), oy = origin.y;
     for (const it of sh.items) { const ids = pieces[it.id].ids; if (!ids.length) continue; if (pieces[it.id].shared) { skippedShared++; continue; } selected = new Set(ids); transformSelected(o => translate(it.angle ? rotate(o, it.angle, it.center) : o, it.dx + ox, it.dy + oy), { rotates: it.angle !== 0 }); ids.forEach(id => moved.add(id)); }
   });
-  if (nestPreview.fmt) commit(() => { ensureLayer(doc, 'guide'); res.sheets.forEach((sh, k) => { const ox = origin.x + k * (res.sheetW + 20), oy = origin.y; for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH - res.bottomMm, res.margin)) doc.shapes.push(translate({ ...s, id: freshId(doc.shapes, 's') }, ox, oy)); }); });   /* 販売用の書式も、用紙の枠の右下へ */
+  if (nestPreview.fmt) commit(() => { ensureLayer(doc, 'guide'); res.sheets.forEach((sh, k) => { if (sh.noReserve) return; const ox = origin.x + k * (res.sheetW + 20), oy = origin.y; for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH - res.bottomMm, res.margin)) doc.shapes.push(translate({ ...s, id: freshId(doc.shapes, 's') }, ox, oy)); }); });   /* 販売用の書式も、用紙の枠の右下へ */
   if (undo.length > n0 + 1) undo.splice(n0 + 1);   /* 型紙ごとの移動を、元に戻す1回にまとめる */
   selected = moved; nestPreview = null; $('nestApply').disabled = true; refreshInfo(); draw();
   $('hint').textContent = t('nestDone', { n: res.sheets.reduce((a, sh) => a + sh.items.length, 0) - skippedShared }) + nestSyncPaper(res, sizeName) + (skippedShared ? ' ' + t('nestSharedMoveSkip', { n: skippedShared }) : '');
@@ -7055,7 +7055,7 @@ function drawNestPreview() {
     ctx.setLineDash([]); ctx.fillStyle = '#8a8a8a'; ctx.font = `${12 / scale}px sans-serif`; ctx.fillText(`${nestPreview.sizeName} ${k + 1}/${res.sheets.length}（${t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait')}・${(sh.usedArea / ((res.sheetW - 2 * res.margin) * (res.sheetH - 2 * res.margin)) * 100).toFixed(0)}%）`, x0, y0 - 4 / scale);
     ctx.setLineDash([4 / scale, 3 / scale]); ctx.lineWidth = 1.5 / scale; ctx.strokeStyle = '#c9a96e'; ctx.fillStyle = '#c9a96e30';
     for (const it of sh.items) { ctx.beginPath(); it.points.forEach((q, i) => (i ? ctx.lineTo(x0 + q.x, y0 + q.y) : ctx.moveTo(x0 + q.x, y0 + q.y))); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-    if (nestPreview.fmt) { const f = nestPreview.fmt, fx = x0 + res.sheetW - res.margin - f.w, fy = y0 + res.sheetH - res.margin - f.h; ctx.setLineDash([2 / scale, 2 / scale]); ctx.lineWidth = 1 / scale; ctx.strokeStyle = '#8a8a8a'; ctx.fillStyle = '#ffffff18'; ctx.fillRect(fx, fy, f.w, f.h); ctx.strokeRect(fx, fy, f.w, f.h); ctx.setLineDash([]); ctx.fillStyle = '#b0b0b0'; ctx.font = `${11 / scale}px sans-serif`; ctx.fillText(t('nestSaleFmtBox'), fx + 3, fy + 6); }   /* 販売用の書式が入る所 */
+    if (nestPreview.fmt && !sh.noReserve) { const f = nestPreview.fmt, fx = x0 + res.sheetW - res.margin - f.w, fy = y0 + res.sheetH - res.margin - f.h; ctx.setLineDash([2 / scale, 2 / scale]); ctx.lineWidth = 1 / scale; ctx.strokeStyle = '#8a8a8a'; ctx.fillStyle = '#ffffff18'; ctx.fillRect(fx, fy, f.w, f.h); ctx.strokeRect(fx, fy, f.w, f.h); ctx.setLineDash([]); ctx.fillStyle = '#b0b0b0'; ctx.font = `${11 / scale}px sans-serif`; ctx.fillText(t('nestSaleFmtBox'), fx + 3, fy + 6); }   /* 販売用の書式が入る所 */
   });
   ctx.restore();
 }
