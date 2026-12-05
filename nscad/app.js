@@ -1464,6 +1464,20 @@ function holeSlantCounts(hs) {
   }
   return n;
 }
+/** 「まとめて変える」の窓の順目・逆目の✓（事業主決定 2026-12-05）：範囲の菱目が全部順目なら 'fwd'、全部逆目なら 'rev'、そろっていなければ 'mixed'（どちらにも付けない）、菱目が無ければ ''（目打ちの設定の向きを出す）。
+ *  角の穴は「向きをそろえる」と同じく、角の線の向きに対して順目・逆目のものも認める（そろえた直後に✓が消えないように）。 */
+function rangeSlantState(list) {
+  if (!list.length) return '';
+  const m180 = d => ((d % 180) + 180) % 180, near = (a, b) => { const d = m180(a - b); return Math.min(d, 180 - d) < 1; }, routes = new Map(); let first = '';
+  for (const h of list) {
+    const tool = doc.tools.find(x => x.id === h.toolId); if (!routes.has(h.pathId)) { const p = doc.paths.find(q => q.id === h.pathId); routes.set(h.pathId, p ? resolvePath(doc, p) : null); }
+    const route = routes.get(h.pathId); let kind = holeSlantKind(h, tool, route);
+    if (kind === 'other' && tool && route && !near(tool.angleDeg, -tool.angleDeg)) { const [fwd, rev] = slantOffsets(tool), taus = holeCornerTangents(h, tool, route); kind = taus.some(tau => near(h.angleDeg, tau + fwd)) ? 'fwd' : taus.some(tau => near(h.angleDeg, tau + rev)) ? 'rev' : 'other'; }
+    if (kind === 'other' || (first && kind !== first)) return 'mixed';
+    first = kind;
+  }
+  return first;
+}
 /** 傾きを変える対象の穴の id：選んだ穴・選んだ線の経路の穴・選んだ線の上（0.5mm以内）に乗っている穴（穴の付いた線に重なった別の線を選んでも効く）。入れ替えと、順目・逆目にそろえるで共通。 */
 function slantPickedIds() {
   const sel = doc.shapes.filter(s => selected.has(s.id) && s.type !== 'text' && s.type !== 'dimension' && s.type !== 'image'), picked = new Set(affectedHoles().map(h => h.id));
@@ -2749,7 +2763,7 @@ function holeShapeNowText(range) {
   const f = v => +(+v).toFixed(2), sizes = (list, fn) => { const u = [...new Set(list.map(hl => { const a = holeAppearance(hl, doc); return a ? fn(a) : ''; }).filter(Boolean))]; return u.length ? '（' + u.slice(0, 3).join('・') + (u.length > 3 ? '…' : '') + '）' : ''; };
   return t('holeShapeNow', { a: range.diamond.length, as: sizes(range.diamond, a => f(a.width) + '×' + f(a.height)), b: range.round.length, bs: sizes(range.round, a => 'φ' + f(a.width)) });
 }
-let holeShapeKey = '';
+let holeShapeKey = '', holeShapeDoc = null;
 /* 前に「変える」を押した大きさを、この端末に覚える（新しい順に8件）。窓を開いたときの欄と「前に使った大きさ」の一覧に使う（事業主 2026-11-30「置き換える菱目情報を前回のものを記録するか、リストから選べるようにしてほしい」→ A：一覧＋前回も覚える） */
 const HOLE_RECENT_KEY = 'leather-cad.holeShapeRecent';
 function holeShapeRecentList() {
@@ -2776,14 +2790,15 @@ function pickHoleShapeRecent() {
   $('holeShapeKind').value = e.shape; if (e.shape === 'round') $('holeShapeD').value = String(e.d); else { $('holeShapeW').value = String(e.w); $('holeShapeH').value = String(e.h); }
   holeShapeKindDefaults(); syncHoleShapeRows(); sel.value = ''; $('hint').textContent = t('holeShapeRecentSet', { size: holeShapeRecentText(e) });
 }
-/** 窓の中身を、選んだ範囲に合わせる。窓が出ていないときは何もしない（描くたびに呼ぶので軽く：選択・穴・工具の数が変わったときだけ数え直す）。force＝数え直し／fill＝欄の初期値を、選んだ範囲の穴の大きさにする（窓を開いたとき）。 */
+/** 窓の中身を、選んだ範囲に合わせる。窓が出ていないときは何もしない（描くたびに呼ぶので軽く：選択・穴・工具の数が変わったときと、図面を変えたときだけ数え直す）。force＝数え直し／fill＝欄の初期値を、選んだ範囲の穴の大きさにする（窓を開いたとき）。 */
 function refreshHoleShapeCard(force = false, fill = false) {
   const c = $('holeShapeCard'); if (!c || c.hidden || c.dataset.win !== '1') return;
   if (fill) $('holeShapeScope').value = !selected.size ? 'all' : !selectedShapeIds().size && doc.holes.some(h => selected.has(h.id)) ? 'picked' : 'range';   /* 何も選ばずに開いたときは「図面全体」から */   /* 穴だけを選んで開いたときは「選んだ穴だけ」から（線も選んでいれば「選んだ範囲」） */
-  const key = [...selected].join(',') + '|' + doc.holes.length + '|' + doc.tools.length + '|' + doc.shapes.length + '|' + holeShapeScope();
-  if (!force && key === holeShapeKey) return; holeShapeKey = key;
+  const key = [...selected].join(',') + '|' + doc.holes.length + '|' + doc.tools.length + '|' + doc.shapes.length + '|' + holeShapeScope() + '|' + commitSeq + '|' + undo.length;
+  if (!force && key === holeShapeKey && holeShapeDoc === doc) return; holeShapeKey = key; holeShapeDoc = doc;
   const range = shapeRangeHoles(), n = range.diamond.length + range.round.length;
   $('holeShapeNow').textContent = n ? holeShapeNowText(range) : t('holeShapeNone'); $('holeShapeApply').disabled = !n; $('holeShapeErase').disabled = !n; $('holeToolNewApply').disabled = !n; $('holeToolExistingApply').disabled = !n; fillHoleToolExisting();
+  const sw = $('holeShapeSlantSwitch'), slant = rangeSlantState(range.diamond); if (sw) { if (slant) sw.dataset.range = slant; else delete sw.dataset.range; }
   if (!fill) return;
   const ad = range.diamond[0] && holeAppearance(range.diamond[0], doc), ar = range.round[0] && holeAppearance(range.round[0], doc), f = v => String(+(+v).toFixed(2));
   $('holeShapeKind').value = !range.diamond.length && range.round.length ? 'round' : 'diamond';
