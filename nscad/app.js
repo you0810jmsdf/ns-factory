@@ -9383,7 +9383,7 @@ function rackParams() { const n = id => Number($(id).value); return { IW: n('rac
 function rackPartName(k) { return t(k === 'side' ? 'rack_side' : k === 'front' ? 'rack_front' : 'arare_' + k); }
 function updateRackInfo() {
   const p = rackParams(), o = rackBox(p), out = $('rackInfo'); if (!out) return o; const fmt = v => String(Math.round(v * 10) / 10);
-  out.textContent = o.error === 'board' ? t('rackErrBoard', { part: rackPartName(o.part), w: fmt(o.w), h: fmt(o.h) }) : o.error ? t(o.error === 'pin' ? 'rackErrPin' : o.error === 'fit' ? 'rackErrFit' : 'rackErrSize') : t('rackInfo', { w: fmt(o.size.w), d: fmt(o.size.d), h: fmt(o.size.h), k: String(p.kerf) });
+  out.textContent = o.error === 'board' ? t('rackErrBoard', { part: rackPartName(o.part), w: fmt(o.w), h: fmt(o.h) }) : o.error ? t(o.error === 'pin' ? 'rackErrPin' : o.error === 'fit' ? 'rackErrFit' : 'rackErrSize') : t('rackInfo', { w: fmt(o.size.w), d: fmt(o.size.d), h: fmt(o.size.h), k: String(p.kerf), hb: fmt(o.side.FH + o.side.BH) });
   return o;
 }
 function saveRack() { try { localStorage.setItem(RACK_KEY, JSON.stringify(Object.fromEntries(RACK_FIELDS.map(id => [id, $(id).value])))); } catch { /* 覚えられなくても続ける */ } }

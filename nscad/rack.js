@@ -13,12 +13,16 @@ export function rackSideView({ IW, IH, ID, N, T }) {
   const th = RACK_TILT_DEG * Math.PI / 180, v = { x: Math.sin(th), y: Math.cos(th) }, u = { x: Math.cos(th), y: -Math.sin(th) };
   const add = (p, ...dk) => dk.reduce((q, [d, k]) => ({ x: q.x + d.x * k, y: q.y + d.y * k }), p);
   const R = ID / 2 + 1, PX = ID + 18, PY = Math.round(0.4 * IH), LIP = Math.round(0.28 * IH);
-  const Y0 = T + R + 3, X0 = T + R + 11, FH = Y0 + 14, W = IW - 6;
+  const Y0 = T + R + 3, FH = Y0 + 14, W = IW - 6;
+  let X0 = T + R + 11;
+  for (let k = 0; k < 2; k++) {   /* 前の平らな所（線が前板の高さに達するまで）が 12＋板厚 より短ければ、溝をその分だけ奥へ（今の比率ではまず起きない） */
+    const c0 = add({ x: X0, y: Y0 }, [v, LIP]), xs0 = c0.x + (FH - c0.y) * PX / PY; if (xs0 >= 12 + T) break; X0 += 12 + T - xs0;
+  }
   const C = Array.from({ length: N }, (_, i) => ({ x: X0 + i * PX, y: Y0 + i * PY }));
   const slope = PY / PX, c0 = add(C[0], [v, LIP]), cc = c0.y - slope * c0.x;
   const wallTop = p => add(p, [v, Math.max((slope * p.x + cc - p.y) / (v.y - slope * v.x), (FH - p.y) / v.y)]);   /* p から傾きの向きに上がって上辺に当たる点 */
   const F = C.map(c => wallTop(add(c, [u, -R]))), B = C.map(c => wallTop(add(c, [u, R])));
-  const D = Math.ceil(B[N - 1].x + 12 + T), BH = B[N - 1].y, xs = (FH - cc) / slope;
+  const xs = (FH - cc) / slope, D = B[N - 1].x + xs, BH = B[N - 1].y;   /* 後ろの平らな所の長さ＝前の平らな所の長さ xs：上辺が前後で点対称になり、2台目を逆さにかぶせると斜めの辺どうしが合って、高さ FH＋BH の箱になる（事業主 2026-12-05「二つを重ね合わせてボックスみたいに収納できないか」→決定A） */
   const profile = [];   /* 上辺（前→後ろ）。前の平らな所の終わり、溝ごとに 前の壁の上端→丸い底→後ろの壁の上端 */
   if (xs > 0 && xs < F[0].x) profile.push({ x: xs, y: FH });
   C.forEach((c, i) => { profile.push(F[i]); for (let j = 0; j <= RACK_ARC; j++) { const a = Math.PI - Math.PI * j / RACK_ARC; profile.push(add(c, [u, R * Math.cos(a)], [v, -R * Math.sin(a)])); } profile.push(B[i]); });
