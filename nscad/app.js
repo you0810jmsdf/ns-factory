@@ -21,7 +21,7 @@ import { varStep, varOutOfRange, instantiateItem, extractSelection, transformPay
 import { docToAiJson, validateActions, estimateYen, roughTokens } from './ai_schema.js';
 import { buildDoc, check, threadEstimate, defaultRecipe } from './autodesign.js';
 import { arareBox, ARARE_LIDS } from './arare.js';
-import { rackBox } from './rack.js';
+import { rackBox, rackMaxN } from './rack.js';
 import { traceImage, scaleFromTwoPoints, scaleFromDpi } from './trace.js';
 import { DATA_LEATHER_COLORS } from './data/leather-colors.js';
 import { DATA_TEXTURES } from './data/textures.js';
@@ -9377,13 +9377,15 @@ function makeArareBox() {
   tabs[activeTab].doc = doc; pairLines = []; renderLayers(); renderSeams(); fit();
   $('hint').textContent = t('arareDone', { n: o.panels.length, t: p.T, k: p.kerf });
 }
-/* ディスプレイラック（名刺入れ用）（事業主 2026-12-05・欄は決定A：名刺入れの幅・高さ・厚み・数・板厚。板 450×150 を超えるラックは作らない）。計算は rack.js。値は覚える */
-const RACK_KEY = 'leather-cad.rack', RACK_FIELDS = ['rackIW', 'rackIH', 'rackID', 'rackN', 'rackT', 'rackPin', 'rackKerf'];
-function rackParams() { const n = id => Number($(id).value); return { IW: n('rackIW'), IH: n('rackIH'), ID: n('rackID'), N: n('rackN'), T: n('rackT'), pin: n('rackPin'), kerf: n('rackKerf') }; }
+/* ディスプレイラック（名刺入れ用）（事業主 2026-12-05・欄は決定A：名刺入れの幅・高さ・厚み・数・板厚。板 450×150 を超えるラックは作らない）。計算は rack.js。値は覚える。
+   枠（事業主 2026-12-06「45cm*15cmに収めたい」「枠を決めたうえで寸法数値の入力を制限できるようにしたい」→決定A）：2台を逆さに重ねた箱（横から見て 奥行×高さ）が枠に収まるよう段の角度を自動で下げ、並べる数の欄の上限を収まる数にする */
+const RACK_KEY = 'leather-cad.rack', RACK_FIELDS = ['rackIW', 'rackIH', 'rackID', 'rackN', 'rackT', 'rackFW', 'rackFH', 'rackPin', 'rackKerf'];
+function rackParams() { const n = id => Number($(id).value); return { IW: n('rackIW'), IH: n('rackIH'), ID: n('rackID'), N: n('rackN'), T: n('rackT'), pin: n('rackPin'), kerf: n('rackKerf'), frame: { w: n('rackFW'), h: n('rackFH') } }; }
 function rackPartName(k) { return t(k === 'side' ? 'rack_side' : k === 'front' ? 'rack_front' : 'arare_' + k); }
 function updateRackInfo() {
   const p = rackParams(), o = rackBox(p), out = $('rackInfo'); if (!out) return o; const fmt = v => String(Math.round(v * 10) / 10);
-  out.textContent = o.error === 'board' ? t('rackErrBoard', { part: rackPartName(o.part), w: fmt(o.w), h: fmt(o.h) }) : o.error ? t(o.error === 'pin' ? 'rackErrPin' : o.error === 'fit' ? 'rackErrFit' : 'rackErrSize') : t('rackInfo', { w: fmt(o.size.w), d: fmt(o.size.d), h: fmt(o.size.h), k: String(p.kerf), hb: fmt(o.side.FH + o.side.BH) });
+  const m = rackMaxN(p), fr = { fw: fmt(p.frame.w), fh: fmt(p.frame.h), m: String(m) }; $('rackN').max = String(Math.max(1, m));   /* 並べる数の欄は、枠に収まる数まで */
+  out.textContent = o.error === 'frame' ? (m ? t('rackErrFrame', { ...fr, d: fmt(o.d), hb: fmt(o.hb) }) : t('rackErrFrame0', fr)) : o.error === 'board' ? t('rackErrBoard', { part: rackPartName(o.part), w: fmt(o.w), h: fmt(o.h) }) : o.error ? t(o.error === 'pin' ? 'rackErrPin' : o.error === 'fit' ? 'rackErrFit' : 'rackErrSize') : t('rackInfo', { ...fr, w: fmt(o.size.w), d: fmt(o.size.d), h: fmt(o.size.h), k: String(p.kerf), hb: fmt(o.side.FH + o.side.BH), a: fmt(o.side.angle), r: fmt(o.side.PY) });
   return o;
 }
 function saveRack() { try { localStorage.setItem(RACK_KEY, JSON.stringify(Object.fromEntries(RACK_FIELDS.map(id => [id, $(id).value])))); } catch { /* 覚えられなくても続ける */ } }
