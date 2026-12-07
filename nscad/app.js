@@ -13418,8 +13418,10 @@ function initHdrMenus() {
     for (const x of ($(m).querySelectorAll ? $(m).querySelectorAll('button') : [])) x.addEventListener('click', () => { if (m === 'otherMenu' || x.id === 'autoSolid') closeHdrMenus(); });
   }
   document.addEventListener?.('click', e => { if (!(e.target instanceof Node)) return; for (const [b, m] of HDR_MENUS) { const el = $(m); if (el && !el.hidden && !el.contains(e.target) && !$(b).contains(e.target)) { el.hidden = true; $(b).setAttribute?.('aria-expanded', 'false'); } } });
-  document.addEventListener?.('keydown', e => { if (e.key === 'Escape') closeHdrMenus(); });
+  document.addEventListener?.('keydown', hdrMenusEsc);
 }
+/** Esc で上の段のメニューを閉じる：「表示」「その他」に加えて「保存 ▾」「開く ▾」も（事業主 2026-12-07「Escでも閉じるようにして」） */
+function hdrMenusEsc(e) { if (e?.key !== 'Escape') return; closeHdrMenus(); for (const id of ['saveMenu', 'openMenu']) { const m = $(id); if (m) m.hidden = true; } }
 $('save').onclick = () => { closeHdrMenus(); $('saveMenu').hidden = !$('saveMenu').hidden; $('openMenu').hidden = true; if (!$('saveMenu').hidden) placeHdrMenu($('saveMenu')); };
 initHdrMenus();
 try { const h = localStorage.getItem('leather-cad.saveHistory'); $('saveHistory').value = ['0', '30', '100'].includes(h) ? h : '100'; } catch { $('saveHistory').value = '100'; }
