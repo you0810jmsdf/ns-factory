@@ -1138,7 +1138,7 @@ export function foldBendWarp(spec, radii, thickness = 0) {
 export const DUST_LEN = 0.01;
 /** 線の両端（開いた図形の始点・終点）。円・閉じた図形・長さのない図形には端が無い。 */
 function openEnds(s) {
-  if (!s || s.type === 'circle' || s.closed) return [];
+  if (!s || s.type === 'circle' || s.closed || s.intre) return [];   /* イントレチャートの切り込み（intre）は、わざと開いた線：となりの切り込みとの間（1mm ほど）を「離れた端」として知らせない・閉じない（2026-12-08） */
   let len = 0; try { len = arcLength(s); } catch { len = 0; }
   if (!(len > DUST_LEN)) return [];   /* 長さがほぼ 0 の線のかけら（丸め・トリムのあとに残ることがある）は、端として数えない。かけらの両端が別々に「離れた端」になり、片方を閉じると、もう片方が新しく離れた（事業主 2026-12-01「閉じて作るボタンを押すと反対側が開く」） */
   return [pointAtLength(s, 0), pointAtLength(s, len)];
@@ -1730,4 +1730,45 @@ export function cushionShapes(p) {
     const nx = cs[(k + 1) % 4]; if (nx.c) shapes.push(arcThrough(nx.c, r, nx.tin, nx.tout, null));
   }
   return { shapes, bx, by, r };
+}
+
+/** イントレチャート（編み込み）の切り込みの幅（mm）：道具の幅は 7mm と 9mm（事業主 2026-12-08「切り込みの幅は7mmと9mmがあるはず」）。 */
+export const INTRE_WIDTHS = [7, 9];
+/** イントレチャート（編み込み）の切り込みを、枠（閉じた多角形）の中だけに並べる（事業主 2026-12-08「N's CAD にイントレチャート機能を実装する」）。
+ *  並びは、事業主の実データ（練習用 9mm・Micro5 の市松模様の表紙）と同じ：
+ *  ・切り込みは「コの字」（幅 width・足 leg）。横は width＋gap ごと、段は rowPitch ごと（空なら width＋gap＝正方形の市松）。
+ *  ・足の向きは、横にも段にも互い違い。足が向き合う上下の2本が1組で、その間を革ひもがくぐる。
+ *  ・pairOnly：組の相手が枠に入らない切り込みは作らない（実作の表紙は、いちばん上と下の段が1つおき）。
+ *  ・angleDeg：並び全体を、枠の真ん中を軸に回す（0＝横向き。45 で斜めの編み込み）。
+ *  ・margin：枠の線から、これより近い所には作らない（縫い穴・コバの分）。枠の外には、1本も作らない。
+ *  戻り値 { slits: [{ points: 4点, row, col, down }], rows, cols }。down は足が次の段のほうを向く切り込み。作れないときは slits が空。 */
+export function intrecciatoSlits(points, { width = 9, gap = 1, rowPitch = null, leg = 1, margin = 6, angleDeg = 0, pairOnly = true, maxSlits = 20000 } = {}) {
+  const none = { slits: [], rows: 0, cols: 0 };
+  if (!Array.isArray(points) || points.length < 3 || ![width, gap, leg, margin, angleDeg].every(Number.isFinite) || !(width > 0) || gap < 0 || leg < 0 || margin < 0) return none;
+  const pitch = width + gap, rp = Number.isFinite(rowPitch) && rowPitch > 0 ? rowPitch : pitch; if (!(rp > leg)) return none;
+  const xs = points.map(p => p.x), ys = points.map(p => p.y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const th = angleDeg * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th);
+  const toLocal = p => ({ x: cx + (p.x - cx) * cos + (p.y - cy) * sin, y: cy - (p.x - cx) * sin + (p.y - cy) * cos });
+  const toWorld = p => ({ x: Math.round((cx + (p.x - cx) * cos - (p.y - cy) * sin) * 1000) / 1000, y: Math.round((cy + (p.x - cx) * sin + (p.y - cy) * cos) * 1000) / 1000 });
+  const local = points.map(toLocal), lx = local.map(p => p.x), ly = local.map(p => p.y);
+  const W = Math.max(...lx) - Math.min(...lx) - 2 * margin, H = Math.max(...ly) - Math.min(...ly) - 2 * margin, mx = (Math.min(...lx) + Math.max(...lx)) / 2, my = (Math.min(...ly) + Math.max(...ly)) / 2;
+  const cols = Math.floor((W + gap + 1e-9) / pitch), rows = Math.floor((H - leg + 1e-9) / rp) + 1;
+  if (!(cols >= 1) || !(H >= leg) || !(rows >= 1) || cols * rows > maxSlits) return none;
+  const x0 = mx - (cols * pitch - gap) / 2, y0 = my - ((rows - 1) * rp + leg) / 2;
+  const edgeDist = p => { let best = Infinity; for (let i = 0; i < local.length; i++) { const a = local[i], b = local[(i + 1) % local.length], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, u = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0; best = Math.min(best, Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy)); } return best; };
+  const fits = p => insidePolygon(p, local) && edgeDist(p) >= margin - 1e-6;
+  /* 枠に入るか（足の先・角・横棒の途中を確かめる）は、足の向きによらない：コの字の外側の四角が同じため */
+  const ok = []; for (let r = 0; r < rows; r++) { ok.push([]); for (let c = 0; c < cols; c++) { const x = x0 + c * pitch, y = y0 + r * rp, n = Math.max(2, Math.ceil(width / 2)); let good = true; for (let i = 0; i <= n && good; i++) good = fits({ x: x + width * i / n, y }) && fits({ x: x + width * i / n, y: y + leg }); ok[r].push(good); } }
+  const build = parity => {
+    const out = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (!ok[r][c]) continue; const down = (r + c + parity) % 2 === 0;
+      if (pairOnly && !(down ? r + 1 < rows && ok[r + 1][c] : r > 0 && ok[r - 1][c])) continue;
+      const x = x0 + c * pitch, y = y0 + r * rp, a = down ? y + leg : y, b = down ? y : y + leg;
+      out.push({ row: r, col: c, down, points: [{ x, y: a }, { x, y: b }, { x: x + width, y: b }, { x: x + width, y: a }].map(toWorld) });
+    }
+    return out;
+  };
+  const s0 = build(0), s1 = pairOnly ? build(1) : null;   /* 互い違いの始まり方は2通り：切り込みが多く残るほうにする（同じなら、練習データと同じ始まり方） */
+  return { slits: s1 && s1.length > s0.length ? s1 : s0, rows, cols };
 }

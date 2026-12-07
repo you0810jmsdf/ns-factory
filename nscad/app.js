@@ -117,7 +117,7 @@ import { newRid, feedbackContext, sendFeedback } from './feedback.js';
 import { AUTOSAVE_KEY, packAutosave, unpackAutosave, rotateAutosaveGenerations, genKeys } from './autosave.js';
 import { createTabLock, TAB_LOCK_KEY } from './tablock.js';
 import { expandToGroups, groupShapes, ungroupShapes, nextGroupId, groupIdOf, expandToGroupsWithHoles, groupHoles, ungroupHoles } from './grouping.js';
-import { boxPairs, randomCutLines, seamStitchPlan, adjacentPieces, assignColors, splitOutlineByLines, numberPieces, digitStrokes, foldAllowance, stackOffset, matchRoutes, sliceRouteSpan, mapHoleDistances, outlineMap, withSeam, projectToPolygon, insetDistance, routeBreaks, optimizePatchHoles, suggestPatchSize, extendAcrossFold, regionAt, closedRegions, outerRegions, outlineOf, shapesOnRings, dropCovered, insidePolygon, diamondGridFill, rimLine, rimHolePositions, rimHolePositionsByRuns, loopSampler, patchInsetStitch, seamHoleOffsets, shiftHolesClear, ringCounterpart, PATCH_EDGE_MIN_MM, offsetSpan, offsetSpanResult, classifyJunctions, bendInnerSign, detourPath, foldSectionSpec, foldStackPlan, foldRingCheck, foldPathVMax, foldSectionSvg, foldCircleMarks, foldEndLabels, foldDesignPlan, foldUnfoldPlan, foldBendPitch, foldHoleSpacing, foldHoleMarks, findGaps, closeGaps, DUST_LEN, foldCutLine, foldCutPick, foldPanelBox, foldPlyLengths, foldBendRadii, foldBendWarp, foldBaselines, foldSectionPath, pointOnFoldPath, foldDimensions, foldSectionDims, foldHandles, projectOnFoldPath, foldSectionShapes, foldSectionMark, cushionShapes } from './design.js';
+import { boxPairs, randomCutLines, seamStitchPlan, adjacentPieces, assignColors, splitOutlineByLines, numberPieces, digitStrokes, foldAllowance, stackOffset, matchRoutes, sliceRouteSpan, mapHoleDistances, outlineMap, intrecciatoSlits, INTRE_WIDTHS, withSeam, projectToPolygon, insetDistance, routeBreaks, optimizePatchHoles, suggestPatchSize, extendAcrossFold, regionAt, closedRegions, outerRegions, outlineOf, shapesOnRings, dropCovered, insidePolygon, diamondGridFill, rimLine, rimHolePositions, rimHolePositionsByRuns, loopSampler, patchInsetStitch, seamHoleOffsets, shiftHolesClear, ringCounterpart, PATCH_EDGE_MIN_MM, offsetSpan, offsetSpanResult, classifyJunctions, bendInnerSign, detourPath, foldSectionSpec, foldStackPlan, foldRingCheck, foldPathVMax, foldSectionSvg, foldCircleMarks, foldEndLabels, foldDesignPlan, foldUnfoldPlan, foldBendPitch, foldHoleSpacing, foldHoleMarks, findGaps, closeGaps, DUST_LEN, foldCutLine, foldCutPick, foldPanelBox, foldPlyLengths, foldBendRadii, foldBendWarp, foldBaselines, foldSectionPath, pointOnFoldPath, foldDimensions, foldSectionDims, foldHandles, projectOnFoldPath, foldSectionShapes, foldSectionMark, cushionShapes } from './design.js';
 import { t, setLang } from './i18n.js';
 import { isShortcut, isUndo, isRedo, isCopy, isDelete, isSelectAll, arrowNudge, TOOL_KEYS, ACTION_KEYS, TOGGLE_KEYS, FIXED_KEYS, keyTarget, shortcutLines } from './shortcuts.js';
 import { HELP_JA } from './help/ja.js';
@@ -4560,7 +4560,7 @@ function initInfo() {
   $('vmShapeMenu').onclick = () => { const at = vertexMenuAt, s = vertexMenuShape(); hideVertexMenu(); if (!s) return; selected = new Set([s.id]); nodeSel = null; showCtxMenu({ clientX: at.clientX, clientY: at.clientY }); };   /* 図形のメニュー（線種など）を同じ場所に */
   $('removeNode').onclick = () => { const s = infoShape(); if (!s || s.type !== 'path' || !nodeSel || nodeSel.id !== s.id || !editable(s)) return; const next = pathRemoveNode(s, nodeSel.index); if (!next) { $('hint').textContent = t('impossible'); return; } nodeSel = null; transformSelectedTo(next); };
   $('unroll').onclick = unrollSelection; $('unrollBand').onclick = openUnrollBandBar; $('unrollBandRun').onclick = unrollBandSelection; $('unrollBandClose').onclick = () => { $('unrollBandBar').hidden = true; }; $('tiltFix').onclick = fixTilt; $('symFixX').onclick = () => fixSymmetry('x'); $('symFixY').onclick = () => fixSymmetry('y'); $('symBarClose').onclick = () => { $('symBar').hidden = true; }; $('tiltBarClose').onclick = () => { tiltFound = null; refreshTiltBar(); }; { let v = null; try { v = localStorage.getItem(UNROLL_FIT_KEY); } catch { /* 読めなくても続ける */ } $('unrollBandFit').value = UNROLL_FITS.includes(v) ? v : 'asis'; } $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
-  $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('alignTextsCard').onclick = alignSelectedTexts; $('alignTextPitch').onchange = saveAlignTextPitch; loadAlignTextPitch(); $('offsetSel').onclick = offsetSelectedShapes;
+  $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('intreOpen').onclick = openIntreBar; $('alignTextsCard').onclick = alignSelectedTexts; $('alignTextPitch').onchange = saveAlignTextPitch; loadAlignTextPitch(); $('offsetSel').onclick = offsetSelectedShapes;
   $('toPath').onclick = () => { const ids = selectedShapeIds(); cancel(); commit(() => { doc.shapes = doc.shapes.map(s => ids.has(s.id) && ['line','bezier','polyline'].includes(s.type) ? toPath(s) : s); }); };
 }
 
@@ -10187,14 +10187,14 @@ function updateUI() {
   { const mt = document.querySelector?.('button[data-tool="mirror"]'); if (mt) mt.disabled = mode !== 'mirror' && !doc.shapes.some(s => selected.has(s.id) && editable(s)); }   /* 線対称は選んだ図形に作用する操作（選択中の並び）。何も選んでいないと押せない（作図中の線対称モードは続けられる） */
   $('delHoles').disabled = !(affectedHoles().length || (selected.size && doc.holes.length));   /* 線の上の穴は、押したときに数える（描くたびに全穴×選択を測らない） */ $('checkHoles').disabled = !affectedHoles().length; $('flipHoleSlant').disabled = !selected.size; $('slantFlipNow').disabled = !selected.size; refreshGapCount();
   $('unroll').disabled = $('unrollBand').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && stitchable(s));
-  $('mergeLines').disabled = !selectedShapeIds().size; $('selOutline').disabled = !selectedShapeIds().size; $('selDedupe').disabled = !selectedShapeIds().size; $('splitLines').disabled = !selectedShapeIds().size; $('smoothJoints').disabled = $('smoothJointsEven').disabled = !selectedShapeIds().size; $('smoothPoly').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && s.type === 'polyline' && s.points.length >= 3); $('alignTexts').disabled = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text').length < 2; $('offsetSel').disabled = !selectedShapeIds().size; $('closeGaps').disabled = !selectedShapeIds().size; $('group').disabled = selectedShapeIds().size < 2; $('ungroup').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && (groupIdOf(s) || s.type === 'polyline')); /* グループの解除、または矩形・折れ線の分解 */
+  $('mergeLines').disabled = !selectedShapeIds().size; $('selOutline').disabled = !selectedShapeIds().size; $('selDedupe').disabled = !selectedShapeIds().size; $('splitLines').disabled = !selectedShapeIds().size; $('smoothJoints').disabled = $('smoothJointsEven').disabled = !selectedShapeIds().size; $('smoothPoly').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && s.type === 'polyline' && s.points.length >= 3); $('intreOpen').disabled = !selectedShapeIds().size; $('alignTexts').disabled = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text').length < 2; $('offsetSel').disabled = !selectedShapeIds().size; $('closeGaps').disabled = !selectedShapeIds().size; $('group').disabled = selectedShapeIds().size < 2; $('ungroup').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && (groupIdOf(s) || s.type === 'polyline')); /* グループの解除、または矩形・折れ線の分解 */
   $('toPath').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && ['line','bezier','polyline'].includes(s.type));
   syncGridSettingsToSelection();   /* 格子のパッチの線・枠を選んだら、その格子の設定を欄に出す */
   $('count').textContent = t('count', { shapes: doc.shapes.filter(s => !s.holeLink).length, selected: doc.shapes.filter(s => !s.holeLink && selected.has(s.id)).length + doc.holes.filter(h => selected.has(h.id)).length }) + (b => b && (b.maxX - b.minX > 1e-9 || b.maxY - b.minY > 1e-9) ? t('countSize', { w: (b.maxX - b.minX).toFixed(2), h: (b.maxY - b.minY).toFixed(2) }) : '')(selectedSizeBox()) + (st => st ? t('countLine', { len: st.len.toFixed(2), holes: st.holes }) : '')(selectedLineHoleStats()) + selectedLayerText(); /* 見えない補助の線（holeLink）は数えない。選択数はこれまで通り（図形＋穴） */
   markSelectedLayers();   /* 選んだ図形が入っている層の行に目印 */
   $('status').textContent = t('status', { x: cursor.x.toFixed(2), y: cursor.y.toFixed(2), zoom: (scale / 4 * 100).toFixed(0) }) + (Math.abs(scale - actualScale()) < 0.005 ? t('actualMark') : '');
   const th = threadEstimate(doc); $('threadInfo').textContent = th.paths ? t('threadInfo', { m: (th.mm / 1000).toFixed(2), n: th.paths }) : t('threadNone');
-  refreshInfo(); refreshHoleShapeCard(); refreshTextFontCard(); refreshZipperBar(); refreshHwEdit(); refreshMoveCard(); refreshScaleCard(); refreshVertexCard(); refreshAlignCard(); refreshArrayCard(); refreshCalcCard(); refreshRectEdit(); refreshRotateBar(); refreshOffsetSelBar();
+  refreshInfo(); refreshHoleShapeCard(); refreshTextFontCard(); refreshZipperBar(); refreshHwEdit(); refreshMoveCard(); refreshScaleCard(); refreshVertexCard(); refreshAlignCard(); refreshArrayCard(); refreshIntreBar(); refreshCalcCard(); refreshRectEdit(); refreshRotateBar(); refreshOffsetSelBar();
 }
 /** 全く同じ位置（中心が 0.05mm 以内）・同じ菱目打ちの穴の重複を除く（先にあるほうを残す・事業主指示 2026-10-15）。除いた数を返す。近いだけの穴・別の目打ちの穴は残す。 */
 function dedupeHoles() {
@@ -10749,6 +10749,61 @@ function applyOffsetSelBar() {
 $('offsetSelRun').onclick = applyOffsetSelBar; $('offsetSelClose').onclick = closeOffsetSelBar;
 $('offsetSelDist').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyOffsetSelBar(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeOffsetSelBar(); canvas.focus?.(); } });
 function refreshOffsetSelBar() { if (!$('offsetSelBar').hidden && !selectedShapeIds().size) closeOffsetSelBar(); }   /* 選んだ図形が無くなったら、窓も閉じる */
+/* イントレチャート（編み込み）の切り込みを、選んだ枠の中だけに並べる（事業主 2026-12-08「N's CAD にイントレチャート機能を実装する」「切り込みは角度を自分で指定できること」「切り込みの幅は7mmと9mmがあるはず」「となりあう切り込み間の幅を指定できること」「決められた枠内にのみ作図できること」）。
+   入口は右クリック「選んだ図形」→「その他」（Shift+K）。数字は画面上部の小窓 #intreBar。並びの計算は design.js の intrecciatoSlits（事業主の実データ：練習用 9mm・Micro5 の市松模様の表紙と同じ並び）。
+   作った切り込みは、枠と同じ層の、開いた折れ線（4点のコの字）。intre の印と、1回分をまとめるグループが付く。同じ枠でもう一度作ると、前の切り込み（intre の印があり、枠の中にあるもの）を消して作りなおす。 */
+let intreRowTouched = false, intreInfoTimer = null;
+/** 小窓の数字。おかしな数字があれば null。 */
+function intreParams() {
+  const num = id => { const raw = String($(id).value).trim(); return raw === '' ? NaN : Number(raw); };
+  const width = num('intreWidth'), gap = num('intreGap'), rowPitch = num('intreRow'), angleDeg = num('intreAngle'), margin = num('intreMargin');
+  if (!INTRE_WIDTHS.includes(width) || !(gap >= 0) || !(rowPitch > 1) || !Number.isFinite(angleDeg) || Math.abs(angleDeg) > 360 || !(margin >= 0)) return null;
+  return { width, gap, rowPitch, angleDeg, margin, pairOnly: !!$('intrePair').checked };
+}
+/** 段の間隔の欄：自分で入れるまでは「切り込みの幅＋となりとの間」（正方形の市松）を入れておく。 */
+function syncIntreRow() {
+  if (intreRowTouched) return; const w = Number($('intreWidth').value), g = Number(String($('intreGap').value).trim() === '' ? NaN : $('intreGap').value);
+  if (INTRE_WIDTHS.includes(w) && g >= 0) $('intreRow').value = String(Math.round((w + g) * 100) / 100);
+}
+/** 切り込みを入れる枠：選んだ図形がつくる一周（閉じた図形、または端がつながって一周する線）。いくつもあれば、いちばん広いもの。
+ *  選んだ線だけでは一周しないとき（外周の線を1本だけ選んだとき）は、見えている線をたどって一周を探す。無ければ null。文字・寸法・前に作った切り込みは枠にしない。 */
+function intreFrame() {
+  const usable = s => editable(s) && visible(s) && s.type !== 'text' && s.type !== 'dimension' && !s.intre, sel = doc.shapes.filter(s => selected.has(s.id) && usable(s)); if (!sel.length) return null;
+  const best = pool => { let hit = null; const seen = new Set(); for (const s of sel.slice(0, 400)) { if (seen.has(s.id)) continue; const o = outlinePolygon(pool, s.id); if (!o) continue; for (const id of o.ids) seen.add(id); const area = areaOf(o.points); if (!hit || area > hit.area) hit = { ids: o.ids, points: o.points, area }; } return hit; };
+  return best(sel) || best(doc.shapes.filter(usable));
+}
+/** いまの数字と枠で作れる切り込み。作れないときは { error: 文言のキー }。 */
+function intrePlan() {
+  const p = intreParams(); if (!p) return { error: 'intreBadNumber' };
+  const frame = intreFrame(); if (!frame) return { error: 'intreNoFrame' };
+  const r = intrecciatoSlits(frame.points, p); return r.slits.length ? { p, frame, r } : { error: 'intreNone' };
+}
+function refreshIntreInfo() {
+  if ($('intreBar').hidden !== false) return; const plan = intrePlan();
+  $('intreInfo').textContent = plan.error ? t(plan.error) : t('intreInfo', { n: plan.r.slits.length }); $('intreRun').disabled = !!plan.error;
+}
+function scheduleIntreInfo() { clearTimeout(intreInfoTimer); intreInfoTimer = setTimeout(refreshIntreInfo, 250); }   /* 数字を続けて変えても、数え直しは 250ms 後に1回 */
+function refreshIntreBar() { if ($('intreBar').hidden === false) scheduleIntreInfo(); }   /* 選ぶ図形を変えたら、本数を数え直す */
+function openIntreBar() { $('intreBar').hidden = false; syncIntreRow(); refreshIntreInfo(); }
+function closeIntreBar() { $('intreBar').hidden = true; clearTimeout(intreInfoTimer); }
+/** ボタン「切り込みを作る」：選んだ枠の中だけに、切り込みを並べる。戻り値は作った本数。元に戻すは1回。枠は選んだまま（数字を変えて、すぐ作りなおせる）。 */
+function makeIntrecciato() {
+  const plan = intrePlan(); if (plan.error) { $('hint').textContent = t(plan.error); refreshIntreInfo(); return 0; }
+  const { frame, r } = plan, base = doc.shapes.find(s => s.id === frame.ids[0]), keep = new Set(selected);
+  const old = new Set(doc.shapes.filter(s => s.intre && s.type === 'polyline' && editable(s) && s.points.every(q => insideRing(q, frame.points))).map(s => s.id));
+  cancel(); commit(() => {
+    if (old.size) doc.shapes = doc.shapes.filter(s => !old.has(s.id));
+    const gid = nextGroupId(doc.shapes, doc.holes), used = new Set(doc.shapes.map(s => s.id)); let n = 1;
+    for (const sl of r.slits) { while (used.has('s' + n)) n++; used.add('s' + n); doc.shapes.push({ id: 's' + n, layer: base.layer, ...(base.color ? { color: base.color } : {}), type: 'polyline', closed: false, points: sl.points, intre: true, groupId: gid }); }
+  });
+  selected = new Set([...keep].filter(id => !old.has(id))); updateUI(); draw();
+  $('hint').textContent = t('intreDone', { n: r.slits.length }) + (old.size ? t('intreRemade', { m: old.size }) : ''); refreshIntreInfo(); return r.slits.length;
+}
+$('intreRun').onclick = () => { countUse('intrecciato'); makeIntrecciato(); }; $('intreClose').onclick = closeIntreBar;
+for (const id of ['intreWidth', 'intreGap']) $(id).addEventListener('change', () => { syncIntreRow(); scheduleIntreInfo(); });
+$('intreRow').addEventListener('change', () => { intreRowTouched = String($('intreRow').value).trim() !== ''; syncIntreRow(); scheduleIntreInfo(); });   /* 空にすると、また自動（幅＋となりとの間）に戻る */
+for (const id of ['intreAngle', 'intreMargin', 'intrePair']) $(id).addEventListener('change', scheduleIntreInfo);
+for (const id of ['intreGap', 'intreRow', 'intreAngle', 'intreMargin']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur?.(); if (id !== 'intreRow') syncIntreRow(); else intreRowTouched = String($('intreRow').value).trim() !== ''; makeIntrecciato(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeIntreBar(); canvas.focus?.(); } });
 function applyRotate() {
   const angle = Number($('rotateA').value);
   if (String($('rotateA').value).trim() === '' || !Number.isFinite(angle)) { $('hint').textContent = t('invalidNumber'); return; }
@@ -13043,7 +13098,7 @@ const ctxLiveCount = el => { let n = 0; for (const x of el?.children ? [...el.ch
 function updateCtxTree() { closeCtxCats(); for (const [cat] of CTX_CATS) { const box = $('ctxCat-' + cat), fly = $('ctxFly-' + cat); if (box && fly) box.hidden = !ctxLiveCount(fly); } }
 /** 左メニュー「選択中」の操作を、右クリックメニューの「選んだ図形」「目打ち・縫い穴」に並べる（事業主 2026-10-26「左の選択中のメニューは右クリックにカテゴリにわけて登録して。ごちゃごちゃして見にくい」）。
  *  実行は左の同じボタンの処理（クリックを渡す）なので、キー操作・無効の条件は変わらない。出すのは、いま押せるものだけ。左の並びは class inCtx で隠す（ボタンは残す）。 */
-const CTX_SEL_GROUPS = [['ctxSel', ['copy', 'delete', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen']], ['ctxSelBoxLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelBoxOther', ['deleteKeepHoles', 'toPath', 'unroll', 'unrollBand', 'attachLeft', 'symCheck', 'alignTexts', 'group', 'ungroup']], ['ctxSelStitch', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']]];   /* [入れ先, 左のボタン]。ctxSel＝表、Box の2つ＝たたみの中、ctxSelStitch＝目打ち・縫い穴。unrollBand（帯をまっすぐに展開）は入れ忘れで左の基本の列に出ていた（事業主 2026-12-07「基本メニューにするにはおかしい」） */
+const CTX_SEL_GROUPS = [['ctxSel', ['copy', 'delete', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen']], ['ctxSelBoxLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelBoxOther', ['deleteKeepHoles', 'toPath', 'unroll', 'unrollBand', 'attachLeft', 'symCheck', 'alignTexts', 'intreOpen', 'group', 'ungroup']], ['ctxSelStitch', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']]];   /* [入れ先, 左のボタン]。ctxSel＝表、Box の2つ＝たたみの中、ctxSelStitch＝目打ち・縫い穴。unrollBand（帯をまっすぐに展開）は入れ忘れで左の基本の列に出ていた（事業主 2026-12-07「基本メニューにするにはおかしい」） */
 function initCtxSel() { for (const id of CTX_SEL_GROUPS.flatMap(g => g[1])) $(id)?.classList?.add('inCtx'); document.querySelector?.('[data-i18n="selection"]')?.classList?.add('inCtx'); }
 function fillCtxSel() {
   for (const [boxId] of CTX_SEL_GROUPS) { const el = $(boxId); if (el) el.textContent = ''; }
