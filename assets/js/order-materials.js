@@ -138,12 +138,23 @@
     return '<option value="">（選ぶ）</option>' + list.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === sel ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('');
   }
   var UNIT = { leather: 'ds', kanagu: '個', ring: '個' }, LABEL = { leather: '革', kanagu: '金具', ring: 'リング' };
+  // 革の残量％が動かなかった理由（2026-12-07 事業主「反映されたかわからない」）
+  function noPctReason(id) {
+    var r = find('leather', id);
+    if (!r) return '材料の棚に無い革のため';
+    if (String(r.stock_pct).trim() === '') return '材料の棚で残量が未入力のため';
+    if (Number(r.stock_pct) === 0) return '材料の棚で残量が 0% のため';
+    if (!(halfDs(id) > 0)) return '半裁の大きさが分からないため';
+    return '使った量が半裁の 1% 未満のため';
+  }
+  function itemText(it) {
+    return LABEL[it.t] + ' ' + nameOf(it.t, it.id) + ' ' + it.q + UNIT[it.t]
+      + (it.t === 'leather' ? (it.pct ? '（残量 −' + it.pct + '%）' : '（残量％は動かしていません：' + noPctReason(it.id) + '）') : (it.n ? '（在庫 −' + it.n + '個）' : ''));
+  }
   function recordHtml() {
     var rec = D && D.record.orders[st.orderNo];
     if (!rec) return '<div style="color:#8a7a6a">この注文の材料はまだ引いていません。</div>';
-    return '<div>引いた材料（' + esc(rec.date) + (rec.work ? '・手本 ' + esc(rec.work) : '') + '）：' + rec.items.map(function (it) {
-      return esc(LABEL[it.t] + ' ' + nameOf(it.t, it.id) + ' ' + it.q + UNIT[it.t]) + (it.t === 'leather' ? (it.pct ? '（残量 −' + it.pct + '%）' : '（％は引いていません）') : '');
-    }).join('、') + '</div>';
+    return '<div style="background:#eef6ee;border-radius:6px;padding:4px 8px">✅ 在庫から引き済み（' + esc(rec.date) + (rec.work ? '・手本 ' + esc(rec.work) : '') + '）：' + rec.items.map(function (it) { return esc(itemText(it)); }).join('、') + '</div>';
   }
   function render() {
     var b = st.box;
@@ -259,7 +270,11 @@
     });
     D.record = JSON.parse(text);
     if (warn.length) lines.push('⚠ 半裁の ds が分からないので残量％は引いていません：' + warn.join('・') + '（ds は記録しました）');
-    if (!lines.length) lines.push('変わったところはありません');
+    if (!lines.length) {
+      var now = (D.record.orders[st.orderNo] || { items: [] }).items;
+      lines.push(now.length ? '✅ すでに引いてあります（前回と同じ量なので、在庫は今回は動かしていません）：' + now.map(itemText).join('、')
+        : 'この注文で引いた材料はありません（量が空か 0 です）');
+    }
     await load(); render();
     st.box.querySelector('[data-om="out"]').innerHTML = lines.map(esc).join('<br>') + '<br><span style="color:#a07050">公開ページへの反映には数分かかります。</span>';
   }
