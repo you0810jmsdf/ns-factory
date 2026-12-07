@@ -4,7 +4,7 @@ import { alignOffsets, distributeOffsets } from './align.js';
 import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadiusDimension, adPieces } from './autodim.js';
 import { nestPieces, nestHull } from './nest.js';
 import { packSets } from './pack.js';
-import { tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
+import { DIM_LAYER, ensureDimLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
 import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
@@ -558,7 +558,7 @@ function selectedLayerText() {
   const names = [...new Set(picked.map(s => s.layer))].map(id => { const l = doc.layers.find(x => x.id === id); return l ? layerName(l) : id; });
   return ' · ' + (names.length === 1 ? t('countLayer', { name: names[0] }) : t('countLayers', { n: names.length, names: names.slice(0, 3).join('・') }));
 }
-const layerName = l => l.name === l.id && ['pattern', 'hardware', 'guide', 'parts'].includes(l.id) ? t('layer.' + l.id) : l.name;
+const layerName = l => l.name === l.id && ['pattern', 'hardware', 'guide', 'parts', 'dims'].includes(l.id) ? t('layer.' + l.id) : l.name;
 /** 層 id が無ければ作って返す（金具を置くときなど）。2番目（型紙の次）に入れる。 */
 function ensureLayer(d, id) { if (!d.layers.some(l => l.id === id)) d.layers.splice(Math.min(1, d.layers.length), 0, { id, name: id, visible: true, locked: false }); return id; }
 
@@ -3150,11 +3150,11 @@ function laminateThickFromPart(which) {
 }
 /** 全長・幅の寸法を、まとめて足す（足りない寸法の案すべて）。 */
 function addLaminateDims(list) {
-  commit(() => { for (const sg of list) { const b = sg.box, v = sg.value, id = freshId(doc.shapes, 's'), layer = ensureLayer(doc, 'guide'); doc.shapes.push(sg.horizontal ? { id, type: 'dimension', layer, x1: b.minX, y1: b.minY, x2: b.minX + v, y2: b.minY, offset: -8 } : { id, type: 'dimension', layer, x1: b.minX, y1: b.minY, x2: b.minX, y2: b.minY + v, offset: 8 }); } });
+  commit(() => { for (const sg of list) { const b = sg.box, v = sg.value, id = freshId(doc.shapes, 's'), layer = ensureDimLayer(doc).id; doc.shapes.push(sg.horizontal ? { id, type: 'dimension', layer, x1: b.minX, y1: b.minY, x2: b.minX + v, y2: b.minY, offset: -8 } : { id, type: 'dimension', layer, x1: b.minX, y1: b.minY, x2: b.minX, y2: b.minY + v, offset: 8 }); } });
   runLaminate(); $('hint').textContent = t('lamAddedAll', { n: list.length });
 }
 function addLaminateDim(sg) {
-  const b = sg.box, v = sg.value; commit(() => { const id = freshId(doc.shapes, 's'), layer = ensureLayer(doc, 'guide'); doc.shapes.push(sg.horizontal ? { id, type: 'dimension', layer, x1: b.minX, y1: b.minY, x2: b.minX + v, y2: b.minY, offset: -8 } : { id, type: 'dimension', layer, x1: b.minX, y1: b.minY, x2: b.minX, y2: b.minY + v, offset: 8 }); });
+  const b = sg.box, v = sg.value; commit(() => { const id = freshId(doc.shapes, 's'), layer = ensureDimLayer(doc).id; doc.shapes.push(sg.horizontal ? { id, type: 'dimension', layer, x1: b.minX, y1: b.minY, x2: b.minX + v, y2: b.minY, offset: -8 } : { id, type: 'dimension', layer, x1: b.minX, y1: b.minY, x2: b.minX, y2: b.minY + v, offset: 8 }); });
   runLaminate(); $('hint').textContent = t('lamAdded', { v: v.toFixed(2), side: t(sg.side === '表' ? 'lamSideOuter' : 'lamSideInner') });
 }
 /** 曲げ区間の入力（例：28.1-81, 155-202）を [[28.1, 81], [155, 202]] にする。区切りは , ， 、 ; 空白、「から」は - ー〜~。読めなければ null（点線から自動）。 */
@@ -8567,7 +8567,7 @@ function addRefillCoverDim() {
   const d = doc.foldDesign, rf = doc.shapes.find(s => s.foldSec === 'fd' && s.role === 'refills' && s.points), hs = d ? foldHandles(d) : null, hx = key => hs?.find(q => q.key === key)?.x, xw = hx('w'), xA = hx('endA');
   if (!d || d.mode !== 'bifold' || d.ring?.dir === 'v' || !rf || ![xw, xA].every(Number.isFinite)) { $('hint').textContent = t('refillCoverDimNone'); return; }
   const xs = rf.points.map(q => q.x), ys = rf.points.map(q => q.y), a = Math.min(...xs), b = Math.max(...xs), tip = Math.abs(b - xw) > Math.abs(a - xw) ? b : a, y = (Math.min(...ys) + Math.max(...ys)) / 2, len = Math.abs(xA - tip);
-  commit(() => { doc.shapes = doc.shapes.filter(s => !s.refillCover); const id = freshId(doc.shapes, 's'), layer = ensureLayer(doc, 'guide'); doc.shapes.push({ id, type: 'dimension', layer, x1: tip, y1: y, x2: xA, y2: y, offset: -8, refillCover: true }); });
+  commit(() => { doc.shapes = doc.shapes.filter(s => !s.refillCover); const id = freshId(doc.shapes, 's'), layer = ensureDimLayer(doc).id; doc.shapes.push({ id, type: 'dimension', layer, x1: tip, y1: y, x2: xA, y2: y, offset: -8, refillCover: true }); });
   $('hint').textContent = t('refillCoverDimDone', { len: len.toFixed(2) }); draw();
 }
 /** ②裏表紙の幅の欄：表紙と違うときだけ数字を出す（同じなら空欄＝表紙と同じ）。入力中の欄は触らない。 */
@@ -8725,7 +8725,7 @@ function projectFoldDesign(withStitch) {
     }
     const gap = refillGaps(d, p, h);   /* リフィルと本体の差：点線の枠（開いた状態の位置）・上下と左右の寸法・畳んだ状態の数字（平面図の下の文字） */
     if (gap) {
-      const y0 = fy + gap.vert, y1 = y0 + gap.Hr, gx0 = fx + gap.open.x0, gx1 = fx + gap.open.x1, dim = (a, b, c, e) => add({ type: 'dimension', layer: guide, x1: a, y1: b, x2: c, y2: e, offset: 0, fresh: true });
+      const y0 = fy + gap.vert, y1 = y0 + gap.Hr, gx0 = fx + gap.open.x0, gx1 = fx + gap.open.x1, dim = (a, b, c, e) => add({ type: 'dimension', layer: ensureDimLayer(doc).id, x1: a, y1: b, x2: c, y2: e, offset: 0, fresh: true });
       if (gap.item) {   /* リフィルの部品（部品ライブラリのもの）を、そのまま置く：穴の列（E）をリング軸に合わせ、向きが逆なら左右反転。層はガイド・色は青（切り抜きではない参考） */
         const payload = instantiateItem(gap.item, gap.R == null ? {} : { R: gap.R }, { x: fx + gap.axis + gap.holeT - gap.E, y: y0 }), placed = gap.dir > 0 ? payload.shapes : flipSectionH(payload.shapes, fx + gap.axis);
         const parts = ensureLayer(doc, 'parts'), refillIds = placed.map(sh => add({ ...sh, layer: parts, color: 'blue' })); if ($('flowRefillPaper')?.checked) addRefillPaperFill(refillIds, parts);   /* リフィルは「部品」の層（事業主 2026-11-05「シミュレーションで作ったリフィルは部品レイヤーとして管理」：レイヤーの目で隠せる） */   /* 白い紙（穴は透明） */
@@ -8750,7 +8750,7 @@ function projectFoldDesign(withStitch) {
       tx(0, Math.abs(gap.vert - gap.bottom) < 0.005 ? t('foldGapNote1', { w: n(gap.W), h: n(gap.Hr), tb: n(gap.vert) }) : t('foldGapNote1b', { w: n(gap.W), h: n(gap.Hr), a: n(gap.vert), b: n(gap.bottom) })); tx(1, t('foldGapNote2', { side: t(gap.dir > 0 ? 'foldGapSideRight' : 'foldGapSideLeft'), v: n(gap.open.gap) })); if (gap.closed) tx(2, t('foldGapNote3', { ca: n(gap.closed.cover), cb: n(gap.closed.back), cs: n(gap.closed.spine) }));
     }
     if ($('flowAutoDims')?.checked) {   /* 寸法を自動で入れる（事業主 2026-10-25「平面図に自分で寸法入れましたが自動で入れられない？」）：全長（上）・高さ（左）・リング取付穴の位置（下・革の左の端から）。平面図を作りなおすたびに置き換わる */
-      const autoDim = (x1, y1, x2, y2, offset) => add({ type: 'dimension', layer: guide, x1, y1, x2, y2, offset, fresh: true });
+      const autoDim = (x1, y1, x2, y2, offset) => add({ type: 'dimension', layer: ensureDimLayer(doc).id, x1, y1, x2, y2, offset, fresh: true });
       autoDim(fx, fy, fx + p.length, fy, 12); autoDim(fx, fy, fx, fy + h, -12);
       if (d.ring && Number.isFinite(d.ring.s)) autoDim(fx, fy + h, fx + d.ring.s, fy + h, -12);
     }
@@ -8814,7 +8814,7 @@ function unfoldFoldDesign() {
         const saved = { id: freshId(doc.paths, 'p'), shapeIds: [lineId], reversed: false, closed: false, segments: [{ from: 0, to: len, toolId: tool.id, pitch: u.flatStep, mode: 'manual' }], mark: 'tool', foldFlat: 'fdu', ply: u.key }; doc.paths.push(saved);
         for (const x of u.holes) doc.holes.push({ id: freshId(doc.holes, 'h'), pathId: saved.id, s: x - u.rowFrom, x: fx + x, y, angleDeg: slantOf(tool), toolId: tool.id, mark: 'tool', foldFlat: 'fdu' });
       }
-      const yd = fy + h - edge, dim = (a, b) => add({ type: 'dimension', layer: guide, x1: fx + a, y1: yd, x2: fx + b, y2: yd, offset: -4, fresh: true });   /* 菱目間の寸法（数字つき）：下の列の下に */
+      const yd = fy + h - edge, dim = (a, b) => add({ type: 'dimension', layer: ensureDimLayer(doc).id, x1: fx + a, y1: yd, x2: fx + b, y2: yd, offset: -4, fresh: true });   /* 菱目間の寸法（数字つき）：下の列の下に */
       if (layout !== 'none') dim(u.holes[0], u.holes[1]);
       u.bends.forEach((b, k) => {
         if (layout === 'none') return;   /* 菱目を打たないときは、菱目間の寸法・数字は入れない */
@@ -9916,8 +9916,8 @@ function runAutoDims(only = null) {   /* only＝'size'｜'edge'｜'circle'｜'ra
   const cand = autoDimCandidates(), full = autoDimensionPlan(doc, cand, { size: $('adSize').checked, edges: $('adEdges').checked, circles: $('adCircles').checked, holes: $('adHoles').checked, radii: $('adRadius').checked, radiusSide: $('adRadiusSide')?.value === 'out' ? 'out' : 'in', gap, toolPitch, pitchLabel: (p, n) => t('adPitchLabel', { p: p.toFixed(2), n }) }), plan = only ? Object.assign(full.filter(d => d.autoDim === only), { info: full.info }) : full;   /* 種類を絞るときも、ほかのチェックの状態で計算する（全体の幅・高さが入っていれば、その辺は「辺ごと」に入れない・同じ所には入れない） */
   const noPiece = $('adSize').checked && !autoDimCounts(plan).size && plan.info?.biggest ? ' ' + t('adNoPiece', { n: plan.info.clusters, w: plan.info.biggest.w, h: plan.info.biggest.h, why: t('adWhy_' + (plan.info.biggest.why || 'exists')) }) : '';   /* 全体の幅・高さが1本も入らなかったとき：いちばん大きいかたまりの大きさと理由（不具合の切り分け用） */
   if (!plan.length) { $('hint').textContent = t(cand.length ? 'adNothingNew' : 'adNoShapes') + noPiece; $('adInfo').textContent = noPiece.trim(); return; }
-  const layer = doc.layers.some(l => l.id === 'guide' && l.visible && !l.locked) ? 'guide' : activeLayer, ids = [];   /* 寸法線はガイドの層（見えていて動かせるとき）。addShape と同じ決め方 */
-  cancel(); commit(() => { for (const d of plan) { const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, layer, ...d }); ids.push(id); } });
+  const layer = doc.layers.find(l => l.id === DIM_LAYER)?.locked ? activeLayer : DIM_LAYER, ids = [];   /* 寸法線は「寸法」の層（事業主 2026-12-07 決定A・それまではガイド）。無ければ作り、隠していれば表示にする。鍵をかけていれば今の層。addShape と同じ決め方 */
+  cancel(); commit(() => { if (layer === DIM_LAYER) ensureDimLayer(doc).visible = true; for (const d of plan) { const id = freshId(doc.shapes, 's'); doc.shapes.push({ id, layer, ...d }); ids.push(id); } }); renderLayers();
   adLast = adScopeSel ? { dims: new Set(ids), shapes: new Set(cand.map(c => c.id)) } : null;
   selected = new Set(ids); refreshInfo(); draw();
   $('hint').textContent = t('adDone', { n: plan.length }) + (adScopeSel ? ' ' + t('adScopeSel', { n: adScopeSel }) : '') + noPiece; $('adInfo').textContent = t('adDoneDetail', autoDimCounts(plan)) + noPiece;
@@ -10569,7 +10569,8 @@ function addShape(shape) {
   let id = 's1', n = 1;
   const ids = new Set(doc.shapes.map(s => s.id)); while (ids.has(id)) id = `s${++n}`;
   const { layer: wanted, ...rest } = shape; let target = wanted && doc.layers.some(l => l.id === wanted && l.visible && !l.locked) ? wanted : layer.id; // 呼び元の layer はロック・非表示でなければ尊重
-  if ((rest.type === 'text' || rest.type === 'dimension') && doc.layers.some(l => l.id === 'guide' && l.visible && !l.locked)) target = 'guide'; /* 基本方針：文字・寸法線はガイド、実線は型紙 */
+  if (rest.type === 'text' && doc.layers.some(l => l.id === 'guide' && l.visible && !l.locked)) target = 'guide'; /* 基本方針：文字はガイド、実線は型紙 */
+  const toDims = rest.type === 'dimension' && !doc.layers.find(l => l.id === DIM_LAYER)?.locked; if (toDims) target = DIM_LAYER;   /* 寸法線は「寸法」の層（事業主 2026-12-07 決定A・それまではガイド）。無ければ作り、隠していれば表示にする */
   const dashed = (target === 'guide' || (drawDashed && DASH_DRAW_MODES.includes(mode))) && ['line', 'circle', 'arc', 'bezier', 'polyline', 'path'].includes(rest.type) && !rest.lineStyle ? { lineStyle: 'dashed' } : {}; /* ガイドの層に描く線は、自動で点線。「点線で描く」がオンの間は、作図の道具で描く線も点線 */
   const turnedOn = (dashed.lineStyle === 'dashed' || rest.lineStyle === 'dashed') && showDashedView();   /* 点線を描いたのに「点線を表示」が切れていると見えない */
   if (mode === 'cushion' && rest.type === 'polyline' && rectBoxOf(rest)) {   /* クッション形ツール：描いた矩形を、上の欄の膨らみ・角の丸めのクッション形にして置く（元に戻すは1回） */
@@ -10580,7 +10581,7 @@ function addShape(shape) {
       if (turnedOn) $('hint').textContent = t('dashedViewAutoOn'); return;
     }
   }
-  commit(() => { doc.shapes.push({ id, layer: target, ...dashed, ...rest }); selected = new Set([id]); });
+  commit(() => { if (toDims) ensureDimLayer(doc).visible = true; doc.shapes.push({ id, layer: target, ...dashed, ...rest }); selected = new Set([id]); }); if (toDims) renderLayers();
   if (turnedOn) $('hint').textContent = t('dashedViewAutoOn');
 }
 function freshId(items, prefix) {

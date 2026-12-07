@@ -46,7 +46,7 @@ export const TUTORIALS_LAYERS = {
     {
       "say": "tut.layers.2",
       "value": {
-        "#layerList": "guide"
+        "#layerList": "dims"
       }
     },
     {

@@ -409,8 +409,15 @@ export function dropDetachedFills(d) {
   if (!Array.isArray(d?.fills) || !Array.isArray(d?.shapes)) return 0; const byId = new Map(d.shapes.map(s => [s.id, s])), keep = d.fills.filter(f => !fillDetached(f, byId)), n = d.fills.length - keep.length;
   if (n) d.fills = keep; return n;
 }
+/** 寸法線の層（事業主 2026-12-07「まとめて寸法いれたものは表示切替区分がガイドに含まれる。寸法なので修正して」・決定A：まとめて寸法も手で入れる寸法も「寸法」の層）。無ければガイドのすぐ後ろに作る。 */
+export const DIM_LAYER = 'dims';
+export function ensureDimLayer(d, visible = true) { if (!Array.isArray(d?.layers)) return null; let l = d.layers.find(x => x.id === DIM_LAYER); if (!l) { const gi = d.layers.findIndex(x => x.id === 'guide'); l = { id: DIM_LAYER, name: DIM_LAYER, visible: !!visible, locked: false }; d.layers.splice(gi >= 0 ? gi + 1 : d.layers.length, 0, l); } return l; }
 export function healDoc(d) {
   let fixed = 0; if (!d || !Array.isArray(d.paths) || !Array.isArray(d.shapes)) return fixed;
+  { /* ガイドの層にある寸法線を「寸法」の層へ（2026-12-07 決定A）。寸法の層の表示は、それまでのガイドの表示に合わせる（隠していた寸法が急に出ないように） */
+    const dims = d.shapes.filter(s => s && s.type === 'dimension' && s.layer === 'guide');
+    if (dims.length && Array.isArray(d.layers)) { const g = d.layers.find(l => l.id === 'guide'); ensureDimLayer(d, g ? g.visible !== false : true); for (const s of dims) { s.layer = DIM_LAYER; fixed++; } }
+  }
   { /* 以前の平面図のリフィル（ガイド層の青い実線・穴の〇・白い紙）を「部品」層へ（事業主 2026-11-05「リフィルはガイドではなく部品の方がいい」：統合より前に作った平面図はガイド層に残っていた）。点線の目安・文字・寸法はそのまま */
     const isOldRefill = s => s && s.foldFlat === 'fd' && s.layer === 'guide' && s.color === 'blue' && s.lineStyle !== 'dashed' && !['text', 'dimension', 'image', 'fold'].includes(s.type);
     const paper = Array.isArray(d.fills) ? d.fills.filter(f => f && f.foldFlat === 'fd' && (f.layer === 'guide' || f.layer === 'parts') && f.leather === '#FFFFFF') : [], paperIds = new Set(paper.flatMap(f => Array.isArray(f.ids) ? f.ids : []));
