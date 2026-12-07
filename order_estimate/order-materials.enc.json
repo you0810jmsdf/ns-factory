@@ -1,0 +1,10 @@
+{
+ "_comment": "暗号化した記録（N's factory 管理者用）。assets/js/nsf-crypt.js・tools/nsf_crypt.py で読み書きする",
+ "nsfEnc": 1,
+ "alg": "AES-256-GCM",
+ "kdf": "PBKDF2-SHA256",
+ "iter": 600000,
+ "salt": "GLrCuC5xZh9EjB3Ip3HoSg==",
+ "iv": "HqXbLwn/m6p77pdx",
+ "ct": "kH/kELL3LSksuRlaIz54xAgZTXi2tr3xBjTOyJqxaxqxaA5mx7lOM/2KynR7oX9r7AiLhb1NLRuSq4ZrdNn3vebRbHM+Azp/PQS8RzZwjBdNKxGJH/hSbOfpYMSINlH1dfvV9VLndrPB9OzoHwI3edWjMtenE8lwcVvYP8pALDK4gTMpdH35b2KsX+TQ5iA2/FI6pe53w8e+4OpLGi4oj9BKf93NFpkbz1k5NnZi3cVK8O0psdCzzUP9xrVa4IrV3u/F6mrYWrYSdbZJm2o2NNYH9O5QbdHjurdkon7g51p3lkQAd/0h87uG/oTtAnCzOCZQAhX0S5/jmVFF6F3yBDnIPllkG6t5rXuDwXZeCybN4JRAThgWUhV6qgeRHjiwaoqpRlFtFG70JC2t8BWd9Oc01lNHfEtM+KXdl+PE/JKwQ/J1EwGjqtHzRSaLTH6p0VpVMjt2LNSd5ksb+yGP9RBEArNPe1nd2G28HsegE9KuzIkGUEWhtxfEzRvlF9hbiVFs9IP0pOV0X9lTzWBxnCABoc5R/iehYjvcwyGJ1eFEhd0QirDhmd8PxO69/NfGNNsloYD9yGeN/3enCg7Mrwiw8QjKmNuj/CfrBc0ATam0I+OjGFfFzt7F5Cs0xWv+Hzmll69hFEwyqo8XRKgwobE129QKhEloDNFB85a/FI8Ovw=="
+}
