@@ -6835,7 +6835,8 @@ function rcRenderMatrix(data) {
       if (now) k = 'n';
       const sym = k === 'o' || k === 'm' ? '○' : k === 'x' ? '×' : now ? '…' : '－';
       const mfTip = cell && cell.mf ? `・MF：${cell.mf}${cell.mf_amount ? `（¥${Number(cell.mf_amount).toLocaleString()}）` : ''}` : '';
-      const tip = cell ? `${m} ${label}：${cell.status}${cell.count ? `（${cell.count}件）` : ''}${mfTip}` : '';
+      // note＝請求の無い月の理由（年払い・隔月・年末にまとめて計上。fetch_email_receipts.py が付ける）
+      const tip = cell ? `${m} ${label}：${cell.status}${cell.note ? `（${cell.note}）` : ''}${cell.count ? `（${cell.count}件）` : ''}${mfTip}` : '';
       return `<td class="${k}" title="${rcEscapeHtml(tip)}"${k !== 'n' ? ` onclick="rcOpenModal('${m}','${sub}')"` : ''}>${sym}</td>`;
     }).join('');
     return `<tr><td class="rc-ox-name">${name}</td>${cells}</tr>`;
