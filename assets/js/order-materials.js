@@ -150,6 +150,8 @@
     if (!D) { b.innerHTML = '<button type="button" class="btn btn-edit" data-om="open">📦 使った材料を在庫から引く</button> <span style="font-size:.75rem;color:#8a7a6a">材料の棚と同じ革・金具・リングから選べます</span>'; return; }
     b.innerHTML = '<div style="font-weight:700;margin-bottom:4px">📦 使った材料（在庫引当）</div>' + recordHtml()
       + '<div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center">作品番号から読み込む：<input type="text" data-om="work" value="' + esc(st.workNo || '') + '" placeholder="NF2026_695" style="width:130px"><button type="button" class="btn btn-edit" data-om="fromWork">読み込む</button></div>'
+      + '<div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center">型紙（N\'s CAD の保存ファイル）から読み込む：<input type="file" accept=".json,application/json" multiple data-om-cad="1" style="max-width:60%"></div>'
+      + (st.cadNote ? '<div style="font-size:.78rem;line-height:1.6;margin:4px 0">' + st.cadNote + '</div>' : '')
       + st.items.map(function (it, i) {
         return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><b style="width:3.5em">' + LABEL[it.t] + '</b>'
           + '<select data-om-id="' + i + '" style="max-width:60%">' + options(it.t, it.id) + '</select>'
@@ -160,6 +162,44 @@
       + '<button type="button" class="btn btn-primary" data-om="apply">在庫から引く</button></div>'
       + '<div data-om="out" style="font-size:.78rem;line-height:1.6"></div>'
       + '<div style="font-size:.72rem;color:#8a7a6a">・革は ds（10cm角）で入れると、その革の半裁1枚の大きさで残量％に直して引きます。<br>・同じ注文をもう一度「在庫から引く」と、前に引いた分との差だけ直します（量を0にして引くと戻せます）。</div>';
+  }
+  // 型紙（N's CAD の保存ファイル）から、塗った革ごとの使用量を出す（2026-12-07 事業主指示「改善提案実施・色の塗り忘れ警告も必要」）
+  //   面積は材料の棚と同じ cad-area.js（輪郭の面積）＋裁断ロス 30%・0.1ds 単位に切り上げ。
+  //   部品に塗りが1つも無ければ「塗り忘れ」として警告し、その部品はどの革にも入れない。1つの部品に2つ以上の革を塗ったときは、塗った面積の割合で分ける
+  var LOSS = 30;
+  function inside(pt, pts) { var c = false; for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) { var a = pts[i], b = pts[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
+  function cadUse(docs) {
+    var by = {}, miss = [], unknown = [], files = [];
+    docs.forEach(function (x) {
+      var r = g.NSFCadArea.analyze(x.doc), fills = (x.doc.fills || []).filter(function (f) { return f && f.texture && Array.isArray(f.points) && f.points.length > 2; });
+      var outer = r.parts.filter(function (p) { return !p.inner; }), nPaint = 0;
+      outer.forEach(function (pt) {
+        var mine = fills.filter(function (f) { return f.points.filter(function (q) { return inside(q, pt.pts); }).length * 2 >= f.points.length; });
+        if (!mine.length) { miss.push(x.name + ' の部品 ' + pt.no + '（' + Math.round(pt.w) + '×' + Math.round(pt.h) + 'mm）'); return; }
+        nPaint++;
+        var w = {}, tot = 0;
+        mine.forEach(function (f) { var a = Math.abs(g.NSFCadArea.signedArea(f.points)) || 1; w[f.texture] = (w[f.texture] || 0) + a; tot += a; });
+        Object.keys(w).forEach(function (t) { by[t] = (by[t] || 0) + pt.areaMm2 * w[t] / tot; });
+      });
+      files.push(x.name + '：部品 ' + outer.length + '・塗り ' + nPaint + (r.open ? '・閉じていない線 ' + r.open : ''));
+    });
+    var items = Object.keys(by).map(function (t) {
+      if (!find('leather', t) && unknown.indexOf(t) < 0) unknown.push(t);
+      return { t: 'leather', id: t, q: Math.ceil(by[t] / 10000 * (1 + LOSS / 100) * 10) / 10 };
+    }).filter(function (it) { return find('leather', it.id); });
+    return { items: items, miss: miss, unknown: unknown, files: files, by: by };
+  }
+  async function fromCad(fileList) {
+    if (!g.NSFCadArea) throw new Error('面積の計算部品（cad-area.js）が読み込まれていません');
+    var docs = [];
+    for (var i = 0; i < fileList.length; i++) { var f = fileList[i]; docs.push({ name: f.name.replace(/\.json$/i, ''), doc: JSON.parse(await f.text()) }); }
+    var u = cadUse(docs);
+    st.items = st.items.filter(function (it) { return it.t !== 'leather'; }).concat(u.items);   // 革の行だけ型紙の数字に置き換える（金具・リングは残す）
+    var h = '<b>型紙から：</b>' + u.items.map(function (it) { return esc(nameOf('leather', it.id) + ' ' + (Math.round(u.by[it.id] / 100) / 100).toFixed(2) + 'ds → ' + it.q + 'ds'); }).join('、') + '（ロス' + LOSS + '%込み）<br>' + u.files.map(esc).join('<br>');
+    if (u.miss.length) h += '<div style="color:#c0392b;font-weight:700">⚠ 革を塗っていない部品があります（' + u.miss.length + '個）。N\'s CAD で革を塗ってから読み込み直してください。塗っていない部品は使用量に入れていません：<br>' + u.miss.map(esc).join('<br>') + '</div>';
+    if (u.unknown.length) h += '<div style="color:#c0392b">⚠ 材料の棚に無い革の番号で塗られています：' + u.unknown.map(esc).join('・') + '（使用量に入れていません）</div>';
+    if (!u.items.length && !u.miss.length) h += '<div style="color:#c0392b">⚠ 革の部品が見つかりません（線が閉じていないかもしれません）</div>';
+    st.cadNote = h;
   }
   function fromWork(no) {
     var src = D.links[no];
@@ -224,6 +264,8 @@
     st.box.querySelector('[data-om="out"]').innerHTML = lines.map(esc).join('<br>') + '<br><span style="color:#a07050">公開ページへの反映には数分かかります。</span>';
   }
 
+  // 「在庫から引く」の前に、塗り忘れの警告が出ていたら確かめる
+  function cadMissing() { return /革を塗っていない部品/.test(st.cadNote || ''); }
   function onClick(e) {
     var a = e.target.closest('[data-om]'); if (!a || !st || !st.box.contains(a)) return;
     var k = a.getAttribute('data-om');
@@ -235,6 +277,7 @@
     else if (k === 'rm') { st.items.splice(+a.getAttribute('data-i'), 1); render(); }
     else if (k === 'apply') {
       if (!st.orderNo) { alert('受付番号のある注文を開いてください'); return; }
+      if (cadMissing() && !confirm('型紙に革を塗っていない部品があります（その部品は使用量に入っていません）。このまま引きますか？')) return;
       if (!confirm(st.orderNo + ' の材料を在庫から引きます。よろしいですか？')) return;
       a.disabled = true; a.textContent = '引いています…';
       var o0 = st.box.querySelector('[data-om="out"]'); if (o0) o0.textContent = '';
@@ -243,6 +286,11 @@
   }
   function onInput(e) {
     if (!st || !st.box.contains(e.target)) return;
+    if (e.type === 'change' && e.target.getAttribute('data-om-cad')) {
+      var fl = e.target.files; if (!fl || !fl.length) return;
+      fromCad(fl).then(render).catch(function (err) { st.cadNote = '<span style="color:#c0392b">⚠ 型紙を読めません：' + esc(err.message) + '</span>'; render(); });
+      return;
+    }
     var i = e.target.getAttribute('data-om-id'), j = e.target.getAttribute('data-om-q');
     if (i != null) st.items[+i].id = e.target.value;
     if (j != null) st.items[+j].q = e.target.value;
@@ -250,7 +298,7 @@
   var bound = false;
   function mount(box, o) {
     if (!box) return;
-    st = { box: box, orderNo: (o && o.orderNo) || '', workNo: (o && o.workNo) || '', items: [] };
+    st = { box: box, orderNo: (o && o.orderNo) || '', workNo: (o && o.workNo) || '', items: [], cadNote: '' };
     D = null;
     if (!bound) { document.addEventListener('click', onClick); document.addEventListener('change', onInput); document.addEventListener('input', onInput); bound = true; }
     box.style.display = st.orderNo ? '' : 'none';
