@@ -47,6 +47,7 @@
     ['nsfactory-youtube-stats-auth', 'ok'],        // youtube-stats.html
     ['nsfactory-skill-shelf-auth', 'ok'],          // skill-shelf.html
     ['nsfactory-sns-queue-auth', 'ok'],            // sns-queue.html
+    ['nsfactory-buyers-auth', 'ok'],               // buyers.html
     ['nsfactory-ring-admin-auth', 'ok']            // order_estimate/admin.html
   ];
   var ROOM_TOKENS = ['kanri_auth_token', 'sakusen_auth_token', 'senryaku_auth_token'];

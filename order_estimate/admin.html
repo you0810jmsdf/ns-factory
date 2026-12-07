@@ -873,6 +873,7 @@ tr.row-out-stock td{
       <button class="admin-tab-btn active" type="button" data-admin-tab="calendar" data-admin-cat="keiei" role="tab" aria-selected="true">📅 幕僚計画</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="sales" data-admin-cat="keiei" role="tab" aria-selected="false">💹 売上分析</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="customers" data-admin-cat="keiei" role="tab" aria-selected="false">👥 顧客マスタ</button>
+      <button class="admin-tab-btn" type="button" data-admin-tab="buyers" data-admin-cat="keiei" role="tab" aria-selected="false">🧑‍🤝‍🧑 購入者推移</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="favorites" data-admin-cat="keiei" role="tab" aria-selected="false">⭐ お気に入り</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="waitlist" data-admin-cat="keiei" role="tab" aria-selected="false">🔔 再製作待ち</button>
       <button class="admin-tab-btn" type="button" data-admin-tab="receipt-checklist" data-admin-cat="keiei" role="tab" aria-selected="false">🧾 証憑チェックリスト</button>
@@ -1000,6 +1001,25 @@ tr.row-out-stock td{
         src="about:blank"
         style="width:100%;height:80vh;min-height:600px;border:1px solid #eadccf;border-radius:8px;background:#fff"
         title="定期実行モニタ"
+        loading="lazy"></iframe>
+    </div>
+
+    <!-- 購入者推移タブ（2026-12-07）: 顧客マスタの取引履歴から購入者数・リピーター・価格帯・販路の推移をグラフで出す。名前は出さない -->
+    <div class="panel buyers-section admin-section-hidden" id="buyersPanel">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+        <div style="font-size:11px;color:#8a6a4a">顧客マスタの取引履歴から、月別の購入者数（新規／リピーター）・リピーター累計・価格帯・販路を集計。開くたびに最新を読む。認証は本画面と共通</div>
+        <a href="../buyers.html" target="_blank" rel="noopener"
+           style="margin-left:auto;background:#fff3e0;border:1px solid #eadccf;border-radius:999px;padding:6px 12px;font-size:12px;color:#8B5E3C;text-decoration:none">
+          🔗 別タブで開く
+        </a>
+      </div>
+      <!-- 初回タブ表示時に setAdminTab() が src を遅延セット -->
+      <iframe
+        id="buyersFrame"
+        data-src="../buyers.html"
+        src="about:blank"
+        style="width:100%;height:80vh;min-height:600px;border:1px solid #eadccf;border-radius:8px;background:#0d1117"
+        title="購入者推移"
         loading="lazy"></iframe>
     </div>
 
@@ -2527,6 +2547,7 @@ function unlockAdmin() {
     sessionStorage.setItem('nsfactory-staff-monitor-auth', 'ok');
     sessionStorage.setItem('nsfactory-automations-auth', 'ok');
     sessionStorage.setItem('nsfactory-api-costs-auth', 'ok');
+    sessionStorage.setItem('nsfactory-buyers-auth', 'ok');
     sessionStorage.setItem('nsfactory-youtube-stats-auth', 'ok');
     sessionStorage.setItem('nsfactory-skill-shelf-auth', 'ok');
     sessionStorage.setItem('nsfactory-sns-queue-auth', 'ok');
@@ -7500,7 +7521,7 @@ async function saveJhcsStudent() {
 }
 
 const ADMIN_TAB_TO_CAT = {
-  'calendar': 'keiei', 'sales': 'keiei', 'customers': 'keiei', 'favorites': 'keiei', 'waitlist': 'keiei', 'receipt-checklist': 'keiei', 'merge': 'keiei', 'staff-monitor': 'keiei', 'automations': 'keiei', 'api-costs': 'keiei', 'backup-monitor': 'keiei', 'youtube-stats': 'keiei', 'skill-shelf': 'keiei', 'sns-trend': 'keiei', 'side-analytics': 'keiei', 'sns-queue': 'keiei', 'jhcs-dl': 'keiei', 'structure-map': 'keiei',
+  'calendar': 'keiei', 'sales': 'keiei', 'customers': 'keiei', 'buyers': 'keiei', 'favorites': 'keiei', 'waitlist': 'keiei', 'receipt-checklist': 'keiei', 'merge': 'keiei', 'staff-monitor': 'keiei', 'automations': 'keiei', 'api-costs': 'keiei', 'backup-monitor': 'keiei', 'youtube-stats': 'keiei', 'skill-shelf': 'keiei', 'sns-trend': 'keiei', 'side-analytics': 'keiei', 'sns-queue': 'keiei', 'jhcs-dl': 'keiei', 'structure-map': 'keiei',
   'ring': 'stock', 'leather': 'stock', 'thread': 'stock', 'kanagu': 'stock',
   'dashboard': 'price', 'settings': 'price', 'size': 'price', 'brand': 'price',
   'analytics': 'analytics', 'stats': 'analytics', 'toolstats': 'analytics', 'ncad-live': 'analytics', 'refill-usage': 'analytics', 'ncad-gallery': 'analytics',
@@ -7532,6 +7553,7 @@ function setAdminTab(tab) {
   const isStaffMonitor = tab === 'staff-monitor';
   const isAutomations = tab === 'automations';
   const isApiCosts = tab === 'api-costs';
+  const isBuyers = tab === 'buyers';
   const isBackupMonitor = tab === 'backup-monitor';
   const isYoutubeStats = tab === 'youtube-stats';
   const isSkillShelf = tab === 'skill-shelf';
@@ -7544,7 +7566,7 @@ function setAdminTab(tab) {
   const isFavorites = tab === 'favorites';
   const isStructureMap = tab === 'structure-map';
   const isKanagu = tab === 'kanagu';
-  const isRing = !isSkillShelf && !isCalendar && !isThread && !isAnalytics && !isStats && !isToolstats && !isNcadLive && !isRefillUsage && !isNcadGallery && !isThreadsSns && !isCustomers && !isBrand && !isSize && !isSettings && !isHearing && !isLeather && !isSales && !isReceiptChecklist && !isDashboard && !isStaffMonitor && !isChatlog && !isJhcsDl && !isWaitlist && !isFavorites && !isAutomations && !isApiCosts && !isBackupMonitor && !isYoutubeStats && !isSnsTrend && !isSideAnalytics && !isStructureMap && !isKanagu && !isMerge;
+  const isRing = !isSkillShelf && !isCalendar && !isThread && !isAnalytics && !isStats && !isToolstats && !isNcadLive && !isRefillUsage && !isNcadGallery && !isThreadsSns && !isCustomers && !isBrand && !isSize && !isSettings && !isHearing && !isLeather && !isSales && !isReceiptChecklist && !isDashboard && !isStaffMonitor && !isChatlog && !isJhcsDl && !isWaitlist && !isFavorites && !isAutomations && !isApiCosts && !isBuyers && !isBackupMonitor && !isYoutubeStats && !isSnsTrend && !isSideAnalytics && !isStructureMap && !isKanagu && !isMerge;
   document.querySelectorAll('.calendar-section').forEach(el => {
     el.classList.toggle('admin-section-hidden', !isCalendar);
   });
@@ -7620,6 +7642,9 @@ function setAdminTab(tab) {
   document.querySelectorAll('.api-costs-section').forEach(el => {
     el.classList.toggle('admin-section-hidden', !isApiCosts);
   });
+  document.querySelectorAll('.buyers-section').forEach(el => {
+    el.classList.toggle('admin-section-hidden', !isBuyers);
+  });
   document.querySelectorAll('.backup-monitor-section').forEach(el => {
     el.classList.toggle('admin-section-hidden', !isBackupMonitor);
   });
@@ -7654,7 +7679,7 @@ function setAdminTab(tab) {
     el.classList.toggle('admin-section-hidden', !isFavorites);
   });
   document.querySelectorAll('.github-publish-panel').forEach(el => {
-    el.classList.toggle('admin-section-hidden', isCalendar || isAnalytics || isStats || isToolstats || isThreadsSns || isCustomers || isSales || isReceiptChecklist || isStaffMonitor || isJhcsDl || isWaitlist || isFavorites || isApiCosts || isBackupMonitor || isSnsTrend || isSkillShelf);
+    el.classList.toggle('admin-section-hidden', isCalendar || isAnalytics || isStats || isToolstats || isThreadsSns || isCustomers || isSales || isReceiptChecklist || isStaffMonitor || isJhcsDl || isWaitlist || isFavorites || isApiCosts || isBuyers || isBackupMonitor || isSnsTrend || isSkillShelf);
   });
   document.querySelectorAll('.ring-publish-action').forEach(el => {
     el.classList.toggle('admin-section-hidden', !isRing);
@@ -7778,6 +7803,8 @@ function setAdminTab(tab) {
       ? '幕僚エージェントの稼働セッション数・さぼり警告・期限超過タスクを監視します。リアルタイム詳細（作業内容・完了操作）は自宅PCのローカルモニタから。'
       : isSkillShelf
       ? 'Claude Code のスキル・担当（幕僚）・コマンド・メモリの大きさと使った回数です。肥大化したもの・古いもの・一度も使っていないものを見つけるための画面で、ここからは消しません。'
+      : isBuyers
+      ? '顧客マスタの取引履歴から、月ごとの購入者数（はじめて／リピーター）、リピーター人数の累計、1件あたりの金額、価格帯と販路の推移をグラフで見ます。顧客マスタに登録した取引だけが数字に出ます。'
       : isApiCosts
       ? 'Google Cloud（プロジェクト「NsFactory-CBI Shared」＝旧 creators-map）の今月の費用推定です。AI日記の画像生成枚数から計算し、予算¥1,000に届く日と月末の見込みを出します。'
       : isBackupMonitor
@@ -7827,6 +7854,13 @@ function setAdminTab(tab) {
     const auFrame = document.getElementById('automationsFrame');
     if (auFrame && auFrame.src.indexOf('automations.html') === -1 && auFrame.dataset.src) {
       auFrame.src = auFrame.dataset.src;
+    }
+  }
+  if (isBuyers) {
+    // 初回表示時のみ src をセット（認証は unlockAdmin() が buyers 側のセッションキーを付与済み）
+    const byFrame = document.getElementById('buyersFrame');
+    if (byFrame && byFrame.src.indexOf('buyers.html') === -1 && byFrame.dataset.src) {
+      byFrame.src = byFrame.dataset.src;
     }
   }
   if (isApiCosts) {
