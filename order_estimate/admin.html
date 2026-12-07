@@ -2557,6 +2557,19 @@ function unlockAdmin() {
   } catch (err) { /* ignore */ }
   tryAutoFetchToken();
   retryJhcsLoadsAfterAuth();
+  reloadFramesLoadedBeforeAuth();
+}
+
+// #tab=buyers などを付けて開くと、ログイン前に setAdminTab が枠（iframe）を読み込み、
+// 枠の中に未ログインのログイン画面が残る（2026-12-07「購入者推移のログインできません」）。
+// 認証が通った時点で、もう読み込まれていた枠だけを読み直す（引き継いだ認証で中身が開く）。
+function reloadFramesLoadedBeforeAuth() {
+  document.querySelectorAll('iframe[data-src]').forEach(f => {
+    if (f.id === 'calendarFrame') return;  // 上で key 付きの src を入れ直している
+    const page = String(f.dataset.src).split('/').pop().split('?')[0];
+    if (!page || String(f.src).indexOf(page) === -1) return;  // まだ読み込んでいない枠はタブ表示時に読む
+    try { f.contentWindow.location.reload(); } catch (e) { f.src = f.src; }
+  });
 }
 
 // #tab=jhcs-dl 付きで開くと、ログイン前に setAdminTab が走って

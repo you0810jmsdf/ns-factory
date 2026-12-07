@@ -237,6 +237,9 @@ const CH_ALIAS = { 'STORE': 'STORES', 'インフレーム': 'InFRAME', 'メル�
 const CH_COLORS = ['#58a6ff', '#f0883e', '#3fb950', '#bc8cff', '#e3b341', '#ff7b72', '#39c5cf', '#f778ba', '#8b949e'];
 
 let RAW = null;       // 取引の一覧（読み込み1回）
+// 名前が「〜 購入者不明」の顧客（販路ごとの受け皿）。買った人が分からない注文をまとめているので、
+// 同じ人の2回目とは数えず、取引1件ごとに別の新規の購入者として数える（2026-12-07 事業主決定A）
+let UNKNOWN_IDS = new Set();
 let MONTHS = 12;      // 表示期間（0＝全期間）
 const charts = {};
 
@@ -271,9 +274,12 @@ function median(arr) {
 function aggregate(rows) {
   const dated = [], undatedCust = new Map();  // 顧客ID → 日付の無い取引の件数
   let undated = 0;
-  rows.forEach(r => {
-    const cid = String(r.customer_id || '').trim();
-    if (!cid) return;
+  let unknownTx = 0;
+  rows.forEach((r, i) => {
+    const cid0 = String(r.customer_id || '').trim();
+    if (!cid0) return;
+    const cid = UNKNOWN_IDS.has(cid0) ? cid0 + '#' + i : cid0;
+    if (cid !== cid0) unknownTx++;
     const d = parseDate(r.date);
     if (!d) { undated++; undatedCust.set(cid, (undatedCust.get(cid) || 0) + 1); return; }
     dated.push({ cid, d, ym: ymOf(d), amount: parseAmount(r.amount),
@@ -314,7 +320,7 @@ function aggregate(rows) {
     m.cumBuyers = cnt.size;
     m.cumRepeaters = [...cnt.values()].filter(v => v >= 2).length;
   });
-  return { byMonth, dated, undated, undatedCust: undatedCust.size };
+  return { byMonth, dated, undated, undatedCust: undatedCust.size, unknownTx };
 }
 
 // ================================================================
@@ -369,7 +375,8 @@ function render() {
     '<div class="card"><div class="l">' + esc(c[0]) + '</div><div class="n">' + esc(c[1]) + '</div><div class="s">' + esc(c[2]) + '</div></div>').join('');
   document.getElementById('rangeLabel').textContent = shortYm(months[0], true) + '〜' + shortYm(months[months.length - 1], true) + '・取引 ' + txs.length + '件';
   document.getElementById('undatedNote').innerHTML = '日付の無い取引 <b>' + agg.undated + '件（' + agg.undatedCust +
-    '人）</b>は、2026-06-25 の顧客マスタ統合で移した過去の購入です。月別のグラフには入れず、リピーター累計にはその件数を含めています（2件以上ある人はリピーター、その人がのちに買った分も「リピーター」）。';
+    '人）</b>は、2026-06-25 の顧客マスタ統合で移した過去の購入です。月別のグラフには入れず、リピーター累計にはその件数を含めています（2件以上ある人はリピーター、その人がのちに買った分も「リピーター」）。' +
+    (agg.unknownTx ? '<br>買った人が分からない注文（顧客名「〜 購入者不明」）<b>' + agg.unknownTx + '件</b>は、1件ごとに別の新規の購入者として数えています。' : '');
 
   // 1. 月別の購入者数（新規＋リピーター）
   drawChart('buyerChart', { type: 'bar', data: { labels, datasets: [
@@ -448,7 +455,12 @@ async function load() {
   const badge = document.getElementById('liveBadge');
   badge.textContent = '読み込み中…'; badge.className = 'live';
   try {
-    const r = await gasPostRetry({ action: 'listCustomerTransactions', adminKey: getKey() });
+    const [r, cu] = await Promise.all([
+      gasPostRetry({ action: 'listCustomerTransactions', adminKey: getKey() }),
+      gasPostRetry({ action: 'listCustomers', adminKey: getKey() }).catch(() => null)  // 読めなくてもグラフは出す（購入者不明を区別しないだけ）
+    ]);
+    UNKNOWN_IDS = new Set(((cu && cu.success && cu.data) || [])
+      .filter(c => /購入者不明$/.test(String(c.name || '').trim())).map(c => String(c.id)));
     if (!r.success) throw new Error(r.error === 'unauthorized' ? '鍵が通りませんでした。管理画面にログインし直してください' : (r.error || '取得に失敗しました'));
     RAW = r.data || [];
     document.getElementById('loadErr').style.display = 'none';
