@@ -12,6 +12,8 @@ export const INTRE_PUNCHES = Object.freeze({
   7: Object.freeze({ palette: 'https://item.rakuten.co.jp/lc-palette/c28400-07/', goodleather: 'https://item.rakuten.co.jp/good-leather/10003497/', dubro: 'https://item.rakuten.co.jp/dubro-works/intrecciatopunch/' }),
   9: Object.freeze({ palette: 'https://item.rakuten.co.jp/lc-palette/c28400-09/', goodleather: 'https://item.rakuten.co.jp/good-leather/10003497/', dubro: 'https://item.rakuten.co.jp/dubro-works/intrecciatopunch/' }),
 });   /* ぱれっとは幅ごとに別ページ。グッドレザー・ドゥブロは1ページで幅を選ぶ */
+/** 編み込みの革ひもを通す針（クラフト社 21193 特製レース針 太）。事業主 2026-12-08「針のリンクも同じ形で足して」→ A。12-08 に売っていたのは INTRE_SHOPS のうち ぱれっと（715円）・ドゥブロ（528円）。グッドレザーには無い（キーが無いお店は出さない）。 */
+export const INTRE_NEEDLE = Object.freeze({ palette: 'https://item.rakuten.co.jp/lc-palette/c21193/', dubro: 'https://item.rakuten.co.jp/dubro-works/tokuseilacebari/' });
 /** リンクに付いてきた計測用の値（検索結果から開いたときなど）は、アフィリエイトの邪魔なので外す。 */
 const TRACKING = /^(scid|sc2id|rafcid|s-id|l-id|iasid|utm_[a-z]+)$/i;
 /** 入力された URL を検算して、買うためのリンクにする。戻り値 { ok, href, shop: 'rakuten'|'other', affiliate, host }。ok=false は、http・https でない・URL でないもの。

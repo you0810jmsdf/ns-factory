@@ -105,7 +105,7 @@ import { BINDER_SPECS } from './data/binder.js';
 import { PHRASES_KEY, parsePhrases, serializePhrases, upsertPhrase, removePhrase, phraseLines, phraseShapes, mergePhrases, PHRASE_LINE_GAP, PHRASE_HISTORY_KEY, parsePhraseHistory, pushPhraseHistory, serializePhraseHistory } from './phrases.js';
 import { coverLayout, binderOverallExtent, leverArcDrop, binderMechParts, punchLines, PUNCH_MM_PER_NO } from './hardware.js';
 import { zipperArt, zipperRuns, zipperLength, zipperNetLength, zipperEnds, normalizeZipper, zipperHalfWidth, ZIPPER_TAPE_DEFAULT, ZIPPER_METAL_COLORS, ZIPPER_STD_CM, zipperTapeCheck, zipperSeamAuto, ZIPPER_SEW_MARGIN, ZIPPER_GAP_MAX, ZIPPER_ATT_MAX, ZIPPER_LT_MAX, ZIPPER_TAPE_PRESETS, ZIPPER_TW_MAX } from './zipper.js';
-import { buyLinkOf, INTRE_PUNCHES, INTRE_SHOPS } from './buy.js';
+import { buyLinkOf, INTRE_PUNCHES, INTRE_SHOPS, INTRE_NEEDLE } from './buy.js';
 import { BINDER_EDITS_KEY, emptyEdits, parseEdits, serializeEdits, applyBinderEdits, editFromForm, editsToCsv, newProductId, tidyDuplicateProducts } from './binder_edits.js';
 /** 元の金具データ（公開版の値）。事業主がこの PC で直した値（binder_edits）は起動時に重ねる（loadBinderEdits）。 */
 const BINDER_ORIGINALS = JSON.parse(JSON.stringify(BINDER_SPECS));
@@ -10865,13 +10865,18 @@ function refreshIntreInfo() {
   $('intreInfo').textContent = plan.error ? t(plan.error) : t('intreInfo', { n: plan.r.slits.length }); $('intreRun').disabled = !!plan.error;
 }
 /** 小窓の「買う」リンク：選んだ幅のパンチを売っているお店（INTRE_PUNCHES・INTRE_SHOPS の順）を、お店ごとのリンクで並べる。楽天はアフィリエイトのリンクになり、そのことを文字で出す（ステマ規制）。売っているお店が無い幅なら、行ごと出さない。 */
-function syncIntreBuy() {
-  const box = $('intreBuy'); if (!box) return; const w = Number($('intreWidth').value), urls = INTRE_PUNCHES[w] || {}; let any = false, aff = false;
+/** 1行分（行の id が prefix）：お店ごとのリンク（prefix_<お店>）を urls から作る。urls に無いお店は出さない。1店も無ければ行ごと出さない。 */
+function fillIntreShops(prefix, urls, lead) {
+  const box = $(prefix); if (!box) return; let any = false, aff = false;
   for (const k of INTRE_SHOPS) {
-    const a = $('intreBuy_' + k), b = urls[k] ? buyLinkOf(urls[k]) : { ok: false }; a.hidden = !b.ok; if (!b.ok) continue;
+    const a = $(prefix + '_' + k), b = urls[k] ? buyLinkOf(urls[k]) : { ok: false }; a.hidden = !b.ok; if (!b.ok) continue;
     any = true; aff = aff || b.affiliate; a.href = b.href; a.textContent = t('intreShop_' + k); a.title = b.affiliate ? t('buyAffNote') : '';
   }
-  box.hidden = !any; $('intreBuyLead').textContent = t('intreBuyLead', { w }); const tag = $('intreBuyTag'); tag.hidden = !aff; tag.textContent = t('intreBuyAffTag'); tag.title = t('buyAffNote');
+  box.hidden = !any; $(prefix + 'Lead').textContent = lead; const tag = $(prefix + 'Tag'); tag.hidden = !aff; tag.textContent = t('intreBuyAffTag'); tag.title = t('buyAffNote');
+}
+function syncIntreBuy() {
+  const w = Number($('intreWidth').value); fillIntreShops('intreBuy', INTRE_PUNCHES[w] || {}, t('intreBuyLead', { w }));   /* パンチ：選んだ幅のもの */
+  fillIntreShops('intreNeedle', INTRE_NEEDLE, t('intreNeedleLead'));   /* 針：幅によらず同じ */
 }
 function scheduleIntreInfo() { clearTimeout(intreInfoTimer); intreInfoTimer = setTimeout(refreshIntreInfo, 250); }   /* 数字を続けて変えても、数え直しは 250ms 後に1回 */
 function refreshIntreBar() { if ($('intreBar').hidden === false) scheduleIntreInfo(); }   /* 選ぶ図形を変えたら、本数を数え直す */
@@ -10892,7 +10897,7 @@ function makeIntrecciato() {
 }
 $('intreRun').onclick = () => { countUse('intrecciato'); makeIntrecciato(); }; $('intreClose').onclick = closeIntreBar;
 for (const id of ['intreWidth', 'intreGap']) $(id).addEventListener('change', () => { syncIntreRow(); syncIntreBuy(); scheduleIntreInfo(); });
-for (const k of INTRE_SHOPS) $('intreBuy_' + k).addEventListener('click', () => countUse('intreBuy' + k));   /* パンチの「買う」を押した回数（お店ごと・何も送らない・利用の数だけ） */
+for (const row of ['intreBuy', 'intreNeedle']) for (const k of INTRE_SHOPS) $(row + '_' + k).addEventListener('click', () => countUse(row + k));   /* パンチの「買う」を押した回数（お店ごと・何も送らない・利用の数だけ） */
 $('intreRow').addEventListener('change', () => { intreRowTouched = String($('intreRow').value).trim() !== ''; syncIntreRow(); scheduleIntreInfo(); });   /* 空にすると、また自動（幅＋となりとの間）に戻る */
 for (const id of ['intreAngle', 'intreMargin', 'intrePair']) $(id).addEventListener('change', scheduleIntreInfo);
 for (const id of ['intreGap', 'intreRow', 'intreAngle', 'intreMargin']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur?.(); if (id !== 'intreRow') syncIntreRow(); else intreRowTouched = String($('intreRow').value).trim() !== ''; makeIntrecciato(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeIntreBar(); canvas.focus?.(); } });
