@@ -282,6 +282,7 @@
     @media (max-width: 760px) { #bdeSample .sd-grid { flex-direction: column; } #bdeSample figure:last-child { flex-basis: auto; width: 100%; } #bdeSample .sd-svg { max-height: 18vh; } }
     #printArea { display: none; }
     header button kbd.key, .hmenu-panel button kbd.key { margin-left: 8px; }
+    .recent-files { display: flex; flex-direction: column; gap: 4px; } .recent-files .rf-name { overflow: hidden; text-overflow: ellipsis; max-width: 240px; } .recent-files .rf-at { color: #999; font-size: 11px; flex: none; }   /* recent files in the Open menu (2026-12-07) */
     .hmenu-panel { min-width: 300px; } .hmenu-panel button { display: flex; justify-content: space-between; align-items: center; gap: 12px; white-space: nowrap; text-align: left; } /* always-visible key hints on header buttons (2026-10-16); hidden with the "show keys" check and on phones */
     /* Header: the check boxes and zoom buttons live in the "View" menu and the help buttons in the "More" menu, so the top bar stays one row (2026-10-23). On phones the panels are flattened back into the header (display: contents) and the old Settings button logic applies. */
     .hdr-panel { max-height: calc(100vh - 80px); overflow-y: auto; } .hdr-panel label { display: flex; align-items: center; gap: 6px; white-space: nowrap; } .hmenu-right .hmenu-panel { left: auto; right: 0; }
@@ -344,8 +345,8 @@
 <body class="side-closed">
 <button id="hdrShow" data-i18n="hdrShow" data-i18n-title="hdrShowTip" hidden></button>
 <div id="updateBar" class="floatbox" role="status" hidden><span id="updateInfo"></span><button id="updateNow" data-i18n="updateNow"></button><button id="updateLater" data-i18n="updateLater"></button><button id="updateHistory" type="button" data-i18n="releaseBtn" data-i18n-title="releaseBtnTip"></button><div id="updateNotes" class="rel-list" hidden></div></div>
-<header data-i18n-aria="header"><img src="assets/icon.svg" class="logo" alt="" width="26" height="26"><h1 data-i18n="title"></h1><span class="proto" data-i18n="prototype"></span><span id="buildVer" class="build-ver" data-i18n-title="buildVerTip">版 2026-12-07 08:46 · aa28021</span><button id="releaseBtn" type="button" class="rel-btn" data-i18n="releaseBtn" data-i18n-title="releaseBtnTip"></button><button id="hdrHide" data-i18n="hdrHide" data-i18n-title="hdrHideTip"></button>
-<button id="new" title="" data-i18n="new"></button><button id="open"><span data-i18n="open"></span><kbd class="key" data-mod="O"></kbd></button><span class="hmenu"><button id="save" aria-haspopup="true"><span data-i18n="saveBtn"></span><kbd class="key" data-mod="S"></kbd></button><div id="saveMenu" class="hmenu-panel" hidden><div id="saveSelWarn" class="outSelWarn" hidden></div><button id="saveNative"><span data-i18n="saveNativeFor"></span><kbd class="key" data-mod="S"></kbd></button><button id="saveAs"><span data-i18n="saveAsFor"></span><kbd class="key" data-mod="Shift+S"></kbd></button><button id="saveSelected" data-i18n="saveSelectedFor"></button><button data-export="exportSvg" data-i18n="exportSvgFor"></button><button data-export="exportPdf" data-i18n="exportPdfFor"></button><button data-export="exportDxf" data-i18n="exportDxfFor"></button><button data-export="exportLcc" data-i18n="exportLccFor"></button><button data-export="exportPng" data-i18n="exportPngFor"></button><button id="saveGallery" data-i18n="saveGalleryFor"></button><label class="note"><span data-i18n="saveHistory"></span> <select id="saveHistory"><option value="100" data-i18n="saveHistory100"></option><option value="30" data-i18n="saveHistory30"></option><option value="0" data-i18n="saveHistory0"></option></select></label><p class="note" data-i18n="saveMenuNote"></p></div></span><button id="undo"><span data-i18n="undo"></span><kbd class="key" data-mod="Z"></kbd></button><button id="redo"><span data-i18n="redo"></span><kbd class="key" data-mod="Redo"></kbd></button>
+<header data-i18n-aria="header"><img src="assets/icon.svg" class="logo" alt="" width="26" height="26"><h1 data-i18n="title"></h1><span class="proto" data-i18n="prototype"></span><span id="buildVer" class="build-ver" data-i18n-title="buildVerTip">版 2026-12-07 09:54 · 9252490</span><button id="releaseBtn" type="button" class="rel-btn" data-i18n="releaseBtn" data-i18n-title="releaseBtnTip"></button><button id="hdrHide" data-i18n="hdrHide" data-i18n-title="hdrHideTip"></button>
+<button id="new" title="" data-i18n="new"></button><span class="hmenu"><button id="open" aria-haspopup="true"><span data-i18n="openBtn"></span></button><div id="openMenu" class="hmenu-panel" hidden><button id="openPick"><span data-i18n="openPick"></span><kbd class="key" data-mod="O"></kbd></button><p class="note" data-i18n="recentFilesTitle"></p><div id="recentFiles" class="recent-files"></div><p class="note" id="recentFilesNote"></p><button id="recentFilesClear" data-i18n="recentFilesClear" hidden></button></div></span><span class="hmenu"><button id="save" aria-haspopup="true"><span data-i18n="saveBtn"></span><kbd class="key" data-mod="S"></kbd></button><div id="saveMenu" class="hmenu-panel" hidden><div id="saveSelWarn" class="outSelWarn" hidden></div><button id="saveNative"><span data-i18n="saveNativeFor"></span><kbd class="key" data-mod="S"></kbd></button><button id="saveAs"><span data-i18n="saveAsFor"></span><kbd class="key" data-mod="Shift+S"></kbd></button><button id="saveSelected" data-i18n="saveSelectedFor"></button><button data-export="exportSvg" data-i18n="exportSvgFor"></button><button data-export="exportPdf" data-i18n="exportPdfFor"></button><button data-export="exportDxf" data-i18n="exportDxfFor"></button><button data-export="exportLcc" data-i18n="exportLccFor"></button><button data-export="exportPng" data-i18n="exportPngFor"></button><button id="saveGallery" data-i18n="saveGalleryFor"></button><label class="note"><span data-i18n="saveHistory"></span> <select id="saveHistory"><option value="100" data-i18n="saveHistory100"></option><option value="30" data-i18n="saveHistory30"></option><option value="0" data-i18n="saveHistory0"></option></select></label><p class="note" data-i18n="saveMenuNote"></p></div></span><button id="undo"><span data-i18n="undo"></span><kbd class="key" data-mod="Z"></kbd></button><button id="redo"><span data-i18n="redo"></span><kbd class="key" data-mod="Redo"></kbd></button>
 <button id="ctxOpenBtn" type="button" aria-haspopup="true" data-i18n="ctxOpenBtn" data-i18n-title="ctxOpenBtnTip"></button><button id="viewHiddenBadge" type="button" class="view-hidden" hidden data-i18n-title="viewHiddenTip"></button><span class="hmenu"><button id="viewBtn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="viewMenuBtn" data-i18n-title="viewMenuTip"></button><div id="viewMenu" class="hmenu-panel hdr-panel" hidden><label><input id="grid" type="checkbox" checked><span data-i18n="grid"></span></label><input id="spacing" type="number" min="0.1" step="0.1" value="1" data-i18n-title="spacing"><label><input id="snap" type="checkbox" checked><span data-i18n="snap"></span></label><label data-i18n-title="showSolidTip"><input id="showSolid" type="checkbox" checked><span data-i18n="showSolid"></span></label><label data-i18n-title="showDashedTip"><input id="showDashed" type="checkbox" checked><span data-i18n="showDashed"></span></label><label data-i18n-title="showColorsTip"><input id="showColors" type="checkbox" checked><span data-i18n="showColors"></span></label><label data-i18n-title="showSecDimsTip"><input id="showSecDims" type="checkbox" checked><span data-i18n="showSecDims"></span></label><label data-i18n-title="showZipperTip"><input id="showZipper" type="checkbox" checked><span data-i18n="showZipper"></span></label><span class="view-layers-title" data-i18n="viewLayersTitle"></span><span id="viewLayers" class="view-layers"></span><label data-i18n-title="showStitchTip"><input id="showStitch" type="checkbox"><span data-i18n="showStitch"></span></label><label data-i18n-title="showPitchOffTip"><input id="showPitchOff" type="checkbox" checked><span data-i18n="showPitchOff"></span></label><label data-i18n-title="stitchThickTip"><span data-i18n="stitchThick"></span><select id="stitchThick"><option value="0.45">0.45 mm</option><option value="0.6" selected>0.6 mm</option><option value="0.8">0.8 mm</option><option value="1">1.0 mm</option></select></label><label data-i18n-title="stitchThickRoundTip"><span data-i18n="stitchThickRound"></span><select id="stitchThickRound"><option value="same" selected data-i18n="stitchThickSame"></option><option value="0.45">0.45 mm</option><option value="0.6">0.6 mm</option><option value="0.8">0.8 mm</option><option value="1">1.0 mm</option><option value="1.2">1.2 mm</option></select></label><label data-i18n-title="stitchFaceTip"><span data-i18n="stitchFace"></span><select id="stitchFace"><option value="front" selected data-i18n="stitchFaceFront"></option><option value="back" data-i18n="stitchFaceBack"></option></select></label><label data-i18n-title="diamondStyleTip"><span data-i18n="diamondStyle"></span><select id="diamondStyle"><option value="auto" data-i18n="diamondStyleAuto"></option><option value="fill" data-i18n="diamondStyleFill"></option><option value="line" data-i18n="diamondStyleLine"></option></select></label><label><input id="showKeys" type="checkbox" checked><span data-i18n="showKeys"></span></label><label data-i18n-title="showModHelpTip"><input id="showModHelp" type="checkbox" checked><span data-i18n="showModHelp"></span></label><label data-i18n-title="printOverlayTip"><input id="printOverlay" type="checkbox" autocomplete="off"><span data-i18n="printOverlay"></span></label><label data-i18n-title="printGuideTip"><input id="printGuide" type="checkbox" autocomplete="off"><span data-i18n="printGuide"></span></label><label data-lock="threeview"><input id="threeView" type="checkbox"><span data-i18n="threeView"></span></label><span id="threeViewTools" hidden><span data-i18n="threeViewDepthIn"></span><input id="threeViewDepthIn" type="number" min="0.5" step="0.5" value="30" data-i18n-title="threeViewDepthIn"><button id="threeViewMake" data-i18n="threeViewMake"></button><button id="threeViewFrame" data-i18n="threeViewFrame"></button><button id="threeViewFrameReset" data-i18n="threeViewFrameReset"></button></span><label data-lock="threeview"><input id="quadView" type="checkbox"><span data-i18n="quadView"></span></label><button id="zoomOut" data-i18n="zoomOut"></button><button id="zoomIn" data-i18n="zoomIn"></button><button id="zoomActual" data-i18n="zoomActual" data-i18n-title="zoomActualTip"></button><button id="zoomActualCalib" data-i18n="zoomActualCalib" data-i18n-title="zoomActualTip"></button><button id="autoSolid" data-lock="threeview" data-i18n="autoSolid" data-i18n-title="autoSolidTip"></button></div></span>
 <button id="fit" data-i18n="fit"></button><button id="view3d" aria-pressed="false">3D</button>
 <select id="language" class="spacer"><option value="ja" data-i18n="ja"></option><option value="en" data-i18n="en"></option></select><button id="supportBtn" type="button" data-i18n="supportBtn" data-i18n-title="supportBtnTip"></button><span class="hmenu hmenu-right"><button id="otherBtn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="otherMenuBtn" data-i18n-title="otherMenuTip"></button><div id="otherMenu" class="hmenu-panel hdr-panel" hidden><button id="drawCheckMenu" data-i18n="drawCheck" data-i18n-title="drawCheckTip"></button><button id="shortcutsBtn" data-i18n="shortcutsBtn" data-i18n-title="shortcutsBtnTip"></button><button id="help" data-i18n="help"></button><button id="guideBtn" data-i18n="guideBtn"></button><button id="tutOpen" data-i18n="tutOpen" data-i18n-title="tutOpenTip"></button><button id="bugLog" data-i18n="bugLog" data-i18n-title="bugLogTip"></button><button id="feedbackBtn" data-i18n="fbBtn" data-i18n-title="fbBtnTip"></button></div></span><button id="sidePanelBtn" type="button" data-i18n="sidePanelBtn" data-i18n-title="sidePanelBtnTip" aria-pressed="false"></button><button id="hdrMore" class="hdr-more" data-i18n="hdrMore" aria-expanded="false"></button><input id="file" type="file" accept=".json,.lcc,.svg,.dxf,.png,.jpg,.jpeg,.webp,application/json,image/svg+xml,image/png,image/jpeg" hidden></header>
@@ -1108,8 +1109,8 @@
 <dialog id="helpDialog"><div class="row"><input id="helpSearch" type="text" data-i18n-placeholder="helpSearch" autocomplete="off"><select id="helpPage"></select><button id="helpPlay" data-i18n="helpPlay"></button></div><pre id="helpBody"></pre><button id="closeHelp" data-i18n="closeHelp"></button></dialog>
 <dialog id="tourDialog"><h3 data-i18n="tourTitle"></h3><p id="tourBody" class="tour"></p><div id="tourGuides" class="row" hidden></div><div class="row"><output id="tourStep"></output><label><input id="tourSkipAlways" type="checkbox" checked><span data-i18n="tourSkipAlways"></span></label></div><div class="row"><button id="tourSkip" data-i18n="tourSkip"></button><button id="tourNext" data-i18n="tourNext"></button></div></dialog>
 <footer><span id="hint" role="status"></span><input id="cmd" type="text" data-i18n-placeholder="cmdPlaceholder" autocomplete="off"><span id="count"></span><span id="presence" data-i18n-title="presenceTip" hidden><span class="pr-dot">●</span> <span id="presenceN"></span><span class="pr-t" data-i18n="presenceSuffix"></span></span></footer>
-<script type="importmap">{"imports":{"./ai_client.js":"./ai_client.js?v=5e4e6255","./ai_schema.js":"./ai_schema.js?v=d35edd45","./align.js":"./align.js?v=97572e49","./analytics.js":"./analytics.js?v=861e6de0","./app.js":"./app.js?v=93efa115","./arare.js":"./arare.js?v=ebfb23f8","./array.js":"./array.js?v=0d529d14","./assets/fontkit.js":"./assets/fontkit.js?v=19ce9d03","./autodesign.js":"./autodesign.js?v=17ace445","./autodim.js":"./autodim.js?v=d2917067","./autosave.js":"./autosave.js?v=65e6aec4","./binder_edits.js":"./binder_edits.js?v=9a2f37eb","./binder_section_edit.js":"./binder_section_edit.js?v=7cebc48b","./bugdir.js":"./bugdir.js?v=5ef161bb","./buy.js":"./buy.js?v=27b6fd15","./data/binder.js":"./data/binder.js?v=c599a385","./data/book-specs.js":"./data/book-specs.js?v=8e172c09","./data/designs.js":"./data/designs.js?v=6820e015","./data/hardware.js":"./data/hardware.js?v=97f06f03","./data/leather-colors.js":"./data/leather-colors.js?v=4cc06b2d","./data/library.js":"./data/library.js?v=afd57160","./data/release-history.js":"./data/release-history.js?v=02b8ebb5","./data/release-notes.js":"./data/release-notes.js?v=9a968d7f","./data/stitch-colors.js":"./data/stitch-colors.js?v=d1af49d0","./data/style.js":"./data/style.js?v=6c300dcf","./data/textures.js":"./data/textures.js?v=9306c5b7","./design.js":"./design.js?v=ce398ab6","./designs.js":"./designs.js?v=7efdbfa0","./feedback.js":"./feedback.js?v=a786ce03","./formats.js":"./formats.js?v=5b5b64cf","./gallery.js":"./gallery.js?v=0018608d","./geometry.js":"./geometry.js?v=4c4f1a72","./grouping.js":"./grouping.js?v=82682bf5","./hardware.js":"./hardware.js?v=f09c57e2","./help/en.js":"./help/en.js?v=609c2859","./help/ja.js":"./help/ja.js?v=2342a3a6","./i18n.js":"./i18n.js?v=c28d2caa","./imgstore.js":"./imgstore.js?v=972d5023","./importers.js":"./importers.js?v=966a77e9","./interop.js":"./interop.js?v=29961f0d","./laminate.js":"./laminate.js?v=ca259b1f","./lcc.js":"./lcc.js?v=a619d8f6","./library.js":"./library.js?v=6605796c","./nest.js":"./nest.js?v=40b30094","./pack.js":"./pack.js?v=f8263f2a","./phrases.js":"./phrases.js?v=a81eeb34","./presence.js":"./presence.js?v=a3b28f2f","./rack.js":"./rack.js?v=48a18efa","./registration.js":"./registration.js?v=8afbb9fb","./scale_input.js":"./scale_input.js?v=7f1bbb67","./shortcuts.js":"./shortcuts.js?v=90a4680f","./sim3d.js":"./sim3d.js?v=8b3ca645","./tablock.js":"./tablock.js?v=cf342f0b","./threeview.js":"./threeview.js?v=cbfe75ad","./trace.js":"./trace.js?v=6e5c10a6","./tutorial.js":"./tutorial.js?v=dd389eed","./tutorials/ai.js":"./tutorials/ai.js?v=ea881919","./tutorials/attach.js":"./tutorials/attach.js?v=af04535b","./tutorials/autodim.js":"./tutorials/autodim.js?v=58525476","./tutorials/basics.js":"./tutorials/basics.js?v=bf00b42d","./tutorials/binder.js":"./tutorials/binder.js?v=e37461ef","./tutorials/center.js":"./tutorials/center.js?v=9aa2003f","./tutorials/ctxmenu.js":"./tutorials/ctxmenu.js?v=f8a72b30","./tutorials/dimedit.js":"./tutorials/dimedit.js?v=f4f83890","./tutorials/divide.js":"./tutorials/divide.js?v=6d1123b2","./tutorials/export.js":"./tutorials/export.js?v=2d407876","./tutorials/gaps.js":"./tutorials/gaps.js?v=d0d8f88f","./tutorials/hardware.js":"./tutorials/hardware.js?v=1779f976","./tutorials/holes.js":"./tutorials/holes.js?v=07cd05f9","./tutorials/holeshape.js":"./tutorials/holeshape.js?v=704888fe","./tutorials/keys.js":"./tutorials/keys.js?v=14a6fabc","./tutorials/koma.js":"./tutorials/koma.js?v=60b0d875","./tutorials/laser.js":"./tutorials/laser.js?v=53bcbb7a","./tutorials/layers.js":"./tutorials/layers.js?v=9aadac82","./tutorials/layout.js":"./tutorials/layout.js?v=97b8af83","./tutorials/library.js":"./tutorials/library.js?v=2afa8bb8","./tutorials/linelen.js":"./tutorials/linelen.js?v=e8857556","./tutorials/lines.js":"./tutorials/lines.js?v=4371f786","./tutorials/linestyle.js":"./tutorials/linestyle.js?v=e007afe5","./tutorials/mark.js":"./tutorials/mark.js?v=76f3809e","./tutorials/markshape.js":"./tutorials/markshape.js?v=6e11d6ff","./tutorials/measure.js":"./tutorials/measure.js?v=ca392f48","./tutorials/mirror.js":"./tutorials/mirror.js?v=8ebec1c5","./tutorials/nest.js":"./tutorials/nest.js?v=8aef3a0e","./tutorials/numeric.js":"./tutorials/numeric.js?v=9a3e7c63","./tutorials/output.js":"./tutorials/output.js?v=9be29e93","./tutorials/paint.js":"./tutorials/paint.js?v=e2edbab0","./tutorials/pen.js":"./tutorials/pen.js?v=c4b2b077","./tutorials/phrase.js":"./tutorials/phrase.js?v=396fb372","./tutorials/recipe.js":"./tutorials/recipe.js?v=ab4c2f16","./tutorials/round.js":"./tutorials/round.js?v=4680380f","./tutorials/rpatch.js":"./tutorials/rpatch.js?v=b1afd520","./tutorials/rsplit.js":"./tutorials/rsplit.js?v=30b54c10","./tutorials/save.js":"./tutorials/save.js?v=7e2f1c76","./tutorials/select.js":"./tutorials/select.js?v=d256d105","./tutorials/shapes.js":"./tutorials/shapes.js?v=d9a33018","./tutorials/stitch.js":"./tutorials/stitch.js?v=580d6abf","./tutorials/stitchcount.js":"./tutorials/stitchcount.js?v=90082c1f","./tutorials/stitchloop.js":"./tutorials/stitchloop.js?v=c8c35606","./tutorials/stitchview.js":"./tutorials/stitchview.js?v=104a3363","./tutorials/support.js":"./tutorials/support.js?v=99da1550","./tutorials/textdim.js":"./tutorials/textdim.js?v=39e6b024","./tutorials/textfont.js":"./tutorials/textfont.js?v=1ff9e88e","./tutorials/texture.js":"./tutorials/texture.js?v=1b7ed59d","./tutorials/tidy.js":"./tutorials/tidy.js?v=bfc59a37","./tutorials/transform.js":"./tutorials/transform.js?v=78676712","./tutorials/trim.js":"./tutorials/trim.js?v=006986a5","./tutorials/underlay.js":"./tutorials/underlay.js?v=15a70d21","./tutorials/undo.js":"./tutorials/undo.js?v=94633797","./tutorials/unrollband.js":"./tutorials/unrollband.js?v=73b743c6","./tutorials/vertex.js":"./tutorials/vertex.js?v=d465a537","./tutorials/view.js":"./tutorials/view.js?v=185003a0","./tutorials/view3d.js":"./tutorials/view3d.js?v=af3522fb","./tutorials/voice.js":"./tutorials/voice.js?v=69471736","./tutorials/zipper.js":"./tutorials/zipper.js?v=7a19320e","./undostore.js":"./undostore.js?v=2f77bfe9","./update_check.js":"./update_check.js?v=50c4f3ce","./vertex.js":"./vertex.js?v=48e2f88a","./voice.js":"./voice.js?v=0f01fb27","./zipper.js":"./zipper.js?v=8fe441a9"}}</script>
-<script type="module" src="app.js?v=93efa115"></script>
+<script type="importmap">{"imports":{"./ai_client.js":"./ai_client.js?v=5e4e6255","./ai_schema.js":"./ai_schema.js?v=d35edd45","./align.js":"./align.js?v=97572e49","./analytics.js":"./analytics.js?v=861e6de0","./app.js":"./app.js?v=67639021","./arare.js":"./arare.js?v=ebfb23f8","./array.js":"./array.js?v=0d529d14","./assets/fontkit.js":"./assets/fontkit.js?v=19ce9d03","./autodesign.js":"./autodesign.js?v=17ace445","./autodim.js":"./autodim.js?v=d2917067","./autosave.js":"./autosave.js?v=65e6aec4","./binder_edits.js":"./binder_edits.js?v=9a2f37eb","./binder_section_edit.js":"./binder_section_edit.js?v=7cebc48b","./bugdir.js":"./bugdir.js?v=5ef161bb","./buy.js":"./buy.js?v=27b6fd15","./data/binder.js":"./data/binder.js?v=c599a385","./data/book-specs.js":"./data/book-specs.js?v=8e172c09","./data/designs.js":"./data/designs.js?v=6820e015","./data/hardware.js":"./data/hardware.js?v=97f06f03","./data/leather-colors.js":"./data/leather-colors.js?v=4cc06b2d","./data/library.js":"./data/library.js?v=afd57160","./data/release-history.js":"./data/release-history.js?v=78151d4a","./data/release-notes.js":"./data/release-notes.js?v=d387b019","./data/stitch-colors.js":"./data/stitch-colors.js?v=d1af49d0","./data/style.js":"./data/style.js?v=6c300dcf","./data/textures.js":"./data/textures.js?v=9306c5b7","./design.js":"./design.js?v=ce398ab6","./designs.js":"./designs.js?v=7efdbfa0","./feedback.js":"./feedback.js?v=a786ce03","./formats.js":"./formats.js?v=5b5b64cf","./gallery.js":"./gallery.js?v=0018608d","./geometry.js":"./geometry.js?v=4c4f1a72","./grouping.js":"./grouping.js?v=82682bf5","./hardware.js":"./hardware.js?v=f09c57e2","./help/en.js":"./help/en.js?v=609c2859","./help/ja.js":"./help/ja.js?v=2342a3a6","./i18n.js":"./i18n.js?v=194cf576","./imgstore.js":"./imgstore.js?v=972d5023","./importers.js":"./importers.js?v=966a77e9","./interop.js":"./interop.js?v=29961f0d","./laminate.js":"./laminate.js?v=ca259b1f","./lcc.js":"./lcc.js?v=a619d8f6","./library.js":"./library.js?v=6605796c","./nest.js":"./nest.js?v=40b30094","./pack.js":"./pack.js?v=f8263f2a","./phrases.js":"./phrases.js?v=a81eeb34","./presence.js":"./presence.js?v=a3b28f2f","./rack.js":"./rack.js?v=48a18efa","./registration.js":"./registration.js?v=8afbb9fb","./scale_input.js":"./scale_input.js?v=7f1bbb67","./shortcuts.js":"./shortcuts.js?v=90a4680f","./sim3d.js":"./sim3d.js?v=8b3ca645","./tablock.js":"./tablock.js?v=cf342f0b","./threeview.js":"./threeview.js?v=cbfe75ad","./trace.js":"./trace.js?v=6e5c10a6","./tutorial.js":"./tutorial.js?v=dd389eed","./tutorials/ai.js":"./tutorials/ai.js?v=ea881919","./tutorials/attach.js":"./tutorials/attach.js?v=af04535b","./tutorials/autodim.js":"./tutorials/autodim.js?v=58525476","./tutorials/basics.js":"./tutorials/basics.js?v=bf00b42d","./tutorials/binder.js":"./tutorials/binder.js?v=e37461ef","./tutorials/center.js":"./tutorials/center.js?v=9aa2003f","./tutorials/ctxmenu.js":"./tutorials/ctxmenu.js?v=f8a72b30","./tutorials/dimedit.js":"./tutorials/dimedit.js?v=f4f83890","./tutorials/divide.js":"./tutorials/divide.js?v=6d1123b2","./tutorials/export.js":"./tutorials/export.js?v=2d407876","./tutorials/gaps.js":"./tutorials/gaps.js?v=d0d8f88f","./tutorials/hardware.js":"./tutorials/hardware.js?v=1779f976","./tutorials/holes.js":"./tutorials/holes.js?v=07cd05f9","./tutorials/holeshape.js":"./tutorials/holeshape.js?v=704888fe","./tutorials/keys.js":"./tutorials/keys.js?v=14a6fabc","./tutorials/koma.js":"./tutorials/koma.js?v=60b0d875","./tutorials/laser.js":"./tutorials/laser.js?v=53bcbb7a","./tutorials/layers.js":"./tutorials/layers.js?v=9aadac82","./tutorials/layout.js":"./tutorials/layout.js?v=97b8af83","./tutorials/library.js":"./tutorials/library.js?v=2afa8bb8","./tutorials/linelen.js":"./tutorials/linelen.js?v=e8857556","./tutorials/lines.js":"./tutorials/lines.js?v=4371f786","./tutorials/linestyle.js":"./tutorials/linestyle.js?v=e007afe5","./tutorials/mark.js":"./tutorials/mark.js?v=76f3809e","./tutorials/markshape.js":"./tutorials/markshape.js?v=6e11d6ff","./tutorials/measure.js":"./tutorials/measure.js?v=ca392f48","./tutorials/mirror.js":"./tutorials/mirror.js?v=8ebec1c5","./tutorials/nest.js":"./tutorials/nest.js?v=8aef3a0e","./tutorials/numeric.js":"./tutorials/numeric.js?v=9a3e7c63","./tutorials/output.js":"./tutorials/output.js?v=9be29e93","./tutorials/paint.js":"./tutorials/paint.js?v=e2edbab0","./tutorials/pen.js":"./tutorials/pen.js?v=c4b2b077","./tutorials/phrase.js":"./tutorials/phrase.js?v=396fb372","./tutorials/recipe.js":"./tutorials/recipe.js?v=ab4c2f16","./tutorials/round.js":"./tutorials/round.js?v=4680380f","./tutorials/rpatch.js":"./tutorials/rpatch.js?v=b1afd520","./tutorials/rsplit.js":"./tutorials/rsplit.js?v=30b54c10","./tutorials/save.js":"./tutorials/save.js?v=7e2f1c76","./tutorials/select.js":"./tutorials/select.js?v=d256d105","./tutorials/shapes.js":"./tutorials/shapes.js?v=d9a33018","./tutorials/stitch.js":"./tutorials/stitch.js?v=580d6abf","./tutorials/stitchcount.js":"./tutorials/stitchcount.js?v=90082c1f","./tutorials/stitchloop.js":"./tutorials/stitchloop.js?v=c8c35606","./tutorials/stitchview.js":"./tutorials/stitchview.js?v=104a3363","./tutorials/support.js":"./tutorials/support.js?v=99da1550","./tutorials/textdim.js":"./tutorials/textdim.js?v=39e6b024","./tutorials/textfont.js":"./tutorials/textfont.js?v=1ff9e88e","./tutorials/texture.js":"./tutorials/texture.js?v=1b7ed59d","./tutorials/tidy.js":"./tutorials/tidy.js?v=bfc59a37","./tutorials/transform.js":"./tutorials/transform.js?v=78676712","./tutorials/trim.js":"./tutorials/trim.js?v=006986a5","./tutorials/underlay.js":"./tutorials/underlay.js?v=15a70d21","./tutorials/undo.js":"./tutorials/undo.js?v=94633797","./tutorials/unrollband.js":"./tutorials/unrollband.js?v=73b743c6","./tutorials/vertex.js":"./tutorials/vertex.js?v=d465a537","./tutorials/view.js":"./tutorials/view.js?v=185003a0","./tutorials/view3d.js":"./tutorials/view3d.js?v=af3522fb","./tutorials/voice.js":"./tutorials/voice.js?v=69471736","./tutorials/zipper.js":"./tutorials/zipper.js?v=7a19320e","./undostore.js":"./undostore.js?v=cff1253f","./update_check.js":"./update_check.js?v=50c4f3ce","./vertex.js":"./vertex.js?v=48e2f88a","./voice.js":"./voice.js?v=0f01fb27","./zipper.js":"./zipper.js?v=8fe441a9"}}</script>
+<script type="module" src="app.js?v=67639021"></script>
 <script id="file-fallback">
 if (location.protocol === 'file:') {
 const __mods = Object.create(null);
@@ -6251,6 +6252,14 @@ const MESSAGES = {
     "open": "開く",
     "save": "保存",
     "saveBtn": "保存 ▾",
+    "openBtn": "開く ▾",
+    "openPick": "ファイルを選んで開く",
+    "recentFilesTitle": "最近のファイル（開いた・保存した順に10件まで）",
+    "recentFilesEmpty": "まだありません。開いたファイル・保存したファイルが、ここに並びます",
+    "recentFilesUnsupported": "このブラウザでは、最近のファイルを覚えられません（Chrome・Edge で使えます）",
+    "recentFilesClear": "一覧を消す（ファイルは消えません）",
+    "recentFileMissing": "「{name}」が見つかりません（動かした・名前を変えた・消した）。一覧から外しました。「ファイルを選んで開く」から開いてください",
+    "recentFileDenied": "「{name}」を読む許可がありませんでした。もう一度押して「許可」を選ぶか、「ファイルを選んで開く」から開いてください",
     "saveNativeFor": "N's CAD 形式（続きを編集する用）",
     "saveGalleryFor": "ギャラリーに登録（型紙を公開用に整える）",
     "gTitle": "型紙ギャラリーに登録",
@@ -7791,8 +7800,8 @@ const MESSAGES = {
     "nestSaleFmt": "販売用の書式を入れる（右下に題・注意書き・50mm の定規）",
     "nestSaleFmtTip": "用紙の右下に、題・版と日付・注意書き・サイトと利用条件・50mm の定規を入れます（馬蹄型コインケースの型紙と同じ文）。その所は空けて、型紙を詰めます。作品名・部品名は、置いたあとに書き換えてください。",
     "nestSaleFmtBox": "販売用の書式",
-    "nestTab": "（再配置）{name}",
-    "nestTabMulti": "（再配置）{name} {k}/{n}",
+    "nestTab": "（型紙）{name}",
+    "nestTabMulti": "（型紙）{name} {k}/{n}",
     "nestCopyDone": "{size}（{orient}）{sheets} 枚ぶん、型紙 {n} 個のコピーを、新しいタブに並べました（元の図面は変わりません）。",
     "moveCopy": "複製して動かす",
     "moveCopyTip": "選んだ図形の複製を、入れた量だけずらして置きます（元は動きません）。複製が選ばれるので、続けて押すと、同じ量ずつ並べて複製できます。",
@@ -10084,6 +10093,14 @@ const MESSAGES = {
     "open": "Open",
     "save": "Save",
     "saveBtn": "Save ▾",
+    "openBtn": "Open ▾",
+    "openPick": "Choose a file to open",
+    "recentFilesTitle": "Recent files (opened or saved, up to 10)",
+    "recentFilesEmpty": "None yet. Files you open or save will be listed here",
+    "recentFilesUnsupported": "This browser cannot remember recent files (works in Chrome and Edge)",
+    "recentFilesClear": "Clear the list (the files stay)",
+    "recentFileMissing": "\"{name}\" was not found (moved, renamed or deleted). Removed it from the list. Open it with \"Choose a file to open\"",
+    "recentFileDenied": "No permission to read \"{name}\". Press it again and choose Allow, or open it with \"Choose a file to open\"",
     "saveNativeFor": "N's CAD format (to keep editing)",
     "saveGalleryFor": "Register to gallery (prepare pattern for publishing)",
     "gTitle": "Register to the pattern gallery",
@@ -11624,8 +11641,8 @@ const MESSAGES = {
     "nestSaleFmt": "Add the sales layout (title, notes and a 50 mm ruler at the bottom right)",
     "nestSaleFmtTip": "Puts a title, version and date, printing notes, site and terms of use, and a 50 mm ruler at the bottom right of each sheet, and keeps that area free of pieces. Edit the item and part names afterwards.",
     "nestSaleFmtBox": "Sales layout",
-    "nestTab": "(Rearranged) {name}",
-    "nestTabMulti": "(Rearranged) {name} {k}/{n}",
+    "nestTab": "(Pattern) {name}",
+    "nestTabMulti": "(Pattern) {name} {k}/{n}",
     "nestCopyDone": "Laid out copies of {n} pieces on {sheets} sheets of {size} ({orient}) in new tabs (the drawing is not changed).",
     "moveCopy": "Copy and move",
     "moveCopyTip": "Places a copy of the selected shapes shifted by the amounts entered (the originals stay). The copies become the selection, so pressing again lines up more copies at the same spacing.",
@@ -17253,12 +17270,25 @@ async function saveFilesRecord(record) {
   const db = await ustOpen().catch(() => null); if (!db) { ustMemory().set(UST_FILES_KEY, record); return; }
   await new Promise((resolve, reject) => { const tx = db.transaction(UST_STORE, 'readwrite'); tx.objectStore(UST_STORE).put(record, UST_FILES_KEY); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }).catch(() => {}); db.close();
 }
+/** 最近開いた・保存したファイル（事業主 2026-12-07「開くメニューに最近開いたファイルを１０件すぐにアクセスできるようにしたい」）：[{ handle, name, at }]（新しい順・最大 RECENT_FILES_MAX）。
+ *  自動保存の行き先（files）とは別の項目。中身ではなくファイルの行き先（ハンドル）を覚えるので、開くと、いまのファイルの中身が開く */
+const RECENT_FILES_MAX = 10;
+const UST_RECENT_KEY = 'recentFiles';
+async function saveRecentFiles(list) {
+  const db = await ustOpen().catch(() => null); if (!db) { ustMemory().set(UST_RECENT_KEY, list); return; }
+  await new Promise((resolve, reject) => { const tx = db.transaction(UST_STORE, 'readwrite'); tx.objectStore(UST_STORE).put(list, UST_RECENT_KEY); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }).catch(() => {}); db.close();
+}
+async function loadRecentFiles() {
+  const db = await ustOpen().catch(() => null); let r;
+  if (!db) r = ustMemory().get(UST_RECENT_KEY); else { r = await new Promise(resolve => { const req = db.transaction(UST_STORE, 'readonly').objectStore(UST_STORE).get(UST_RECENT_KEY); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); }); db.close(); }
+  return Array.isArray(r) ? r.filter(x => x && x.handle && typeof x.name === 'string').slice(0, RECENT_FILES_MAX) : [];
+}
 async function loadFilesRecord() {
   const db = await ustOpen().catch(() => null); if (!db) return ustMemory().get(UST_FILES_KEY) || null;
   const r = await new Promise(resolve => { const req = db.transaction(UST_STORE, 'readonly').objectStore(UST_STORE).get(UST_FILES_KEY); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); }); db.close(); return r;
 }
 
-return {UNDO_KEEP_MAX, UST_SUB_KEY, encodeStacks, decodeStacks, saveUndoRecord, loadUndoRecord, clearUndoRecord, saveFilesRecord, loadFilesRecord};
+return {UNDO_KEEP_MAX, UST_SUB_KEY, encodeStacks, decodeStacks, saveUndoRecord, loadUndoRecord, clearUndoRecord, saveFilesRecord, RECENT_FILES_MAX, saveRecentFiles, loadRecentFiles, loadFilesRecord};
 })();
 __mods['laminate'] = (function(){
 // 貼り合わせの曲げ検証（事業主指示 2026-10-17）：表と裏を別々に作図した図面（図面の「部品」2つ）を貼り合わせたとき、どのくらい曲がるかを、革の厚みから求める。
@@ -108396,6 +108426,14 @@ __mods['data/release-notes'] = (function(){
 const DATA_RELEASE_NOTES = {
   "releases": [
     {
+      "date": "2026-12-07 09:54",
+      "items": [
+        "「開く」をメニューにして、最近のファイルを10件まですぐ開けるようにしました（事業主の指示）。上の段の「開く ▾」を押すと、「ファイルを選んで開く」と、開いたファイル・保存したファイルが新しい順に並びます。押すと、そのファイルのいまの中身が開き、Ctrl+S でそのファイルへ上書きできます。動かしたり消したりして見つからないファイルは、一覧から外してお知らせします。「一覧を消す」で一覧だけを消せます（ファイルは消えません）。Ctrl+O は今までどおり、すぐファイルを選ぶ窓が開きます。最近のファイルは Chrome・Edge で使えます。",
+        "「用紙に並べる」で作る新しいタブの名前の頭を「（再配置）」から「（型紙）」に変えました（事業主の指示）。「販売用の書式を入れる」の題の作品名には、元のファイル名が初めから入ります（先頭の日付と .json を外し、「_」は空白にします。例：20261206_Bible_ringsupporter_27-30mm → 『Bible ringsupporter 27-30mm』型紙）。保存していない「図面 1」のような名前のときは「（作品名）」のままです。",
+        "左の作図の列に出ていた「帯をまっすぐに展開」を、右クリックメニュー（図形を選んで右クリック →「その他」）の「直線に展開」のすぐ後ろへ移しました（事業主の指示）。"
+      ]
+    },
+    {
       "date": "2026-12-07 08:46",
       "items": [
         "ディスプレイラック（名刺入れ用）に「枠の幅（箱の奥行）」「枠の高さ（箱の高さ）」の欄を足しました（初期値 450×150・事業主の指示）。2台を逆さに重ねた箱が枠に収まるよう、段の角度を自動で下げます（名刺入れ4点なら 32.5°→25.5°、箱は奥行 202.5 × 高さ 148.1 mm）。外寸の行に段の角度と上がりを出し、並べる数の欄の上限を枠に収まる数にしました。収まらない数は作らず、何個まで入るかを知らせます。"
@@ -111396,6 +111434,10 @@ const DATA_RELEASE_HISTORY = {
     {
       "date": "2026-12-07",
       "items": [
+        "帯をまっすぐに展開を右クリックの「その他」へ（左の基本の列から外す）／販売用の書式の作品名は自動の名前（図面 1）では入れない（事業主 2026-12-07）",
+        "「開く ▾」の外クリックで閉じる判定を直す／用紙に並べる：新しいタブは「（型紙）」・作品名は元のファイル名から（事業主 2026-12-07）",
+        "「開く ▾」をメニューにして最近のファイル（開いた・保存した順に10件）をすぐ開けるようにした（事業主 2026-12-07）",
+        "公開後の生成ファイル更新（更新履歴の日付・2026-12-07 08:46 版）",
         "ディスプレイラック：枠（初期値 450×150）に2台を重ねた箱が収まるよう段の角度を自動で下げる・並べる数の上限を枠に収まる数に（事業主 2026-12-06 決定A）"
       ]
     },
@@ -114477,7 +114519,7 @@ const { DATA_BOOK_SPECS } = __mods['data/book-specs'];
 const { DATA_RELEASE_HISTORY } = __mods['data/release-history'];
 const { DATA_STITCH_COLORS } = __mods['data/stitch-colors'];
 const { putImage, getImage, deleteImage, shrinkDataUrl } = __mods['imgstore'];
-const { encodeStacks, decodeStacks, saveUndoRecord, loadUndoRecord, clearUndoRecord, saveFilesRecord, loadFilesRecord, UST_SUB_KEY } = __mods['undostore'];
+const { encodeStacks, decodeStacks, saveUndoRecord, loadUndoRecord, clearUndoRecord, saveFilesRecord, loadFilesRecord, saveRecentFiles, loadRecentFiles, RECENT_FILES_MAX, UST_SUB_KEY } = __mods['undostore'];
 const { laminateCheck, laminateNow, partBox, lamFoldSpec, lamRimRelayout, lamRimBendZones, lamButtonPlan, lamBendGrowPlan, lamBendGrowApply, lamPartCircles, lamBendGuides, lamApexPlan } = __mods['laminate'];
 const { saveToSharedDir, canPickDir, getSavedDir, BUGDIR_NAME } = __mods['bugdir'];
 const { postChat } = __mods['ai_client'];
@@ -121166,8 +121208,12 @@ const SALE_FMT_W = 100, SALE_WORK_MARK = '（作品名）';
 /** 販売型紙の題に入れる作品名（事業主 2026-12-03「作品名は、ファイル名を自動読み込みできませんか？」→ 決定A「型紙ファイルだけ整えて入れる」）：
  *  図面の名前（タブ名）が「（型紙）」で始まるときだけ、「（型紙）」と先頭の日付（6〜8桁と _ か -）を外し、「_」を空白にする（販売部\BOOTH出品\make_booth_set.mjs の scan と同じ）。
  *  ほかの図面は null（受注の図面はファイル名にお客様名があるので、販売用の PDF に出さない）。 */
+/** 「用紙に並べる」で作る新しいタブの名前のもと＝元のタブ名から、頭の「（型紙）」（前の「（再配置）」も）と末尾の .json を外したもの。
+ *  新しいタブは「（型紙）＋これ」（事業主 2026-12-07「（再配置）というファイル名は（型紙）と置き換えてください」・前は 2026-11-11 の「（再配置）」）。並べ直しても重ねない。
+ *  販売用の書式の作品名も、これから整えて入れる（事業主 2026-12-07「作品名は、それ以降のファイル名をデフォルトで入れてください」） */
+function nestBaseName() { return String(tabs[activeTab]?.name || '').trim().replace(/^（(?:再配置|型紙)）/, '').replace(/\.json$/i, ''); }
 function saleWorkName(name = tabs[activeTab]?.name) {
-  const s = String(name || '').trim(); if (!/^（型紙）/.test(s)) return null;
+  const s = String(name || '').trim().replace(/\.json$/i, ''); if (!/^（型紙）/.test(s)) return null;   /* 末尾の .json も外す（2026-12-07） */
   return s.replace(/^（型紙）/, '').replace(/^\d{6,8}[_-]?/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim() || null;
 }
 /** 「（作品名）」を作品名に置き換えた文と、書式の幅（SALE_FMT_W）に収まる文字の大きさ（長い名前は小さくする・最小 4mm）。置き換えるものが無ければ、そのまま。 */
@@ -121259,7 +121305,7 @@ function nestRun() {
   for (const sh of doc.shapes) { if (!visible(sh) || !editable(sh) || partSrc.has(sh.id)) continue; const own0 = own.findIndex(o => o.has(sh.id)); if (own0 >= 0) { owner.set(sh.id, own0); continue; } let b; try { b = bboxOf(sh); } catch { continue; } if (![b.minX, b.maxX, b.minY, b.maxY].every(Number.isFinite)) continue; const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }; let best = -1; polys.forEach((poly, i) => { if (nestInside(c, poly) && (best < 0 || areas[i] < areas[best])) best = i; }); if (best >= 0) owner.set(sh.id, best); }
   /* 型紙の外の文字（どの型紙の中にも無い文字）：近い行どうしのまとまりごとに、囲みの四角を1個として並べる（回転はさせない）。図形を選んで並べるときは、選んだ文字だけ */
   const selNow = selectedShapeIds(), textBlocks = nestTextBlocks(doc.shapes.filter(sh => sh.type === 'text' && visible(sh) && editable(sh) && !owner.has(sh.id) && (!selNow.size || selNow.has(sh.id))));
-  const fmt = $('nestSaleFmt')?.checked ? saleFormat(sheet.name, new Date(), null, saleWorkName()) : null;   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める。作品名は、並べる前の元の図面の名前から */
+  const fmt = $('nestSaleFmt')?.checked ? saleFormat(sheet.name, new Date(), null, nestBaseName() && !/^(?:図面|Drawing) \d+$/.test(nestBaseName()) ? saleWorkName('（型紙）' + nestBaseName()) : null) : null;   /* 作品名はファイル名のある図面だけ。保存していない「図面 1」（自動の名前）は「（作品名）」のまま */   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める。作品名は、並べる前の元の図面の名前から */
   const nestWith = bottomMm => nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null, bottomMm });
   const bottom = !fmt && printRulerOn() ? rulerBottomMm(margin) : 0; let res = nestWith(bottom);   /* 100mm の目盛りを入れるときは、用紙の下を空けて並べる */
   if (bottom && res.unplaced.length) { const all = nestWith(0); if (all.unplaced.length < res.unplaced.length) res = all; }   /* 空けると入らない縦長の型紙があるときは、空けずに並べる（印刷では、目盛りの帯の分だけページが増える） */
@@ -121304,7 +121350,7 @@ function nestApplyCopies() {
   for (const i of new Set(res.sheets.flatMap(sh => sh.items.map(it => it.id)))) { const ids = new Set(pieces[i]?.ids || []), extra = pieces[i]?.extra || []; if (!ids.size && !extra.length) continue; const holeIds = new Set([...holeOwner].filter(([, k]) => k === i).map(([id]) => id)), p = extractSelection(doc, ids, { holeIds, asIs: asIsWithin(ids) });
     if (extra.length) { const add = transformPayload({ shapes: extra.map(x => JSON.parse(JSON.stringify(x))) }, { x: -p.origin.x, y: -p.origin.y }, 1).shapes; p.shapes = [...p.shapes, ...add]; const ls = new Set(p.layers.map(l => l.id)); for (const x of add) if (!ls.has(x.layer)) { ls.add(x.layer); p.layers.push({ id: x.layer, name: doc.layers.find(l => l.id === x.layer)?.name || x.layer }); } }   /* 一部だけが型紙の辺になった線は、その部分だけを写す */
     payloads.set(i, p); }
-  const baseName = String(tabs[activeTab]?.name || '').replace(/^（再配置）/, '');   /* 元のタブ名（事業主指示 2026-11-11：新しいタブの名前は、元のタブ名の頭に「（再配置）」を付ける。再配置したタブを並べ直したときは、「（再配置）」を重ねない） */
+  const baseName = nestBaseName();
   cancel(); const first = tabs.length, paperBefore = $('paper')?.value ?? null; let removed = 0, n = 0;
   res.sheets.forEach((sh, k) => {
     newTab(t(res.sheets.length > 1 ? 'nestTabMulti' : 'nestTab', { name: baseName, k: k + 1, n: res.sheets.length }));
@@ -127396,7 +127442,7 @@ const ctxLiveCount = el => { let n = 0; for (const x of el?.children ? [...el.ch
 function updateCtxTree() { closeCtxCats(); for (const [cat] of CTX_CATS) { const box = $('ctxCat-' + cat), fly = $('ctxFly-' + cat); if (box && fly) box.hidden = !ctxLiveCount(fly); } }
 /** 左メニュー「選択中」の操作を、右クリックメニューの「選んだ図形」「目打ち・縫い穴」に並べる（事業主 2026-10-26「左の選択中のメニューは右クリックにカテゴリにわけて登録して。ごちゃごちゃして見にくい」）。
  *  実行は左の同じボタンの処理（クリックを渡す）なので、キー操作・無効の条件は変わらない。出すのは、いま押せるものだけ。左の並びは class inCtx で隠す（ボタンは残す）。 */
-const CTX_SEL_GROUPS = [['ctxSel', ['copy', 'delete', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen']], ['ctxSelBoxLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelBoxOther', ['deleteKeepHoles', 'toPath', 'unroll', 'attachLeft', 'symCheck', 'alignTexts', 'group', 'ungroup']], ['ctxSelStitch', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']]];   /* [入れ先, 左のボタン]。ctxSel＝表、Box の2つ＝たたみの中、ctxSelStitch＝目打ち・縫い穴 */
+const CTX_SEL_GROUPS = [['ctxSel', ['copy', 'delete', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen']], ['ctxSelBoxLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelBoxOther', ['deleteKeepHoles', 'toPath', 'unroll', 'unrollBand', 'attachLeft', 'symCheck', 'alignTexts', 'group', 'ungroup']], ['ctxSelStitch', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']]];   /* [入れ先, 左のボタン]。ctxSel＝表、Box の2つ＝たたみの中、ctxSelStitch＝目打ち・縫い穴。unrollBand（帯をまっすぐに展開）は入れ忘れで左の基本の列に出ていた（事業主 2026-12-07「基本メニューにするにはおかしい」） */
 function initCtxSel() { for (const id of CTX_SEL_GROUPS.flatMap(g => g[1])) $(id)?.classList?.add('inCtx'); document.querySelector?.('[data-i18n="selection"]')?.classList?.add('inCtx'); }
 function fillCtxSel() {
   for (const [boxId] of CTX_SEL_GROUPS) { const el = $(boxId); if (el) el.textContent = ''; }
@@ -127692,6 +127738,7 @@ async function save(asNew = false) {
       try { await write(handle); } catch (err) { await saveFailedFallback(handle, handle.name || fileName, text, err); return; }   /* 書けなかった：空のファイルを消し、ダウンロードへ退避して知らせる（保存済みの印は付けない） */
     } catch (err) { $('hint').textContent = err?.name === 'AbortError' ? t('saveCanceled') : t('saveFailed', { message: err?.message || String(err) }); return; }
   }
+  noteRecentFile(handle).catch(() => {});   /* 保存したファイルも「開く ▾」の最近のファイルへ */
   if (tab) { tab.fileHandle = handle; const base = (handle.name || '').replace(/\.json$/i, '').trim().slice(0, 60); if (base) tab.name = base; scheduleAutosave(); /* 行き先を保管に入れる */ saveFilesRecord({ savedAt: lastAutosaveAt, handles: tabs.map(tb => tb.fileHandle || null) }).catch(() => {}); /* 自動保存の保管を待たず、いまのうちにも覚える（すぐ閉じても残るように） */ }
   clean(); $('hint').textContent = t(overwrote ? 'savedOverwrite' : 'savedNew', { name: handle.name || fileName }) + (!overwrote && why ? ' ' + why : '');
 }
@@ -127730,6 +127777,37 @@ async function openDialog(startIn = null) {   /* startIn：窓を開く場所（
   if (!handle) return;
   const res = await openFile(await handle.getFile());
   if (res && /\.json$/i.test(handle.name || '') && tabs[activeTab]) { tabs[activeTab].fileHandle = handle; scheduleAutosave(); }
+  if (res) await noteRecentFile(handle).catch(() => {});
+}
+/* 「開く ▾」の最近のファイル（事業主 2026-12-07「開くメニューに最近開いたファイルを１０件すぐにアクセスできるようにしたい」）：開いた・保存したファイルの行き先（ハンドル）を、新しい順に最大10件、ブラウザの保管（IndexedDB）に覚える。
+   押すと、読む許可を確かめて（必要なら1回だけ尋ねて）そのファイルのいまの中身を開く。見つからない（動かした・消した）ものは一覧から外して知らせる。行き先を覚えられないブラウザ（ファイルを選ぶ窓が無い）では、一覧は出さない */
+const recentFilesSupported = () => typeof globalThis.showOpenFilePicker === 'function';
+async function sameFile(a, b) { if (a === b) return true; if (typeof a?.isSameEntry !== 'function') return false; try { return await a.isSameEntry(b); } catch { return false; } }
+async function withoutRecent(list, handle) { const keep = []; for (const x of list) if (!(await sameFile(x.handle, handle))) keep.push(x); return keep; }
+async function noteRecentFile(handle) { if (!handle?.name || !recentFilesSupported()) return; await saveRecentFiles([{ handle, name: handle.name, at: new Date().toISOString() }, ...(await withoutRecent(await loadRecentFiles(), handle))].slice(0, RECENT_FILES_MAX)); }
+const recentAtText = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const p = v => String(v).padStart(2, '0'); return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+async function renderRecentFiles() {
+  const box = $('recentFiles'), note = $('recentFilesNote'), clr = $('recentFilesClear'); if (!box) return; box.textContent = '';
+  if (!recentFilesSupported()) { clr.hidden = true; note.textContent = t('recentFilesUnsupported'); return; }
+  const list = await loadRecentFiles(); box.textContent = ''; clr.hidden = !list.length; note.textContent = list.length ? '' : t('recentFilesEmpty');
+  for (const x of list) {
+    const b = document.createElement('button'), n = document.createElement('span'), d = document.createElement('span'); b.type = 'button'; b.className = 'recent-file'; b.title = x.name;
+    n.className = 'rf-name'; n.textContent = x.name; d.className = 'rf-at'; d.textContent = recentAtText(x.at); b.appendChild(n); b.appendChild(d);
+    b.onclick = () => { $('openMenu').hidden = true; return openRecentFile(x.handle); }; box.appendChild(b);
+  }
+}
+async function openRecentFile(handle) {
+  let file;
+  try {
+    if (typeof handle.queryPermission === 'function' && (await handle.queryPermission({ mode: 'read' })) !== 'granted' && (await handle.requestPermission?.({ mode: 'read' })) !== 'granted') { $('hint').textContent = t('recentFileDenied', { name: handle.name }); return; }
+    file = await handle.getFile();
+  } catch (err) {
+    if (err?.name === 'NotFoundError') { await saveRecentFiles(await withoutRecent(await loadRecentFiles(), handle)); $('hint').textContent = t('recentFileMissing', { name: handle.name }); return; }
+    $('hint').textContent = t('loadFailed', { message: err?.message || String(err) }); return;
+  }
+  const res = await openFile(file);
+  if (res && /\.json$/i.test(handle.name || '') && tabs[activeTab]) { tabs[activeTab].fileHandle = handle; scheduleAutosave(); }   /* Ctrl+S でこのファイルへ上書き（書く許可は保存のときに確かめる） */
+  if (res) await noteRecentFile(handle).catch(() => {});
 }
 /** 読み込んだ正面の紙に上・右の紙が入っていれば、それぞれのタブを作って同じ組にする。 */
 function restoreSheets(extra, id) {
@@ -127750,13 +127828,13 @@ function placeHdrMenu(el) {
 function closeHdrMenus(except = null) { for (const [b, m] of HDR_MENUS) { if (m === except) continue; const el = $(m); if (el && !el.hidden) { el.hidden = true; $(b).setAttribute?.('aria-expanded', 'false'); } } }
 function initHdrMenus() {
   for (const [b, m] of HDR_MENUS) {
-    $(b).onclick = () => { const el = $(m), open = el.hidden; closeHdrMenus(m); $('saveMenu').hidden = true; el.hidden = !open; $(b).setAttribute?.('aria-expanded', String(open)); if (open) placeHdrMenu(el); };
+    $(b).onclick = () => { const el = $(m), open = el.hidden; closeHdrMenus(m); $('saveMenu').hidden = true; $('openMenu').hidden = true; el.hidden = !open; $(b).setAttribute?.('aria-expanded', String(open)); if (open) placeHdrMenu(el); };
     for (const x of ($(m).querySelectorAll ? $(m).querySelectorAll('button') : [])) x.addEventListener('click', () => { if (m === 'otherMenu' || x.id === 'autoSolid') closeHdrMenus(); });
   }
   document.addEventListener?.('click', e => { if (!(e.target instanceof Node)) return; for (const [b, m] of HDR_MENUS) { const el = $(m); if (el && !el.hidden && !el.contains(e.target) && !$(b).contains(e.target)) { el.hidden = true; $(b).setAttribute?.('aria-expanded', 'false'); } } });
   document.addEventListener?.('keydown', e => { if (e.key === 'Escape') closeHdrMenus(); });
 }
-$('save').onclick = () => { closeHdrMenus(); $('saveMenu').hidden = !$('saveMenu').hidden; if (!$('saveMenu').hidden) placeHdrMenu($('saveMenu')); };
+$('save').onclick = () => { closeHdrMenus(); $('saveMenu').hidden = !$('saveMenu').hidden; $('openMenu').hidden = true; if (!$('saveMenu').hidden) placeHdrMenu($('saveMenu')); };
 initHdrMenus();
 try { const h = localStorage.getItem('leather-cad.saveHistory'); $('saveHistory').value = ['0', '30', '100'].includes(h) ? h : '100'; } catch { $('saveHistory').value = '100'; }
 $('saveHistory').addEventListener('change', () => { try { localStorage.setItem('leather-cad.saveHistory', $('saveHistory').value); } catch { /* 覚えられなくても保存はできる */ } });
@@ -127774,8 +127852,11 @@ $('saveAs').onclick = () => { $('saveMenu').hidden = true; save(true); };
 $('saveSelected').onclick = () => { $('saveMenu').hidden = true; saveSelectedAs(); };
 for (const b of ($('saveMenu').querySelectorAll ? $('saveMenu').querySelectorAll('button[data-export]') : [])) b.addEventListener('click', () => { $(b.dataset.export).click(); $('saveMenu').hidden = true; }); /* 右の出力カードと同じ書き出しを呼ぶ */
 /** 保存メニューの外をクリックしたら閉じる。「保存 ▾」ボタンの中の文字（span・kbd）のクリックは、ボタンの中なので閉じない（事業主指摘 2026-10-18：文字をクリックすると、開いた直後に閉じて、メニューが見えなかった）。 */
-function closeSaveMenuOnOutsideClick(e) { const m = $('saveMenu'), sv = $('save'); if (!m.hidden && e.target instanceof Node && !m.contains(e.target) && !sv.contains(e.target)) m.hidden = true; }
-document.addEventListener?.('click', closeSaveMenuOnOutsideClick); $('open').onclick = () => openDialog(); $('shortcutsBtn').onclick = () => showHelp(true);
+function closeSaveMenuOnOutsideClick(e) { for (const [mid, bid] of [['saveMenu', 'save'], ['openMenu', 'open']]) { const m = $(mid), sv = $(bid); if (m.hidden === false && e.target instanceof Node && !m.contains(e.target) && !sv.contains(e.target)) m.hidden = true; } }   /* 「開く ▾」のメニューも同じ（2026-12-07） */
+document.addEventListener?.('click', closeSaveMenuOnOutsideClick);
+$('open').onclick = () => { closeHdrMenus(); $('saveMenu').hidden = true; const m = $('openMenu'); m.hidden = !m.hidden; if (!m.hidden) { placeHdrMenu(m); return renderRecentFiles(); } };   /* 「開く ▾」：ファイルを選ぶ＋最近のファイル。Ctrl+O は今までどおりすぐ選ぶ窓 */
+$('openPick').onclick = () => { $('openMenu').hidden = true; return openDialog(); };
+$('recentFilesClear').onclick = async () => { await saveRecentFiles([]); await renderRecentFiles(); }; $('shortcutsBtn').onclick = () => showHelp(true);
 $('importClose').onclick = () => { $('importBar').hidden = true; }; $('importDetail').onclick = () => { $('importList').hidden = !$('importList').hidden; };
 $('file').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;

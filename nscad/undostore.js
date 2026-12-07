@@ -57,6 +57,19 @@ export async function saveFilesRecord(record) {
   const db = await ustOpen().catch(() => null); if (!db) { ustMemory().set(UST_FILES_KEY, record); return; }
   await new Promise((resolve, reject) => { const tx = db.transaction(UST_STORE, 'readwrite'); tx.objectStore(UST_STORE).put(record, UST_FILES_KEY); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }).catch(() => {}); db.close();
 }
+/** 最近開いた・保存したファイル（事業主 2026-12-07「開くメニューに最近開いたファイルを１０件すぐにアクセスできるようにしたい」）：[{ handle, name, at }]（新しい順・最大 RECENT_FILES_MAX）。
+ *  自動保存の行き先（files）とは別の項目。中身ではなくファイルの行き先（ハンドル）を覚えるので、開くと、いまのファイルの中身が開く */
+export const RECENT_FILES_MAX = 10;
+const UST_RECENT_KEY = 'recentFiles';
+export async function saveRecentFiles(list) {
+  const db = await ustOpen().catch(() => null); if (!db) { ustMemory().set(UST_RECENT_KEY, list); return; }
+  await new Promise((resolve, reject) => { const tx = db.transaction(UST_STORE, 'readwrite'); tx.objectStore(UST_STORE).put(list, UST_RECENT_KEY); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }).catch(() => {}); db.close();
+}
+export async function loadRecentFiles() {
+  const db = await ustOpen().catch(() => null); let r;
+  if (!db) r = ustMemory().get(UST_RECENT_KEY); else { r = await new Promise(resolve => { const req = db.transaction(UST_STORE, 'readonly').objectStore(UST_STORE).get(UST_RECENT_KEY); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); }); db.close(); }
+  return Array.isArray(r) ? r.filter(x => x && x.handle && typeof x.name === 'string').slice(0, RECENT_FILES_MAX) : [];
+}
 export async function loadFilesRecord() {
   const db = await ustOpen().catch(() => null); if (!db) return ustMemory().get(UST_FILES_KEY) || null;
   const r = await new Promise(resolve => { const req = db.transaction(UST_STORE, 'readonly').objectStore(UST_STORE).get(UST_FILES_KEY); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); }); db.close(); return r;

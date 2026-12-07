@@ -96,7 +96,7 @@ import { DATA_BOOK_SPECS } from './data/book-specs.js';
 import { DATA_RELEASE_HISTORY } from './data/release-history.js';
 import { DATA_STITCH_COLORS } from './data/stitch-colors.js';
 import { putImage, getImage, deleteImage, shrinkDataUrl } from './imgstore.js';
-import { encodeStacks, decodeStacks, saveUndoRecord, loadUndoRecord, clearUndoRecord, saveFilesRecord, loadFilesRecord, UST_SUB_KEY } from './undostore.js';
+import { encodeStacks, decodeStacks, saveUndoRecord, loadUndoRecord, clearUndoRecord, saveFilesRecord, loadFilesRecord, saveRecentFiles, loadRecentFiles, RECENT_FILES_MAX, UST_SUB_KEY } from './undostore.js';
 import { laminateCheck, laminateNow, partBox, lamFoldSpec, lamRimRelayout, lamRimBendZones, lamButtonPlan, lamBendGrowPlan, lamBendGrowApply, lamPartCircles, lamBendGuides, lamApexPlan } from './laminate.js';
 import { saveToSharedDir, canPickDir, getSavedDir, BUGDIR_NAME } from './bugdir.js';
 import { postChat } from './ai_client.js';
@@ -6786,8 +6786,12 @@ const SALE_FMT_W = 100, SALE_WORK_MARK = '（作品名）';
 /** 販売型紙の題に入れる作品名（事業主 2026-12-03「作品名は、ファイル名を自動読み込みできませんか？」→ 決定A「型紙ファイルだけ整えて入れる」）：
  *  図面の名前（タブ名）が「（型紙）」で始まるときだけ、「（型紙）」と先頭の日付（6〜8桁と _ か -）を外し、「_」を空白にする（販売部\BOOTH出品\make_booth_set.mjs の scan と同じ）。
  *  ほかの図面は null（受注の図面はファイル名にお客様名があるので、販売用の PDF に出さない）。 */
+/** 「用紙に並べる」で作る新しいタブの名前のもと＝元のタブ名から、頭の「（型紙）」（前の「（再配置）」も）と末尾の .json を外したもの。
+ *  新しいタブは「（型紙）＋これ」（事業主 2026-12-07「（再配置）というファイル名は（型紙）と置き換えてください」・前は 2026-11-11 の「（再配置）」）。並べ直しても重ねない。
+ *  販売用の書式の作品名も、これから整えて入れる（事業主 2026-12-07「作品名は、それ以降のファイル名をデフォルトで入れてください」） */
+function nestBaseName() { return String(tabs[activeTab]?.name || '').trim().replace(/^（(?:再配置|型紙)）/, '').replace(/\.json$/i, ''); }
 function saleWorkName(name = tabs[activeTab]?.name) {
-  const s = String(name || '').trim(); if (!/^（型紙）/.test(s)) return null;
+  const s = String(name || '').trim().replace(/\.json$/i, ''); if (!/^（型紙）/.test(s)) return null;   /* 末尾の .json も外す（2026-12-07） */
   return s.replace(/^（型紙）/, '').replace(/^\d{6,8}[_-]?/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim() || null;
 }
 /** 「（作品名）」を作品名に置き換えた文と、書式の幅（SALE_FMT_W）に収まる文字の大きさ（長い名前は小さくする・最小 4mm）。置き換えるものが無ければ、そのまま。 */
@@ -6879,7 +6883,7 @@ function nestRun() {
   for (const sh of doc.shapes) { if (!visible(sh) || !editable(sh) || partSrc.has(sh.id)) continue; const own0 = own.findIndex(o => o.has(sh.id)); if (own0 >= 0) { owner.set(sh.id, own0); continue; } let b; try { b = bboxOf(sh); } catch { continue; } if (![b.minX, b.maxX, b.minY, b.maxY].every(Number.isFinite)) continue; const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }; let best = -1; polys.forEach((poly, i) => { if (nestInside(c, poly) && (best < 0 || areas[i] < areas[best])) best = i; }); if (best >= 0) owner.set(sh.id, best); }
   /* 型紙の外の文字（どの型紙の中にも無い文字）：近い行どうしのまとまりごとに、囲みの四角を1個として並べる（回転はさせない）。図形を選んで並べるときは、選んだ文字だけ */
   const selNow = selectedShapeIds(), textBlocks = nestTextBlocks(doc.shapes.filter(sh => sh.type === 'text' && visible(sh) && editable(sh) && !owner.has(sh.id) && (!selNow.size || selNow.has(sh.id))));
-  const fmt = $('nestSaleFmt')?.checked ? saleFormat(sheet.name, new Date(), null, saleWorkName()) : null;   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める。作品名は、並べる前の元の図面の名前から */
+  const fmt = $('nestSaleFmt')?.checked ? saleFormat(sheet.name, new Date(), null, nestBaseName() && !/^(?:図面|Drawing) \d+$/.test(nestBaseName()) ? saleWorkName('（型紙）' + nestBaseName()) : null) : null;   /* 作品名はファイル名のある図面だけ。保存していない「図面 1」（自動の名前）は「（作品名）」のまま */   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める。作品名は、並べる前の元の図面の名前から */
   const nestWith = bottomMm => nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null, bottomMm });
   const bottom = !fmt && printRulerOn() ? rulerBottomMm(margin) : 0; let res = nestWith(bottom);   /* 100mm の目盛りを入れるときは、用紙の下を空けて並べる */
   if (bottom && res.unplaced.length) { const all = nestWith(0); if (all.unplaced.length < res.unplaced.length) res = all; }   /* 空けると入らない縦長の型紙があるときは、空けずに並べる（印刷では、目盛りの帯の分だけページが増える） */
@@ -6924,7 +6928,7 @@ function nestApplyCopies() {
   for (const i of new Set(res.sheets.flatMap(sh => sh.items.map(it => it.id)))) { const ids = new Set(pieces[i]?.ids || []), extra = pieces[i]?.extra || []; if (!ids.size && !extra.length) continue; const holeIds = new Set([...holeOwner].filter(([, k]) => k === i).map(([id]) => id)), p = extractSelection(doc, ids, { holeIds, asIs: asIsWithin(ids) });
     if (extra.length) { const add = transformPayload({ shapes: extra.map(x => JSON.parse(JSON.stringify(x))) }, { x: -p.origin.x, y: -p.origin.y }, 1).shapes; p.shapes = [...p.shapes, ...add]; const ls = new Set(p.layers.map(l => l.id)); for (const x of add) if (!ls.has(x.layer)) { ls.add(x.layer); p.layers.push({ id: x.layer, name: doc.layers.find(l => l.id === x.layer)?.name || x.layer }); } }   /* 一部だけが型紙の辺になった線は、その部分だけを写す */
     payloads.set(i, p); }
-  const baseName = String(tabs[activeTab]?.name || '').replace(/^（再配置）/, '');   /* 元のタブ名（事業主指示 2026-11-11：新しいタブの名前は、元のタブ名の頭に「（再配置）」を付ける。再配置したタブを並べ直したときは、「（再配置）」を重ねない） */
+  const baseName = nestBaseName();
   cancel(); const first = tabs.length, paperBefore = $('paper')?.value ?? null; let removed = 0, n = 0;
   res.sheets.forEach((sh, k) => {
     newTab(t(res.sheets.length > 1 ? 'nestTabMulti' : 'nestTab', { name: baseName, k: k + 1, n: res.sheets.length }));
@@ -13016,7 +13020,7 @@ const ctxLiveCount = el => { let n = 0; for (const x of el?.children ? [...el.ch
 function updateCtxTree() { closeCtxCats(); for (const [cat] of CTX_CATS) { const box = $('ctxCat-' + cat), fly = $('ctxFly-' + cat); if (box && fly) box.hidden = !ctxLiveCount(fly); } }
 /** 左メニュー「選択中」の操作を、右クリックメニューの「選んだ図形」「目打ち・縫い穴」に並べる（事業主 2026-10-26「左の選択中のメニューは右クリックにカテゴリにわけて登録して。ごちゃごちゃして見にくい」）。
  *  実行は左の同じボタンの処理（クリックを渡す）なので、キー操作・無効の条件は変わらない。出すのは、いま押せるものだけ。左の並びは class inCtx で隠す（ボタンは残す）。 */
-const CTX_SEL_GROUPS = [['ctxSel', ['copy', 'delete', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen']], ['ctxSelBoxLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelBoxOther', ['deleteKeepHoles', 'toPath', 'unroll', 'attachLeft', 'symCheck', 'alignTexts', 'group', 'ungroup']], ['ctxSelStitch', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']]];   /* [入れ先, 左のボタン]。ctxSel＝表、Box の2つ＝たたみの中、ctxSelStitch＝目打ち・縫い穴 */
+const CTX_SEL_GROUPS = [['ctxSel', ['copy', 'delete', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen']], ['ctxSelBoxLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelBoxOther', ['deleteKeepHoles', 'toPath', 'unroll', 'unrollBand', 'attachLeft', 'symCheck', 'alignTexts', 'group', 'ungroup']], ['ctxSelStitch', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']]];   /* [入れ先, 左のボタン]。ctxSel＝表、Box の2つ＝たたみの中、ctxSelStitch＝目打ち・縫い穴。unrollBand（帯をまっすぐに展開）は入れ忘れで左の基本の列に出ていた（事業主 2026-12-07「基本メニューにするにはおかしい」） */
 function initCtxSel() { for (const id of CTX_SEL_GROUPS.flatMap(g => g[1])) $(id)?.classList?.add('inCtx'); document.querySelector?.('[data-i18n="selection"]')?.classList?.add('inCtx'); }
 function fillCtxSel() {
   for (const [boxId] of CTX_SEL_GROUPS) { const el = $(boxId); if (el) el.textContent = ''; }
@@ -13312,6 +13316,7 @@ async function save(asNew = false) {
       try { await write(handle); } catch (err) { await saveFailedFallback(handle, handle.name || fileName, text, err); return; }   /* 書けなかった：空のファイルを消し、ダウンロードへ退避して知らせる（保存済みの印は付けない） */
     } catch (err) { $('hint').textContent = err?.name === 'AbortError' ? t('saveCanceled') : t('saveFailed', { message: err?.message || String(err) }); return; }
   }
+  noteRecentFile(handle).catch(() => {});   /* 保存したファイルも「開く ▾」の最近のファイルへ */
   if (tab) { tab.fileHandle = handle; const base = (handle.name || '').replace(/\.json$/i, '').trim().slice(0, 60); if (base) tab.name = base; scheduleAutosave(); /* 行き先を保管に入れる */ saveFilesRecord({ savedAt: lastAutosaveAt, handles: tabs.map(tb => tb.fileHandle || null) }).catch(() => {}); /* 自動保存の保管を待たず、いまのうちにも覚える（すぐ閉じても残るように） */ }
   clean(); $('hint').textContent = t(overwrote ? 'savedOverwrite' : 'savedNew', { name: handle.name || fileName }) + (!overwrote && why ? ' ' + why : '');
 }
@@ -13350,6 +13355,37 @@ async function openDialog(startIn = null) {   /* startIn：窓を開く場所（
   if (!handle) return;
   const res = await openFile(await handle.getFile());
   if (res && /\.json$/i.test(handle.name || '') && tabs[activeTab]) { tabs[activeTab].fileHandle = handle; scheduleAutosave(); }
+  if (res) await noteRecentFile(handle).catch(() => {});
+}
+/* 「開く ▾」の最近のファイル（事業主 2026-12-07「開くメニューに最近開いたファイルを１０件すぐにアクセスできるようにしたい」）：開いた・保存したファイルの行き先（ハンドル）を、新しい順に最大10件、ブラウザの保管（IndexedDB）に覚える。
+   押すと、読む許可を確かめて（必要なら1回だけ尋ねて）そのファイルのいまの中身を開く。見つからない（動かした・消した）ものは一覧から外して知らせる。行き先を覚えられないブラウザ（ファイルを選ぶ窓が無い）では、一覧は出さない */
+const recentFilesSupported = () => typeof globalThis.showOpenFilePicker === 'function';
+async function sameFile(a, b) { if (a === b) return true; if (typeof a?.isSameEntry !== 'function') return false; try { return await a.isSameEntry(b); } catch { return false; } }
+async function withoutRecent(list, handle) { const keep = []; for (const x of list) if (!(await sameFile(x.handle, handle))) keep.push(x); return keep; }
+async function noteRecentFile(handle) { if (!handle?.name || !recentFilesSupported()) return; await saveRecentFiles([{ handle, name: handle.name, at: new Date().toISOString() }, ...(await withoutRecent(await loadRecentFiles(), handle))].slice(0, RECENT_FILES_MAX)); }
+const recentAtText = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const p = v => String(v).padStart(2, '0'); return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+async function renderRecentFiles() {
+  const box = $('recentFiles'), note = $('recentFilesNote'), clr = $('recentFilesClear'); if (!box) return; box.textContent = '';
+  if (!recentFilesSupported()) { clr.hidden = true; note.textContent = t('recentFilesUnsupported'); return; }
+  const list = await loadRecentFiles(); box.textContent = ''; clr.hidden = !list.length; note.textContent = list.length ? '' : t('recentFilesEmpty');
+  for (const x of list) {
+    const b = document.createElement('button'), n = document.createElement('span'), d = document.createElement('span'); b.type = 'button'; b.className = 'recent-file'; b.title = x.name;
+    n.className = 'rf-name'; n.textContent = x.name; d.className = 'rf-at'; d.textContent = recentAtText(x.at); b.appendChild(n); b.appendChild(d);
+    b.onclick = () => { $('openMenu').hidden = true; return openRecentFile(x.handle); }; box.appendChild(b);
+  }
+}
+async function openRecentFile(handle) {
+  let file;
+  try {
+    if (typeof handle.queryPermission === 'function' && (await handle.queryPermission({ mode: 'read' })) !== 'granted' && (await handle.requestPermission?.({ mode: 'read' })) !== 'granted') { $('hint').textContent = t('recentFileDenied', { name: handle.name }); return; }
+    file = await handle.getFile();
+  } catch (err) {
+    if (err?.name === 'NotFoundError') { await saveRecentFiles(await withoutRecent(await loadRecentFiles(), handle)); $('hint').textContent = t('recentFileMissing', { name: handle.name }); return; }
+    $('hint').textContent = t('loadFailed', { message: err?.message || String(err) }); return;
+  }
+  const res = await openFile(file);
+  if (res && /\.json$/i.test(handle.name || '') && tabs[activeTab]) { tabs[activeTab].fileHandle = handle; scheduleAutosave(); }   /* Ctrl+S でこのファイルへ上書き（書く許可は保存のときに確かめる） */
+  if (res) await noteRecentFile(handle).catch(() => {});
 }
 /** 読み込んだ正面の紙に上・右の紙が入っていれば、それぞれのタブを作って同じ組にする。 */
 function restoreSheets(extra, id) {
@@ -13370,13 +13406,13 @@ function placeHdrMenu(el) {
 function closeHdrMenus(except = null) { for (const [b, m] of HDR_MENUS) { if (m === except) continue; const el = $(m); if (el && !el.hidden) { el.hidden = true; $(b).setAttribute?.('aria-expanded', 'false'); } } }
 function initHdrMenus() {
   for (const [b, m] of HDR_MENUS) {
-    $(b).onclick = () => { const el = $(m), open = el.hidden; closeHdrMenus(m); $('saveMenu').hidden = true; el.hidden = !open; $(b).setAttribute?.('aria-expanded', String(open)); if (open) placeHdrMenu(el); };
+    $(b).onclick = () => { const el = $(m), open = el.hidden; closeHdrMenus(m); $('saveMenu').hidden = true; $('openMenu').hidden = true; el.hidden = !open; $(b).setAttribute?.('aria-expanded', String(open)); if (open) placeHdrMenu(el); };
     for (const x of ($(m).querySelectorAll ? $(m).querySelectorAll('button') : [])) x.addEventListener('click', () => { if (m === 'otherMenu' || x.id === 'autoSolid') closeHdrMenus(); });
   }
   document.addEventListener?.('click', e => { if (!(e.target instanceof Node)) return; for (const [b, m] of HDR_MENUS) { const el = $(m); if (el && !el.hidden && !el.contains(e.target) && !$(b).contains(e.target)) { el.hidden = true; $(b).setAttribute?.('aria-expanded', 'false'); } } });
   document.addEventListener?.('keydown', e => { if (e.key === 'Escape') closeHdrMenus(); });
 }
-$('save').onclick = () => { closeHdrMenus(); $('saveMenu').hidden = !$('saveMenu').hidden; if (!$('saveMenu').hidden) placeHdrMenu($('saveMenu')); };
+$('save').onclick = () => { closeHdrMenus(); $('saveMenu').hidden = !$('saveMenu').hidden; $('openMenu').hidden = true; if (!$('saveMenu').hidden) placeHdrMenu($('saveMenu')); };
 initHdrMenus();
 try { const h = localStorage.getItem('leather-cad.saveHistory'); $('saveHistory').value = ['0', '30', '100'].includes(h) ? h : '100'; } catch { $('saveHistory').value = '100'; }
 $('saveHistory').addEventListener('change', () => { try { localStorage.setItem('leather-cad.saveHistory', $('saveHistory').value); } catch { /* 覚えられなくても保存はできる */ } });
@@ -13394,8 +13430,11 @@ $('saveAs').onclick = () => { $('saveMenu').hidden = true; save(true); };
 $('saveSelected').onclick = () => { $('saveMenu').hidden = true; saveSelectedAs(); };
 for (const b of ($('saveMenu').querySelectorAll ? $('saveMenu').querySelectorAll('button[data-export]') : [])) b.addEventListener('click', () => { $(b.dataset.export).click(); $('saveMenu').hidden = true; }); /* 右の出力カードと同じ書き出しを呼ぶ */
 /** 保存メニューの外をクリックしたら閉じる。「保存 ▾」ボタンの中の文字（span・kbd）のクリックは、ボタンの中なので閉じない（事業主指摘 2026-10-18：文字をクリックすると、開いた直後に閉じて、メニューが見えなかった）。 */
-function closeSaveMenuOnOutsideClick(e) { const m = $('saveMenu'), sv = $('save'); if (!m.hidden && e.target instanceof Node && !m.contains(e.target) && !sv.contains(e.target)) m.hidden = true; }
-document.addEventListener?.('click', closeSaveMenuOnOutsideClick); $('open').onclick = () => openDialog(); $('shortcutsBtn').onclick = () => showHelp(true);
+function closeSaveMenuOnOutsideClick(e) { for (const [mid, bid] of [['saveMenu', 'save'], ['openMenu', 'open']]) { const m = $(mid), sv = $(bid); if (m.hidden === false && e.target instanceof Node && !m.contains(e.target) && !sv.contains(e.target)) m.hidden = true; } }   /* 「開く ▾」のメニューも同じ（2026-12-07） */
+document.addEventListener?.('click', closeSaveMenuOnOutsideClick);
+$('open').onclick = () => { closeHdrMenus(); $('saveMenu').hidden = true; const m = $('openMenu'); m.hidden = !m.hidden; if (!m.hidden) { placeHdrMenu(m); return renderRecentFiles(); } };   /* 「開く ▾」：ファイルを選ぶ＋最近のファイル。Ctrl+O は今までどおりすぐ選ぶ窓 */
+$('openPick').onclick = () => { $('openMenu').hidden = true; return openDialog(); };
+$('recentFilesClear').onclick = async () => { await saveRecentFiles([]); await renderRecentFiles(); }; $('shortcutsBtn').onclick = () => showHelp(true);
 $('importClose').onclick = () => { $('importBar').hidden = true; }; $('importDetail').onclick = () => { $('importList').hidden = !$('importList').hidden; };
 $('file').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
