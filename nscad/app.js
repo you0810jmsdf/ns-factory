@@ -4,7 +4,7 @@ import { alignOffsets, distributeOffsets } from './align.js';
 import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadiusDimension, adPieces } from './autodim.js';
 import { nestPieces, nestHull } from './nest.js';
 import { packSets } from './pack.js';
-import { DIM_LAYER, ensureDimLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
+import { DIM_LAYER, ensureDimLayer, DECOR_LAYER, ensureDecorLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
 import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
@@ -559,7 +559,10 @@ function selectedLayerText() {
   const names = [...new Set(picked.map(s => s.layer))].map(id => { const l = doc.layers.find(x => x.id === id); return l ? layerName(l) : id; });
   return ' · ' + (names.length === 1 ? t('countLayer', { name: names[0] }) : t('countLayers', { n: names.length, names: names.slice(0, 3).join('・') }));
 }
-const layerName = l => l.name === l.id && ['pattern', 'hardware', 'guide', 'parts', 'dims'].includes(l.id) ? t('layer.' + l.id) : l.name;
+const layerName = l => l.name === l.id && ['pattern', 'hardware', 'guide', 'parts', 'dims', 'decor'].includes(l.id) ? t('layer.' + l.id) : l.name;
+/* 柄の層（イントレチャートの切り込み・パッチワークのカット線）に入れる：無ければ作り、隠していれば表示にする。鍵をかけていれば fallback の層（寸法の層と同じ決め方）。層を足すので、commit の中で呼ぶ */
+const decorLocked = () => !!doc.layers.find(l => l.id === DECOR_LAYER)?.locked;
+const decorLayerOr = fallback => { if (decorLocked()) return fallback; ensureDecorLayer(doc).visible = true; return DECOR_LAYER; };
 /** 層 id が無ければ作って返す（金具を置くときなど）。2番目（型紙の次）に入れる。 */
 function ensureLayer(d, id) { if (!d.layers.some(l => l.id === id)) d.layers.splice(Math.min(1, d.layers.length), 0, { id, name: id, visible: true, locked: false }); return id; }
 
@@ -1191,7 +1194,7 @@ function rpatchAt(p, forced = null, rebuild = false) {   /* forced＝「案を�
   commit(() => {
     const mine = new Set(doc.shapes.filter(s => s.rpatch === tag && (S.how === 'random' || !rpIsCut(s))).map(s => s.id)),   /* 「今ある青線を使う」と作りなおしは、青線を消さない */ minePaths = new Set(doc.paths.filter(q => q.rpatch === tag || q.shapeIds.some(id => mine.has(id))).map(q => q.id));
     for (const pt of doc.parts) pt.shapeIds = pt.shapeIds.filter(id => !mine.has(id)); doc.shapes = doc.shapes.filter(s => !mine.has(s.id)); doc.paths = doc.paths.filter(q => !minePaths.has(q.id)); doc.holes = doc.holes.filter(h => h.rpatch !== tag && !minePaths.has(h.pathId));
-    const patLayer = ensureLayer(doc, 'pattern'), guide = ensureLayer(doc, 'guide'), add = sh => { const id = freshId(doc.shapes, 's'); doc.shapes.push({ ...sh, id, rpatch: tag }); return id; };
+    const patLayer = S.how === 'random' ? (decorLocked() ? ensureLayer(doc, 'pattern') : decorLayerOr(null)) : null, guide = ensureLayer(doc, 'guide'), add = sh =>   /* 青いカット線は柄の層（事業主 2026-12-08 決定A・それまでは型紙） */ { const id = freshId(doc.shapes, 's'); doc.shapes.push({ ...sh, id, rpatch: tag }); return id; };
     if (S.how === 'random') for (const l of lines) newCutIds.push(add({ type: 'line', layer: patLayer, color: 'blue', x1: r4(l.a.x), y1: r4(l.a.y), x2: r4(l.b.x), y2: r4(l.b.y) }));
     const seen = [], seamTool = rpKindTool(S.tool, 'round'), rimTool = rpKindTool(S.tool, 'diamond');
     for (const tl of [seamTool, rimTool]) if (!doc.tools.some(x => x.id === tl.id)) doc.tools.push({ ...tl });   /* 穴が指す工具が無いと困るので、新しく作った工具は登録する */
@@ -1216,7 +1219,7 @@ function rpatchAt(p, forced = null, rebuild = false) {   /* forced＝「案を�
   const total = nHoles + nRim, bad = plan.conflicts.length;
   $('hint').textContent = (S.how === 'random' ? t('rpDoneRandom', { made: cutInfo.made, req: cutInfo.requested, seed: S.seed }) : t('rpDoneExisting', { n: lines.length })) + ' ' + t('rpDoneCommon', { cross: plan.junctions, holes: nHoles, rim: nRim, merged: plan.merged }) + (bad ? ' ' + t('rpDoneBad', { n: bad, tol: S.tol }) : ' ' + t('rpDoneOk', { tol: S.tol })) + (cutInfo && cutInfo.areaMax > 0 ? ' ' + t('rpAreaInfo', { min: (cutInfo.areaMin / 100).toFixed(1), max: (cutInfo.areaMax / 100).toFixed(1), cv: (cutInfo.cv * 100).toFixed(0), n: cutInfo.candidates }) + ' ' + t('rpShapeInfo', { tri: cutInfo.shapes.tri, quad: cutInfo.shapes.quad, other: cutInfo.shapes.other }) : '') + (cutInfo && cutInfo.made < cutInfo.requested ? ' ' + t('rpFewer', { made: cutInfo.made, req: cutInfo.requested, min: S.minSide }) : '');
   if (rebuild && (doc.fills || []).some(f => f.rcolor === 'rc' + tag.slice(2))) $('hint').textContent += ' ' + t('rpRecolorNote');   /* 色の塗りは、ピースの形が変わるので追従しない：かけ直す */
-  rebuildSnaps(); draw(); return total;
+  renderLayers(); rebuildSnaps(); draw(); return total;
 }
 /* 「2点を選ぶ」（事業主 2026-11-12）：始点→終点の2クリックで、2点を分割数で等分する点（2＝中間点）に、2点を結ぶ線に垂直な短い印の線を引く。印の線種・長さ・色は欄で決め、最後に使ったものを覚える（次からの初めの値）。 */
 const DIVIDE_MARK_KEY = 'leather-cad.divideMark';
@@ -3968,7 +3971,8 @@ function gridInSelection(cols, rows) {
 }
 /** 枠 region の中に格子を作る（replace があれば、その格子の記録のものを消して作りなおす）。gridInSelection と、格子ごとの作りなおし（rebuildGrids）で共通。 */
 function makeGridInRegion(region, ids, replace, cols, rows) {
-  const layer = doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked)?.id || doc.layers.find(l => l.visible && !l.locked)?.id; if (!layer) { $('hint').textContent = t('noLayer'); return; }
+  const baseLayer = doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked)?.id || doc.layers.find(l => l.visible && !l.locked)?.id; if (!baseLayer) { $('hint').textContent = t('noLayer'); return; }
+  const layer = decorLocked() ? baseLayer : DECOR_LAYER;   /* ピース（カット線）は柄の層（事業主 2026-12-08 決定A・それまでは今の層）。鍵をかけていれば今の層。層は patchFillApply の commit の中で作る */
   const plan = gridPlan(region, cols, rows); if (plan.msg) { $('hint').textContent = plan.msg; return; }
   const { fill, pitch } = plan;
   patchFillApply(region, fill, layer, { exactPitch: pitch, frameIds: [...ids], replace, note: t('gridSpec', { w: +fill.spec.w.toFixed(2), h: +fill.spec.h.toFixed(2), a: +fill.spec.theta.toFixed(1), auto: fill.spec.auto ? t('gridAngleAuto') : t('gridAngleSet') }) + (fill.spec.adjusted ? ' ' + t('gridAdjusted', { p: pitch }) : '') + ($('patchStitch').checked && Math.abs(fill.spec.theta - 45) > 1.5 ? ' ' + t('gridNot45') : '') + ($('patchStitch').checked && fill.spec.bad > 0 ? ' ' + t('gridBadPieces', { n: fill.spec.bad }) : '') + gridStepsNote(fill.spec) });   /* frameIds：数値を変えたとき、同じ枠で作りなおすため（regenPatch） */
@@ -4405,6 +4409,7 @@ function patchFillApply(region, fill, layer, opts = {}) {
   const rim = rimOn ? rimLine(region.points, rimOffset, rimRadius) : null; if (rimOn && !rim) { $('hint').textContent = t('patchRimFail'); return; }
   let stitched = null, rimInfo = null, ringShift = null, pieceIds = [], allIds = [], gridPathIds = [], gridRecId = null, carried = null; const depth0 = undo.length, seq0 = commitSeq, carryPlans = opts.replace ? gridFillsToCarry(opts.replace) : [];   /* 作りなおす格子の塗り（古いピースが消える前に、内側の点を覚える） */
   commit(() => {
+    if (layer === DECOR_LAYER) ensureDecorLayer(doc).visible = true;
     if (opts.replace) removeGridItems(opts.replace);   /* 作りなおし：前の格子の図形・穴・縫い合わせを消し、動かした外周の穴を元の位置へ戻してから、作る（同じ1回の取り消しにまとまる） */
     const polys = fill.pieces.map(pc => pc.points.map(q => ({ x: +q.x.toFixed(4), y: +q.y.toFixed(4) })));
     const texA = textureById($('patchTexA').value)?.id || null, texB = textureById($('patchTexB').value)?.id || null; /* 柄の2色に貼る革の質感（選んでいなければ貼らない） */
@@ -4442,7 +4447,7 @@ function patchFillApply(region, fill, layer, opts = {}) {
     if (opts.frameIds) { gridRecId = opts.replace?.id || freshId(doc.grids || [], 'g'); doc.grids = (doc.grids || []).filter(g => g.id !== gridRecId); doc.grids.push({ id: gridRecId, frameIds: [...opts.frameIds], ids: allIds.slice(), pieceIds: ids.slice(), pathIds: gridPathIds.slice(), restore: ringShift?.restore || [], settings: gridSettingsNow() }); }   /* 格子の記録：どの枠から、何を作り、どんな設定か（パッチの線や枠を選んだとき、その格子だけを作りなおせる） */
     if (carryPlans.length) carried = carryGridFills(carryPlans, new Set(allIds));   /* 古い塗りは、新しいピースの上へ（同じ1回の取り消しにまとまる） */
   });
-  renderSeams(); if (gridRecId && commitSeq !== seq0) rearmGrids([gridRecId]);   /* 作った直後の格子も、続けて数字に追従できる状態に */
+  renderLayers(); renderSeams(); if (gridRecId && commitSeq !== seq0) rearmGrids([gridRecId]);   /* 作った直後の格子も、続けて数字に追従できる状態に */
   if (opts.frameIds && commitSeq !== seq0) lastPatch = { frameIds: opts.frameIds, before: undo.at(-1), pieceIds, allIds, sig: regenSig(), gridId: gridRecId };   /* 図面が変わったか（commitSeq）で見る：履歴が満杯（100件）のときは長さが増えない（不具合のレビュー：満杯だと数値に連動しなかった） */
   const ringShiftNote = ringShift ? (ringShift.moved ? ' ' + t('ringShiftDone', { n: ringShift.moved, d: +ringShift.maxD.toFixed(2) }) + (ringShift.mirrored ? ' ' + t('ringShiftMirror', { m: ringShift.mirrored }) : '') + (ringShift.ambiguous ? ' ' + t('ringShiftAmbig', { n: ringShift.ambiguous }) : '') : '') + (ringShift.stuck ? ' ' + t('ringShiftStuck', { n: ringShift.stuck }) : '') : '';
   const rimNote = rimInfo ? ' ' + (rimInfo.n ? t('patchRimMade', { n: rimInfo.n, d: rimInfo.d, r: +rimInfo.r.toFixed(1) }) : t('patchRimNone')) + (rimInfo.r < rimRadius - 1e-9 ? ' ' + t('patchRimRadiusCut', { R: rimRadius, r: +rimInfo.r.toFixed(1) }) : '') : '';
@@ -10828,7 +10833,7 @@ $('offsetSelDist').addEventListener('keydown', e => { if (e.key === 'Enter') { e
 function refreshOffsetSelBar() { if (!$('offsetSelBar').hidden && !selectedShapeIds().size) closeOffsetSelBar(); }   /* 選んだ図形が無くなったら、窓も閉じる */
 /* イントレチャート（編み込み）の切り込みを、選んだ枠の中だけに並べる（事業主 2026-12-08「N's CAD にイントレチャート機能を実装する」「切り込みは角度を自分で指定できること」「切り込みの幅は7mmと9mmがあるはず」「となりあう切り込み間の幅を指定できること」「決められた枠内にのみ作図できること」）。
    入口は右クリック「選んだ図形」→「その他」（Shift+K）。数字は画面上部の小窓 #intreBar。並びの計算は design.js の intrecciatoSlits（事業主の実データ：練習用 9mm・Micro5 の市松模様の表紙と同じ並び）。
-   作った切り込みは、枠と同じ層の、開いた折れ線（4点のコの字）。intre の印と、1回分をまとめるグループが付く。同じ枠でもう一度作ると、前の切り込み（intre の印があり、枠の中にあるもの）を消して作りなおす。 */
+   作った切り込みは、柄の層（2026-12-08 決定A・鍵をかけていれば枠と同じ層）の、開いた折れ線（4点のコの字）。intre の印と、1回分をまとめるグループが付く。同じ枠でもう一度作ると、前の切り込み（intre の印があり、枠の中にあるもの）を消して作りなおす。 */
 let intreRowTouched = false, intreInfoTimer = null;
 /** 小窓の数字。おかしな数字があれば null。 */
 function intreParams() {
@@ -10879,10 +10884,10 @@ function makeIntrecciato() {
   const old = new Set(doc.shapes.filter(s => s.intre && s.type === 'polyline' && editable(s) && s.points.every(q => insideRing(q, frame.points))).map(s => s.id));
   cancel(); commit(() => {
     if (old.size) doc.shapes = doc.shapes.filter(s => !old.has(s.id));
-    const gid = nextGroupId(doc.shapes, doc.holes), used = new Set(doc.shapes.map(s => s.id)); let n = 1;
-    for (const sl of r.slits) { while (used.has('s' + n)) n++; used.add('s' + n); doc.shapes.push({ id: 's' + n, layer: base.layer, ...(base.color ? { color: base.color } : {}), type: 'polyline', closed: false, points: sl.points, intre: true, groupId: gid }); }
+    const gid = nextGroupId(doc.shapes, doc.holes), used = new Set(doc.shapes.map(s => s.id)), layer = decorLayerOr(base.layer); let n = 1;   /* 切り込みは柄の層（事業主 2026-12-08 決定A・それまでは枠と同じ層）。色は枠に合わせる */
+    for (const sl of r.slits) { while (used.has('s' + n)) n++; used.add('s' + n); doc.shapes.push({ id: 's' + n, layer, ...(base.color ? { color: base.color } : {}), type: 'polyline', closed: false, points: sl.points, intre: true, groupId: gid }); }
   });
-  selected = new Set([...keep].filter(id => !old.has(id))); updateUI(); draw();
+  selected = new Set([...keep].filter(id => !old.has(id))); renderLayers(); updateUI(); draw();
   $('hint').textContent = t('intreDone', { n: r.slits.length }) + (old.size ? t('intreRemade', { m: old.size }) : ''); refreshIntreInfo(); return r.slits.length;
 }
 $('intreRun').onclick = () => { countUse('intrecciato'); makeIntrecciato(); }; $('intreClose').onclick = closeIntreBar;

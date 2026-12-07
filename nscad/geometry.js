@@ -412,6 +412,10 @@ export function dropDetachedFills(d) {
 /** 寸法線の層（事業主 2026-12-07「まとめて寸法いれたものは表示切替区分がガイドに含まれる。寸法なので修正して」・決定A：まとめて寸法も手で入れる寸法も「寸法」の層）。無ければガイドのすぐ後ろに作る。 */
 export const DIM_LAYER = 'dims';
 export function ensureDimLayer(d, visible = true) { if (!Array.isArray(d?.layers)) return null; let l = d.layers.find(x => x.id === DIM_LAYER); if (!l) { const gi = d.layers.findIndex(x => x.id === 'guide'); l = { id: DIM_LAYER, name: DIM_LAYER, visible: !!visible, locked: false }; d.layers.splice(gi >= 0 ? gi + 1 : d.layers.length, 0, l); } return l; }
+/** 柄の層（事業主 2026-12-08「パッチワークと併せて専用レイヤーに」・決定A：1つにまとめる）。イントレチャートの切り込みと、パッチワークのカット線（ひし形のピース・ランダムの青い線）を入れる。
+ *  枠と縫い目だけを反転コピーするとき、この層を隠すか鍵をかければ、柄が付いてこない。無ければ型紙のすぐ後ろ（型紙が無ければ最後）に作る。縫い線（点線）と縫い穴は、今までどおりガイド。前からある図面は動かさない。 */
+export const DECOR_LAYER = 'decor';
+export function ensureDecorLayer(d) { if (!Array.isArray(d?.layers)) return null; let l = d.layers.find(x => x.id === DECOR_LAYER); if (!l) { const pi = d.layers.findIndex(x => x.id === 'pattern'); l = { id: DECOR_LAYER, name: DECOR_LAYER, visible: true, locked: false }; d.layers.splice(pi >= 0 ? pi + 1 : d.layers.length, 0, l); } return l; }
 export function healDoc(d) {
   let fixed = 0; if (!d || !Array.isArray(d.paths) || !Array.isArray(d.shapes)) return fixed;
   { /* ガイドの層にある寸法線を「寸法」の層へ（2026-12-07 決定A）。寸法の層の表示は、それまでのガイドの表示に合わせる（隠していた寸法が急に出ないように） */
