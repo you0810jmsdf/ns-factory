@@ -193,7 +193,7 @@ function applyLanguage(lang) {
   $('language').value = current;
   for (const [id, key] of [['undo', 'Z'], ['redo', 'Y'], ['copy', 'D'], ['save', 'S'], ['open', 'O']]) $(id).title = t(id) + ' (' + (isMac ? (id === 'redo' ? '⌘⇧Z' : '⌘' + key) : 'Ctrl+' + key) + ')';
   document.querySelectorAll('kbd[data-mod]').forEach(el => { el.textContent = modLabel(el.dataset.mod); }); /* ヘッダーのボタンのキー表示（Mac は ⌘） */
-  refreshModHelp(); $('hint').textContent = t('hint.' + mode); refreshTools(); renderLayers(); showCalibration(); if (typeof renderLibrary === 'function' && $('libItem')) { renderLibrary(); renderDesigns(); initTutorialSelect(); $('styleNote').textContent = styleSummary(DATA_STYLE, current === 'en' ? 'en' : 'ja'); } draw();
+  refreshModHelp(); $('hint').textContent = t('hint.' + mode); refreshTools(); renderLayers(); showCalibration(); if (typeof renderLibrary === 'function' && $('libItem')) { renderLibrary(); renderDesigns(); initTutorialSelect(); $('styleNote').textContent = styleSummary(DATA_STYLE, current === 'en' ? 'en' : 'ja'); } relabelPhraseCard(); draw();
 }
 const world = p => { const o = paneOff(); return { x: (p.x - o.x - origin.x) / scale, y: (p.y - o.y - origin.y) / scale }; };
 /** ポインタ位置（キャンバス内・描画の座標）。描画サイズ（ビットマップ）と表示サイズ（CSS）がずれているとき（表示だけ縮んで、描き直しが届いていない間）は、その比で補正して、見えている線の位置とクリックの位置を合わせる。ずれが1.5px 以内（小数の丸め）なら補正しない。 */
@@ -8074,6 +8074,14 @@ function restylePlacedPhrase() {
   const f = font && font !== 'gothic' && Object.hasOwn(TEXT_FONTS, font) ? font : null;
   commit(() => { rows.forEach((sh, i) => { sh.sizeMm = size; if (f) sh.font = f; else delete sh.font; if (want) sh.y = want[i].y; }); if (!want) respaceTextBlock(rows, size); });   /* 行間＝文字高×1.4 で並べ直す */
   $('hint').textContent = t('phraseRestyled', { n: rows.length, size, font: fontLabel(font) }); return true;
+}
+/** 言語を切り替えた・起動で言語が決まったとき、定型句の一覧（標準の句の名前は言語ごと）と文字高の目安の文を作り直す。欄に打っている途中の文は消さない（選んだ句が今の言語にも有るときだけ）。 */
+function relabelPhraseCard() {
+  const sel = $('phraseSel'); if (!sel || !$('phraseText')) return;
+  const keep = sel.value, f = { n: $('phraseName').value, t: $('phraseText').value, ft: $('phraseFont').value, z: $('phraseSize').value };
+  renderPhraseList(keep);
+  if (sel.value === keep) { $('phraseName').value = f.n; $('phraseText').value = f.t; $('phraseFont').value = f.ft; $('phraseSize').value = f.z; }
+  syncPhraseSizeNote();
 }
 /** 文字高の目安（事業主 2026-11-05「どのくらいの大きさかわかるように目安を表示してほしい」）：本文の1行目を今の文字高・フォントで測った幅を出す */
 function syncPhraseSizeNote() {
