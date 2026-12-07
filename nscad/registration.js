@@ -15,6 +15,10 @@ export const OWNER_EMAIL_HASH = '1o98r71vhte';
 export const regOwnerHash = email => { const str = String(email || '').trim().toLowerCase() + '|ncad-owner-2026'; let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
 /** 登録の状態 {status, email} が、確認済みのオーナーのものか。 */
 export const regIsOwner = state => !!state && state.status === 'ok' && regOwnerHash(state.email) === OWNER_EMAIL_HASH;
+/** 応援者（OFUSE で応援した人・最後の応援から1年・2026-12-07 事業主決定）：登録済みで、サーバーが返した期限（yyyy-MM-dd・日本時間）が今日以降。 */
+const SUP_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const regJstDay = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+export const regIsSupporter = (state, ms = Date.now()) => !!state && state.status === 'ok' && SUP_DAY_RE.test(state.supporterUntil || '') && state.supporterUntil >= regJstDay(ms);
 export const regIsEmail = s => typeof s === 'string' && s.length <= 254 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(s);
 /** 区分（2026-11-24 事業主決定：生徒とそれ以外を分ける・本人が選ぶ）。student＝教室・講座の受講生／general＝それ以外。 */
 export const REG_KINDS = ['student', 'general'];
@@ -37,7 +41,7 @@ export function createRegistration({ endpoint = REG_ENDPOINT, storage = null, fe
   };
   const api = {
     enabled: () => !!endpoint && typeof fetchFn === 'function',
-    state: () => ({ status: st.status, email: st.email || '', nick: st.nick || '', kind: REG_KINDS.includes(st.kind) ? st.kind : '', pid: PID_RE.test(st.pid || '') ? st.pid : '' }),
+    state: () => ({ status: st.status, email: st.email || '', nick: st.nick || '', kind: REG_KINDS.includes(st.kind) ? st.kind : '', pid: PID_RE.test(st.pid || '') ? st.pid : '', supporterUntil: SUP_DAY_RE.test(st.supporterUntil || '') ? st.supporterUntil : '' }),
     allowed: () => !api.enabled() || st.status === 'ok',
     /** 最初に開いたとき、登録の窓を出すか（2026-11-24 事業主決定：最初に開いたとき必須・一度登録すれば2回目は不要）。
      *  未登録、または前の登録（10-14〜11-24）で名前・区分が無いとき true。確認メール待ち（オーナーのメールだけ）は出さない。 */
@@ -65,7 +69,7 @@ export function createRegistration({ endpoint = REG_ENDPOINT, storage = null, fe
       if (!st.token) return { status: 'none' };
       try {
         const res = await fetchFn(`${endpoint}?action=status&token=${encodeURIComponent(st.token)}`, { credentials: 'omit' }), json = await res.json(), s = json?.status;
-        const more = { ...(PID_RE.test(json?.pid || '') ? { pid: json.pid } : {}), ...(REG_KINDS.includes(json?.kind) ? { kind: json.kind } : {}) };   /* 利用者番号・区分（サーバーが返したら引き継ぐ。前の登録に番号を付けるのもここ） */
+        const more = { ...(PID_RE.test(json?.pid || '') ? { pid: json.pid } : {}), ...(REG_KINDS.includes(json?.kind) ? { kind: json.kind } : {}), supporterUntil: SUP_DAY_RE.test(json?.supporterUntil || '') ? json.supporterUntil : '' };   /* 利用者番号・区分（サーバーが返したら引き継ぐ。前の登録に番号を付けるのもここ） */
         if (s === 'ok') { st = { ...st, ...more, status: 'ok', checkedAt: now() }; save(); return { status: 'ok' }; }
         if (s === 'pending') { st = { ...st, ...more }; save(); return { status: 'pending' }; }
         if (s === 'revoked' || s === 'none') { st = { status: 'none' }; save(); return { status: 'none' }; }

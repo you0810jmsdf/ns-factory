@@ -111,7 +111,7 @@ const BINDER_ORIGINALS = JSON.parse(JSON.stringify(BINDER_SPECS));
 let binderEdits = emptyEdits();
 import { track } from './analytics.js';
 import { createPresence } from './presence.js';
-import { createRegistration, regIsOwner, REG_GATE_ON, REG_KINDS } from './registration.js';
+import { createRegistration, regIsOwner, regIsSupporter, REG_GATE_ON, REG_KINDS } from './registration.js';
 import { parseBuild, latestBuild, isNewerBuild, releasesSince } from './update_check.js';
 import { newRid, feedbackContext, sendFeedback } from './feedback.js';
 import { AUTOSAVE_KEY, packAutosave, unpackAutosave, rotateAutosaveGenerations, genKeys } from './autosave.js';
@@ -4598,9 +4598,23 @@ function lockGate(feature) {
   showRegNow(); $('lockTitle').textContent = '🔒 ' + t(LOCK_NAMES[feature] || 'lockFold'); $('hint').textContent = t('lockHint');
   if (!$('lockDialog').open) $('lockDialog').showModal(); return false;
 }
+/** 応援者の機能（事業主 2026-12-07）：OFUSE で応援した人（最後の応援から1年）とオーナーだけが使える。見分けは利用登録のメール（応援のメッセージに書いてもらう）。
+ *  PC の毎日の自動作業（後方部\automation\ofuse_supporters）が通知メールを読んで名簿の『応援者』へ書き、登録サーバーが期限を返す。本人確認はしない（事業主決定B）。 */
+const SUPPORT_NAMES = { gallery: 'supGallery', arare: 'supArare', rack: 'supRack', cup: 'supCup' };
+function supportLocked() { const s = registration.state(); return registration.enabled() && !regIsOwner(s) && !regIsSupporter(s); }
+/** 応援者の機能を使おうとしたとき：使ってよければ true。まだなら、応援の案内の窓を出して false。 */
+function supportGate(feature) {
+  if (!supportLocked()) return true;
+  $('supTitle').textContent = '🔒 ' + t(SUPPORT_NAMES[feature] || 'supGallery'); supportNow(); $('hint').textContent = t('supHint');
+  if (!$('supportDialog').open) $('supportDialog').showModal(); return false;
+}
+function supportNow() { const s = registration.state(); $('supNow').textContent = s.status === 'ok' ? t('supNowReg', { email: s.email }) + ' ' + (s.supporterUntil ? t('supNowExpired', { day: s.supporterUntil }) : t('supNowNone')) : t('supNowUnreg'); $('supRegister').hidden = s.status === 'ok'; }
+/** 「応援を確かめる」：登録サーバーにその場で聞き直す（ふだんは1日1回）。開いたら窓を閉じて知らせる。 */
+async function supportCheck() { $('supNow').textContent = t('supChecking'); await registration.check(); syncLockMarks(); if (!supportLocked()) { $('supportDialog').close(); $('hint').textContent = t('supOpened', { day: registration.state().supporterUntil || '-' }); } else supportNow(); }
 /** 🔒の印と、ロック中のカードの操作の無効化を、いまの状態に合わせる。 */
 function syncLockMarks() {
-  const locked = featureLocked();
+  const locked = featureLocked(), sLocked = supportLocked();
+  document.querySelectorAll('[data-support-lock]').forEach(el => { el.classList.toggle('locked', sLocked); const body = el.querySelector?.(':scope > .body'); if (body) { if (sLocked) body.setAttribute('inert', ''); else body.removeAttribute('inert'); } });   /* 応援者の機能のカード */
   document.querySelectorAll('[data-lock]').forEach(el => { el.classList.toggle('locked', locked); const body = el.querySelector?.(':scope > .body'); if (body) { if (locked) body.setAttribute('inert', ''); else body.removeAttribute('inert'); } });
   const designOption = $('voiceTarget')?.querySelector?.('option[value="design"]');
   if (designOption) designOption.disabled = locked;
@@ -4614,7 +4628,7 @@ function blurNumberOnWheel(e) { const el = e?.target; if (el?.tagName === 'INPUT
 document.addEventListener?.('focusin', e => { const el = e?.target; if (el?.tagName === 'INPUT' && el.type === 'number') { numberJustFocused = el; setTimeout(() => { try { el.select?.(); } catch { /* 選べない欄は、そのまま */ } }, 0); } else numberJustFocused = null; });
 /** マウスで入った最初のマウスアップ：以前は preventDefault で止めて全選択を保っていたが、▲▼（スピンボタン）の「押し終わり」まで止めてしまい、フォーカスの無い欄の▲を1回クリックしただけで、数値が毎秒20ずつ増え続け、別の所をクリックするまで止まらなかった（事業主 2026-10-23「数値が止まらない」・実ブラウザ（公開版）で再現し、この処理を外すと1回で止まることを確認）。止めずに、マウスアップのあとで全選択し直す（全選択が外れない見た目は同じ）。 */
 document.addEventListener?.('mouseup', e => { const el = numberJustFocused; if (el && e?.target === el) { numberJustFocused = null; setTimeout(() => { try { el.select?.(); } catch { /* 選べない欄は、そのまま */ } }, 0); } });
-document.addEventListener?.('click', e => { const sm = e.target?.closest?.('details[data-lock].locked > summary'); if (sm) { e.preventDefault(); lockGate(sm.parentElement.dataset.lock); } }, true);
+document.addEventListener?.('click', e => { const sm = e.target?.closest?.('details[data-lock].locked > summary, details[data-support-lock].locked > summary'); if (!sm) return; e.preventDefault(); const ds = sm.parentElement.dataset; if (ds.lock) lockGate(ds.lock); else supportGate(ds.supportLock); }, true);   /* 🔒のカードの見出し：有料版の機能／応援者の機能 */
 /** 「いまの登録」の1行：なし／確認待ち／確認済み、と、オーナーかどうか（オーナーなら、有料版の機能のロックが外れる）。 */
 function regNowText() {
   const s = registration.state();
@@ -6066,7 +6080,7 @@ function fillRecipeTools() {
   sel.value = list.some(x => x.id === keep) ? keep : (list.find(x => Math.abs(x.pitch - pitch) < 1e-9)?.id || list[0]?.id || '');
 }
 function generateRecipe() {
-  if (RECIPE_PRO_KINDS.has($('recipeKind').value) && !lockGate('recipePro')) return;
+  const rk = $('recipeKind').value; if (rk === 'cup' ? !supportGate('cup') : RECIPE_PRO_KINDS.has(rk) && !lockGate('recipePro')) return;   /* カップは応援者の機能（2026-12-07）・指輪はオーナーだけのまま */
   const recipe = recipeFromForm(), built = buildDoc(recipe, { tools: loadTools(), nameOf: p => p.nameKey ? t(p.nameKey) : p.name });
   if (!built) { $('hint').textContent = t('recipeUnknown'); return; }
   newTab(t('recipeTab', { kind: t('kind.' + recipe.kind) }));
@@ -9473,8 +9487,8 @@ function initHardware() {
   for (const id of ['binderSpecSel', 'ringD']) $(id).addEventListener('change', onBinderChange); $('binderStdSel')?.addEventListener?.('change', onBinderStdPick); $('binderHwSel')?.addEventListener?.('change', onBinderHwPick); if ($('binderRegister')) $('binderRegister').onclick = openBinderRegister; $('partThickness').addEventListener('change', renderBinder);
   $('hwPlace').onclick = () => { hwPlaceKind = 'other'; setMode('hardware'); };
   $('binderPlace').onclick = () => { hwPlaceKind = 'binder'; setMode('hardware'); };
-  loadArare(); $('arareMake').onclick = () => { countUse('arare_box'); saveArare(); makeArareBox(); }; for (const id of ARARE_FIELDS) { $(id).addEventListener('input', updateArareInfo); $(id).addEventListener('change', () => { updateArareInfo(); saveArare(); }); } updateArareInfo();
-  loadRack(); $('rackMake').onclick = () => { countUse('rack_box'); saveRack(); makeRack(); }; for (const id of RACK_FIELDS) { $(id).addEventListener('input', updateRackInfo); $(id).addEventListener('change', () => { updateRackInfo(); saveRack(); }); } updateRackInfo();   /* ディスプレイラック：寸法を変えるたびに外寸（または作れない理由）を出し直す */   /* あられ組木箱：寸法を変えるたびに内寸を出し直す */
+  loadArare(); $('arareMake').onclick = () => { if (!supportGate('arare')) return; countUse('arare_box'); saveArare(); makeArareBox(); }; for (const id of ARARE_FIELDS) { $(id).addEventListener('input', updateArareInfo); $(id).addEventListener('change', () => { updateArareInfo(); saveArare(); }); } updateArareInfo();
+  loadRack(); $('rackMake').onclick = () => { if (!supportGate('rack')) return; countUse('rack_box'); saveRack(); makeRack(); }; for (const id of RACK_FIELDS) { $(id).addEventListener('input', updateRackInfo); $(id).addEventListener('change', () => { updateRackInfo(); saveRack(); }); } updateRackInfo();   /* ディスプレイラック：寸法を変えるたびに外寸（または作れない理由）を出し直す */   /* あられ組木箱：寸法を変えるたびに内寸を出し直す */
   $('binderPlan').onclick = () => { const spec = binderSpec($('binderSpecSel').value); if (spec) { const d = Number($('ringD').value), cap = (k, which) => `<div class="view-cap" style="margin:10px 0 4px;font-weight:bold">${t(k)} <button type="button" data-place-view="${which}">${t('binderViewPlace')}</button></div>`; binderViewTarget = { spec, ringD: d }; showSvgDialog(cap('binderViewPlan', 'plan') + binderPlanSvg(spec, d) + cap('binderViewSide', 'side') + binderSideSvg(spec, d) + cap('binderViewFront', 'front') + binderFrontSvg(spec, d), spec.names.ja); for (const b of $('svgBody').querySelectorAll?.('[data-place-view]') || []) b.onclick = () => { placeBinderView(b.dataset.placeView); $('svgDialog').close(); }; } };
   $('binderData').onclick = () => { const spec = binderSpec($('binderSpecSel').value); if (spec) showBinderData(spec); };
   $('closeSvg').onclick = () => $('svgDialog').close();
@@ -13441,7 +13455,7 @@ initHdrMenus();
 try { const h = localStorage.getItem('leather-cad.saveHistory'); $('saveHistory').value = ['0', '30', '100'].includes(h) ? h : '100'; } catch { $('saveHistory').value = '100'; }
 $('saveHistory').addEventListener('change', () => { try { localStorage.setItem('leather-cad.saveHistory', $('saveHistory').value); } catch { /* 覚えられなくても保存はできる */ } });
 $('saveNative').onclick = () => { $('saveMenu').hidden = true; save(); };
-$('saveGallery').onclick = () => { $('saveMenu').hidden = true; openGallery(); };
+$('saveGallery').onclick = () => { $('saveMenu').hidden = true; if (!supportGate('gallery')) return; openGallery(); };
 for (const id of ['gTitleIn', 'gAuthor', 'gLicense', 'gUrl', 'gDesc']) for (const ev of ['input', 'change']) $(id).addEventListener(ev, () => { galleryRemember(); gallerySync(); });
 $('gRedo').onclick = () => { $('gTitleIn').value = galleryAuto.title; $('gDesc').value = galleryAuto.desc; gallerySync(); };
 $('gClose').onclick = () => $('galleryDialog').close();
@@ -13604,7 +13618,7 @@ $('updateLater').onclick = () => { updateDismissed = $('updateBar').dataset.id |
 if (typeof setTimeout === 'function') setTimeout(checkNewVersion, 10000);
 if (typeof setInterval === 'function') setInterval(checkNewVersion, VERSION_CHECK_MS);
 document.addEventListener?.('visibilitychange', () => { if (!document.hidden && Date.now() - lastVersionCheck > VERSION_CHECK_ON_RETURN_MS) checkNewVersion(); });
-applyLanguage(initialLang); if (binderTidyNote) $('hint').textContent = binderTidyNote; syncLockMarks();   /* 同じ名前の製品を整理した知らせは、言語の設定（案内文を作り直す）のあと＝起動の最後に出す */ $('lockRegister').onclick = () => { $('lockDialog').close(); openRegistration(); }; $('lockClose').onclick = () => $('lockDialog').close(); registration.refresh?.()?.then?.(syncLockMarks);
+applyLanguage(initialLang); if (binderTidyNote) $('hint').textContent = binderTidyNote; syncLockMarks();   /* 同じ名前の製品を整理した知らせは、言語の設定（案内文を作り直す）のあと＝起動の最後に出す */ $('lockRegister').onclick = () => { $('lockDialog').close(); openRegistration(); }; $('lockClose').onclick = () => $('lockDialog').close(); $('supClose').onclick = () => $('supportDialog').close(); $('supCheck').onclick = supportCheck; $('supRegister').onclick = () => { $('supportDialog').close(); openRegistration(); }; $('supOfuse').onclick = () => { if (typeof window.open === 'function') window.open('https://ofuse.me/e8c38b87', '_blank', 'noopener'); }; registration.refresh?.()?.then?.(syncLockMarks);
 initCounting(); initPresence();
 tabLock?.check(); syncMultiTabBar(); if (tabIsPrimary()) offerRestore(); else { restoreSkipped = true; offerRestore([AUTOSAVE_SUB_KEY]); }   /* 別のタブが主なら、前回の続きは出さない（主のタブの保存を、副が消さない）。「このタブで続ける」か、主のタブが閉じたら出す */
 autosaveReady = true; startTabWatch();
