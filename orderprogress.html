@@ -577,6 +577,8 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       <!-- 注文が決まった受付を作品集（NF番号）のフォルダにつなぐ（2026-09-20）。表示は renderWorkLinkBox -->
       <div id="work-link-box" class="work-link-box" style="display:none"></div>
     </div>
+    <!-- 使った材料を在庫から引く（注文ごと・2026-12-07 事業主決定A）。中身は assets/js/order-materials.js -->
+    <div class="field" id="order-mats-box" style="display:none; border:1px dashed var(--color-accent); border-radius:8px; padding:10px 12px; background:#fbf7f2;"></div>
     <div class="field">
       <label>進捗タイムライン</label>
       <div class="tl-editor">
@@ -673,6 +675,9 @@ window.NSF_I18N_DICT = {
 };
 </script>
 <script src="assets/i18n.js"></script>
+<script src="assets/js/github-token.js"></script>
+<script src="assets/js/nsf-crypt.js"></script>
+<script src="assets/js/order-materials.js?v=20261207"></script>
 
 <script>
 // ─────────────────────────────────────────────
@@ -1609,6 +1614,7 @@ async function openModal(id) {
   document.getElementById('modal-title').textContent = id ? 'オーダー編集' : 'オーダー追加';
   document.getElementById('edit-id').value = id||'';
   document.getElementById('tl-rows').innerHTML = '';
+  document.getElementById('order-mats-box').style.display = 'none';   // 材料の引当は受付番号のある注文だけ（下で開く）
 
   // 顧客マスタは編集画面を開くたびに取り直す（2026-09-25 事業主決定A）。
   // ページを開いた後に登録したお客様（山口様 C-178）が選択肢に無く「選択しない」に落ちて見えた。
@@ -1631,6 +1637,7 @@ async function openModal(id) {
     const hearingText = r['ヒアリング内容']||'';
     // メモに通知メールと同じ本文が入っている受付（2026-09-19 以降）は、同じ内容を2回見せない
     renderWorkLinkBox(r);
+    if (window.NSFOrderMats) NSFOrderMats.mount(document.getElementById('order-mats-box'), { orderNo: r['受付番号'] || '', workNo: workNumberOf(r) });
     const memoHasHearing = /相談内容（通知メールと同じ）/.test(r['メモ（非公開）']||'');
     document.getElementById('f-hearing-wrap').style.display = (hearingText.trim() && !memoHasHearing) ? '' : 'none';
     document.getElementById('f-hearing').innerHTML = hearingText.trim() ? hearingThreadHtml(hearingText).replace(/^<br>/, '') : '';

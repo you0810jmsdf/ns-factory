@@ -180,6 +180,7 @@ const HOURS_PATH = 'order_estimate/work-hours.enc.json';        // 作品ごと�
 const GAS_PRODUCT_URL = 'https://script.google.com/macros/s/AKfycbw-ghhuzw8WYH7w4Png96Qt3s5EYbVaK_P32UJvqvhr28Ck2mxQJkedbAimogVHExeouw/exec';   // 商品マスター（register.html と同じ）
 const LEDGER_PATH = 'order_estimate/leather-ledger.enc.json';   // 革の ds の台帳（棚卸しで合わせた量・仕入れ）
 const KANAGU_PATH = 'order_estimate/kanagu-stock.enc.json';   // 仕入れ値を含むので暗号化して置く（2026-12-03）
+const ORDER_MATS_PATH = 'order_estimate/order-materials.enc.json';   // 注文ごとに在庫から引いた材料（オーダー進捗で書く・2026-12-07）。革の ds の台帳に数える
 const RING_SRC_PATH = 'order_estimate/ring-source.enc.json';   // リングの仕入れ先・仕入れ先ごとの値段（暗号化）。行は planner_type・ring_id・color_id で合わせる
 const KANAGU_HEADERS = ['id','name','category','shop','url','image_url','unit_price','pack_qty','shipping','free_over','stock','reorder_point','order_qty','note'];
 const GOLD_MIN = 5;        // 金の帯：使った作品がこの数以上
@@ -269,18 +270,19 @@ async function openEnc(text, fallback) {   // 暗号化した記録を開く。�
   try { return await NSFCrypt.decrypt(o, NSFCrypt.adminPass()); } catch (e) { S.encError = e.message; return fallback; }
 }
 async function loadAll() {
-  const [works, lstock, lcat, kanTxt, ring, thread, links, lprice, ledger, hoursTxt, stitch, ringSrcTxt] = await Promise.all([
+  const [works, lstock, lcat, kanTxt, ring, thread, links, lprice, ledger, hoursTxt, stitch, ringSrcTxt, orderMatsTxt] = await Promise.all([
     getText('works-data.json'), getText('order_estimate/leather-stock.csv'), getText('order_estimate/leather-catalog.json'),
     getText(KANAGU_PATH).catch(() => null), getText('order_estimate/ring-price-stock.csv'),
     getText('order_estimate/stitch-thread-stock.csv'), getText(LINKS_PATH).catch(() => null),
     getText('order_estimate/leather-series-price.csv').catch(() => 'key,ds_price,note'),
     getText(LEDGER_PATH).catch(() => null),
     getText(HOURS_PATH).catch(() => null), getText('order_estimate/stitch-colors.json').catch(() => '{}'),
-    getText(RING_SRC_PATH).catch(() => null),
+    getText(RING_SRC_PATH).catch(() => null), getText(ORDER_MATS_PATH).catch(() => null),
   ]);
   S.encError = '';
   const [linksP, ledgerP, hoursP, kan, ringSrc] = await Promise.all([openEnc(links, '{"links":{}}'), openEnc(ledger, '{}'), openEnc(hoursTxt, '{}'),
     openEnc(kanTxt, KANAGU_HEADERS.join(',')), openEnc(ringSrcTxt, '')]);
+  try { S.orderMats = JSON.parse(await openEnc(orderMatsTxt, '{}')).orders || {}; } catch (e) { S.orderMats = {}; }
   const ringSrcBy = {}; if (ringSrc) parseCsv(ringSrc).rows.forEach(r => { ringSrcBy[[r.planner_type, r.ring_id, r.color_id].join('|')] = r; });
   if (S.encError) setTimeout(() => toast('原価の記録を開けません：' + S.encError + '。保存もできません', 15000), 500);
   setLedger(ledgerP);
@@ -455,6 +457,8 @@ function leatherLedger(id) {          // 1つの革の内訳
     if (it.t !== 'leather' || it.id !== id || !(Number(it.q) > 0)) return;
     const d = (it.calc && it.calc.date) || isoDate((S.workById[wid] || {}).date);
     if (!since || d > since) used += Number(it.q); }));
+  Object.values(S.orderMats || {}).forEach(o => (o.items || []).forEach(it => {   // 同じ作品をもう一度作った分（注文ごとの記録）
+    if (it.t === 'leather' && it.id === id && Number(it.q) > 0 && (!since || String(o.date || '') > since)) used += Number(it.q); }));
   return { op, bought, boughtAll, used, lastPrice, stock: op ? Number(op.ds) + bought - used : null };
 }
 function computeLeatherDs() {
