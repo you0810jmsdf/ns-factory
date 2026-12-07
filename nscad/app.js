@@ -5,7 +5,7 @@ import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadius
 import { nestPieces, nestHull } from './nest.js';
 import { packSets } from './pack.js';
 import { tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
-import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn } from './geometry.js';
+import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
 import { RULER_NOTE, rulerBottomMm, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } from './formats.js';
@@ -13313,7 +13313,7 @@ async function save(asNew = false) {
   if (typeof globalThis.showSaveFilePicker !== 'function') {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    clean(); $('hint').textContent = t('savedDownload', { name: fileName }); return;
+    clean(); $('hint').textContent = t('savedDownload', { name: fileName }); warnUnpainted(fileName); return;
   }
   const write = handle => writeFileRetry(handle, text);
   let handle = asNew ? null : tab?.fileHandle, overwrote = false;
@@ -13327,6 +13327,19 @@ async function save(asNew = false) {
   noteRecentFile(handle).catch(() => {});   /* 保存したファイルも「開く ▾」の最近のファイルへ */
   if (tab) { tab.fileHandle = handle; const base = (handle.name || '').replace(/\.json$/i, '').trim().slice(0, 60); if (base) tab.name = base; scheduleAutosave(); /* 行き先を保管に入れる */ saveFilesRecord({ savedAt: lastAutosaveAt, handles: tabs.map(tb => tb.fileHandle || null) }).catch(() => {}); /* 自動保存の保管を待たず、いまのうちにも覚える（すぐ閉じても残るように） */ }
   clean(); $('hint').textContent = t(overwrote ? 'savedOverwrite' : 'savedNew', { name: handle.name || fileName }) + (!overwrote && why ? ' ' + why : '');
+  warnUnpainted(handle.name || fileName);
+}
+/** 保存したあと、「（型紙）」の図面で革を塗っていない線があれば知らせる（事業主 2026-12-07「色の塗り忘れ警告も必要」）。保存は止めない。
+ *  オーダー進捗は型紙の塗りから革の使用量を出すので、塗り忘れた型紙は使用量に入らない。塗っていない線を選んだ状態にして、そのまま塗れるようにする。 */
+function warnUnpainted(name) {
+  if (!/^（型紙）/.test(String(name || '')) || doc.threeViewSheet) return 0;
+  let list = []; try { list = unpaintedShapes(doc); } catch { return 0; }   /* 数えられなくても、保存は済んでいる */
+  if (!list.length) return 0;
+  selected = new Set(list.map(s => s.id)); draw();
+  const msg = t('unpaintedWarn', { n: list.length });
+  $('hint').textContent = ($('hint').textContent ? $('hint').textContent + ' ' : '') + msg;
+  if (typeof window.alert === 'function') window.alert(msg);
+  return list.length;
 }
 /** 選んだ図形だけの図面を作る（事業主の希望 2026-10-19「選択した図形だけを保存したい」）：選んだ図形＋その図形で完結する経路と縫い穴＋部品（選んだ図形の分だけ）＋縫い合わせ（両側の経路が残るもの）＋領域の塗り（囲む図形が全部選ばれているもの）＋層・工具・単位などの設定。座標は動かさない。
  *  何も選んでいなければ null。検査（validateDoc）に通らなければ null。 */

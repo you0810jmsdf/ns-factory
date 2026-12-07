@@ -384,6 +384,26 @@ export function fillDetached(f, shapesById) {
   }
   return probes >= 3;
 }
+/** 革を塗っていない線（事業主 2026-12-07「色の塗り忘れ警告も必要」・オーダー進捗で型紙から革の使用量を読むため）。
+ *  数える線：見えている層の線（補助線・印・断面・金具の層、文字・寸法・画像は数えない）。
+ *  塗ってある＝どれかの塗りの囲む図形（ids）に入っている／塗りの外周か穴の縁から 0.6mm 以内／塗りの中（穴の中は除く）にある。
+ *  返すのは、塗っていない線の一覧（同じ形を別の層に重ねて描いた線も、それぞれ数える）。 */
+export function unpaintedShapes(d) {
+  const skip = new Set(['guide', 'marks', 'section', 'hardware']), hidden = new Set((d?.layers || []).filter(l => l && l.visible === false).map(l => l.id));
+  const fills = (Array.isArray(d?.fills) ? d.fills : []).filter(f => f && Array.isArray(f.points) && f.points.length > 2);
+  const inIds = new Set(fills.flatMap(f => Array.isArray(f.ids) ? f.ids : []));
+  const inRing = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+  const nearRing = (p, r) => { for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; if (Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy) < 0.6) return true; } return false; };
+  const painted = p => fills.some(f => { const rings = [f.points, ...(Array.isArray(f.holes) ? f.holes : [])]; if (rings.some(r => Array.isArray(r) && nearRing(p, r))) return true; return inRing(p, f.points) && !(f.holes || []).some(h => Array.isArray(h) && h.length > 2 && inRing(p, h)); });
+  return (Array.isArray(d?.shapes) ? d.shapes : []).filter(s => {
+    if (!s || skip.has(s.layer) || hidden.has(s.layer) || s.type === 'text' || s.type === 'dimension' || s.type === 'image') return false;
+    if (inIds.has(s.id)) return false;
+    let pts; try { pts = flattenShape(s, 0.5); } catch { return false; }
+    if (!pts.length) return false;
+    const probe = pts.length > 2 ? [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]] : [pts[0], { x: (pts[0].x + pts[pts.length - 1].x) / 2, y: (pts[0].y + pts[pts.length - 1].y) / 2 }, pts[pts.length - 1]];
+    return !probe.some(painted);
+  });
+}
 /** 図面を開くとき（ファイル・前回の続き）に、宙に浮いた塗りを消す。元に戻す・やり直しの途中の図面には使わない（図形を動かした直後の、まだ取り直していない塗りを消してしまうため）。消した数を返す。 */
 export function dropDetachedFills(d) {
   if (!Array.isArray(d?.fills) || !Array.isArray(d?.shapes)) return 0; const byId = new Map(d.shapes.map(s => [s.id, s])), keep = d.fills.filter(f => !fillDetached(f, byId)), n = d.fills.length - keep.length;
