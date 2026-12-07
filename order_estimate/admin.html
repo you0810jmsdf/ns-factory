@@ -1922,7 +1922,8 @@ tr.row-out-stock td{
         .rc-ox td.o{color:#2e7d32;font-weight:700;font-size:16px;cursor:pointer}
         .rc-ox td.x{color:#c0392b;font-weight:700;font-size:16px;background:#fff4f2;cursor:pointer}
         .rc-ox td.n{color:#c9b9a6}
-        .rc-ox td.o:hover,.rc-ox td.x:hover{outline:2px solid #c9a96e;outline-offset:-2px}
+        .rc-ox td.m{color:#1f5fa8;font-weight:700;font-size:16px;background:#eef4fc;cursor:pointer}
+        .rc-ox td.o:hover,.rc-ox td.x:hover,.rc-ox td.m:hover{outline:2px solid #c9a96e;outline-offset:-2px}
         .rc-ox tr.rc-ox-group td{background:#f6efe7;text-align:left;font-size:12px;font-weight:700;color:#8a5a3a;padding:4px 6px}
         #rcMatrixDetails > summary{cursor:pointer;font-size:13px;font-weight:700;color:#6b3a1f;margin:4px 0 10px}
         @media (max-width:640px){
@@ -1931,7 +1932,7 @@ tr.row-out-stock td{
         }
       </style>
       <details id="rcMatrixDetails" open>
-        <summary>🧾 証憑の取得状況（○ 取れている　× 取れていない　－ 対象なし　… 今月・クリックで詳細）</summary>
+        <summary>🧾 証憑の取得状況（○ 取れている　<span style="color:#1f5fa8">○</span> MFに計上済み（証憑はまだ）　× 取れていない　－ 対象なし　… 今月・クリックで詳細）</summary>
       <div style="overflow-x:auto">
         <table id="rcMatrixTable" class="rc-ox" style="border-collapse:collapse;font-size:13px">
           <thead>
@@ -6827,11 +6828,14 @@ function rcRenderMatrix(data) {
     const cells = cols.map(m => {
       const cell = ((data.matrix || {})[m] || {})[sub];
       let k = mark(sub, cell);
+      // 2026-12-07 事業主決定A：証憑がまだでも、MF に計上済みなら青い○（mf は fetch_email_receipts.py が MF の API で付ける）
+      if (k === 'x' && cell && cell.mf === '計上済み') k = 'm';
       // 今月はまだ途中なので、取れていなくても × にしない（「…」＝これから）
       const now = m === months[0] && k === 'x';
       if (now) k = 'n';
-      const sym = k === 'o' ? '○' : k === 'x' ? '×' : now ? '…' : '－';
-      const tip = cell ? `${m} ${label}：${cell.status}${cell.count ? `（${cell.count}件）` : ''}` : '';
+      const sym = k === 'o' || k === 'm' ? '○' : k === 'x' ? '×' : now ? '…' : '－';
+      const mfTip = cell && cell.mf ? `・MF：${cell.mf}${cell.mf_amount ? `（¥${Number(cell.mf_amount).toLocaleString()}）` : ''}` : '';
+      const tip = cell ? `${m} ${label}：${cell.status}${cell.count ? `（${cell.count}件）` : ''}${mfTip}` : '';
       return `<td class="${k}" title="${rcEscapeHtml(tip)}"${k !== 'n' ? ` onclick="rcOpenModal('${m}','${sub}')"` : ''}>${sym}</td>`;
     }).join('');
     return `<tr><td class="rc-ox-name">${name}</td>${cells}</tr>`;
