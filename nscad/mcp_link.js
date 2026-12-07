@@ -1,0 +1,90 @@
+// AI 連携（MCP の中継）：利用者が自分で契約している AI（Claude・ChatGPT など）から、このタブの図面を操作する（事業主 2026-12-08 決定A）。
+// AI の料金は利用者の契約から出る。中継サーバー（mcp-worker/・ncad-mcp）は AI を呼ばず、図面も保存しない。
+// ここは純粋な部分（合い札・URL・呼び出しの検査）と、タブを中継につなぐ部分（WebSocket・切れたらつなぎ直す）。図面を実際に変えるのは app.js。
+import { validateActions } from './ai_schema.js';
+
+export const MCP_BASE = 'https://ncad-mcp.bouncy-xenoposeidon.workers.dev';
+export const MCP_KEY = 'leather-cad.mcp.v1';   // 端末に残す：{ token, on }（on＝前回つないでいた＝開いたときにつなぎ直す）
+export const MCP_TOKEN_RE = /^[A-Za-z0-9_-]{32,64}$/;
+const MCP_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+/** 合い札：ランダムな 24 バイトを URL に使える 32 字にする（推測できない長さ） */
+export function makeToken(random = n => crypto.getRandomValues(new Uint8Array(n))) {
+  const b = random(24); let s = '';
+  for (let i = 0; i < 24; i += 3) { const n = (b[i] << 16) | (b[i + 1] << 8) | b[i + 2]; s += MCP_B64[(n >> 18) & 63] + MCP_B64[(n >> 12) & 63] + MCP_B64[(n >> 6) & 63] + MCP_B64[n & 63]; }
+  return s;
+}
+export const mcpUrl = (token, base = MCP_BASE) => `${base.replace(/\/$/, '')}/mcp/${token}`;
+export const tabUrl = (token, base = MCP_BASE) => `${base.replace(/\/$/, '').replace(/^http/, 'ws')}/tab/${token}`;
+
+const mcpFin = n => typeof n === 'number' && Number.isFinite(n);
+const MCP_ACTION_OF = {
+  add_shapes: a => ({ op: 'addShapes', layer: a.layer, shapes: a.shapes }),
+  add_holes: a => ({ op: 'addHoles', pathShapeIds: a.pathShapeIds, toolId: a.toolId, pitch: a.pitch, variable: !!a.variable }),
+  set_thickness: a => ({ op: 'setThickness', partId: a.partId, thickness: a.thickness }),
+  highlight: a => ({ op: 'highlight', shapeIds: a.shapeIds, note: a.note }),
+};
+/** AI からの呼び出しを検査して、画面がすることに直す。{ kind, ... } か { error }（AI にそのまま返す英語の短い説明）。図面は変えない。 */
+export function planMcpCall(name, args, doc) {
+  const a = args && typeof args === 'object' ? args : {};
+  if (name === 'get_drawing') return { kind: 'read', selectedOnly: !!a.selectedOnly };
+  if (name === 'get_image') return { kind: 'image', selectedOnly: !!a.selectedOnly };
+  if (name === 'undo') return { kind: 'undo' };
+  if (MCP_ACTION_OF[name]) {
+    const { ok, errors } = validateActions([MCP_ACTION_OF[name](a)], doc);
+    return ok.length ? { kind: 'actions', actions: ok } : { error: `Rejected (${errors.join(', ')}). Call get_drawing and use ids, layer ids and tool ids from it.` };
+  }
+  if (name === 'move_shapes' || name === 'delete_shapes') {
+    const ids = Array.isArray(a.shapeIds) ? [...new Set(a.shapeIds.map(String))] : [], have = new Set(doc.shapes.map(s => s.id)), unknown = ids.filter(id => !have.has(id));
+    if (!ids.length) return { error: 'shapeIds is empty.' };
+    if (unknown.length) return { error: `Unknown shape ids: ${unknown.slice(0, 10).join(', ')}. Call get_drawing first.` };
+    if (name === 'delete_shapes') return { kind: 'delete', ids };
+    if (!mcpFin(a.dx) || !mcpFin(a.dy) || Math.abs(a.dx) > 5000 || Math.abs(a.dy) > 5000) return { error: 'dx and dy must be numbers (mm, up to ±5000).' };
+    if (a.dx === 0 && a.dy === 0) return { error: 'dx and dy are both 0.' };
+    return { kind: 'move', ids, dx: a.dx, dy: a.dy };
+  }
+  return { error: `Unknown tool: ${name}` };
+}
+
+/** AI がした変更だけを「元に戻す」で戻すための控え。利用者がその後に図面を変えたら（または自分で戻したら）、AI からは戻さない。 */
+export function aiUndoTracker() {
+  let seq = -1, undoLen = -1, chain = 0;
+  return {
+    /** AI の変更を確定した直後に呼ぶ（seqBefore＝変更の前の commit の番号） */
+    record(seqBefore, seqAfter, undoLength) { if (seqAfter === seqBefore) return; chain = seqBefore === seq && chain > 0 ? chain + 1 : 1; seq = seqAfter; undoLen = undoLength; },
+    canUndo(seqNow, undoLength) { return chain > 0 && seqNow === seq && undoLength === undoLen && undoLength > 0; },
+    undone() { chain--; undoLen--; },
+  };
+}
+
+/** タブを中継につなぐ。onCall(name, args) は { content:[...], isError? } を返す（Promise 可）。onState(state, info)：'connecting'｜'on'｜'retry'｜'replaced'｜'off'。
+ *  切れたら 1・2・4…30 秒でつなぎ直す。別のタブがつながったとき（4000）は、取り合いにならないよう、つなぎ直さない。 */
+export function createLink({ token, base = MCP_BASE, WS = globalThis.WebSocket, onCall, onState = () => {}, timers = globalThis }) {
+  let ws = null, wanted = false, wait = 1000, retryTimer = null, pingTimer = null;
+  const clear = () => { if (retryTimer) timers.clearTimeout(retryTimer); if (pingTimer) timers.clearInterval(pingTimer); retryTimer = pingTimer = null; };
+  function open() {
+    clear(); onState('connecting');
+    let sock; try { sock = new WS(tabUrl(token, base)); } catch { schedule(); return; }
+    ws = sock;
+    sock.onopen = () => { if (ws !== sock) return; wait = 1000; onState('on'); pingTimer = timers.setInterval(() => { try { sock.send('ping'); } catch { /* 次の close で直す */ } }, 45_000); };
+    sock.onmessage = async ev => {
+      if (ws !== sock || typeof ev.data !== 'string' || ev.data === 'pong') return;
+      let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg?.t !== 'call' || typeof msg.id !== 'string') return;
+      let result; try { result = await onCall(String(msg.name), msg.args ?? {}); } catch (err) { result = { content: [{ type: 'text', text: `N's CAD error: ${err?.message || err}` }], isError: true }; }
+      try { sock.send(JSON.stringify({ t: 'result', id: msg.id, result })); } catch { /* 切れた：中継が「つながっていない」を返す */ }
+    };
+    sock.onclose = ev => {
+      if (ws !== sock) return; ws = null; clear();
+      if (ev?.code === 4000) { wanted = false; onState('replaced'); return; }
+      if (wanted) schedule(); else onState('off');
+    };
+    sock.onerror = () => {};
+  }
+  function schedule() { onState('retry', { seconds: Math.round(wait / 1000) }); retryTimer = timers.setTimeout(() => { if (wanted) open(); }, wait); wait = Math.min(wait * 2, 30_000); }
+  return {
+    connect() { wanted = true; wait = 1000; if (!ws) open(); },
+    disconnect() { wanted = false; clear(); const s = ws; ws = null; try { s?.close(1000, 'bye'); } catch { /* もう切れている */ } onState('off'); },
+    get connected() { return !!ws && ws.readyState === 1; },
+  };
+}

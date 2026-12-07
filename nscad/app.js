@@ -19,6 +19,7 @@ import { DATA_HARDWARE } from './data/hardware.js';
 import { DATA_LIBRARY } from './data/library.js';
 import { varStep, varOutOfRange, instantiateItem, extractSelection, transformPayload, encodeClipboard, decodeClipboard, mergePayload, checkLibraryItem, libraryFileText, parseLibraryFile, mergeLibraryItems, buildPackage, packageFileText, parsePackageFile, installPackage, pushLibraryBackup, libraryBackupLabel, LIBRARY_LAYOUT_KEY, emptyLibraryLayout, normalizeLibraryLayout, arrangeLibrary, addLibraryGroup, renameLibraryGroup, deleteLibraryGroup, moveLibraryGroup, moveLibraryItem, stepLibraryItem } from './library.js';
 import { docToAiJson, validateActions, estimateYen, roughTokens } from './ai_schema.js';
+import { MCP_KEY, MCP_TOKEN_RE, makeToken, mcpUrl, planMcpCall, aiUndoTracker, createLink } from './mcp_link.js';
 import { buildDoc, check, threadEstimate, defaultRecipe } from './autodesign.js';
 import { arareBox, ARARE_LIDS } from './arare.js';
 import { rackBox, rackMaxN } from './rack.js';
@@ -104,7 +105,7 @@ import { BINDER_SPECS } from './data/binder.js';
 import { PHRASES_KEY, parsePhrases, serializePhrases, upsertPhrase, removePhrase, phraseLines, phraseShapes, mergePhrases, PHRASE_LINE_GAP, PHRASE_HISTORY_KEY, parsePhraseHistory, pushPhraseHistory, serializePhraseHistory } from './phrases.js';
 import { coverLayout, binderOverallExtent, leverArcDrop, binderMechParts, punchLines, PUNCH_MM_PER_NO } from './hardware.js';
 import { zipperArt, zipperRuns, zipperLength, zipperNetLength, zipperEnds, normalizeZipper, zipperHalfWidth, ZIPPER_TAPE_DEFAULT, ZIPPER_METAL_COLORS, ZIPPER_STD_CM, zipperTapeCheck, zipperSeamAuto, ZIPPER_SEW_MARGIN, ZIPPER_GAP_MAX, ZIPPER_ATT_MAX, ZIPPER_LT_MAX, ZIPPER_TAPE_PRESETS, ZIPPER_TW_MAX } from './zipper.js';
-import { buyLinkOf } from './buy.js';
+import { buyLinkOf, INTRE_PUNCHES, INTRE_SHOPS } from './buy.js';
 import { BINDER_EDITS_KEY, emptyEdits, parseEdits, serializeEdits, applyBinderEdits, editFromForm, editsToCsv, newProductId, tidyDuplicateProducts } from './binder_edits.js';
 /** 元の金具データ（公開版の値）。事業主がこの PC で直した値（binder_edits）は起動時に重ねる（loadBinderEdits）。 */
 const BINDER_ORIGINALS = JSON.parse(JSON.stringify(BINDER_SPECS));
@@ -6170,11 +6171,10 @@ async function aiSend(presetText = null) {
   } catch (err) { aiHistory.push({ role: 'assistant', content: t('aiError', { message: err.message }) }); $('aiStatus').textContent = t('aiError', { message: err.message }); renderAi(); return null; }
   finally { aiBusy = false; $('aiSend').disabled = false; }
 }
-/** 承認された actions を図面に適用する（Undo 可）。 */
-function applyAiActions() {
-  if (!aiPending || !aiPending.ok.length) return; const actions = aiPending.ok; aiPending = null; cancel();
+/** 確かめ済みの actions を図面に適用する（Undo 可）。足した図形の id を返す。AI パネルと AI 連携（MCP）が使う。 */
+function applyActionsNow(actions) {
+  cancel(); const added = [];
   commit(() => {
-    const added = [];
     for (const a of actions) {
       if (a.op === 'addShapes') { for (const s of a.shapes) { const id = freshId(doc.shapes, 's'); const shape = { ...s, id, layer: a.layer }; if (shape.type === 'fold') { shape.partId = null; shape.inner = !!shape.inner; } doc.shapes.push(shape); if (!validateDoc(doc)) doc.shapes.pop(); else added.push(id); } }
       else if (a.op === 'addHoles') { const tool = doc.tools.find(t => t.id === a.toolId); const shapes = a.pathShapeIds.map(id => doc.shapes.find(s => s.id === id)).filter(s => s && stitchable(s)); const chain = chainShapes(shapes)[0]; if (!tool || !chain) continue; let saved = doc.paths.find(p => p.shapeIds.some(id => chain.shapeIds.includes(id))); if (!saved) { saved = { id: freshId(doc.paths, 'p'), shapeIds: chain.shapeIds, reversed: false, closed: chain.closed, segments: [], mark: 'tool' }; doc.paths.push(saved); } const route = resolvePath(doc, saved); if (!route) continue; doc.holes = doc.holes.filter(h => h.pathId !== saved.id); const pts = pointsAlongShape(route, a.pitch, { variable: a.variable }); placeHoles(saved, route, pts, { ...tool, pitch: a.pitch }); }
@@ -6183,7 +6183,84 @@ function applyAiActions() {
     }
     if (added.length) selected = new Set(added);
   });
-  renderLayers(); renderAi(); $('hint').textContent = t('aiApplied');
+  return added;
+}
+/** 承認された actions を図面に適用する（Undo 可）。 */
+function applyAiActions() {
+  if (!aiPending || !aiPending.ok.length) return; const actions = aiPending.ok; aiPending = null;
+  applyActionsNow(actions); renderLayers(); renderAi(); $('hint').textContent = t('aiApplied');
+}
+/* ───── AI 連携（MCP の中継）：利用者が自分で契約している AI アプリ（Claude・ChatGPT など）から、このタブの図面を読み・描く（事業主 2026-12-08 決定A「MCPの中継」）。
+   AI の料金は利用者の契約から出る。中継（mcp-worker/・ncad-mcp）は AI を呼ばず図面も保存しない。検査は mcp_link.js の planMcpCall、ここは図面に反映するだけ。 ───── */
+let mcpLink = null; const mcpUndo = aiUndoTracker();
+function mcpLoad() { try { const v = JSON.parse(localStorage.getItem(MCP_KEY) || 'null'); return v && MCP_TOKEN_RE.test(String(v.token)) ? v : null; } catch { return null; } }
+function mcpSave(v) { try { if (v) localStorage.setItem(MCP_KEY, JSON.stringify(v)); else localStorage.removeItem(MCP_KEY); } catch { /* 保存できなくても、このタブでは使える */ } }
+const mcpText = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) });
+function mcpNote(text) { $('hint').textContent = '🤖 ' + text; }
+/** 画面に見えている図形（と穴）を、長い辺が maxPx 以下の PNG（白地）にして data URL で返す。描き方は PNG の書き出しと同じ。描けない環境・何も無いときは null。 */
+function drawingPngDataUrl(onlyIds = null, maxPx = 1400) {
+  const visNow = new Set(doc.shapes.filter(visible).map(sh => sh.id)), vis = onlyIds ? (sh => visNow.has(sh.id) && onlyIds.has(sh.id)) : (sh => visNow.has(sh.id));
+  const hvis = onlyIds ? (h => holeVisible(h) && !!doc.paths.find(p => p.id === h.pathId)?.shapeIds.some(id => onlyIds.has(id))) : holeVisible;
+  const shapes = doc.shapes.filter(vis), holes = doc.holes.filter(hvis); if (!shapes.length && !holes.length) return null;
+  const b = bboxOfDoc({ ...doc, shapes, holes }), margin = pngMarginMm(shapes), wMm = b.maxX - b.minX + 2 * margin, hMm = b.maxY - b.minY + 2 * margin;
+  if (!(wMm > 0 && hMm > 0) || typeof document === 'undefined') return null;
+  const off = document.createElement('canvas'); if (typeof off.getContext !== 'function' || typeof off.toDataURL !== 'function') return null;
+  const k = Math.min(maxPx / wMm, maxPx / hMm, 12); off.width = Math.max(1, Math.ceil(wMm * k)); off.height = Math.max(1, Math.ceil(hMm * k));
+  const saved = { ctx, width, height, scale, origin }; ctx = off.getContext('2d'); exporting = true; exportExtentMm = Math.max(b.maxX - b.minX, b.maxY - b.minY);
+  width = off.width; height = off.height; scale = k; origin = { x: (margin - b.minX) * k, y: (margin - b.minY) * k }; exportFilter = { vis, hvis, ids: onlyIds };
+  try { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, off.width, off.height); draw(); }
+  finally { ({ ctx, width, height, scale, origin } = saved); exporting = false; exportFilter = null; exportExtentMm = 0; draw(); }
+  return off.toDataURL('image/png');
+}
+/** AI アプリからの道具の呼び出し1件。返事は MCP の道具の結果（content・isError）。図面を変えたら、元に戻すが1回で戻る（変更ごとに1回の commit）。 */
+async function mcpCall(name, args) {
+  const plan = planMcpCall(name, args, doc);
+  if (plan.error) return mcpText(plan.error, true);
+  if (plan.kind === 'read') {
+    const sel = new Set(selected), d = plan.selectedOnly ? { ...doc, shapes: doc.shapes.filter(sh => sel.has(sh.id)) } : doc;
+    return mcpText(docToAiJson(d, sel, { limit: 60000 }));
+  }
+  if (plan.kind === 'image') {
+    const url = drawingPngDataUrl(plan.selectedOnly ? new Set(selected) : null);
+    if (!url) return mcpText('Nothing visible to draw (empty drawing, nothing selected, or the browser cannot draw a picture).', true);
+    return { content: [{ type: 'image', data: url.slice(url.indexOf(',') + 1), mimeType: 'image/png' }] };
+  }
+  if (plan.kind === 'undo') {
+    if (!mcpUndo.canUndo(commitSeq, undo.length)) return mcpText('Nothing to undo: the latest change was not made by the AI (the user may have edited since).', true);
+    history(undo, redo); mcpUndo.undone(); renderLayers(); mcpNote(t('mcpUndid')); return mcpText('Undone the last AI change.');
+  }
+  if (plan.kind === 'actions' && plan.actions[0].op === 'highlight') {
+    const hl = plan.actions[0]; aiHighlight = { ids: new Set(hl.shapeIds), until: Date.now() + 15000 }; mcpNote(t('mcpHighlight', { n: hl.shapeIds.length, note: hl.note })); draw(); setTimeout(() => draw(), 15100);
+    return mcpText(`Marked ${hl.shapeIds.length} shape(s) in red for 15 seconds and showed the note to the user.`);
+  }
+  const seq0 = commitSeq, holes0 = doc.holes.length; let note = '', text = '';
+  if (plan.kind === 'actions') {
+    const added = applyActionsNow(plan.actions), a = plan.actions[0]; note = describeAction(a);
+    if (a.op === 'addShapes') text = `Added ${added.length} shape(s): ${added.join(', ')}` + (added.length < a.shapes.length ? ` (${a.shapes.length - added.length} invalid shape(s) skipped)` : '') + '.';
+    else if (a.op === 'addHoles') text = `Placed ${doc.holes.length - holes0 >= 0 ? doc.holes.length - holes0 : 0} more hole(s); ${doc.holes.length} hole(s) in the drawing now.`;
+    else text = 'Done.';
+  } else if (plan.kind === 'move') { selected = new Set(plan.ids); transformSelected(sh => translate(sh, plan.dx, plan.dy)); note = t('mcpMoved', { n: plan.ids.length, x: plan.dx, y: plan.dy }); text = `Moved ${plan.ids.length} shape(s) by (${plan.dx}, ${plan.dy}) mm.`; }
+  else if (plan.kind === 'delete') { removeSelected(new Set(plan.ids)); note = t('mcpDeleted', { n: plan.ids.length }); text = `Deleted ${plan.ids.length} shape(s).`; }
+  renderLayers();
+  if (commitSeq === seq0) { mcpNote(t('mcpNothing')); return mcpText('Nothing changed (the shapes may be on a locked or hidden layer, or the values were invalid).', true); }
+  mcpUndo.record(seq0, commitSeq, undo.length); mcpNote(note + ' ' + t('mcpUndoHint'));
+  return mcpText(text + ' The user can undo it in N\'s CAD.');
+}
+const MCP_STATE_KEYS = { on: 'mcpOn', connecting: 'mcpConnecting', retry: 'mcpRetry', replaced: 'mcpReplaced', off: 'mcpOff' };
+function mcpRender(state = null, info = {}) {
+  const v = mcpLoad(); $('mcpNone').hidden = !!v; $('mcpHave').hidden = !v; if (v) $('mcpUrl').value = mcpUrl(v.token);
+  if (state) { $('mcpStatus').textContent = t(MCP_STATE_KEYS[state] || 'mcpOff', info); const live = state === 'on' || state === 'connecting' || state === 'retry'; $('mcpConnect').hidden = live; $('mcpDisconnect').hidden = !live; }
+}
+function mcpStart(v) { mcpLink?.disconnect(); mcpLink = createLink({ token: v.token, onCall: mcpCall, onState: (st, info) => { if (st === 'replaced') { const cur = mcpLoad(); if (cur) mcpSave({ ...cur, on: false }); } mcpRender(st, info); } }); mcpLink.connect(); }
+function mcpNewToken() { const v = { token: makeToken(), on: true }; mcpSave(v); mcpRender(); mcpStart(v); }
+function initMcp() {
+  $('mcpMake').onclick = () => { if (!regGuard('mcp', 'link')) return; mcpNewToken(); };   /* 利用登録した人が使える（投稿の作り：アカウントのある人） */
+  $('mcpCopy').onclick = () => { const f = $('mcpUrl'); f.focus?.(); f.select?.(); let ok = false; try { ok = document.execCommand?.('copy') === true; } catch { ok = false; } $('mcpStatus').textContent = t(ok ? 'mcpCopied' : 'mcpCopyManual'); };   /* 写しは選択＋copy（クリップボードの API は Mac の検査で使わない決まり）。写せなければ選択したままにして手で写してもらう */
+  $('mcpRemake').onclick = () => { if (!window.confirm(t('mcpRemakeConfirm'))) return; mcpNewToken(); };   /* URL が漏れたとき：古い URL では、このタブに届かなくなる */
+  $('mcpConnect').onclick = () => { const v = mcpLoad(); if (!v) return; mcpSave({ ...v, on: true }); mcpStart(v); };
+  $('mcpDisconnect').onclick = () => { const v = mcpLoad(); if (v) mcpSave({ ...v, on: false }); const l = mcpLink; mcpLink = null; l?.disconnect(); mcpRender('off'); };
+  mcpRender('off'); const v = mcpLoad();
+  if (v?.on && typeof WebSocket === 'function' && typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) mcpStart(v);   /* 前につないでいた端末は、開いたらつなぎ直す（毎回押さなくてよい） */
 }
 function initAi() {
   const s = aiSettings(); $('aiUrl').value = s.url; $('aiKey').value = s.key; $('aiYenIn').value = String(s.yenIn); $('aiYenOut').value = String(s.yenOut); $('aiStatus').textContent = s.url ? t('aiReady') : t('aiNeedSetup');
@@ -10782,9 +10859,18 @@ function refreshIntreInfo() {
   if ($('intreBar').hidden !== false) return; const plan = intrePlan();
   $('intreInfo').textContent = plan.error ? t(plan.error) : t('intreInfo', { n: plan.r.slits.length }); $('intreRun').disabled = !!plan.error;
 }
+/** 小窓の「買う」リンク：選んだ幅のパンチを売っているお店（INTRE_PUNCHES・INTRE_SHOPS の順）を、お店ごとのリンクで並べる。楽天はアフィリエイトのリンクになり、そのことを文字で出す（ステマ規制）。売っているお店が無い幅なら、行ごと出さない。 */
+function syncIntreBuy() {
+  const box = $('intreBuy'); if (!box) return; const w = Number($('intreWidth').value), urls = INTRE_PUNCHES[w] || {}; let any = false, aff = false;
+  for (const k of INTRE_SHOPS) {
+    const a = $('intreBuy_' + k), b = urls[k] ? buyLinkOf(urls[k]) : { ok: false }; a.hidden = !b.ok; if (!b.ok) continue;
+    any = true; aff = aff || b.affiliate; a.href = b.href; a.textContent = t('intreShop_' + k); a.title = b.affiliate ? t('buyAffNote') : '';
+  }
+  box.hidden = !any; $('intreBuyLead').textContent = t('intreBuyLead', { w }); const tag = $('intreBuyTag'); tag.hidden = !aff; tag.textContent = t('intreBuyAffTag'); tag.title = t('buyAffNote');
+}
 function scheduleIntreInfo() { clearTimeout(intreInfoTimer); intreInfoTimer = setTimeout(refreshIntreInfo, 250); }   /* 数字を続けて変えても、数え直しは 250ms 後に1回 */
 function refreshIntreBar() { if ($('intreBar').hidden === false) scheduleIntreInfo(); }   /* 選ぶ図形を変えたら、本数を数え直す */
-function openIntreBar() { $('intreBar').hidden = false; syncIntreRow(); refreshIntreInfo(); }
+function openIntreBar() { $('intreBar').hidden = false; syncIntreRow(); syncIntreBuy(); refreshIntreInfo(); }
 function closeIntreBar() { $('intreBar').hidden = true; clearTimeout(intreInfoTimer); }
 /** ボタン「切り込みを作る」：選んだ枠の中だけに、切り込みを並べる。戻り値は作った本数。元に戻すは1回。枠は選んだまま（数字を変えて、すぐ作りなおせる）。 */
 function makeIntrecciato() {
@@ -10800,7 +10886,8 @@ function makeIntrecciato() {
   $('hint').textContent = t('intreDone', { n: r.slits.length }) + (old.size ? t('intreRemade', { m: old.size }) : ''); refreshIntreInfo(); return r.slits.length;
 }
 $('intreRun').onclick = () => { countUse('intrecciato'); makeIntrecciato(); }; $('intreClose').onclick = closeIntreBar;
-for (const id of ['intreWidth', 'intreGap']) $(id).addEventListener('change', () => { syncIntreRow(); scheduleIntreInfo(); });
+for (const id of ['intreWidth', 'intreGap']) $(id).addEventListener('change', () => { syncIntreRow(); syncIntreBuy(); scheduleIntreInfo(); });
+for (const k of INTRE_SHOPS) $('intreBuy_' + k).addEventListener('click', () => countUse('intreBuy' + k));   /* パンチの「買う」を押した回数（お店ごと・何も送らない・利用の数だけ） */
 $('intreRow').addEventListener('change', () => { intreRowTouched = String($('intreRow').value).trim() !== ''; syncIntreRow(); scheduleIntreInfo(); });   /* 空にすると、また自動（幅＋となりとの間）に戻る */
 for (const id of ['intreAngle', 'intreMargin', 'intrePair']) $(id).addEventListener('change', scheduleIntreInfo);
 for (const id of ['intreGap', 'intreRow', 'intreAngle', 'intreMargin']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur?.(); if (id !== 'intreRow') syncIntreRow(); else intreRowTouched = String($('intreRow').value).trim() !== ''; makeIntrecciato(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeIntreBar(); canvas.focus?.(); } });
@@ -12867,7 +12954,7 @@ canvas.addEventListener('pointermove', e => {
 const SIDE_TABS = ['shape', 'stitch', 'color', 'fold', 'parts', 'out'], SIDE_TAB_KEY = 'leather-cad.sideTab';
 let sideTab = 'shape';
 /** 右メニューのカードの並び（分類ごと・使う順）：三つ折りは「設計→断面図→設計（厚み）→3D」・出力は先頭。HTML の並びは変えず、起動時に DOM を並べ替える（カードの中身・イベントはそのまま）。 */
-const SIDE_ORDER = ['infoCard', 'hwEditCard', 'moveCard', 'scaleCard', 'vertexCard', 'arrayCard', 'alignCard', 'layerCard', 'textFontCard', 'drawCard', 'autoDimCard', 'markCard', 'stitchCard', 'holeShapeCard', 'nestCard', 'presetCard', 'patchCard', 'colorCard', 'foldDesignCard', 'foldSecCard', 'designCard', 'card3d', 'libCard', 'arareCard', 'rackCard', 'binderCard', 'hwCard', 'outputCard', 'imgCard', 'recipeCard', 'voiceCard', 'aiCard', 'calcCard', 'phraseCard'];
+const SIDE_ORDER = ['infoCard', 'hwEditCard', 'moveCard', 'scaleCard', 'vertexCard', 'arrayCard', 'alignCard', 'layerCard', 'textFontCard', 'drawCard', 'autoDimCard', 'markCard', 'stitchCard', 'holeShapeCard', 'nestCard', 'presetCard', 'patchCard', 'colorCard', 'foldDesignCard', 'foldSecCard', 'designCard', 'card3d', 'libCard', 'arareCard', 'rackCard', 'binderCard', 'hwCard', 'outputCard', 'imgCard', 'recipeCard', 'voiceCard', 'mcpCard', 'aiCard', 'calcCard', 'phraseCard'];
 function orderSideCards() { const side = $('side'); if (!side?.appendChild) return; for (const id of SIDE_ORDER) { const el = $(id); if (el && el.parentElement === side) side.appendChild(el); } }
 const sideGroupOf = c => c?.dataset?.side || null;
 function showSideTab(name, { save = true } = {}) {
@@ -13584,7 +13671,7 @@ window.addEventListener('blur', () => { space = false; gesture = null; draw(); }
 window.addEventListener('resize', resize);
 /* キャンバスの表示サイズ（CSS）は、ウィンドウが同じでも変わる（下の案内文が折り返す・パネルが出入りする）。描画サイズ（ビットマップ）が古いままだと、描かれた線とクリックの位置がずれる（実際に約20px ずれた）ので、表示サイズが変わったら合わせ直す。 */
 if (typeof ResizeObserver === 'function') new ResizeObserver(() => { const r = canvas.getBoundingClientRect(); if (Math.abs(r.width - width) > 0.5 || Math.abs(r.height - height) > 0.5) resize(); }).observe(canvas);
-doc.tools = loadTools(); initStitch(); initPresets(); initLayers(); initInfo(); initOutput(); initDesign(); init3d(); loadBinderEdits(); initHardware(); initPhrases(); initCalc(); initSpineSim(); initFoldSection(); initToolKeys(); initCtxSel(); initCtxTree(); initSideRecent(); initPropPanel(); initShowKeys(); initLibrary(); initAi(); initRecipe(); initImages(); initColors(); initTutorials(); initVoice(); initDesigns(); initLocalDesigner(); renderLayers(); rebuildSnaps(); resize(); fit(); setMode('select');
+doc.tools = loadTools(); initStitch(); initPresets(); initLayers(); initInfo(); initOutput(); initDesign(); init3d(); loadBinderEdits(); initHardware(); initPhrases(); initCalc(); initSpineSim(); initFoldSection(); initToolKeys(); initCtxSel(); initCtxTree(); initSideRecent(); initPropPanel(); initShowKeys(); initLibrary(); initAi(); initMcp(); initRecipe(); initImages(); initColors(); initTutorials(); initVoice(); initDesigns(); initLocalDesigner(); renderLayers(); rebuildSnaps(); resize(); fit(); setMode('select');
 let initialLang = globalThis.navigator?.language?.startsWith('ja') ? 'ja' : 'en';
 try { initialLang = localStorage.getItem('leather-cad.lang') || initialLang; } catch { /* 保存不可でもブラウザ言語で起動する。 */ }
 /* 新しい版のお知らせ：公開された最新の版（version.json）が、開いている画面の版より新しいとき、画面の上に「新しい版があります」を出す。公開版（https）だけ。 */

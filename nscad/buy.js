@@ -4,6 +4,14 @@
 //   ⛔ ここに楽天の API キー・アクセスキーを書かない（それは保全部の .env だけ）。
 export const RAKUTEN_AFFILIATE_ID = '1ce87d88.dc83ba0b.1ce87d89.6c18bd86';
 const RAKUTEN_HOST = /(^|\.)rakuten\.co\.jp$/;
+/** イントレチャートの切り込みを抜くパンチ（クラフト社 28400・幅 7mm と 9mm）を売っている楽天のお店。小窓で選んだ幅のものを、お店ごとの「買う」リンクにする（buyLinkOf で楽天アフィリエイトに直る）。
+ *  事業主 2026-12-08「2種類の工具を使う。アフィリエイトも含めて連携させたい」→ A：7mm と 9mm ／「パレット以外に販売している店はない？」→「全て掲載」。
+ *  12-08 に確かめた値段はどこも 2,145円（税込）。在庫は日々変わるので画面には出さない（売り切れでも、お店のページで再入荷の知らせを受け取れる）。お店の名前は文言（intreShop_<キー>）の側に書く（英語の画面に日本語を出さない）。 */
+export const INTRE_SHOPS = Object.freeze(['palette', 'goodleather', 'dubro']);
+export const INTRE_PUNCHES = Object.freeze({
+  7: Object.freeze({ palette: 'https://item.rakuten.co.jp/lc-palette/c28400-07/', goodleather: 'https://item.rakuten.co.jp/good-leather/10003497/', dubro: 'https://item.rakuten.co.jp/dubro-works/intrecciatopunch/' }),
+  9: Object.freeze({ palette: 'https://item.rakuten.co.jp/lc-palette/c28400-09/', goodleather: 'https://item.rakuten.co.jp/good-leather/10003497/', dubro: 'https://item.rakuten.co.jp/dubro-works/intrecciatopunch/' }),
+});   /* ぱれっとは幅ごとに別ページ。グッドレザー・ドゥブロは1ページで幅を選ぶ */
 /** リンクに付いてきた計測用の値（検索結果から開いたときなど）は、アフィリエイトの邪魔なので外す。 */
 const TRACKING = /^(scid|sc2id|rafcid|s-id|l-id|iasid|utm_[a-z]+)$/i;
 /** 入力された URL を検算して、買うためのリンクにする。戻り値 { ok, href, shop: 'rakuten'|'other', affiliate, host }。ok=false は、http・https でない・URL でないもの。
