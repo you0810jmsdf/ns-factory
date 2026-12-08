@@ -504,7 +504,9 @@ const hwHidden = s => !viewShow.hardware && isHardwareShape(s);
 /** 書き出し・印刷に使う図面：「金具を表示」が切なら、金具の図形を除いた複製（SVG・DXF・PDF・印刷）。 */
 /** 出力（印刷・SVG・PDF・DXF）の対象：図形を選んでいれば、選んだ図形（とその縫い穴）だけ。選んでいなければ図面の全部（事業主の決定 2026-10-19「選んでいれば自動」。チェック方式は廃止）。 */
 const outputSelIds = () => selectedShapeIds();
-const outputDoc = () => { let shapes = doc.shapes.filter(s => !hwHidden(s) && !s.noOutput);   /* noOutput＝出力しない図形（用紙の枠：画面で収まりを見るためのもので、印刷・書き出しの範囲に入れない。事業主 2026-11-11「A4に収めたのに、出力すると2枚になる」） */ const ids = outputSelIds(); if (ids.size) shapes = shapes.filter(s => ids.has(s.id)); const picked = ids.size ? new Set(doc.holes.filter(isSelHole).map(h => h.id)) : null;   /* 穴を選んでいれば、選んだ穴だけ。穴を選んでいなければ、選んだ図形（部品）の範囲の穴（2026-10-30 事業主「丸目が SVG 出力できていない」：穴が見えない補助の線に付いている図面は、外形を選んで出力すると穴が1つも出なかった） */ return shapes === doc.shapes ? doc : { ...doc, shapes, ...(ids.size ? { outSelOnly: true } : {}), ...(picked && picked.size ? { outHoleIds: picked } : {}) }; };   /* outSelOnly＝図形を選んでの出力：.lcc の独立した穴も、選んだ穴と選んだ図形に付いた穴だけ（2026-10-26 事業主「選択範囲だけSVG化できなくなっている」：独立した穴が、選んでいない場所の分まで全部出ていた） */   /* 縫い穴は、残った図形に付いているもの＋選んだ菱目（outHoleIds）が docToSvg/docToPdf 側（holesOnShapes）で選ばれる（囲み選択で菱目も選ばれるが、乗っている補助の線が囲みに入らないことがある） */
+/** 「文字を表示」を切っている間の文字：画面だけでなく、印刷・SVG・PDF・DXF にも出さない（事業主 2026-12-08「PDFにも文字を出さないようにしたい」「SVGも」「画面のとおり出力させる」）。 */
+const textHidden = s => !viewShow.text && s.type === 'text';
+const outputDoc = () => { let shapes = doc.shapes.filter(s => !hwHidden(s) && !s.noOutput && !textHidden(s));   /* noOutput＝出力しない図形（用紙の枠：画面で収まりを見るためのもので、印刷・書き出しの範囲に入れない。事業主 2026-11-11「A4に収めたのに、出力すると2枚になる」） */ const ids = outputSelIds(); if (ids.size) shapes = shapes.filter(s => ids.has(s.id)); const picked = ids.size ? new Set(doc.holes.filter(isSelHole).map(h => h.id)) : null;   /* 穴を選んでいれば、選んだ穴だけ。穴を選んでいなければ、選んだ図形（部品）の範囲の穴（2026-10-30 事業主「丸目が SVG 出力できていない」：穴が見えない補助の線に付いている図面は、外形を選んで出力すると穴が1つも出なかった） */ return shapes === doc.shapes ? doc : { ...doc, shapes, ...(ids.size ? { outSelOnly: true } : {}), ...(picked && picked.size ? { outHoleIds: picked } : {}) }; };   /* outSelOnly＝図形を選んでの出力：.lcc の独立した穴も、選んだ穴と選んだ図形に付いた穴だけ（2026-10-26 事業主「選択範囲だけSVG化できなくなっている」：独立した穴が、選んでいない場所の分まで全部出ていた） */   /* 縫い穴は、残った図形に付いているもの＋選んだ菱目（outHoleIds）が docToSvg/docToPdf 側（holesOnShapes）で選ばれる（囲み選択で菱目も選ばれるが、乗っている補助の線が囲みに入らないことがある） */
 /** 出力のあとの案内に足す一言：「選んだ図形 N 個だけ」か「図面の全部」か（何が出たか分かるように・事業主の決定 2026-10-19）。 */
 /** 書き出し用（SVG・PDF・DXF）：重なった線を1本にした図面（出力カードのチェックが入っているとき）。図面のデータは変えない。縫い穴の経路が付いた図形は、そのまま（穴が付いたまま出る）。除いた長さは lastDedupe（書き出し後の案内に使う）。
  *  事業主 2026-10-26「重複した線が多数みつかり、レーザー加工で何度も往復する羽目に。…起動のたびに重複する線を削除する機能」 */
@@ -542,7 +544,7 @@ function syncOutSummary() {
 let outSummaryTimer = 0;
 const scheduleOutSummary = () => { clearTimeout(outSummaryTimer); outSummaryTimer = setTimeout(syncOutSummary, 300); };
 const outScopeNote = () => { const n = outputSelIds().size; return ' ' + (n ? t('outScopeSel', { n }) : t('outScopeAll')); };
-const VIEW_FREE_TYPES = ['text', 'dimension', 'fold', 'image'];   /* 実線・点線の入り切りに左右されない種類。文字だけは「文字を表示」（viewShow.text）で隠せる（事業主 2026-12-08）。寸法の数字は対象外（寸法の層で隠す） */
+const VIEW_FREE_TYPES = ['text', 'dimension', 'fold', 'image'];   /* 実線・点線の入り切りに左右されない種類。文字だけは「文字を表示」（viewShow.text）で隠せる（事業主 2026-12-08・書き出しにも出ない）。寸法の数字は対象外（寸法の層で隠す） */
 /* ガイド層の図形は「点線を表示」の側（2026-10-16）。ただし平面図が置いたリフィル（foldFlat・青い実線と穴の〇）は実線の側：点線を切ると白い紙ごと消えた（事業主 2026-11-05「点線表示を消すとリフィルまで消えてしまう」） */
 const viewShows = s => s.type === 'text' ? viewShow.text : VIEW_FREE_TYPES.includes(s.type) || viewShow[s.lineStyle === 'dashed' || (s.layer === 'guide' && !s.foldFlat) ? 'dashed' : 'solid'];
 try { const v = JSON.parse(localStorage.getItem('leather-cad.view') || '{}'); if (v.solid === false) viewShow.solid = false; if (v.dashed === false) viewShow.dashed = false; if (v.text === false) viewShow.text = false; if (v.secDims === false) viewShow.secDims = false; } catch { /* 保存できない環境でも操作を続ける */ }
@@ -2448,7 +2450,7 @@ function initLayers() {
   $('showSolid').checked = viewShow.solid; $('showDashed').checked = viewShow.dashed;
   $('showSolid').addEventListener('change', e => { viewShow.solid = e.target.checked; syncViewShow(true); });
   $('showDashed').addEventListener('change', e => { viewShow.dashed = e.target.checked; syncViewShow(true); });
-  if ($('showText')) { $('showText').checked = viewShow.text; $('showText').addEventListener('change', e => { viewShow.text = e.target.checked; syncViewShow(true); }); }   /* 文字（文字の道具で書いたもの）の表示・非表示。画面と PNG だけ（実線・点線と同じ） */
+  if ($('showText')) { $('showText').checked = viewShow.text; $('showText').addEventListener('change', e => { viewShow.text = e.target.checked; syncViewShow(true); }); }   /* 文字（文字の道具で書いたもの）の表示・非表示。画面にも書き出し（PNG・印刷・PDF・SVG・DXF）にも効く（outputDoc の textHidden） */
   if ($('viewHiddenBadge')) { $('viewHiddenBadge').onclick = () => { viewShow.solid = true; viewShow.dashed = true; viewShow.text = true; if (doc.layers.some(l => !l.visible)) showAllLayers(); syncViewShow(true); $('hint').textContent = t('viewHiddenRestored'); };   /* 隠しているレイヤーも全部表示に戻す */ syncViewHiddenBadge(); }   /* 開いた直後（前回オフのまま）も印を出す */
   $('showColors').checked = viewShow.colors; $('showColors').addEventListener('change', e => { viewShow.colors = e.target.checked; draw(); });
   $('showSecDims').checked = viewShow.secDims; $('showSecDims').addEventListener('change', e => { viewShow.secDims = e.target.checked; syncViewShow(true); });   /* 断面の寸法をいつも出す */
