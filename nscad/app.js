@@ -4,7 +4,7 @@ import { alignOffsets, distributeOffsets } from './align.js';
 import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadiusDimension, adPieces } from './autodim.js';
 import { nestPieces, nestHull } from './nest.js';
 import { packSets } from './pack.js';
-import { DIM_LAYER, ensureDimLayer, DECOR_LAYER, ensureDecorLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
+import { DIM_LAYER, ensureDimLayer, DECOR_LAYER, ensureDecorLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, outerLoopFrom, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
 import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
@@ -11122,7 +11122,9 @@ function offsetEdgeSel(hit, p) {
 }
 /** オフセットの「外周」：クリックした所を通る輪郭（閉じた折れ線・円・閉じた曲線、または線・円弧・曲線で一周つながった輪郭）のうち、いちばん大きいもの。その輪郭の線を1本返す（オフセットが、そこからつながった全体へ広げる）。見つからなければ null。
  *  事業主 2026-10-26「外周のオフセットしたいのに、パッチのオフセットしかできない」「オフセットで外周を選べない」：外周の縁の上に、マスの折れ線や折り線が重なっていて、クリックすると、上にある図形（マス・折り線の一部）が選ばれていた。いちばん大きい輪郭を選べば、外周になる。 */
-function outlineHitAt(shapes, p) {
+function outlineHitAt(shapes, p) { return outlinePickAt(shapes, p)?.s || null; }
+/** outlineHitAt の中身：{ s: クリックに近い線, area, loop }。loop は、枝分かれのある図で外の輪郭をたどったとき（outerLoopFrom）の { ids, points }。ふつうの輪郭・閉じた図形では loop は無い。 */
+function outlinePickAt(shapes, p) {
   const tol = 7 / scale, cands = [];
   for (const s of shapes) if ((s.type === 'circle' || ((s.type === 'polyline' || s.type === 'path') && s.closed)) && distTo(s, p) <= tol) cands.push({ s, area: s.type === 'circle' ? Math.PI * s.r * s.r : areaOf(flattenShape(s, 0.05)) });
   const open = shapes.filter(s => !s.closed && s.layer !== 'guide' && ['line', 'arc', 'bezier', 'polyline', 'path'].includes(s.type)), byId = new Map(open.map(s => [s.id, s]));
@@ -11130,14 +11132,18 @@ function outlineHitAt(shapes, p) {
     const near = r.shapeIds.map(id => byId.get(id)).filter(Boolean).map(s => ({ s, d: distTo(s, p) })).filter(c => c.d <= tol).sort((x, y) => x.d - y.d)[0];
     if (near) cands.push({ s: near.s, area: r.area });
   }
-  cands.sort((x, y) => y.area - x.area); return cands[0]?.s || null;
+  { /* 枝分かれのある図（外形の線に、中の線が同じ点からつながっている・1点に線の端が3本以上）は、上の closedRegions では輪郭にならない。クリックした線が通る、いちばん外の輪郭をたどる（事業主 2026-12-08「オフセットができなくなった」＝見開きや背表紙の図で「外周が見つかりません」）。中の線をクリックしたときは、今までどおり見つからない */
+    const have = new Set(cands.map(c => c.s.id)), pool = dropCovered(open, 0.1), inPool = new Set(pool.map(s => s.id));
+    for (const c of open.map(s => ({ s, d: distTo(s, p) })).filter(c => c.d <= tol && !have.has(c.s.id) && inPool.has(c.s.id)).sort((x, y) => x.d - y.d)) { const loop = outerLoopFrom(pool, c.s.id, { flat: 0.01 }); if (loop) { cands.push({ s: c.s, area: loop.area, loop }); break; } }
+  }
+  cands.sort((x, y) => y.area - x.area); return cands[0] || null;
 }
 function offsetClick(p, whole) {
   const shapes = doc.shapes.filter(s => visible(s) && stitchable(s)); let scopeSel = offsetAlt ? 'edge' : $('offsetScope').value; if (whole && scopeSel !== 'outline') scopeSel = 'whole';
-  const hit = scopeSel === 'outline' ? outlineHitAt(shapes.filter(s => editable(s)), p) : shapes.filter(s => editable(s)).reverse().find(s => distTo(s, p) <= 7 / scale);
+  const pick = scopeSel === 'outline' ? outlinePickAt(shapes.filter(s => editable(s)), p) : null, hit = scopeSel === 'outline' ? pick?.s || null : shapes.filter(s => editable(s)).reverse().find(s => distTo(s, p) <= 7 / scale);
   if (!hit) { offsetSelection = null; $('hint').textContent = t(scopeSel === 'outline' ? 'offsetOutlineNone' : 'offsetNone'); draw(); return; }
   offsetLast = p; const scope = scopeSel === 'outline' ? 'whole' : scopeSel, edge = scope === 'edge' ? (offsetEdgeSel(hit, p) || (hit.type !== 'polyline' ? offsetSpan([hit], hit, p, true) : null)) : null; /* 線・円弧・曲線は、その1本が1辺（つながった別の図形は含めない） */ /* 選ぶ範囲：交点から交点まで／1辺だけ（Alt＋クリックでも）／つながった全体（ダブルクリックでも） */ if (edge) { offsetAlt = false; offsetSelection = { ...edge, layer: hit.layer }; $('of-dist').value = $('offsetDist').value; $('of-side').value = $('offsetSide').value; draw(); $('hint').textContent = t($('offsetSide').value === 'cursor' ? 'offsetPickCursor' : 'offsetPickedEdge'); return; }
-  const sel = offsetSpan(shapes, hit, p, scope === 'whole'); if (!sel) { offsetSelection = null; $('hint').textContent = t('impossible'); draw(); return; }
+  const sel = pick?.loop ? { points: pick.loop.points, closed: true, shapeIds: pick.loop.ids, whole: true, single: null } /* 枝分かれのある図の外周：たどった外の輪郭をそのまま使う（offsetSpan の contourChain は、分岐で中の線へ入ることがある） */ : offsetSpan(shapes, hit, p, scope === 'whole'); if (!sel) { offsetSelection = null; $('hint').textContent = t('impossible'); draw(); return; }
   offsetSelection = { ...sel, layer: hit.layer, hit, click: p }; /* 向き「カーソルの側」：1回クリックでは、別々の線でつながっていても、クリックした1本の線だけをずらす（全体はダブルクリック。矩形・折れ線は従来どおり全体） */ if ($('offsetSide').value === 'cursor' && !whole && hit.type === 'line' && sel.points.length > 2) { const es = offsetEdgeOfHit(offsetSelection); if (es) offsetSelection = { ...es, hit, click: p }; } $('of-dist').value = $('offsetDist').value; $('of-side').value = $('offsetSide').value; draw();
   if (voiceAskNumber !== null) { const v = voiceAskNumber; voiceAskNumber = null; runOffset(v); return; } /* 音声で数値を先に聞いているときは、選んですぐ実行 */
   const info = t('offsetSpanInfo', { len: offsetSpanLength(sel).toFixed(2), n: sel.shapeIds?.length ?? 1, state: t(sel.closed ? 'offsetClosedShape' : 'offsetOpenLine') }); /* 選んだ範囲の全長・本数・閉じているか（外周が全部選ばれたかの確認用） */

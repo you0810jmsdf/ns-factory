@@ -1019,6 +1019,45 @@ export function outlinePolygon(shapes, startId, { tol = 0.01, gapTol = 0.2, flat
   if (raw.length < 3 || distance(raw[0], raw.at(-1)) > gapTol) return null;
   const pts = tidy(raw); return pts ? { ids: ch.shapeIds, points: pts } : null;
 }
+/** 点 p のまわりを、多角形 ps（閉じた点の並び）が何周しているか（巻き数）。0 なら、多角形の外。 */
+export function windingNumber(p, ps) {
+  let w = 0;
+  for (let i = 0, n = ps.length; i < n; i++) { const a = ps[i], b = ps[(i + 1) % n], cr = (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y); if (a.y <= p.y) { if (b.y > p.y && cr > 0) w++; } else if (b.y <= p.y && cr < 0) w--; }
+  return w;
+}
+/** startId の線が通る「いちばん外の輪郭」：{ ids, points, area }。startId が外の輪郭の上に無い（中の線）・一周つながっていないときは null。
+ *  外形の線に、中の線が枝分かれでつながった図（1点に線の端が3本以上集まる。例：角丸の外形の角から、中の仕切りの円弧が同じ向きで出ている）は、closedRegions（枝分かれなしの一周）でも
+ *  contourChain（分岐ではまっすぐな線を選ぶ。同じ向きで出る線が2本あると決められない）でも、外形だけの一周にならない。オフセットの「外周」で、そういう図の外形を選ぶために使う（事業主 2026-12-08「オフセットができなくなった」）。
+ *  やり方：startId と端でつながった線の集まり（すき間 gapTol まで）の中で、分岐点ではいつも同じ側へいちばん大きく曲がる線を選んで一周する（右回り・左回りの2とおり＝その線の両側の面）。
+ *  曲がる向きは、端から少し（0.2mm）進んだ点への向きで比べる（端での向きが同じ直線と円弧を、区別するため）。できた輪のうち、つながった線が全部その内側か輪の上にあるものが、外の輪郭。 */
+export function outerLoopFrom(shapes, startId, { gapTol = 0.2, flat = 0.05 } = {}) {
+  const isOpen = s => !s.closed && ['line', 'arc', 'bezier', 'polyline', 'path'].includes(s.type), start = shapes.find(s => s.id === startId); if (!start || !isOpen(start)) return null;
+  const lens = new Map(), lenOf = s => { let v = lens.get(s); if (v === undefined) lens.set(s, v = arcLength(s)); return v; }, ends = new Map(), endOf = (s, e) => { let m = ends.get(s); if (!m) ends.set(s, m = [pointAtLength(s, 0), pointAtLength(s, lenOf(s))]); return m[e]; };
+  const pool = shapes.filter(s => isOpen(s) && lenOf(s) > 1e-9); if (!pool.includes(start)) return null;
+  const comp = [start], inComp = new Set(comp);   /* 端でつながった線の集まり */
+  for (let i = 0; i < comp.length; i++) for (const o of pool) { if (!inComp.has(o) && [0, 1].some(a => [0, 1].some(b => distance(endOf(comp[i], a), endOf(o, b)) <= gapTol))) { inComp.add(o); comp.push(o); } }
+  if (comp.length < 2) return null;
+  const into = (s, e) => { const p = endOf(s, e), d = Math.min(0.2, lenOf(s) / 2), q = pointAtLength(s, e ? lenOf(s) - d : d); return Math.atan2(q.y - p.y, q.x - p.x); };   /* 端 e から、その線の中へ入っていく向き */
+  const walk = side => {
+    const items = [{ shape: start, reversed: false }], seen = new Set([start]), home = endOf(start, 0); let cur = start, exit = 1;
+    for (let guard = 0; guard <= comp.length; guard++) {
+      const p = endOf(cur, exit); if (items.length > 1 && distance(p, home) <= gapTol) return items;
+      const travel = into(cur, exit) + Math.PI; let best = null, bv = -Infinity;
+      for (const o of comp) { if (seen.has(o)) continue; for (const e of [0, 1]) { if (distance(p, endOf(o, e)) > gapTol) continue; const a = into(o, e) - travel, v = side * Math.atan2(Math.sin(a), Math.cos(a)); if (v > bv) { bv = v; best = { shape: o, e }; } } }
+      if (!best) return null;
+      seen.add(best.shape); items.push({ shape: best.shape, reversed: best.e === 1 }); cur = best.shape; exit = best.e ? 0 : 1;
+    }
+    return null;
+  };
+  for (const side of [1, -1]) {
+    const items = walk(side); if (!items) continue;
+    const pts = []; for (const it of items) { const ps = flattenShape(it.shape, flat).slice(); if (it.reversed) ps.reverse(); for (const q of ps) if (!pts.length || distance(pts.at(-1), q) > 1e-6) pts.push({ x: q.x, y: q.y }); }
+    if (pts.length > 1 && distance(pts[0], pts.at(-1)) <= 1e-6) pts.pop(); if (pts.length < 3) continue;
+    const on = new Set(items.map(it => it.shape));
+    if (comp.every(s => on.has(s) || windingNumber(pointAtLength(s, lenOf(s) / 2), pts) !== 0)) return { ids: items.map(it => it.shape.id), points: pts, area: areaOf(pts) };
+  }
+  return null;
+}
 /** contourFrom で選んだ輪郭 ids の、先へ進めなかった端のうち「分岐」で止まった所を返す：端のすぐそば（tol 以内）に、輪郭に入っていない別の図形の端がある所。
  *  すき間（離れて見える所）は含めない（画面の橙の輪で出ている）。戻り値は [{ x, y }]。 */
 export function contourStops(shapes, ids, { tol = 0.01, gapTol = 0.2 } = {}) {
