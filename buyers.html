@@ -245,35 +245,43 @@ let RAW = null;       // 取引の一覧（読み込み1回）
 let UNKNOWN_IDS = new Set();
 let MONTHS = 12;      // 表示期間（0＝全期間）
 const charts = {};
-let SHOWN_MONTHS = [];  // いま表示している月（'YYYY-MM'）。開業日の線の位置決めに使う
+let SHOWN_MONTHS = [];  // いま表示している月（'YYYY-MM'）。日付の縦線の位置決めに使う
 
-// 開業日の縦線（2026-12-08 事業主「開業した日のラインが見えない」）。表示期間に開業月が入るときだけ描く
-const KAIGYO = { y: 2025, m: 2, d: 26, label: '開業 2025/2/26', color: '#e3b341' };
+// 日付の縦線。表示期間にその月が入るときだけ描く。row は札の段（0＝一番上）で、全期間で札どうしが重ならないようにずらす
+//  ・開業日（2026-12-08 事業主「開業した日のラインが見えない」）
+//  ・海上自衛隊の退職日（2026-12-08 事業主「提案実施」）。これより前の売上は外に出さない線
+const DATE_MARKS = [
+  { y: 2024, m: 4, d: 12, label: '退職 2024/4/12', color: '#ff7b72', row: 1 },
+  { y: 2025, m: 2, d: 26, label: '開業 2025/2/26', color: '#e3b341', row: 0 },
+];
 Chart.register({
-  id: 'kaigyoLine',
+  id: 'dateMarkLines',
   afterDatasetsDraw(chart) {
-    const ym = KAIGYO.y + '-' + String(KAIGYO.m).padStart(2, '0');
-    const idx = SHOWN_MONTHS.indexOf(ym);
     const xs = chart.scales.x, area = chart.chartArea;
-    if (idx < 0 || !xs || !area) return;
+    if (!xs || !area) return;
     const n = SHOWN_MONTHS.length;
     const band = n > 1 ? Math.abs(xs.getPixelForValue(1) - xs.getPixelForValue(0)) : area.right - area.left;
-    const days = new Date(KAIGYO.y, KAIGYO.m, 0).getDate();
-    const x = xs.getPixelForValue(idx) + ((KAIGYO.d - 0.5) / days - 0.5) * band;
     const ctx = chart.ctx;
-    ctx.save();
-    ctx.strokeStyle = KAIGYO.color; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
-    ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = KAIGYO.color; ctx.textBaseline = 'top';
-    const w = ctx.measureText(KAIGYO.label).width;
-    const left = x + 4 + w > area.right;  // 右端に入りきらないときは線の左に書く
-    const tx = left ? x - 4 - w : x + 4;
-    ctx.fillStyle = 'rgba(13,17,23,.85)';  // 棒の上でも読めるよう地を敷く
-    ctx.fillRect(tx - 3, area.top + 1, w + 6, 15);
-    ctx.fillStyle = KAIGYO.color; ctx.textAlign = 'left';
-    ctx.fillText(KAIGYO.label, tx, area.top + 3);
-    ctx.restore();
+    DATE_MARKS.forEach(mk => {
+      const idx = SHOWN_MONTHS.indexOf(mk.y + '-' + String(mk.m).padStart(2, '0'));
+      if (idx < 0) return;
+      const days = new Date(mk.y, mk.m, 0).getDate();
+      const x = xs.getPixelForValue(idx) + ((mk.d - 0.5) / days - 0.5) * band;
+      const top = area.top + 1 + mk.row * 18;
+      ctx.save();
+      ctx.strokeStyle = mk.color; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = 'bold 11px sans-serif'; ctx.textBaseline = 'top';
+      const w = ctx.measureText(mk.label).width;
+      const left = x + 4 + w > area.right;  // 右端に入りきらないときは線の左に書く
+      const tx = left ? x - 4 - w : x + 4;
+      ctx.fillStyle = 'rgba(13,17,23,.85)';  // 棒の上でも読めるよう地を敷く
+      ctx.fillRect(tx - 3, top, w + 6, 15);
+      ctx.fillStyle = mk.color; ctx.textAlign = 'left';
+      ctx.fillText(mk.label, tx, top + 2);
+      ctx.restore();
+    });
   },
 });
 
