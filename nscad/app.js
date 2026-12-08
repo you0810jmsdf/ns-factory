@@ -6993,7 +6993,7 @@ function nestRun() {
   const bb = bboxOfDoc(doc), origin = bb && Number.isFinite(bb.maxX) ? { x: bb.maxX + 30, y: bb.minY } : { x: 0, y: 0 };
   nestPreview = { res, pieces, origin, polys, sizeName: sheet.name, fmt };
   const orient = t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait'), n = res.sheets.reduce((a, sh) => a + sh.items.length, 0);
-  $('nestResult').textContent = res.sheets.length ? t('nestResult', { sheets: res.sheets.length, size: nestPreview.sizeName, orient, usage: (res.usage * 100).toFixed(1), waste: (res.wasteRatio * 100).toFixed(1), n, un: res.unplaced.length ? t('nestUnplaced', { n: res.unplaced.length }) : '' }) + (res.sheets.some(sh => sh.noReserve) ? t('nestFmtSkip', { n: res.sheets.filter(sh => sh.noReserve).length }) : '') + (res.groupSheets ? t('nestThickSplit', { list: res.groupSheets.map(g => t('nestThickPart', { label: nestThickLabel(g.key), sheets: g.sheets, n: g.items })).join('／') }) : $('nestByThick')?.checked ? t('nestThickNoneSet') : '') + nestOpenText() : t('nestNoFit') + nestOpenText();
+  $('nestResult').textContent = res.sheets.length ? t('nestResult', { sheets: res.sheets.length, size: nestPreview.sizeName, orient, usage: (res.usage * 100).toFixed(1), waste: (res.wasteRatio * 100).toFixed(1), n, un: res.unplaced.length ? t('nestUnplaced', { n: res.unplaced.length }) : '' }) + (res.sheets.some(sh => sh.noReserve) ? t('nestFmtSkip', { n: res.sheets.filter(sh => sh.noReserve).length }) : '') + nestPrintSplitText(res, sheet.name, fmt) + (res.groupSheets ? t('nestThickSplit', { list: res.groupSheets.map(g => t('nestThickPart', { label: nestThickLabel(g.key), sheets: g.sheets, n: g.items })).join('／') }) : $('nestByThick')?.checked ? t('nestThickNoneSet') : '') + nestOpenText() : t('nestNoFit') + nestOpenText();
   $('nestApply').disabled = !res.sheets.length; $('hint').textContent = $('nestResult').textContent; nestFitView(); draw();
 }
 /** 結果の用紙の枠が、ぜんぶ画面に入るよう、表示を移す（結果は図面の右はしの外に出るので、そのままでは画面の外で見えない・事業主 2026-10-29「用紙に並べる機能の使い方がまったくわからん」）。 */
@@ -7021,6 +7021,23 @@ function nestFitView() {
 }
 /** 「配置する」の、複製の形（事業主 2026-11-08「別のタブに作図ではなかったですか？」）：元の図形は動かさず、型紙ごとのコピー（中の菱目・線・スロットなどもいっしょに）を、回転・移動して、用紙1枚＝1つの新しいタブに並べる。
  *  型紙ごとの複製の元＝型紙の外形の中の図形（pieces[i].ids）と、外形の中の穴（いちばん小さい外形に入れる）。「重なった直線を1本にまとめる」が入っていれば、新しいタブの中で、辺が重なった直線を1本にする（革色の塗りは付かない）。 */
+/** 印刷・PDF で2ページ以上に分かれる用紙の番号（事業主 2026-12-08「余白が小さいときの注意を出す直しもして」：印刷余白 2mm で並べた型紙の PDF が、販売用の書式のはみ出しで2ページになった）。
+ *  印刷は、出す物の範囲の左上から、線の端の余裕 2mm を取って割り付ける（formats.js printPagesPlan）。1ページに入るのは「範囲の幅＋2 ≦ 印刷できる幅」かつ「範囲の高さ＋2 ≦ 印刷できる高さ」のとき。
+ *  印刷できる大きさ＝用紙から四辺 5mm ずつ引いた大きさ（PAGES）。印刷余白が 6mm 以上なら、並べる範囲（用紙−余白×2）＋2 は、いつもこれに収まる。余白が小さくても、型紙が端まで来ていなければ分かれないので、並べた結果の範囲で調べる。
+ *  販売用の書式を入れる用紙は、書式の範囲（用紙の右下・余白の内側）も数える。A4・A3 以外（板・自由な大きさ）は、印刷の用紙でないので調べない。100mm の目盛りの帯で増えるページは、ここでは数えない。 */
+const NEST_SAFE_MARGIN = 7;   /* 案内する余白（初期値と同じ：用紙の端 5mm＋線の端の余裕 2mm） */
+function nestPrintSplitSheets(res, sizeName, fmt) {
+  if (sizeName !== 'A4' && sizeName !== 'A3') return [];
+  const P = PAGES[(sizeName === 'A3' ? 'a3' : 'a4') + (res.orient === 'landscape' ? 'l' : '')], out = [];
+  res.sheets.forEach((sh, k) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const it of sh.items) for (const p of it.points) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+    if (fmt && !sh.noReserve) { x0 = Math.min(x0, res.sheetW - res.margin - fmt.w); y0 = Math.min(y0, res.sheetH - res.margin - fmt.h); x1 = Math.max(x1, res.sheetW - res.margin); y1 = Math.max(y1, res.sheetH - res.margin); }
+    if (Number.isFinite(x0) && (x1 - x0 + 2 > P.w + 1e-6 || y1 - y0 + 2 > P.h + 1e-6)) out.push(k + 1);
+  });
+  return out;
+}
+function nestPrintSplitText(res, sizeName, fmt) { const list = nestPrintSplitSheets(res, sizeName, fmt); return list.length ? t('nestPrintSplit', { list: list.join('・'), margin: res.margin, safe: NEST_SAFE_MARGIN }) : ''; }
 /** 型紙の厚み：図形 ids のうち、厚み（thick）の入った線で、いちばん多い値（同数なら薄い方）。1本も無ければ null。 */
 function nestThickOfIds(ids) { const want = new Set(ids), cnt = new Map(); for (const s of doc.shapes) { if (!want.has(s.id) || !(Number.isFinite(s.thick) && s.thick > 0)) continue; cnt.set(s.thick, (cnt.get(s.thick) || 0) + 1); } return [...cnt].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null; }
 /** 用紙の組（nestPiecesByGroup の group）の呼び名：「革の厚み 1.0mm」／「厚み未設定」。 */
