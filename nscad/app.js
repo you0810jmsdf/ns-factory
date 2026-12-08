@@ -10834,7 +10834,7 @@ function refreshOffsetSelBar() { if (!$('offsetSelBar').hidden && !selectedShape
 /* イントレチャート（編み込み）の切り込みを、選んだ枠の中だけに並べる（事業主 2026-12-08「N's CAD にイントレチャート機能を実装する」「切り込みは角度を自分で指定できること」「切り込みの幅は7mmと9mmがあるはず」「となりあう切り込み間の幅を指定できること」「決められた枠内にのみ作図できること」）。
    入口は右クリック「選んだ図形」→「その他」（Shift+K）。数字は画面上部の小窓 #intreBar。並びの計算は design.js の intrecciatoSlits（事業主の実データ：練習用 9mm・Micro5 の市松模様の表紙と同じ並び）。
    作った切り込みは、柄の層（2026-12-08 決定A・鍵をかけていれば枠と同じ層）の、開いた折れ線（4点のコの字）。intre の印と、1回分をまとめるグループが付く。同じ枠でもう一度作ると、前の切り込み（intre の印があり、枠の中にあるもの）を消して作りなおす。 */
-let intreRowTouched = false, intreInfoTimer = null;
+let intreRowTouched = false, intreInfoTimer = null, intreAuto = false, intreLast = null;   /* intreAuto：小窓の数字が変わった（次の数え直しで、作ってある切り込みを作り直す）。intreLast：最後に切り込みを作った { seq: commitSeq, key: 枠 }（続けて作り直したときは、元に戻すを1回にまとめる） */
 /** 小窓の数字。おかしな数字があれば null。 */
 function intreParams() {
   const num = id => { const raw = String($(id).value).trim(); return raw === '' ? NaN : Number(raw); };
@@ -10860,8 +10860,13 @@ function intrePlan() {
   const frame = intreFrame(); if (!frame) return { error: 'intreNoFrame' };
   const r = intrecciatoSlits(frame.points, p); return r.slits.length ? { p, frame, r } : { error: 'intreNone' };
 }
+/** この枠の中に前に作った切り込み（作り直すときに消すもの）。 */
+function intreOldIds(frame) { return new Set(doc.shapes.filter(s => s.intre && s.type === 'polyline' && editable(s) && s.points.every(q => insideRing(q, frame.points))).map(s => s.id)); }
+/** 小窓の数字が変わったとき：数え直しを予約し、その枠に切り込みがもう作ってあれば、作り直す（事業主 2026-12-08「数値を変えたらそれに追従して図面が動くように」）。最初の1回はボタンで作る（小窓を開いただけ・図形を選び替えただけでは図面を変えない）。 */
+function scheduleIntreAuto() { intreAuto = true; scheduleIntreInfo(); }
 function refreshIntreInfo() {
-  if ($('intreBar').hidden !== false) return; const plan = intrePlan();
+  if ($('intreBar').hidden !== false) return; let plan = intrePlan();
+  if (intreAuto) { intreAuto = false; if (!plan.error && intreOldIds(plan.frame).size) { makeIntrecciato(true); return; } }   /* makeIntrecciato の最後で、もう一度ここを通る（intreAuto は下ろしてあるので繰り返さない） */
   $('intreInfo').textContent = plan.error ? t(plan.error) : t('intreInfo', { n: plan.r.slits.length }); $('intreRun').disabled = !!plan.error;
 }
 /** 小窓の「買う」リンク：選んだ幅のパンチを売っているお店（INTRE_PUNCHES・INTRE_SHOPS の順）を、お店ごとのリンクで並べる。楽天はアフィリエイトのリンクになり、そのことを文字で出す（ステマ規制）。売っているお店が無い幅なら、行ごと出さない。 */
@@ -10883,23 +10888,26 @@ function refreshIntreBar() { if ($('intreBar').hidden === false) scheduleIntreIn
 function openIntreBar() { $('intreBar').hidden = false; syncIntreRow(); syncIntreBuy(); refreshIntreInfo(); }
 function closeIntreBar() { $('intreBar').hidden = true; clearTimeout(intreInfoTimer); }
 /** ボタン「切り込みを作る」：選んだ枠の中だけに、切り込みを並べる。戻り値は作った本数。元に戻すは1回。枠は選んだまま（数字を変えて、すぐ作りなおせる）。 */
-function makeIntrecciato() {
+function makeIntrecciato(auto = false) {
   const plan = intrePlan(); if (plan.error) { $('hint').textContent = t(plan.error); refreshIntreInfo(); return 0; }
-  const { frame, r } = plan, base = doc.shapes.find(s => s.id === frame.ids[0]), keep = new Set(selected);
-  const old = new Set(doc.shapes.filter(s => s.intre && s.type === 'polyline' && editable(s) && s.points.every(q => insideRing(q, frame.points))).map(s => s.id));
-  cancel(); commit(() => {
+  const { frame, r } = plan, base = doc.shapes.find(s => s.id === frame.ids[0]), keep = new Set(selected), key = [...frame.ids].sort().join(',');
+  const old = intreOldIds(frame);
+  cancel(); const seq0 = commitSeq, merge = auto && old.size > 0 && intreLast?.seq === seq0 && intreLast.key === key && intreLast.len === undo.length;   /* 同じ枠で、前に作ってから他の編集が無い → 元に戻すは、まとめて1回（作る前に戻る） */
+  commit(() => {
     if (old.size) doc.shapes = doc.shapes.filter(s => !old.has(s.id));
     const gid = nextGroupId(doc.shapes, doc.holes), used = new Set(doc.shapes.map(s => s.id)), layer = decorLayerOr(base.layer); let n = 1;   /* 切り込みは柄の層（事業主 2026-12-08 決定A・それまでは枠と同じ層）。色は枠に合わせる */
     for (const sl of r.slits) { while (used.has('s' + n)) n++; used.add('s' + n); doc.shapes.push({ id: 's' + n, layer, ...(base.color ? { color: base.color } : {}), type: 'polyline', closed: false, points: sl.points, intre: true, groupId: gid }); }
   });
+  if (merge && commitSeq !== seq0) undo.pop();   /* いま積んだ「作り直す前」を捨て、その下の「最初に作る前」を残す */
+  intreLast = { seq: commitSeq, key, len: undo.length };   /* len：元に戻す・やり直しで履歴が動いたら、まとめない */
   selected = new Set([...keep].filter(id => !old.has(id))); renderLayers(); updateUI(); draw();
-  $('hint').textContent = t('intreDone', { n: r.slits.length }) + (old.size ? t('intreRemade', { m: old.size }) : ''); refreshIntreInfo(); return r.slits.length;
+  $('hint').textContent = auto ? t('intreFollowed', { n: r.slits.length }) : t('intreDone', { n: r.slits.length }) + (old.size ? t('intreRemade', { m: old.size }) : ''); refreshIntreInfo(); return r.slits.length;
 }
 $('intreRun').onclick = () => { countUse('intrecciato'); makeIntrecciato(); }; $('intreClose').onclick = closeIntreBar;
-for (const id of ['intreWidth', 'intreGap']) $(id).addEventListener('change', () => { syncIntreRow(); syncIntreBuy(); scheduleIntreInfo(); });
+for (const id of ['intreWidth', 'intreGap']) { const on = () => { syncIntreRow(); syncIntreBuy(); scheduleIntreAuto(); }; $(id).addEventListener('change', on); $(id).addEventListener('input', on); }   /* 打っている途中（input）でも追従する。続けて打っても、作り直しは 250ms 後に1回 */
 for (const row of ['intreBuy', 'intreNeedle']) for (const k of INTRE_SHOPS) $(row + '_' + k).addEventListener('click', () => countUse(row + k));   /* パンチの「買う」を押した回数（お店ごと・何も送らない・利用の数だけ） */
-$('intreRow').addEventListener('change', () => { intreRowTouched = String($('intreRow').value).trim() !== ''; syncIntreRow(); scheduleIntreInfo(); });   /* 空にすると、また自動（幅＋となりとの間）に戻る */
-for (const id of ['intreAngle', 'intreMargin', 'intrePair']) $(id).addEventListener('change', scheduleIntreInfo);
+{ const on = () => { intreRowTouched = String($('intreRow').value).trim() !== ''; syncIntreRow(); scheduleIntreAuto(); }; $('intreRow').addEventListener('change', on); $('intreRow').addEventListener('input', on); }   /* 空にすると、また自動（幅＋となりとの間）に戻る */
+for (const id of ['intreAngle', 'intreMargin', 'intrePair']) { $(id).addEventListener('change', scheduleIntreAuto); if (id !== 'intrePair') $(id).addEventListener('input', scheduleIntreAuto); }
 for (const id of ['intreGap', 'intreRow', 'intreAngle', 'intreMargin']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur?.(); if (id !== 'intreRow') syncIntreRow(); else intreRowTouched = String($('intreRow').value).trim() !== ''; makeIntrecciato(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeIntreBar(); canvas.focus?.(); } });
 function applyRotate() {
   const angle = Number($('rotateA').value);
