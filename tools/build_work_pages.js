@@ -306,6 +306,9 @@ function buildIndexedHtml(w, head) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/ns-factory/assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/ns-factory/assets/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="/ns-factory/assets/icons/apple-touch-icon.png">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonical)}">
@@ -385,6 +388,9 @@ function buildListHtml(indexed, heads) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/ns-factory/assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/ns-factory/assets/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="/ns-factory/assets/icons/apple-touch-icon.png">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonical)}">
@@ -487,6 +493,9 @@ function buildRedirectHtml(w) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/ns-factory/assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/ns-factory/assets/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="/ns-factory/assets/icons/apple-touch-icon.png">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonical)}">

@@ -225,6 +225,9 @@ function head(title, desc, canonicalPath, ogImage, extraHead) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/ns-factory/assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/ns-factory/assets/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="/ns-factory/assets/icons/apple-touch-icon.png">
 <!-- 自動生成: tools/build_refill_pages.js（refill-pdf/refills-data.json から）。⛔ 手で編集しない。
      ⛔ このリポジトリは public。販売するPDFの実体をリポジトリ内に置かない（受け渡しは Stripe 決済確認 → GAS が Drive の限定リンクを発行）。 -->
 <title>${esc(title)}</title>
