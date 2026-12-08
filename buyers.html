@@ -10,6 +10,10 @@
 <meta name="robots" content="noindex, nofollow">
 <title>購入者推移 | N's factory</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+<!-- 購入者の地域の地図（2026-12-08） -->
+<script src="https://cdn.jsdelivr.net/npm/d3-array@3/dist/d3-array.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-geo@3/dist/d3-geo.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
 <style>
 /* API費用（api-costs.html）と同じダーク管制室テーマ */
 *,*::before,*::after{box-sizing:border-box}
@@ -62,6 +66,22 @@ td{padding:5px 10px;border-bottom:1px solid #21262d;text-align:right;
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .table-scroll{overflow-x:auto}
 .notes{margin:0;padding-left:18px;font-size:12px;color:#9aa4af;line-height:1.8}
+/* 購入者の地域 */
+.region-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 10px;font-size:12px;color:#c9d1d9}
+.region-bar label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.region-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,2fr);gap:14px;align-items:start}
+@media (max-width:720px){.region-grid{grid-template-columns:1fr}}
+.map-wrap{position:relative;background:#0d1117;border:1px solid #30363d;border-radius:10px;padding:6px}
+.map-wrap svg{display:block;width:100%;height:auto}
+.map-wrap path.pref{stroke:#0d1117;stroke-width:.6;cursor:pointer}
+.map-wrap path.pref.on{stroke:#e6edf3;stroke-width:1.6}
+.map-tip{position:absolute;pointer-events:none;display:none;padding:5px 9px;border-radius:6px;font-size:12px;
+  background:#161b22;border:1px solid #30363d;color:#e6edf3;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.map-legend{display:flex;flex-wrap:wrap;gap:10px;padding:6px 4px 2px;font-size:11px;color:#9aa4af}
+.map-legend span{display:flex;align-items:center;gap:4px}
+.region-tables h3{margin:0 0 6px;font-size:12px;color:#9aa4af;font-weight:normal}
+.region-tables h3:not(:first-child){margin-top:14px}
+.region-scroll{max-height:260px;overflow-y:auto}
 .notes b{color:#c9d1d9}
 
 .auth-overlay{
@@ -148,6 +168,39 @@ td{padding:5px 10px;border-bottom:1px solid #21262d;text-align:right;
     <h2>販路の推移 <span class="sub">月別の取引件数を販路で積み上げ</span></h2>
     <div class="legend" id="chLegend"></div>
     <div class="chart" style="height:260px"><canvas id="chChart" role="img" aria-label="月別の販路別の取引件数">販路の推移</canvas></div>
+  </div>
+
+  <!-- 購入者の地域（2026-12-08 事業主決定A）。住所が分かる人だけ。請求書GAS customerRegionStats は都道府県・市区町村・購入日だけを返す -->
+  <div class="panel" id="regionPanel">
+    <h2>購入者の地域 <span class="sub">住所から都道府県が分かる人だけ・表示期間に買った人</span></h2>
+    <div class="region-bar">
+      <label><input type="checkbox" id="regionAfterRetire"> 退職日（2024/4/12）より後の購入だけ</label>
+      <span class="meta" id="regionSummary"></span>
+    </div>
+    <div class="region-grid">
+      <div class="map-wrap" id="mapWrap">
+        <svg id="regionMap" viewBox="0 0 600 560" role="img" aria-label="都道府県別の購入者数の地図"></svg>
+        <div class="map-tip" id="mapTip"></div>
+        <div class="map-legend" id="mapLegend"></div>
+      </div>
+      <div class="region-tables">
+        <h3>都道府県別</h3>
+        <div class="table-scroll region-scroll"><table>
+          <thead><tr><th>都道府県</th><th>人数</th><th>割合</th></tr></thead>
+          <tbody id="prefBody"></tbody>
+        </table></div>
+        <h3>千葉県の市町村</h3>
+        <div class="table-scroll region-scroll"><table>
+          <thead><tr><th>市町村</th><th>人数</th></tr></thead>
+          <tbody id="chibaBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+    <ul class="notes" style="margin-top:10px">
+      <li>住所を受け取る販路（直接・BASE・オーダーなど）の人だけです。匿名で送る販路（メルカリなど）の人は入らないので、その分だけ偏ります。</li>
+      <li>この画面には都道府県と市区町村の人数だけを出します（名前・番地は請求書GASから送りません）。退職日より前の人も入るので、外に出す資料には「退職日より後の購入だけ」で数えてください。</li>
+      <li>地図のデータ：dataofjapan/land（国土数値情報の行政区域データを加工したもの）。</li>
+    </ul>
   </div>
 
   <div class="panel">
@@ -496,20 +549,140 @@ function showErr(html) {
   el.style.display = 'block';
 }
 
+// ================================================================
+// 購入者の地域（地図・都道府県別・千葉県の市町村）
+// ================================================================
+let REGION = null;      // 請求書GAS customerRegionStats の応答（{data:[{pref, city, dates[]}], buyers, noAddress, unknownPref}）
+let JAPAN_GEO = null;   // 都道府県の形（初回だけ読み込む）
+const RETIRE_NEXT = '2024-04-13';  // 退職日（2024-04-12）の翌日。外に出してよい購入はこの日から
+// 人数の濃淡（金色1色の暗→明・0人は面の色）。段は表示中の最大人数を5等分
+const REGION_STEPS = ['#4a3a17', '#7a5c1c', '#a87c22', '#d4a032', '#f2cc60'];
+const REGION_ZERO = '#21262d';
+
+async function loadJapanGeo() {
+  if (JAPAN_GEO) return JAPAN_GEO;
+  const res = await fetch('https://cdn.jsdelivr.net/gh/dataofjapan/land@master/japan.topojson');
+  if (!res.ok) throw new Error('地図のデータを読めませんでした（HTTP ' + res.status + '）');
+  const topo = await res.json();
+  JAPAN_GEO = topojson.feature(topo, topo.objects[Object.keys(topo.objects)[0]]);
+  return JAPAN_GEO;
+}
+const prefNameOf = f => String((f.properties && (f.properties.nam_ja || f.properties.name_ja || f.properties.nam)) || '');
+
+function regionCounts() {
+  const months = new Set(SHOWN_MONTHS);
+  const afterOnly = document.getElementById('regionAfterRetire').checked;
+  const all = MONTHS === 0;
+  const pref = {}, chiba = {};
+  let n = 0;
+  (REGION.data || []).forEach(c => {
+    const hit = c.dates.some(d => {
+      if (!d) return all && !afterOnly;           // 日付の無い取引は全期間だけ数える（退職後だけのときは数えない）
+      if (afterOnly && d < RETIRE_NEXT) return false;
+      return months.has(d.slice(0, 7));
+    });
+    if (!hit) return;
+    n++;
+    pref[c.pref] = (pref[c.pref] || 0) + 1;
+    if (c.pref === '千葉県') { const k = c.city || '（市町村不明）'; chiba[k] = (chiba[k] || 0) + 1; }
+  });
+  return { n, pref, chiba, afterOnly };
+}
+
+async function renderRegion() {
+  const sum = document.getElementById('regionSummary');
+  const svg = document.getElementById('regionMap');
+  if (window.hideRegionTip) window.hideRegionTip();
+  if (!REGION) { sum.textContent = '地域のデータを読めませんでした（他のグラフには影響ありません）'; return; }
+  const rc = regionCounts();
+  sum.textContent = '地域が分かる人 ' + rc.n + '人（全期間の購入者 ' + REGION.buyers + '人のうち住所なし ' + REGION.noAddress + '人・都道府県が読めない ' + REGION.unknownPref + '人）';
+
+  // 表（都道府県別・千葉県の市町村）
+  const prefRows = Object.entries(rc.pref).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+  document.getElementById('prefBody').innerHTML = prefRows.length
+    ? prefRows.map(([p, v]) => '<tr><td>' + esc(p) + '</td><td>' + v + '人</td><td>' + Math.round(v / rc.n * 100) + '%</td></tr>').join('')
+    : '<tr><td colspan="3" class="empty">この期間はいません</td></tr>';
+  const chibaRows = Object.entries(rc.chiba).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+  document.getElementById('chibaBody').innerHTML = chibaRows.length
+    ? chibaRows.map(([c, v]) => '<tr><td>' + esc(c) + '</td><td>' + v + '人</td></tr>').join('')
+    : '<tr><td colspan="2" class="empty">この期間はいません</td></tr>';
+
+  // 地図
+  let geo;
+  try { geo = await loadJapanGeo(); }
+  catch (e) { svg.innerHTML = '<text x="300" y="280" fill="#9aa4af" font-size="14" text-anchor="middle">' + esc(e.message) + '</text>'; return; }
+  const max = Math.max(0, ...Object.values(rc.pref));
+  const stepOf = v => (!v || !max) ? -1 : Math.min(REGION_STEPS.length - 1, Math.ceil(v / max * REGION_STEPS.length) - 1);
+  const colorOf = v => stepOf(v) < 0 ? REGION_ZERO : REGION_STEPS[stepOf(v)];
+
+  // 沖縄県は左上の枠に別に描く（一緒に収めると本土が小さくなるため）
+  const W = 600, H = 560;
+  const main = { type: 'FeatureCollection', features: geo.features.filter(f => prefNameOf(f) !== '沖縄県') };
+  const oki = { type: 'FeatureCollection', features: geo.features.filter(f => prefNameOf(f) === '沖縄県') };
+  // 本土は北海道〜九州の範囲に合わせる（東京都の小笠原など遠い島まで収めると本土が小さくなるため・遠い島は枠の外）
+  const mainBox = { type: 'MultiPoint', coordinates: [[128.6, 30.9], [145.9, 30.9], [145.9, 45.6], [128.6, 45.6]] };
+  const pMain = d3.geoMercator().fitExtent([[150, 10], [W - 10, H - 10]], mainBox);
+  const pOki = d3.geoMercator().fitExtent([[18, 18], [132, 112]], oki);
+  const gMain = d3.geoPath(pMain), gOki = d3.geoPath(pOki);
+  const pathHtml = (f, g) => {
+    const name = prefNameOf(f), v = rc.pref[name] || 0;
+    return '<path class="pref" d="' + g(f) + '" fill="' + colorOf(v) + '" data-pref="' + esc(name) + '" data-v="' + v + '"></path>';
+  };
+  svg.innerHTML =
+    '<rect x="10" y="10" width="130" height="110" rx="6" fill="none" stroke="#30363d"></rect>' +
+    '<text x="16" y="133" fill="#8b949e" font-size="11">沖縄県</text>' +
+    main.features.map(f => pathHtml(f, gMain)).join('') + oki.features.map(f => pathHtml(f, gOki)).join('');
+
+  // 凡例（0人＋5段の人数の幅）
+  const legend = ['<span><span class="box" style="background:' + REGION_ZERO + ';border:1px solid #30363d"></span>0人</span>'];
+  REGION_STEPS.forEach((c, i) => {
+    const lo = Math.floor(max * i / REGION_STEPS.length) + 1, hi = Math.floor(max * (i + 1) / REGION_STEPS.length);
+    if (hi >= lo) legend.push('<span><span class="box" style="background:' + c + '"></span>' + (lo === hi ? lo : lo + '〜' + hi) + '人</span>');
+  });
+  document.getElementById('mapLegend').innerHTML = legend.join('');
+}
+
+// 地図に指・マウスを当てると、その都道府県の人数を出す
+(function () {
+  const wrap = document.getElementById('mapWrap'), tip = document.getElementById('mapTip');
+  let on = null;
+  const show = e => {
+    const t = e.target.closest && e.target.closest('path.pref');
+    if (on && on !== t) on.classList.remove('on');
+    if (!t) { tip.style.display = 'none'; on = null; return; }
+    on = t; t.classList.add('on'); t.parentNode.appendChild(t);  // 枠線が隣に隠れないよう前面へ
+    tip.textContent = t.dataset.pref + '　' + t.dataset.v + '人';
+    const r = wrap.getBoundingClientRect();
+    tip.style.display = 'block';
+    const x = Math.min(e.clientX - r.left + 12, r.width - tip.offsetWidth - 4);
+    tip.style.left = Math.max(4, x) + 'px';
+    tip.style.top = Math.max(4, e.clientY - r.top - 34) + 'px';
+  };
+  wrap.addEventListener('mousemove', show);
+  wrap.addEventListener('click', show);
+  const hide = () => { tip.style.display = 'none'; if (on) on.classList.remove('on'); on = null; };
+  wrap.addEventListener('mouseleave', hide);
+  window.addEventListener('resize', hide);   // 古い位置の吹き出しが残って横にはみ出さないように
+  window.hideRegionTip = hide;
+})();
+
 async function load() {
   const badge = document.getElementById('liveBadge');
   badge.textContent = '読み込み中…'; badge.className = 'live';
   try {
-    const [r, cu] = await Promise.all([
+    const [r, cu, rg] = await Promise.all([
       gasPostRetry({ action: 'listCustomerTransactions', adminKey: getKey() }),
-      gasPostRetry({ action: 'listCustomers', adminKey: getKey() }).catch(() => null)  // 読めなくてもグラフは出す（購入者不明を区別しないだけ）
+      gasPostRetry({ action: 'listCustomers', adminKey: getKey() }).catch(() => null),  // 読めなくてもグラフは出す（購入者不明を区別しないだけ）
+      gasPostRetry({ action: 'customerRegionStats', adminKey: getKey() }).catch(() => null)  // 読めなくても他のグラフは出す
     ]);
+    REGION = rg && rg.success ? rg : null;
     UNKNOWN_IDS = new Set(((cu && cu.success && cu.data) || [])
       .filter(c => /購入者不明$/.test(String(c.name || '').trim())).map(c => String(c.id)));
     if (!r.success) throw new Error(r.error === 'unauthorized' ? '鍵が通りませんでした。管理画面にログインし直してください' : (r.error || '取得に失敗しました'));
     RAW = r.data || [];
     document.getElementById('loadErr').style.display = 'none';
     render();
+    renderRegion();
     document.getElementById('updatedAt').textContent = '読み込み: ' + new Date().toLocaleString('ja-JP') + '・取引 ' + RAW.length + '件';
     badge.textContent = '● 最新';
   } catch (e) {
@@ -523,8 +696,9 @@ document.getElementById('range').addEventListener('click', e => {
   if (!b) return;
   MONTHS = Number(b.dataset.m);
   document.querySelectorAll('#range button').forEach(x => x.classList.toggle('on', x === b));
-  if (RAW) render();
+  if (RAW) { render(); renderRegion(); }
 });
+document.getElementById('regionAfterRetire').addEventListener('change', () => { if (RAW) renderRegion(); });
 
 if (checkSession()) {
   document.getElementById('authOverlay').style.display = 'none';
