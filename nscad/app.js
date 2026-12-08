@@ -165,12 +165,12 @@ const isMac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
 /** 実線・点線の表示チェックを今の状態に合わせる。選択中の図形のうち、隠れたものは選択から外す。 */
 /** 「実線／点線を隠しています」の印（事業主 2026-11-05 改善提案）：表示メニューで隠している間、上の帯に出す。押すと両方とも表示に戻す。折り線・リフィル・オフセット・縫い線が「消えた」と思われる場面が続いたため */
 function syncViewHiddenBadge() {
-  const b = $('viewHiddenBadge'); if (!b) return; const off = [!viewShow.solid && 'Solid', !viewShow.dashed && 'Dashed'].filter(Boolean);
+  const b = $('viewHiddenBadge'); if (!b) return; const off = [!viewShow.solid && 'Solid', !viewShow.dashed && 'Dashed'].filter(Boolean), texts = viewShow.text ? '' : t('viewHiddenText');   /* 文字を隠している間も印を出す（事業主 2026-12-08「テキストの表示ON/OFFが欲しい」） */
   const lines = off.length === 2 ? t('viewHiddenBoth') : off.length ? t('viewHidden' + off[0]) : '', hiddenLayers = doc.layers.filter(l => !l.visible).map(layerName), layers = hiddenLayers.length ? t('viewHiddenLayers', { names: hiddenLayers.join('・') }) : '';
-  b.hidden = !lines && !layers; b.textContent = [lines, layers].filter(Boolean).join(' / ');
+  b.hidden = !lines && !texts && !layers; b.textContent = [lines, texts, layers].filter(Boolean).join(' / ');
 }
 function syncViewShow(save) {
-  $('showSolid').checked = viewShow.solid; $('showDashed').checked = viewShow.dashed; syncViewHiddenBadge();
+  $('showSolid').checked = viewShow.solid; $('showDashed').checked = viewShow.dashed; if ($('showText')) $('showText').checked = viewShow.text; syncViewHiddenBadge();
   if (save) { try { localStorage.setItem('leather-cad.view', JSON.stringify(viewShow)); } catch { /* 保存できなくても続ける */ } }
   selected = new Set([...selected].filter(id => { const x = doc.shapes.find(y => y.id === id); return !x || viewShows(x); })); cancel(); draw(); scheduleOutSummary();
 }
@@ -482,7 +482,7 @@ function drawQuad(dpr) {
 const layerVisible = s => doc.layers.find(l => l.id === s.layer)?.visible;
 const layerEditable = s => { const l = doc.layers.find(l => l.id === s.layer); return l?.visible && !l.locked && !hwHidden(s) && (exporting || viewShows(s)); };
 /** 実線・点線（ガイド）ごとの表示のオンオフ。レイヤーとは別で、画面だけの切り替え（印刷・書き出しには効かない）。点線＝線種が点線、またはガイドの層の線。文字・寸法・折り線・下絵は対象外。 */
-const viewShow = { solid: true, dashed: true, colors: true, hardware: true, secDims: true, stitch: false, pitchOff: true, zipper: true };   /* hardware：「金具」の層の表示と連動（金属の色を付けた図形も一緒に隠す）。レイヤーの表示は「表示」メニューのレイヤー一覧（renderViewLayers）からも切り替えられる */   /* hardware：金具（「金具」の層の図形・金属の色を付けた図形）を見せるか。画面と書き出し・印刷の両方に効く（保存はしない） */   /* colors：色（革色・質感・金属の色・糸の色）の塗りを見せるか（事業主の希望 2026-10-18「レーザーカットで不要な要素は非表示に」。画面と色つきの書き出し（PNG・SVG）に効く。保存はしない＝開き直すと色が出る） */
+const viewShow = { solid: true, dashed: true, text: true, colors: true, hardware: true, secDims: true, stitch: false, pitchOff: true, zipper: true };   /* hardware：「金具」の層の表示と連動（金属の色を付けた図形も一緒に隠す）。レイヤーの表示は「表示」メニューのレイヤー一覧（renderViewLayers）からも切り替えられる */   /* hardware：金具（「金具」の層の図形・金属の色を付けた図形）を見せるか。画面と書き出し・印刷の両方に効く（保存はしない） */   /* colors：色（革色・質感・金属の色・糸の色）の塗りを見せるか（事業主の希望 2026-10-18「レーザーカットで不要な要素は非表示に」。画面と色つきの書き出し（PNG・SVG）に効く。保存はしない＝開き直すと色が出る） */
 /** 菱目の見せ方：'auto'（今までどおり：画面は塗り・書き出しは線）・'fill'（塗り）・'line'（線）。目打ちの穴のデータは変えない。 */
 const DIAMOND_KEY = 'leather-cad.diamondStyle';
 /** 保存した「菱目の見せ方」を選択欄に戻す（開き直しても残る）。壊れた値は無視。 */
@@ -542,10 +542,10 @@ function syncOutSummary() {
 let outSummaryTimer = 0;
 const scheduleOutSummary = () => { clearTimeout(outSummaryTimer); outSummaryTimer = setTimeout(syncOutSummary, 300); };
 const outScopeNote = () => { const n = outputSelIds().size; return ' ' + (n ? t('outScopeSel', { n }) : t('outScopeAll')); };
-const VIEW_FREE_TYPES = ['text', 'dimension', 'fold', 'image'];
+const VIEW_FREE_TYPES = ['text', 'dimension', 'fold', 'image'];   /* 実線・点線の入り切りに左右されない種類。文字だけは「文字を表示」（viewShow.text）で隠せる（事業主 2026-12-08）。寸法の数字は対象外（寸法の層で隠す） */
 /* ガイド層の図形は「点線を表示」の側（2026-10-16）。ただし平面図が置いたリフィル（foldFlat・青い実線と穴の〇）は実線の側：点線を切ると白い紙ごと消えた（事業主 2026-11-05「点線表示を消すとリフィルまで消えてしまう」） */
-const viewShows = s => VIEW_FREE_TYPES.includes(s.type) || viewShow[s.lineStyle === 'dashed' || (s.layer === 'guide' && !s.foldFlat) ? 'dashed' : 'solid'];
-try { const v = JSON.parse(localStorage.getItem('leather-cad.view') || '{}'); if (v.solid === false) viewShow.solid = false; if (v.dashed === false) viewShow.dashed = false; if (v.secDims === false) viewShow.secDims = false; } catch { /* 保存できない環境でも操作を続ける */ }
+const viewShows = s => s.type === 'text' ? viewShow.text : VIEW_FREE_TYPES.includes(s.type) || viewShow[s.lineStyle === 'dashed' || (s.layer === 'guide' && !s.foldFlat) ? 'dashed' : 'solid'];
+try { const v = JSON.parse(localStorage.getItem('leather-cad.view') || '{}'); if (v.solid === false) viewShow.solid = false; if (v.dashed === false) viewShow.dashed = false; if (v.text === false) viewShow.text = false; if (v.secDims === false) viewShow.secDims = false; } catch { /* 保存できない環境でも操作を続ける */ }
 const visible = s => layerVisible(s) && !s.holeLink && !hwHidden(s) && (exporting || viewShows(s));
 /** 三面図・金具の自動生成など、図形の数値を使う計算では、実線・点線の表示切り替えを見ない（画面だけの切り替えのため）。 */
 const visibleData = s => layerVisible(s) && !s.holeLink;
@@ -1843,7 +1843,7 @@ function updateHiddenLeftBar() {
   const bar = $('hiddenLeftBar'); if (!bar) return;
   const h = hiddenLeft; let show = false;
   if (h && !exporting && h.doc === doc && h.seq === commitSeq && h.undoLen === undo.length) {
-    const key = [commitSeq, undo.length, viewShow.solid, viewShow.dashed, viewShow.hardware, doc.layers.map(l => (l.visible ? 1 : 0) + '' + (l.locked ? 1 : 0)).join('')].join('|');
+    const key = [commitSeq, undo.length, viewShow.solid, viewShow.dashed, viewShow.text, viewShow.hardware, doc.layers.map(l => (l.visible ? 1 : 0) + '' + (l.locked ? 1 : 0)).join('')].join('|');
     if (key !== hiddenLeftKey) { hiddenLeftKey = key; const set = new Set(h.ids), own = new Set(h.ownerIds || []); hiddenLeftN = doc.shapes.filter(s => set.has(s.id) && !shapeLocked(s) && (own.has(s.id) || !layerEditable(s))).length; }   /* 動かせる線の数（隠れた線は、点線を表示に戻すなどで見えたら減る。持ち主の線は見えていても数える） */
     show = hiddenLeftN > 0 || h.carryN > 0;
   }
@@ -2448,7 +2448,8 @@ function initLayers() {
   $('showSolid').checked = viewShow.solid; $('showDashed').checked = viewShow.dashed;
   $('showSolid').addEventListener('change', e => { viewShow.solid = e.target.checked; syncViewShow(true); });
   $('showDashed').addEventListener('change', e => { viewShow.dashed = e.target.checked; syncViewShow(true); });
-  if ($('viewHiddenBadge')) { $('viewHiddenBadge').onclick = () => { viewShow.solid = true; viewShow.dashed = true; if (doc.layers.some(l => !l.visible)) showAllLayers(); syncViewShow(true); $('hint').textContent = t('viewHiddenRestored'); };   /* 隠しているレイヤーも全部表示に戻す */ syncViewHiddenBadge(); }   /* 開いた直後（前回オフのまま）も印を出す */
+  if ($('showText')) { $('showText').checked = viewShow.text; $('showText').addEventListener('change', e => { viewShow.text = e.target.checked; syncViewShow(true); }); }   /* 文字（文字の道具で書いたもの）の表示・非表示。画面と PNG だけ（実線・点線と同じ） */
+  if ($('viewHiddenBadge')) { $('viewHiddenBadge').onclick = () => { viewShow.solid = true; viewShow.dashed = true; viewShow.text = true; if (doc.layers.some(l => !l.visible)) showAllLayers(); syncViewShow(true); $('hint').textContent = t('viewHiddenRestored'); };   /* 隠しているレイヤーも全部表示に戻す */ syncViewHiddenBadge(); }   /* 開いた直後（前回オフのまま）も印を出す */
   $('showColors').checked = viewShow.colors; $('showColors').addEventListener('change', e => { viewShow.colors = e.target.checked; draw(); });
   $('showSecDims').checked = viewShow.secDims; $('showSecDims').addEventListener('change', e => { viewShow.secDims = e.target.checked; syncViewShow(true); });   /* 断面の寸法をいつも出す */
   $('showStitch').checked = viewShow.stitch; $('showStitch').addEventListener('change', e => { viewShow.stitch = e.target.checked; draw(); });
@@ -10707,6 +10708,13 @@ function showDashedView() {
   try { localStorage.setItem('leather-cad.view', JSON.stringify(viewShow)); } catch { /* 保存できなくても続ける */ }
   return true;
 }
+/** 「表示」の「文字」が切れているとき、文字を書いても見えない。文字を書いた場面で、切れていたらオンにする（showDashedView と同じ考え方）。オンにしたら true。 */
+function showTextView() {
+  if (viewShow.text) return false;
+  viewShow.text = true; if ($('showText')) $('showText').checked = true; syncViewHiddenBadge();
+  try { localStorage.setItem('leather-cad.view', JSON.stringify(viewShow)); } catch { /* 保存できなくても続ける */ }
+  return true;
+}
 function toggleDrawDashed() { drawDashed = !drawDashed; const b = $('drawDashed'); b.classList?.toggle?.('active', drawDashed); b.setAttribute?.('aria-pressed', String(drawDashed)); $('hint').textContent = t(drawDashed ? (showDashedView() ? 'dashedViewAutoOn' : 'drawDashedOn') : 'drawDashedOff'); if (drawDashed) draw(); }
 function addShape(shape) {
   const layer = doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked) || doc.layers.find(l => l.visible && !l.locked);
@@ -10719,6 +10727,7 @@ function addShape(shape) {
   const toDims = rest.type === 'dimension' && !doc.layers.find(l => l.id === DIM_LAYER)?.locked; if (toDims) target = DIM_LAYER;   /* 寸法線は「寸法」の層（事業主 2026-12-07 決定A・それまではガイド）。無ければ作り、隠していれば表示にする */
   const dashed = (target === 'guide' || (drawDashed && DASH_DRAW_MODES.includes(mode))) && ['line', 'circle', 'arc', 'bezier', 'polyline', 'path'].includes(rest.type) && !rest.lineStyle ? { lineStyle: 'dashed' } : {}; /* ガイドの層に描く線は、自動で点線。「点線で描く」がオンの間は、作図の道具で描く線も点線 */
   const turnedOn = (dashed.lineStyle === 'dashed' || rest.lineStyle === 'dashed') && showDashedView();   /* 点線を描いたのに「点線を表示」が切れていると見えない */
+  const textOn = rest.type === 'text' && showTextView();   /* 文字を書いたのに「文字を表示」が切れていると見えない */
   if (mode === 'cushion' && rest.type === 'polyline' && rectBoxOf(rest)) {   /* クッション形ツール：描いた矩形を、上の欄の膨らみ・角の丸めのクッション形にして置く（元に戻すは1回） */
     const b = rectBoxOf(rest), num = k => { const v = Number($(k)?.value || 0); return Number.isFinite(v) ? v : 0; }, res = cushionShapes({ ...b, by: num('cushNewBy'), bx: num('cushNewBx'), r: Math.max(0, num('cushNewR')) });
     if (res && (res.bx || res.by || res.r)) {
@@ -10729,6 +10738,7 @@ function addShape(shape) {
   }
   commit(() => { if (toDims) ensureDimLayer(doc).visible = true; doc.shapes.push({ id, layer: target, ...dashed, ...rest }); selected = new Set([id]); }); if (toDims) renderLayers();
   if (turnedOn) $('hint').textContent = t('dashedViewAutoOn');
+  if (textOn) $('hint').textContent = t('textViewAutoOn');
 }
 function freshId(items, prefix) {
   const used = new Set(items.map(s => s.id)); /* 空き番号の検索を Set で速くする（結果は同じ：未使用で最小の番号） */
