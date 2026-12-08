@@ -245,6 +245,37 @@ let RAW = null;       // 取引の一覧（読み込み1回）
 let UNKNOWN_IDS = new Set();
 let MONTHS = 12;      // 表示期間（0＝全期間）
 const charts = {};
+let SHOWN_MONTHS = [];  // いま表示している月（'YYYY-MM'）。開業日の線の位置決めに使う
+
+// 開業日の縦線（2026-12-08 事業主「開業した日のラインが見えない」）。表示期間に開業月が入るときだけ描く
+const KAIGYO = { y: 2025, m: 2, d: 26, label: '開業 2025/2/26', color: '#e3b341' };
+Chart.register({
+  id: 'kaigyoLine',
+  afterDatasetsDraw(chart) {
+    const ym = KAIGYO.y + '-' + String(KAIGYO.m).padStart(2, '0');
+    const idx = SHOWN_MONTHS.indexOf(ym);
+    const xs = chart.scales.x, area = chart.chartArea;
+    if (idx < 0 || !xs || !area) return;
+    const n = SHOWN_MONTHS.length;
+    const band = n > 1 ? Math.abs(xs.getPixelForValue(1) - xs.getPixelForValue(0)) : area.right - area.left;
+    const days = new Date(KAIGYO.y, KAIGYO.m, 0).getDate();
+    const x = xs.getPixelForValue(idx) + ((KAIGYO.d - 0.5) / days - 0.5) * band;
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.strokeStyle = KAIGYO.color; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = KAIGYO.color; ctx.textBaseline = 'top';
+    const w = ctx.measureText(KAIGYO.label).width;
+    const left = x + 4 + w > area.right;  // 右端に入りきらないときは線の左に書く
+    const tx = left ? x - 4 - w : x + 4;
+    ctx.fillStyle = 'rgba(13,17,23,.85)';  // 棒の上でも読めるよう地を敷く
+    ctx.fillRect(tx - 3, area.top + 1, w + 6, 15);
+    ctx.fillStyle = KAIGYO.color; ctx.textAlign = 'left';
+    ctx.fillText(KAIGYO.label, tx, area.top + 3);
+    ctx.restore();
+  },
+});
 
 function parseDate(v) {
   const s = String(v ?? '').trim();
@@ -355,6 +386,7 @@ function render() {
   const agg = aggregate(RAW);
   const all = Object.keys(agg.byMonth);
   const months = MONTHS ? all.slice(-MONTHS) : all;
+  SHOWN_MONTHS = months;
   const ms = months.map(ym => agg.byMonth[ym]);
   const labels = months.map((ym, i) => shortYm(ym, i === 0));
 
