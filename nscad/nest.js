@@ -77,6 +77,36 @@ function nstPack(order, rasters, gw, gh, gc, deadline, resv = null) {
   const last = sheets[sheets.length - 1], score = unplaced.length * 1e9 + sheets.length * 1e6 + (last ? last.rows * 1000 : 0);
   return { sheets, unplaced, score };
 }
+/* ---- 同じ形の型紙の向きをそろえる（事業主 2026-12-08「１本だけ別のところに並んでしまう」）。
+   1個ずつ「下の端がいちばん浅くなる置き方」を選ぶので、同じ帯を22本並べると、16本目あたりで「上に積む」より「右の空きに、縦で1本」の方が浅くなり、1本だけ縦になる（10×183mm・A4 縦・余白2・間隔1 で 横21本・縦1本）。
+   並べ終えたあと、同じ形（面積・周の長さ・外接の四角の長い辺と短い辺が同じ）の型紙の向きがばらばらなら、その形の向きを1つに限って並べ直す。
+   採るのは、用紙の枚数も、入らない型紙の数も、増えないときだけ（増えるなら、今までどおり向きが混ざった並べ方のまま）。向きは、多い方から順に試す。180°回した向きは、同じ向きとして数える。 ---- */
+/** 外接の四角が最小になる向きで、長い辺が水平になる回転角（度）と、長い辺・短い辺の長さ。 */
+function nstLongAxis(pts) {
+  const m = nstMinRectAngle(pts), b = nstBox(pts.map(q => nstRot(q, m, pts[0]))), w = b.maxX - b.minX, h = b.maxY - b.minY;
+  return h > w ? { ang: m + 90, long: h, short: w } : { ang: m, long: w, short: h };
+}
+function nstAlignSame(r, valid, info, rasters, orders, pack, deadline) {
+  const dirOf = (id, ang) => { const I = info.get(id), mod = I.square ? 90 : 180, d = Math.round((((ang - I.axis) % mod + mod) % mod) * 2) / 2; return d >= mod ? 0 : d; };   /* 紙の上での、長い辺の向き（0.5°きざみ。正方形に近い形は 90°で一回り） */
+  const groups = new Map(); for (const p of valid) { const k = info.get(p.id).sig; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p.id); }
+  let cur = r, curR = rasters, tried = false;
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    const count = new Map(), mine = new Set(ids);
+    for (const sh of cur.sheets) for (const pl of sh.placed) if (mine.has(pl.piece.id)) { const d = dirOf(pl.piece.id, curR.get(pl.piece.id)[pl.ri].angle); count.set(d, (count.get(d) || 0) + 1); }
+    if (count.size < 2) continue;
+    if (tried && deadline && Date.now() > deadline) break;   /* 形の種類が多い図面で、待ち時間が伸びすぎないように（1種類めは必ず試す） */
+    tried = true;
+    for (const d of [...count.keys()].sort((a, b) => count.get(b) - count.get(a))) {
+      const lim = new Map(curR); let ok = true;
+      for (const id of ids) { const list = curR.get(id).filter(R => dirOf(id, R.angle) === d); if (!list.length) { ok = false; break; } lim.set(id, list); }
+      if (!ok) continue;
+      let got = null; for (const o of orders) { const t = pack(o, lim); if (t.unplaced.length <= cur.unplaced.length && t.sheets.length <= cur.sheets.length && (!got || t.score < got.score)) got = t; }
+      if (got) { cur = got; curR = lim; break; }
+    }
+  }
+  return { r: cur, rasters: curR };
+}
 /* ---- 間隔 0 のとき：置いたあとの型紙を、ぴったり接するまで寄せる（事業主 2026-11-08「隙間が０にならない」）。
    格子（既定 2mm）で置くと、少しでもかかる格子は塗るため、型紙どうしに 0.5〜2mm のすき間が残る。置いたあとで、本当の外形の重なりを調べて、左・上へ、重ならない限界まで動かす（0.001mm まで）。 ---- */
 const NST_TOUCH = 1e-6;
@@ -162,7 +192,8 @@ export function nestPieces(pieces, opts = {}) {
   for (const p of valid) {
     const c = (b => ({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }))(nstBox(p.points)), list = [];
     for (const ang of nstAngles(p.points, rotate && !p.fixed)) {   /* fixed：この1個は回転させない（文字のまとまり） */ const rp = p.points.map(q => nstRot(q, ang, c)), R = nstRaster(rp, cell); R.angle = ang; R.rp = rp; list.push(R); }
-    rasters.set(p.id, list); info.set(p.id, { center: c, area: nstArea(p.points), perim: p.points.reduce((s, q, i) => s + Math.hypot(q.x - p.points[(i + 1) % p.points.length].x, q.y - p.points[(i + 1) % p.points.length].y), 0), box: nstBox(p.points) });
+    const area = nstArea(p.points), perim = p.points.reduce((s, q, i) => s + Math.hypot(q.x - p.points[(i + 1) % p.points.length].x, q.y - p.points[(i + 1) % p.points.length].y), 0), ax = nstLongAxis(p.points);
+    rasters.set(p.id, list); info.set(p.id, { center: c, area, perim, box: nstBox(p.points), axis: ax.ang, square: ax.long - ax.short < 0.05, sig: [area, perim, ax.long, ax.short].map(v => v.toFixed(1)).join('|') });
   }
   const orders = [valid.slice().sort((a, b) => info.get(b.id).area - info.get(a.id).area), valid.slice().sort((a, b) => Math.max(info.get(b.id).box.maxX - info.get(b.id).box.minX, info.get(b.id).box.maxY - info.get(b.id).box.minY) - Math.max(info.get(a.id).box.maxX - info.get(a.id).box.minX, info.get(a.id).box.maxY - info.get(a.id).box.minY)), valid.slice().sort((a, b) => info.get(b.id).perim - info.get(a.id).perim)];
   const rnd = nstMulberry(seed);
@@ -179,6 +210,11 @@ export function nestPieces(pieces, opts = {}) {
   }
   if (!best) return { orient: orient === 'landscape' ? 'landscape' : 'portrait', sheetW, sheetH, margin, gap, sheets: [], unplaced: pieces.map(p => p.id), usage: 0, wasteRatio: 1 };
   const { pw, ph, name } = best, usableArea = (pw - 2 * margin) * (ph - 2 * margin - bottomMm); let r = best.r;
+  if (rotate) {   /* 同じ形の型紙の向きをそろえる（用紙の枚数・入らない数が増えないときだけ） */
+    const gw = Math.floor((pw - 2 * margin) / cell + 1e-9), gh = Math.floor((ph - 2 * margin - bottomMm) / cell + 1e-9), resv = reserve && reserve.w > 0 && reserve.h > 0 ? { x0: Math.max(0, gw - Math.ceil(reserve.w / cell - 1e-9)), y0: Math.max(0, gh - Math.ceil(reserve.h / cell - 1e-9)) } : null;
+    const al = nstAlignSame(r, valid, info, rasters, orders, (o, rs) => nstPack(o, rs, gw, gh, gc, 0, resv), Date.now() + Math.max(400, timeMs / 2));
+    r = al.r; for (const [k, v] of al.rasters) rasters.set(k, v);
+  }
   /* 書式の範囲を空けると入らない型紙（事業主 2026-12-05「販売用の書式を入れるを押すと、すべてのパーツでなく一部のパーツのみ表示して、並び替えられる」：
      A5 Slim の約305×229mm の型紙2個が、右下を空けた A3 に入らず、外れていた）：書式を入れない用紙を足して、そこに並べる（noReserve。書式は入れない） */
   if (reserve && r.unplaced.length) {
@@ -197,4 +233,19 @@ export function nestPieces(pieces, opts = {}) {
   });
   const total = sheets.reduce((s, sh) => s + sh.usedArea, 0), usage = sheets.length ? total / (sheets.length * usableArea) : 0;
   return { orient: name, sheetW: pw, sheetH: ph, margin, gap, reserve, bottomMm, sheets, unplaced: r.unplaced.concat(pieces.filter(p => !valid.includes(p)).map(p => p.id)), usage, wasteRatio: sheets.length ? 1 - usage : 1 };
+}
+/** 組ごとに分けて並べる：組の違う型紙は、同じ用紙に置かない（革の厚みごとに用紙を分ける・事業主 2026-12-08「各型紙に厚み情報を持たせ、用紙（厚み）ごとに分けることにしたい」）。
+ *  groups＝[{ key, pieces }]（pieces は nestPieces と同じ形。id は全部の組を通して重ならないこと）。opts は nestPieces と同じ。
+ *  用紙の向きは、全部の組で同じにする：orient が auto のときは、縦・横の両方で全部の組を並べて、入らない個数 → 用紙の枚数 → 使用率 の順に良い方。計算の持ち時間（timeMs）は、組の数で分ける。
+ *  戻り値は nestPieces と同じ形。sheets の各用紙に group（組の key）・groupK（その組の何枚目）・groupN（その組の枚数）が付く。groupSheets＝[{ key, sheets, items }]（組ごとの枚数と個数）。 */
+export function nestPiecesByGroup(groups, opts = {}) {
+  const list = groups.filter(g => g.pieces.length), orient = opts.orient || 'auto', timeMs = Math.max(300, Math.round((opts.timeMs ?? 1500) / Math.max(1, list.length)));
+  if (!list.length) return { ...nestPieces([], opts), groupSheets: [] };
+  const run = o => list.map(g => ({ g, r: nestPieces(g.pieces, { ...opts, orient: o, timeMs }) })), score = rs => [rs.reduce((s, x) => s + x.r.unplaced.length, 0), rs.reduce((s, x) => s + x.r.sheets.length, 0), -rs.reduce((s, x) => s + x.r.usage * x.r.sheets.length, 0)];
+  let runs;
+  if (orient === 'auto') { const a = run('portrait'), b = run('landscape'), sa = score(a), sb = score(b), k = [0, 1, 2].find(i => Math.abs(sa[i] - sb[i]) > 1e-9); runs = k !== undefined && sb[k] < sa[k] ? b : a; } else runs = run(orient);
+  const base = runs.find(x => x.r.sheets.length)?.r || runs[0].r;
+  const sheets = runs.flatMap(({ g, r }) => r.sheets.map((sh, k) => ({ ...sh, group: g.key, groupK: k + 1, groupN: r.sheets.length })));
+  const usable = (base.sheetW - 2 * base.margin) * (base.sheetH - 2 * base.margin - (base.bottomMm || 0)), usage = sheets.length && usable > 0 ? sheets.reduce((s, sh) => s + sh.usedArea, 0) / (sheets.length * usable) : 0;
+  return { ...base, sheets, unplaced: runs.flatMap(x => x.r.unplaced), usage, wasteRatio: sheets.length ? 1 - usage : 1, groupSheets: runs.map(({ g, r }) => ({ key: g.key, sheets: r.sheets.length, items: r.sheets.reduce((s, sh) => s + sh.items.length, 0) })) };
 }

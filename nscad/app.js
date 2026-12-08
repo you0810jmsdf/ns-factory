@@ -2,7 +2,7 @@ import { binderSpecWithSection, normalizeSectionPoints, sectionPointsText } from
 import { arrayOffsets } from './array.js';
 import { alignOffsets, distributeOffsets } from './align.js';
 import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadiusDimension, adPieces } from './autodim.js';
-import { nestPieces, nestHull } from './nest.js';
+import { nestPieces, nestPiecesByGroup, nestHull } from './nest.js';
 import { packSets } from './pack.js';
 import { DIM_LAYER, ensureDimLayer, DECOR_LAYER, ensureDecorLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, outerLoopFrom, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
 import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
@@ -6980,14 +6980,20 @@ function nestRun() {
   /* 型紙の外の文字（どの型紙の中にも無い文字）：近い行どうしのまとまりごとに、囲みの四角を1個として並べる（回転はさせない）。図形を選んで並べるときは、選んだ文字だけ */
   const selNow = selectedShapeIds(), textBlocks = nestTextBlocks(doc.shapes.filter(sh => sh.type === 'text' && visible(sh) && editable(sh) && !owner.has(sh.id) && (!selNow.size || selNow.has(sh.id))));
   const fmt = $('nestSaleFmt')?.checked ? saleFormat(sheet.name, new Date(), null, nestBaseName() && !/^(?:図面|Drawing) \d+$/.test(nestBaseName()) ? saleWorkName('（型紙）' + nestBaseName()) : null) : null;   /* 作品名はファイル名のある図面だけ。保存していない「図面 1」（自動の名前）は「（作品名）」のまま */   /* 販売用の書式を入れる：右下の書式の範囲を空けて詰める。作品名は、並べる前の元の図面の名前から */
-  const nestWith = bottomMm => nestPieces([...pcs.map((c, i) => ({ id: i, points: polys[i] })), ...textBlocks.map((b, k) => ({ id: pcs.length + k, points: b.points, fixed: true }))], { sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null, bottomMm });
+  /* 革の厚みごとに用紙を分ける（事業主 2026-12-08）：型紙の厚み＝外形の線の厚み（無ければ、その型紙の中の図形の厚み）。型紙の外の文字のまとまりは、いちばん近い型紙と同じ組。厚みの無い型紙は「厚み未設定」の組。どの型紙にも厚みが無ければ、分けない */
+  const ownedOf = i => [...owner].filter(([, k]) => k === i).map(([id]) => id), thick = pcs.map((c, i) => nestThickOfIds(c.ids) ?? nestThickOfIds(ownedOf(i))), byThick = !!$('nestByThick')?.checked && thick.some(v => v != null);
+  const keyOf = v => (v == null ? 'none' : String(v)), ctr = pts => { const xs = pts.map(q => q.x), ys = pts.map(q => q.y); return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }; }, pc = polys.map(ctr);
+  const nestItems = [...pcs.map((c, i) => ({ id: i, points: polys[i], key: keyOf(thick[i]) })), ...textBlocks.map((b, k) => { const c = ctr(b.points); let best = 0; pc.forEach((q, i) => { if (Math.hypot(q.x - c.x, q.y - c.y) < Math.hypot(pc[best].x - c.x, pc[best].y - c.y)) best = i; }); return { id: pcs.length + k, points: b.points, fixed: true, key: keyOf(thick[best]) }; })];
+  const groupKeys = [...new Set(nestItems.map(it => it.key))].sort((a, b) => (a === 'none') - (b === 'none') || Number(a) - Number(b));   /* 薄い順。「厚み未設定」は最後 */
+  const nestOptsOf = bottomMm => ({ sheetW: pw, sheetH: ph, margin, gap, rotate: $('nestRotate').checked, orient: $('nestOrient').value, timeMs: 2000, balance: !!$('nestBalance')?.checked, reserve: fmt ? { w: fmt.w, h: fmt.h } : null, bottomMm });
+  const nestWith = bottomMm => byThick ? nestPiecesByGroup(groupKeys.map(key => ({ key, pieces: nestItems.filter(it => it.key === key) })), nestOptsOf(bottomMm)) : nestPieces(nestItems, nestOptsOf(bottomMm));
   const bottom = !fmt && printRulerOn() ? rulerBottomMm(margin) : 0; let res = nestWith(bottom);   /* 100mm の目盛りを入れるときは、用紙の下を空けて並べる */
   if (bottom && res.unplaced.length) { const all = nestWith(0); if (all.unplaced.length < res.unplaced.length) res = all; }   /* 空けると入らない縦長の型紙があるときは、空けずに並べる（印刷では、目盛りの帯の分だけページが増える） */
   const pieces = [...pcs.map((c, i) => { const ids = [...owner].filter(([, k]) => k === i).map(([id]) => id); return c.shared ? { ids: [...new Set([...ids, ...c.ids])], shared: true, extra: c.parts.map((p, k) => ({ ...p.shape, id: p.from + '~part' + k })) } : { ids }; }), ...textBlocks.map(b => ({ ids: b.ids }))];   /* 共有の辺は、どちらの型紙にも入れる。一部だけが辺になった線（extra）は、その部分を写す */
   const bb = bboxOfDoc(doc), origin = bb && Number.isFinite(bb.maxX) ? { x: bb.maxX + 30, y: bb.minY } : { x: 0, y: 0 };
   nestPreview = { res, pieces, origin, polys, sizeName: sheet.name, fmt };
   const orient = t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait'), n = res.sheets.reduce((a, sh) => a + sh.items.length, 0);
-  $('nestResult').textContent = res.sheets.length ? t('nestResult', { sheets: res.sheets.length, size: nestPreview.sizeName, orient, usage: (res.usage * 100).toFixed(1), waste: (res.wasteRatio * 100).toFixed(1), n, un: res.unplaced.length ? t('nestUnplaced', { n: res.unplaced.length }) : '' }) + (res.sheets.some(sh => sh.noReserve) ? t('nestFmtSkip', { n: res.sheets.filter(sh => sh.noReserve).length }) : '') + nestOpenText() : t('nestNoFit') + nestOpenText();
+  $('nestResult').textContent = res.sheets.length ? t('nestResult', { sheets: res.sheets.length, size: nestPreview.sizeName, orient, usage: (res.usage * 100).toFixed(1), waste: (res.wasteRatio * 100).toFixed(1), n, un: res.unplaced.length ? t('nestUnplaced', { n: res.unplaced.length }) : '' }) + (res.sheets.some(sh => sh.noReserve) ? t('nestFmtSkip', { n: res.sheets.filter(sh => sh.noReserve).length }) : '') + (res.groupSheets ? t('nestThickSplit', { list: res.groupSheets.map(g => t('nestThickPart', { label: nestThickLabel(g.key), sheets: g.sheets, n: g.items })).join('／') }) : $('nestByThick')?.checked ? t('nestThickNoneSet') : '') + nestOpenText() : t('nestNoFit') + nestOpenText();
   $('nestApply').disabled = !res.sheets.length; $('hint').textContent = $('nestResult').textContent; nestFitView(); draw();
 }
 /** 結果の用紙の枠が、ぜんぶ画面に入るよう、表示を移す（結果は図面の右はしの外に出るので、そのままでは画面の外で見えない・事業主 2026-10-29「用紙に並べる機能の使い方がまったくわからん」）。 */
@@ -7015,6 +7021,12 @@ function nestFitView() {
 }
 /** 「配置する」の、複製の形（事業主 2026-11-08「別のタブに作図ではなかったですか？」）：元の図形は動かさず、型紙ごとのコピー（中の菱目・線・スロットなどもいっしょに）を、回転・移動して、用紙1枚＝1つの新しいタブに並べる。
  *  型紙ごとの複製の元＝型紙の外形の中の図形（pieces[i].ids）と、外形の中の穴（いちばん小さい外形に入れる）。「重なった直線を1本にまとめる」が入っていれば、新しいタブの中で、辺が重なった直線を1本にする（革色の塗りは付かない）。 */
+/** 型紙の厚み：図形 ids のうち、厚み（thick）の入った線で、いちばん多い値（同数なら薄い方）。1本も無ければ null。 */
+function nestThickOfIds(ids) { const want = new Set(ids), cnt = new Map(); for (const s of doc.shapes) { if (!want.has(s.id) || !(Number.isFinite(s.thick) && s.thick > 0)) continue; cnt.set(s.thick, (cnt.get(s.thick) || 0) + 1); } return [...cnt].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null; }
+/** 用紙の組（nestPiecesByGroup の group）の呼び名：「革の厚み 1.0mm」／「厚み未設定」。 */
+const nestThickLabel = key => (key === 'none' ? t('nestThickUnset') : t('nestThickLabel', { v: thickFmt(Number(key)) }));
+/** 販売用の書式の図形。厚みで分けた用紙では、「推奨革厚：…」の行を、その用紙の「革の厚み：○mm」に置き換える（厚み未設定の用紙は、そのまま）。 */
+function nestFmtShapes(fmt, res, sh) { const out = fmt.shapes(res.sheetW, res.sheetH - res.bottomMm, res.margin); return sh.group === undefined || sh.group === 'none' ? out : out.map(s => (s.type === 'text' && /^推奨革厚：/.test(s.text) ? { ...s, text: '革の厚み：' + thickFmt(Number(sh.group)) + 'mm' } : s)); }
 function nestApplyCopies() {
   if (!nestPreview || !nestPreview.res.sheets.length) return;
   const { res, pieces, polys, sizeName } = nestPreview, merge = $('nestMerge').checked, orient = t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait');
@@ -7027,7 +7039,7 @@ function nestApplyCopies() {
   const baseName = nestBaseName();
   cancel(); const first = tabs.length, paperBefore = $('paper')?.value ?? null; let removed = 0, n = 0;
   res.sheets.forEach((sh, k) => {
-    newTab(t(res.sheets.length > 1 ? 'nestTabMulti' : 'nestTab', { name: baseName, k: k + 1, n: res.sheets.length }));
+    newTab(sh.group !== undefined ? t(sh.groupN > 1 ? 'nestTabMulti' : 'nestTab', { name: (baseName + ' ' + nestThickLabel(sh.group)).trim(), k: sh.groupK, n: sh.groupN })   /* 厚みで分けたとき：タブの名前に厚み。番号は、その厚みの中で数える */ : t(res.sheets.length > 1 ? 'nestTabMulti' : 'nestTab', { name: baseName, k: k + 1, n: res.sheets.length }));
     const nd = doc;
     for (const it of sh.items) {
       const src = payloads.get(it.id); if (!src) continue;
@@ -7036,7 +7048,7 @@ function nestApplyCopies() {
       mergePayload(nd, { ...orig, shapes: orig.shapes.map(fn), holes: orig.holes.map(fn), fills: fills.length ? fills : undefined, tools: src.tools, layers: src.layers }, { at: { x: 0, y: 0 }, scale: 1, freshId }); n++;
     }
     if (merge) removed += unifyPackLines(nd).removed || 0;
-    if (nestPreview.fmt && !sh.noReserve) { ensureLayer(nd, 'guide'); for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH - res.bottomMm, res.margin)) nd.shapes.push({ ...s, id: freshId(nd.shapes, 's') }); }   /* 販売用の書式（右下・空けておいた所） */
+    if (nestPreview.fmt && !sh.noReserve) { ensureLayer(nd, 'guide'); for (const s of nestFmtShapes(nestPreview.fmt, res, sh)) nd.shapes.push({ ...s, id: freshId(nd.shapes, 's') }); }   /* 販売用の書式（右下・空けておいた所） */
     const W = res.sheetW, H = res.sheetH;   /* 用紙の枠（点線）：用紙に収まっているかを目で確かめるため、ガイドの層に入れる（事業主の要望 2026-11-11。ガイドの層は印刷・書き出しに出ない）。置いたあとに足すので、線の統合の対象にならない */
     nd.shapes.push({ id: freshId(nd.shapes, 's'), layer: 'guide', type: 'polyline', closed: true, lineStyle: 'dashed', color: 'blue', noOutput: true, points: [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }] });
     rebuildSnaps(); tabs[activeTab].dirty = true;
@@ -7064,7 +7076,7 @@ function nestApply() {
     const ox = origin.x + k * (res.sheetW + 20), oy = origin.y;
     for (const it of sh.items) { const ids = pieces[it.id].ids; if (!ids.length) continue; if (pieces[it.id].shared) { skippedShared++; continue; } selected = new Set(ids); transformSelected(o => translate(it.angle ? rotate(o, it.angle, it.center) : o, it.dx + ox, it.dy + oy), { rotates: it.angle !== 0 }); ids.forEach(id => moved.add(id)); }
   });
-  if (nestPreview.fmt) commit(() => { ensureLayer(doc, 'guide'); res.sheets.forEach((sh, k) => { if (sh.noReserve) return; const ox = origin.x + k * (res.sheetW + 20), oy = origin.y; for (const s of nestPreview.fmt.shapes(res.sheetW, res.sheetH - res.bottomMm, res.margin)) doc.shapes.push(translate({ ...s, id: freshId(doc.shapes, 's') }, ox, oy)); }); });   /* 販売用の書式も、用紙の枠の右下へ */
+  if (nestPreview.fmt) commit(() => { ensureLayer(doc, 'guide'); res.sheets.forEach((sh, k) => { if (sh.noReserve) return; const ox = origin.x + k * (res.sheetW + 20), oy = origin.y; for (const s of nestFmtShapes(nestPreview.fmt, res, sh)) doc.shapes.push(translate({ ...s, id: freshId(doc.shapes, 's') }, ox, oy)); }); });   /* 販売用の書式も、用紙の枠の右下へ */
   if (undo.length > n0 + 1) undo.splice(n0 + 1);   /* 型紙ごとの移動を、元に戻す1回にまとめる */
   selected = moved; nestPreview = null; $('nestApply').disabled = true; refreshInfo(); draw();
   $('hint').textContent = t('nestDone', { n: res.sheets.reduce((a, sh) => a + sh.items.length, 0) - skippedShared }) + nestSyncPaper(res, sizeName) + (skippedShared ? ' ' + t('nestSharedMoveSkip', { n: skippedShared }) : '');
@@ -7200,7 +7212,7 @@ function drawNestPreview() {
     const x0 = origin.x + k * (res.sheetW + 20), y0 = origin.y;
     ctx.setLineDash([]); ctx.lineWidth = 1.5 / scale; ctx.strokeStyle = '#8a8a8a'; ctx.fillStyle = '#ffffff10'; ctx.fillRect(x0, y0, res.sheetW, res.sheetH); ctx.strokeRect(x0, y0, res.sheetW, res.sheetH);
     ctx.setLineDash([5 / scale, 4 / scale]); ctx.lineWidth = 1 / scale; ctx.strokeStyle = '#4fd0ff'; ctx.strokeRect(x0 + res.margin, y0 + res.margin, res.sheetW - 2 * res.margin, res.sheetH - 2 * res.margin);
-    ctx.setLineDash([]); ctx.fillStyle = '#8a8a8a'; ctx.font = `${12 / scale}px sans-serif`; ctx.fillText(`${nestPreview.sizeName} ${k + 1}/${res.sheets.length}（${t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait')}・${(sh.usedArea / ((res.sheetW - 2 * res.margin) * (res.sheetH - 2 * res.margin)) * 100).toFixed(0)}%）`, x0, y0 - 4 / scale);
+    ctx.setLineDash([]); ctx.fillStyle = '#8a8a8a'; ctx.font = `${12 / scale}px sans-serif`; ctx.fillText(`${nestPreview.sizeName} ${k + 1}/${res.sheets.length}（${t(res.orient === 'landscape' ? 'nestLandscape' : 'nestPortrait')}・${(sh.usedArea / ((res.sheetW - 2 * res.margin) * (res.sheetH - 2 * res.margin)) * 100).toFixed(0)}%）`, x0, y0 - 4 / scale); if (sh.group !== undefined) ctx.fillText(nestThickLabel(sh.group), x0, y0 - 19 / scale);   /* 厚みで分けたとき：用紙の見出しの上の行に、その用紙の厚み（同じ行に続けると、となりの用紙の見出しに重なる） */
     ctx.setLineDash([4 / scale, 3 / scale]); ctx.lineWidth = 1.5 / scale; ctx.strokeStyle = '#c9a96e'; ctx.fillStyle = '#c9a96e30';
     for (const it of sh.items) { ctx.beginPath(); it.points.forEach((q, i) => (i ? ctx.lineTo(x0 + q.x, y0 + q.y) : ctx.moveTo(x0 + q.x, y0 + q.y))); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     if (nestPreview.fmt && !sh.noReserve) { const f = nestPreview.fmt, fx = x0 + res.sheetW - res.margin - f.w, fy = y0 + res.sheetH - res.margin - f.h; ctx.setLineDash([2 / scale, 2 / scale]); ctx.lineWidth = 1 / scale; ctx.strokeStyle = '#8a8a8a'; ctx.fillStyle = '#ffffff18'; ctx.fillRect(fx, fy, f.w, f.h); ctx.strokeRect(fx, fy, f.w, f.h); ctx.setLineDash([]); ctx.fillStyle = '#b0b0b0'; ctx.font = `${11 / scale}px sans-serif`; ctx.fillText(t('nestSaleFmtBox'), fx + 3, fy + 6); }   /* 販売用の書式が入る所 */
@@ -7209,7 +7221,7 @@ function drawNestPreview() {
 }
 $('nestRun').onclick = nestRun; $('nestApply').onclick = nestApply;
 /* 「用紙に並べる」の設定（用紙・向き・余白・間隔・4つの印）を、この端末に覚える。「シミュレーションする」「配置する」を押したときの値を覚え、次に開いたときに戻す（事業主 2026-11-30「これも同じ、前回のを覚えさせて」） */
-const NEST_OPTS_KEY = 'leather-cad.nestOpts', NEST_OPT_CHECKS = { rotate: 'nestRotate', balance: 'nestBalance', copy: 'nestCopy', merge: 'nestMerge', saleFmt: 'nestSaleFmt' };
+const NEST_OPTS_KEY = 'leather-cad.nestOpts', NEST_OPT_CHECKS = { rotate: 'nestRotate', balance: 'nestBalance', copy: 'nestCopy', merge: 'nestMerge', saleFmt: 'nestSaleFmt', byThick: 'nestByThick' };
 function rememberNestOpts() {
   const o = { size: $('nestSize').value, orient: $('nestOrient').value, margin: Number($('nestMargin').value), gap: Number($('nestGap').value), w: Number($('nestW').value), h: Number($('nestH').value) };
   for (const [k, id] of Object.entries(NEST_OPT_CHECKS)) o[k] = !!$(id).checked;
@@ -10212,12 +10224,33 @@ function syncPropPanel() {
     const show = !orig.hidden && $('infoCard').style.display !== 'none'; row.hidden = !show;
     if (show) { any = true; const v = propMixed[f] ? '__mixed' : src.value; if (mine.value !== v) mine.value = v; }
   }
+  if (syncThickField()) any = true;
   panel.hidden = !any; if (panel.hidden) closeColorPick(); syncColorPick();
+}
+/** 革の厚み（mm）：型紙の線に持たせる（図形の thick。革の色と同じく、部品は作らせない・事業主 2026-12-08「各型紙に厚み情報を持たせ、用紙（厚み）ごとに分けることにしたい」・入れる場所は決定A＝左下の「情報」）。
+ *  選んだ図形（文字・寸法・画像・折り線・金具・穴の線を除く）に、同じ厚みを付ける。空で消す。「用紙に並べる」が、型紙の外形の線の厚みを読む（nestThickOfIds）。 */
+const thickFmt = v => (Math.round(v * 100) / 100).toFixed(2).replace(/0$/, '');   /* 1 → 1.0・2.3 → 2.3・0.75 → 0.75 */
+const thickTargets = () => doc.shapes.filter(s => selected.has(s.id) && editable(s) && !s.holeLink && !isHardwareShape(s) && !['text', 'dimension', 'fold', 'image'].includes(s.type));
+function syncThickField() {
+  const row = $('pl-thick'), inp = $('prop-thick'); if (!row || !inp) return false;
+  const list = thickTargets(); row.hidden = !list.length; if (!list.length) return false;
+  const vals = new Set(list.map(s => (Number.isFinite(s.thick) && s.thick > 0 ? s.thick : null))), one = vals.size === 1 ? [...vals][0] : null;
+  if (document.activeElement !== inp) inp.value = one != null ? String(one) : '';   /* 入力の途中は書き換えない */
+  inp.placeholder = vals.size > 1 ? t('propMixed') : t('propThickNone');
+  return true;
+}
+function applyThick() {
+  const inp = $('prop-thick'), raw = String(inp.value ?? '').trim(), v = Number(raw), list = thickTargets(); if (!list.length) return;
+  if (raw !== '' && !(Number.isFinite(v) && v > 0 && v <= 20)) { $('hint').textContent = t('propThickBad'); inp.value = ''; syncThickField(); return; }
+  const same = list.every(s => (raw === '' ? s.thick === undefined : s.thick === v)); if (same) { canvas.focus?.(); return; }   /* 変わらないときは、元に戻すの履歴を増やさない */
+  commit(() => { for (const s of list) { if (raw === '') delete s.thick; else s.thick = v; } });
+  $('hint').textContent = raw === '' ? t('propThickCleared', { n: list.length }) : t('propThickSet', { n: list.length, v: thickFmt(v) }); canvas.focus?.(); syncThickField(); draw();
 }
 /** 左の欄で選んだ値を、右列の同じ欄へ写して、図形に反映する（欄の change も、色の一覧の選択も、ここを通る）。選び終えたら、図面へフォーカスを戻す（選択リストにフォーカスが残ると、Ctrl+C・Delete が効かない）。 */
 function applyPropField(f) { const src = $('info-' + f); src.value = $('prop-' + f).value; applyInfo(f); canvas.focus?.(); }
 function initPropPanel() {
   for (const f of PROP_FIELDS) $('prop-' + f)?.addEventListener('change', () => applyPropField(f));
+  $('prop-thick')?.addEventListener('change', applyThick);   /* Enter・欄の外をクリックで確定 */
   initColorPick(); syncPropPanel();
 }
 /** 「線の色」の欄：文字だけでなく、色の四角つきの一覧にする（事業主 2026-10-27「線の色を文字だけではなく直観でわかりやすく色も載せて」）。
