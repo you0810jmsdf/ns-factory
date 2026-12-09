@@ -23,7 +23,7 @@ import { MCP_KEY, MCP_TOKEN_RE, makeToken, mcpUrl, planMcpCall, aiUndoTracker, c
 import { buildDoc, check, threadEstimate, defaultRecipe } from './autodesign.js';
 import { arareBox, ARARE_LIDS } from './arare.js';
 import { rackBox, rackMaxN } from './rack.js';
-import { carvingPlan, carvingTrace, carvingTraceNodes, carvingJoinGaps, carvingFitMap, carvingFitWarp, carvingAiFrame, carvingInkAlpha, carvingInkBox, carvingPaperWhite, carvingParts, carvingFrameMarks, carvingFindMarks, carvingHomography, carvingWarp } from './carving.js';
+import { carvingPlan, carvingTrace, carvingTraceNodes, carvingJoinGaps, carvingFitMap, carvingFitWarp, carvingAiFrame, carvingInnerOutline, carvingInkAlpha, carvingInkBox, carvingPaperWhite, carvingParts, carvingFrameMarks, carvingFindMarks, carvingHomography, carvingWarp } from './carving.js';
 import { traceImage, scaleFromTwoPoints, scaleFromDpi } from './trace.js';
 import { DATA_LEATHER_COLORS } from './data/leather-colors.js';
 import { DATA_TEXTURES } from './data/textures.js';
@@ -11050,6 +11050,13 @@ function carveAiBase() {
   const frame = intreFrame(); if (!frame) return { error: 'carveNoFrame' };
   const rect = carvingAiFrame(frame.points); return rect ? { p, frame, rect } : { error: 'carveNoFrame' };
 }
+/** AI に描かせる絵の枠：外周から「縁からの空き」だけ内側の形（事業主 2026-12-09「縫い目にかからないように、縁からの空きを広げて」）。
+ *  AI に渡す枠の絵・頼み文の実寸・できた絵を置く所を、この形にそろえる（縫い穴とコバに絵がかからない）。空きが 0 のときは、外周そのまま。outline＝内側の形、rect＝その下絵の範囲。 */
+function carveAskBase() {
+  const b = carveAiBase(); if (b.error) return b;
+  const outline = carvingInnerOutline(b.frame.points, b.p.margin), rect = outline ? carvingAiFrame(outline) : null;
+  return rect && rect.box.w >= 5 && rect.box.h >= 5 ? { ...b, outline, rect } : { error: 'carveAskNoRoom' };
+}
 /** 下絵（白地に黒い線）を canvas に描く。rect＝下絵の範囲（mm）。canvas が使えなければ null。 */
 function carveAiCanvas(rect, outline, lines, plain = false) {
   const c = document.createElement('canvas'), g = typeof c.getContext === 'function' ? c.getContext('2d') : null; if (!g) return null;
@@ -11115,12 +11122,12 @@ function carveFitCut(img, outline, margin) {
   return { dataUrl: c.toDataURL('image/png'), box, bent: fit.bend > 0.3, small: fit.small };
 }
 /** ②：できた絵を、選んだ枠に合わせて置く。同じ枠に前に置いた絵と、前に作った図案の線は、同じ1回で置きかえる（元に戻すは1回）。 */
-async function carveAiPlace(file, asIs = false) {
-  const b = carveAiBase(); if (b.error) return carveAiSay(b.error);
+async function carveAiPlace(file, asIs = false, inner = false) {   /* inner＝AI に描かせた絵：枠の絵と同じ、外周から「縁からの空き」だけ内側の形に置く */
+  const b = inner ? carveAskBase() : carveAiBase(); if (b.error) return carveAiSay(b.error);
   const dataUrl = await new Promise(resolve => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result || '')); fr.onerror = () => resolve(''); fr.readAsDataURL(file); });
   const img = dataUrl && typeof Image === 'function' ? await new Promise(resolve => { const el = new Image(); el.onload = () => resolve(el); el.onerror = () => resolve(null); el.src = dataUrl; }) : null;
   if (!img || !(img.width > 0 && img.height > 0)) return carveAiSay('carveAiBadFile');
-  const cut = asIs ? carveFitCut(img, b.frame.points, b.p.margin) : carveAiCut(img, b.rect, b.frame.points); if (!cut) return carveAiSay('carveAiNoCanvas'); if (cut.error) return carveAiSay(cut.error);
+  const cut = asIs ? carveFitCut(img, b.frame.points, b.p.margin) : carveAiCut(img, b.rect, inner ? b.outline : b.frame.points); if (!cut) return carveAiSay('carveAiNoCanvas'); if (cut.error) return carveAiSay(cut.error);
   const imageId = await putImage(cut.dataUrl), key = carveKey(b.frame), old = carveOldIds(b.frame), base = doc.shapes.find(s => s.id === b.frame.ids[0]), box = asIs ? cut.box : b.rect.box;
   cancel(); commit(() => {
     doc.shapes = doc.shapes.filter(s => !old.has(s.id) && !(s.type === 'image' && s.carveAi === key && !s.carvePart));   /* 切り抜きは残す（絵を置きなおしても、足した花・葉・つるは消さない） */
@@ -11287,10 +11294,10 @@ function carveAskKeySave() {
   $('carveAskKey').value = ''; $('carveAskKeyBox').hidden = true; carveAskKeyShow(); carveAiSay('carveAskKeySaved');
 }
 function carveAskKeyDel() { try { localStorage.removeItem(CARVE_ASK_KEY_STORE); } catch { /* 保存できない所では、もともと入っていない */ } $('carveAskKey').value = ''; $('carveAskKeyBox').hidden = true; carveAskKeyShow(); carveAiSay('carveAskKeyRemoved'); }
-/** AI に渡す枠の絵：選んだ型紙の外周だけ（下書きの線・四すみの印は入れない）。 */
-function carveAskFrame() { const b = carveAiBase(); if (b.error) return { error: b.error }; const c = carveAiCanvas(b.rect, b.frame.points, [], true); return c ? { c, size: { w: b.rect.box.w, h: b.rect.box.h } } : { error: 'carveAiNoCanvas' }; }
-/** 型紙の外周の実寸（mm）。頼み文に入れる。外周を選んでいなければ null。 */
-function carveAskSize() { const b = carveAiBase(); return b.error ? null : { w: b.rect.box.w, h: b.rect.box.h }; }
+/** AI に渡す枠の絵：選んだ型紙の外周から「縁からの空き」だけ内側の形（下書きの線・四すみの印は入れない）。 */
+function carveAskFrame() { const b = carveAskBase(); if (b.error) return { error: b.error }; const c = carveAiCanvas(b.rect, b.outline, [], true); return c ? { c, size: { w: b.rect.box.w, h: b.rect.box.h } } : { error: 'carveAiNoCanvas' }; }
+/** AI に渡す枠（外周から「縁からの空き」だけ内側の形）の実寸（mm）。頼み文に入れる。外周を選んでいなければ null。 */
+function carveAskSize() { const b = carveAskBase(); return b.error ? null : { w: b.rect.box.w, h: b.rect.box.h }; }
 async function carveAskCopyFrame() {
   const f = carveAskFrame(); if (f.error) return carveAiSay(f.error);
   if (!regGuard('png', 'carveAi')) return carveAiSay('regNeed');
@@ -11306,7 +11313,7 @@ async function carveAskCopyText() {
   countUse('carveAskCopyText'); carveAiSay('carveAskTextCopied');
 }
 /** AI が描いた絵を、枠に合わせて置く。「置いたら、線に変える」に印があれば、続けて曲線に変える。置けたら true。 */
-async function carveAskPlace(file) { const ok = await carveAiPlace(file); if (ok && $('carveAskToLines').checked) await carveToLines(); return !!ok; }
+async function carveAskPlace(file) { const ok = await carveAiPlace(file, false, true); if (ok && $('carveAskToLines').checked) await carveToLines(); return !!ok; }
 async function carveAskPaste() {
   const clip = globalThis.navigator?.clipboard; if (!clip?.read) return carveAiSay('carveAskNoRead');
   let file = null;
