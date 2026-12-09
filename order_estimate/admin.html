@@ -3049,7 +3049,39 @@ function splitRingCsv(fullText) {   // 保存用：公開する分（仕入れ�
   };
 }
 
-async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess, encrypt = false, quiet = false, _retry = false }) {
+// 3つの表（読み込んだ時の表 base・この画面の表 mine・押した時点の公開中の表 remote）から、
+// この画面で変えたセル・足した行・消した行だけを remote に重ねた表を作る。行は keyCols で見分ける。
+// 同じセルをほかの画面も別の値に変えていたら conflicts に入れる（呼ぶ側で、どちらを使うか聞く）
+function mergeCsvChanges(baseText, mineText, remoteText, keyCols) {
+  const B = parseCsv(baseText), M = parseCsv(mineText), R = parseCsv(remoteText);
+  const key = r => keyCols.map(k => String(r[k] ?? '').trim()).join('|');
+  const bMap = new Map(B.rows.map(r => [key(r), r])), mMap = new Map(M.rows.map(r => [key(r), r]));
+  const hs = R.headers.slice(); M.headers.forEach(h => { if (!hs.includes(h)) hs.push(h); });
+  const out = [], seen = new Set(), conflicts = [], changes = [];
+  const apply = (r, m, b, k) => {
+    const o = { ...r };
+    M.headers.forEach(h => {
+      const mv = String(m[h] ?? ''), bv = b ? String(b[h] ?? '') : null, rv = String(r[h] ?? '');
+      if (b && mv === bv) return;                 // この画面では変えていない → 公開中の値のまま
+      if (rv === mv) return;
+      if (b && rv !== bv) conflicts.push({ k, h, mine: mv, remote: rv, o });
+      o[h] = mv; changes.push(k + ' ' + h + '：' + (bv ?? '') + ' → ' + mv);
+    });
+    return o;
+  };
+  R.rows.forEach(r => {
+    const k = key(r); seen.add(k);
+    const m = mMap.get(k), b = bMap.get(k);
+    if (!m) { if (b) { changes.push(k + ' を消す'); return; } out.push(r); return; }   // この画面で消した行は消す・ほかの画面で足した行は残す
+    out.push(apply(r, m, b, k));
+  });
+  M.rows.forEach(m => { const k = key(m); if (seen.has(k)) return; if (bMap.has(k)) return;   // ほかの画面で消された行は戻さない
+    out.push({ ...m }); changes.push(k + ' を足す'); });
+  const text = '﻿' + [hs.map(escapeCsv).join(',')].concat(out.map(r => hs.map(h => escapeCsv(r[h] ?? '')).join(','))).join('\r\n') + '\r\n';
+  return { text, conflicts, changes };
+}
+
+async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess, encrypt = false, quiet = false, merge = null, _retry = false }) {
   let token = getGitHubToken();
   if (!token) {
     const accepted = await promptGitHubToken();
@@ -3085,6 +3117,11 @@ async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess
     }
 
     const currentData = await currentRes.json();
+    if (merge) {   // 押した時点の最新に、この画面で変えたセルだけを重ねる（ほかの画面の変更を消さない・2026-12-10）
+      const merged = merge(currentData.content ? base64ToUtf8(currentData.content) : '');
+      if (!merged) { if (!quiet) alert('反映を中止しました。'); return false; }
+      csvText = merged;
+    }
     let content = utf8ToBase64(csvText);
     if (encrypt) {   // 今の暗号文が今の合言葉で開けることを確かめてから、同じ塩で暗号化して書き直す（違う合言葉で上書きしない）
       const prev = JSON.parse(base64ToUtf8(currentData.content || ''));
@@ -3130,12 +3167,12 @@ async function publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess
           return;
         }
         // 最新SHAを取り直して再送（_retry=true で無限ループ防止）
-        return publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess, encrypt, quiet, _retry: true });
+        return publishCsvToGitHub({ path, fileName, csvText, buttonId, onSuccess, encrypt, quiet, merge, _retry: true });
       }
       throw new Error(msg || `GitHub反映に失敗しました: HTTP ${putRes.status}`);
     }
 
-    onSuccess?.();
+    onSuccess?.(csvText);
     if (!quiet) alert(`GitHub の ${fileName} を更新しました。GitHub Pages 反映まで少し待つ場合があります。`);
     return true;
   } catch (err) {
@@ -3232,9 +3269,32 @@ async function appendRingHistoryToGitHub(changes) {
   }
 }
 
+let ringPubBase = '';   // 読み込んだ時（または最後に反映した時）の公開CSV。反映のとき「この画面で変えた所」を見分ける元
+function adoptRingPub(text) {   // 書いた公開CSVの値を、この画面の表へ写す（仕入れ先の列はそのまま）
+  const P = parseCsv(text), key = r => RING_KEY_COLS.map(k => String(r[k] ?? '').trim()).join('|');
+  const have = new Map(rows.map(r => [key(r), r])), keep = new Set();
+  P.rows.forEach(p => { const k = key(p); keep.add(k); const r = have.get(k);
+    if (r) P.headers.forEach(h => { r[h] = p[h] ?? ''; }); else rows.push({ ...p }); });
+  rows = rows.filter(r => keep.has(key(r)));
+  P.headers.forEach(h => { if (!headers.includes(h)) headers.push(h); });
+  ringPubBase = splitRingCsv(toCsv()).pub;
+  ringHistoryBaseline = buildRingHistoryBaseline();
+  applyFilters();
+}
 async function publishRingToGitHub() {
   const historyChanges = collectRingHistoryChanges();
   const parts = splitRingCsv(toCsv());
+  // 公開CSVは、押した時点の最新に、この画面で変えたセルだけを重ねて書く（材料の棚・オーダー進捗の在庫の変更を消さない・2026-12-10）
+  //   先に重ね方を試して、同じセルをほかの画面も変えていたら、どちらを使うか聞く（仕入れ先の暗号化ファイルを書く前に決める）
+  const mergePub = remoteText => {
+    if (!ringPubBase || !remoteText) return parts.pub;
+    const r = mergeCsvChanges(ringPubBase, parts.pub, remoteText, RING_KEY_COLS);
+    if (r.conflicts.length) {
+      const list = r.conflicts.slice(0, 8).map(c => `・${c.k} の ${c.h}：ほかの画面 ${c.remote || '（空）'} ／ この画面 ${c.mine || '（空）'}`).join('\n');
+      if (!confirm(`ほかの画面（材料の棚など）でも、同じ所が変わっています（${r.conflicts.length}件）。\n${list}\n\nOK＝この画面の値で書く／キャンセル＝反映をやめる（「公開CSVを再読込」で最新を読み直せます）`)) return null;
+    }
+    return r.text;
+  };
   const okSec = await publishCsvToGitHub({ path: RING_SRC_ENC_PATH, fileName: 'リングの仕入れ先（暗号化）', csvText: parts.sec, buttonId: 'publishGithubBtn', encrypt: true, quiet: true });
   if (!okSec) return;
   return publishCsvToGitHub({
@@ -3242,7 +3302,9 @@ async function publishRingToGitHub() {
     fileName: 'ring-price-stock.csv',
     csvText: parts.pub,
     buttonId: 'publishGithubBtn',
-    onSuccess: () => {
+    merge: mergePub,
+    onSuccess: written => {
+      adoptRingPub(written);   // ほかの画面の変更も、この画面の表に取り込む
       setDirty(false);
       document.getElementById('sourcePill').textContent = '読込元: GitHub反映済み';
       ringHistoryBaseline = buildRingHistoryBaseline();
@@ -5278,12 +5340,13 @@ function applyFilters(rebuildSeries = true) {
   buildTargetOptions();
 }
 
-async function loadFromText(text, sourceLabel) {
+async function loadFromText(text, sourceLabel, fromPublic = false) {
   const parsed = parseCsv(text);
   headers = parsed.headers;
   rows = parsed.rows;
   ensureHeadersAndRows();
   ringHistoryBaseline = buildRingHistoryBaseline();
+  ringPubBase = fromPublic ? splitRingCsv(toCsv()).pub : '';   // 公開CSVから読んだ時だけ、重ねる元にする（手元のファイルを開いた時は丸ごと書く）
   filteredRows = rows.slice();
   setDirty(false);
   updateMeta(sourceLabel);
@@ -5310,7 +5373,7 @@ async function loadDefaultCsv() {
   const text = mergeRingSecret(await res.text(), await fetchEncText(RING_SRC_ENC_URL));
   await loadRingOffers();
   fileHandle = null;
-  await loadFromText(text, 'ring-price-stock.csv');
+  await loadFromText(text, 'ring-price-stock.csv', true);
 }
 
 function updateThreadMeta() {
