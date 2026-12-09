@@ -18,11 +18,12 @@ import { SUPPORTER_T_MM, RING_WIRE_MM, METAL_COLORS, metalHex, binderRingCompare
 import { DATA_HARDWARE } from './data/hardware.js';
 import { DATA_LIBRARY } from './data/library.js';
 import { varStep, varOutOfRange, instantiateItem, extractSelection, transformPayload, encodeClipboard, decodeClipboard, mergePayload, checkLibraryItem, libraryFileText, parseLibraryFile, mergeLibraryItems, buildPackage, packageFileText, parsePackageFile, installPackage, pushLibraryBackup, libraryBackupLabel, LIBRARY_LAYOUT_KEY, emptyLibraryLayout, normalizeLibraryLayout, arrangeLibrary, addLibraryGroup, renameLibraryGroup, deleteLibraryGroup, moveLibraryGroup, moveLibraryItem, stepLibraryItem } from './library.js';
-import { docToAiJson, validateActions, estimateYen, roughTokens } from './ai_schema.js';
+import { docToAiJson, validateActions, estimateYen, roughTokens, carvingAskPrompt } from './ai_schema.js';
 import { MCP_KEY, MCP_TOKEN_RE, makeToken, mcpUrl, planMcpCall, aiUndoTracker, createLink } from './mcp_link.js';
 import { buildDoc, check, threadEstimate, defaultRecipe } from './autodesign.js';
 import { arareBox, ARARE_LIDS } from './arare.js';
 import { rackBox, rackMaxN } from './rack.js';
+import { carvingPlan, carvingTrace, carvingTraceNodes, carvingJoinGaps, carvingFitMap, carvingFitWarp, carvingAiFrame, carvingInkAlpha, carvingInkBox, carvingPaperWhite, carvingParts, carvingFrameMarks, carvingFindMarks, carvingHomography, carvingWarp } from './carving.js';
 import { traceImage, scaleFromTwoPoints, scaleFromDpi } from './trace.js';
 import { DATA_LEATHER_COLORS } from './data/leather-colors.js';
 import { DATA_TEXTURES } from './data/textures.js';
@@ -100,7 +101,7 @@ import { putImage, getImage, deleteImage, shrinkDataUrl } from './imgstore.js';
 import { encodeStacks, decodeStacks, saveUndoRecord, loadUndoRecord, clearUndoRecord, saveFilesRecord, loadFilesRecord, saveRecentFiles, loadRecentFiles, RECENT_FILES_MAX, UST_SUB_KEY } from './undostore.js';
 import { laminateCheck, laminateNow, partBox, lamFoldSpec, lamRimRelayout, lamRimBendZones, lamButtonPlan, lamBendGrowPlan, lamBendGrowApply, lamPartCircles, lamBendGuides, lamApexPlan } from './laminate.js';
 import { saveToSharedDir, canPickDir, getSavedDir, BUGDIR_NAME } from './bugdir.js';
-import { postChat } from './ai_client.js';
+import { postChat, postImage } from './ai_client.js';
 import { BINDER_SPECS } from './data/binder.js';
 import { PHRASES_KEY, parsePhrases, serializePhrases, upsertPhrase, removePhrase, phraseLines, phraseShapes, mergePhrases, PHRASE_LINE_GAP, PHRASE_HISTORY_KEY, parsePhraseHistory, pushPhraseHistory, serializePhraseHistory } from './phrases.js';
 import { coverLayout, binderOverallExtent, leverArcDrop, binderMechParts, punchLines, PUNCH_MM_PER_NO } from './hardware.js';
@@ -190,7 +191,7 @@ function applyLanguage(lang) {
   document.querySelectorAll('[data-i18n-label]').forEach(el => { el.label = t(el.dataset.i18nLabel); });   /* 書体の選択欄の見出し（optgroup） */
   document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
-  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); }); carveAskRefShow();   /* 手本の絵の名前は、言葉を切りかえても残す */
   $('language').value = current;
   for (const [id, key] of [['undo', 'Z'], ['redo', 'Y'], ['copy', 'D'], ['save', 'S'], ['open', 'O']]) $(id).title = t(id) + ' (' + (isMac ? (id === 'redo' ? '⌘⇧Z' : '⌘' + key) : 'Ctrl+' + key) + ')';
   document.querySelectorAll('kbd[data-mod]').forEach(el => { el.textContent = modLabel(el.dataset.mod); }); /* ヘッダーのボタンのキー表示（Mac は ⌘） */
@@ -4573,7 +4574,7 @@ function initInfo() {
   $('vmShapeMenu').onclick = () => { const at = vertexMenuAt, s = vertexMenuShape(); hideVertexMenu(); if (!s) return; selected = new Set([s.id]); nodeSel = null; showCtxMenu({ clientX: at.clientX, clientY: at.clientY }); };   /* 図形のメニュー（線種など）を同じ場所に */
   $('removeNode').onclick = () => { const s = infoShape(); if (!s || s.type !== 'path' || !nodeSel || nodeSel.id !== s.id || !editable(s)) return; const next = pathRemoveNode(s, nodeSel.index); if (!next) { $('hint').textContent = t('impossible'); return; } nodeSel = null; transformSelectedTo(next); };
   $('unroll').onclick = unrollSelection; $('unrollBand').onclick = openUnrollBandBar; $('unrollBandRun').onclick = unrollBandSelection; $('unrollBandClose').onclick = () => { $('unrollBandBar').hidden = true; }; $('tiltFix').onclick = fixTilt; $('symFixX').onclick = () => fixSymmetry('x'); $('symFixY').onclick = () => fixSymmetry('y'); $('symBarClose').onclick = () => { $('symBar').hidden = true; }; $('tiltBarClose').onclick = () => { tiltFound = null; refreshTiltBar(); }; { let v = null; try { v = localStorage.getItem(UNROLL_FIT_KEY); } catch { /* 読めなくても続ける */ } $('unrollBandFit').value = UNROLL_FITS.includes(v) ? v : 'asis'; } $('komaRange').onchange = () => { if (stage?.kind === 'komaRng' || stage?.kind === 'koma') stage = null; $('hint').textContent = t(komaRangeOn() ? 'komaRangeTip' : 'hint.koma'); draw(); }; $('routeChipBtn').onclick = () => switchStitchRoute(false);
-  $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('intreOpen').onclick = openIntreBar; $('alignTextsCard').onclick = alignSelectedTexts; $('alignTextPitch').onchange = saveAlignTextPitch; loadAlignTextPitch(); $('offsetSel').onclick = offsetSelectedShapes;
+  $('closeGaps').onclick = closeSelectedGaps; $('mergeLines').onclick = mergeSelectedAny; $('splitLines').onclick = splitSelectedAtIntersections; $('smoothJoints').onclick = () => smoothSelectedJoints(false); $('smoothJointsEven').onclick = () => smoothSelectedJoints(true); $('smoothPoly').onclick = smoothSelectedPolylines; $('alignTexts').onclick = alignSelectedTexts; $('intreOpen').onclick = openIntreBar; $('carveOpen').onclick = openCarveBar; $('alignTextsCard').onclick = alignSelectedTexts; $('alignTextPitch').onchange = saveAlignTextPitch; loadAlignTextPitch(); $('offsetSel').onclick = offsetSelectedShapes;
   $('toPath').onclick = () => { const ids = selectedShapeIds(); cancel(); commit(() => { doc.shapes = doc.shapes.map(s => ids.has(s.id) && ['line','bezier','polyline'].includes(s.type) ? toPath(s) : s); }); };
 }
 
@@ -4871,13 +4872,14 @@ async function openFile(file) {
     if (name.endsWith('.dxf')) { const r = dxfToShapesFull(text); const res = importVector(r.shapes, [], { recover: $('recoverArcs').checked }); if (r.units === null) $('hint').textContent += ' ' + t('dxfUnitsAssumed'); showImportReport(t('importInfo', { kind: 'DXF', shapes: res.added, holes: res.holes ?? 0 }) + (res.dropped ? t('importInfoSkip', { n: res.dropped }) : '')); return res; }
     if (/\.(png|jpe?g|webp)$/.test(name)) { await importImageFile(file); return { added: 1, dropped: 0 }; }
     if (name.endsWith('.lcc')) { const r = lccToDoc(text, { name: file.name, tools: loadTools() }); if (!validateDoc(r.doc)) throw new Error(t('invalidDoc')); const base = tabForOpenedFile(file); cancel(); commit(() => { doc = r.doc; selected.clear(); manualNext = null; nodeSel = null; refreshTools(); }); pairLines = []; renderLayers(); renderSeams(); fit(); nameOpenedTab(base); { const rp = lccImportReport(r); showImportReport(rp.info, rp.lines); } $('hint').textContent = t('lccLoaded', { n: r.doc.shapes.length, h: r.stats.holesAttached, w: r.warnings.length }); return { added: r.doc.shapes.length, dropped: r.warnings.length }; }
-    const raw = JSON.parse(text), hist = raw && raw.undoHistory; if (raw) delete raw.undoHistory; /* 保存ファイルに入っていた元に戻す履歴は、図面とは別に扱う */
+    const raw = JSON.parse(text), hist = raw && raw.undoHistory, carvePics = raw && raw.carveImages; if (raw) { delete raw.undoHistory; delete raw.carveImages; }   /* carveImages＝置いた下絵の絵（図面には入れず、絵の置き場へ戻す） /* 保存ファイルに入っていた元に戻す履歴は、図面とは別に扱う */
     const next = withSavedTools(withDefaultTool(migrateDoc(raw))); healDoc(next); dropDetachedFills(next);   /* 部品が消えた図形を指したままのファイルも、開くと直る */
     if (!validateDoc(next)) throw new Error(t('invalidDoc'));
     const extraSheets = next.threeViewSheets; delete next.threeViewSheets; if (next.threeViewSheet && !next.threeViewSheet.id) delete next.threeViewSheet;
     const base = tabForOpenedFile(file); cancel(); commit(() => { doc = next; selected.clear(); manualNext = null; nodeSel = null; refreshTools(); }); pairLines = []; renderLayers(); renderSeams(); fit(); nameOpenedTab(base); $('hint').textContent = t('loaded') + t('hint.' + mode); noticeGaps();
     if (hist) { const st = await decodeStacks(hist); if (st) { undo = st.undo; redo = st.redo; snapshotTab(); updateUI(); } } /* 保存した履歴で、元に戻す・やり直しを置き換える（読めないときは、そのまま） */
     if (extraSheets && next.threeViewSheet?.role === 'front') restoreSheets(extraSheets, next.threeViewSheet.id);
+    await restoreCarveImages(carvePics);
     return { added: next.shapes.length, dropped: 0 };
   } catch (err) { $('hint').textContent = t('loadFailed', { message: err.message }); return null; }
 }
@@ -4917,7 +4919,7 @@ function printPages(target, { dots = true } = {}) {
   const layerShapes = target.shapes.filter(s => target.layers.find(l => l.id === s.layer)?.visible), shapes = layerShapes.filter(s => !s.holeLink), holes = $('outHoles').checked ? target.holes.filter(h => (!target.outSelOnly && holeIsOwn(h, ownHolePathIds(target))) || target.paths.some(p => p.id === h.pathId && p.shapeIds.every(id => layerShapes.some(s => s.id === id) || !!target.outKeepIds?.has(id))) || target.outHoleIds?.has(h.id)) : [], plan = printPlan(target, shapes, holes);   /* 図形を選んでの印刷は、独立した穴も選んだ範囲だけ（書き出しと同じ・outSelOnly／outHoleIds） */
   if (!plan) { $('hint').textContent = t('nothingToPrint'); return null; }
   const calib = plan.calib, layout = { cols: plan.cols, rows: plan.rows, pages: plan.pages };   /* 範囲・ページは printPlan（印刷ガイド・出力の枚数・「1ページに収める」と同じ計算：寸法の数字・印刷補正を含み、空のページは出さない） */
-  const html = layout.pages.map((p, i) => `<div class="page">${pageSvg(target, p, { pageMm, overlapMm, calibration: calib, label: `${i + 1}/${layout.pages.length}  ${p.col + 1}-${p.row + 1}`, includeHoles: $('outHoles').checked, holeDot, printLines: true, mainMm: printLineWidths().mainMm, strokeMm: printLineWidths().thinMm, ruler: i === 0 && printRulerOn(target) })}</div>`).join('');
+  const html = layout.pages.map((p, i) => `<div class="page">${pageSvg(target, p, { pageMm, overlapMm, calibration: calib, label: `${i + 1}/${layout.pages.length}  ${p.col + 1}-${p.row + 1}`, includeHoles: $('outHoles').checked, holeDot, printLines: true, mainMm: printLineWidths().mainMm, strokeMm: printLineWidths().thinMm, ruler: i === 0 && printRulerOn(target), images: printCarveImages(target) })}</div>`).join('');
   $('printArea').innerHTML = html; $('printArea').dataset.pages = String(layout.pages.length);
   document.documentElement.style.setProperty('--page-w', pageMm.w + 'mm'); document.documentElement.style.setProperty('--page-h', pageMm.h + 'mm');
   setPageStyle($('paper').value);
@@ -6251,6 +6253,10 @@ async function mcpCall(name, args) {
     if (a.op === 'addShapes') text = `Added ${added.length} shape(s): ${added.join(', ')}` + (added.length < a.shapes.length ? ` (${a.shapes.length - added.length} invalid shape(s) skipped)` : '') + '.';
     else if (a.op === 'addHoles') text = `Placed ${doc.holes.length - holes0 >= 0 ? doc.holes.length - holes0 : 0} more hole(s); ${doc.holes.length} hole(s) in the drawing now.`;
     else text = 'Done.';
+  } else if (plan.kind === 'carve') {   /* カービングの部品を置く：並べ方は AI、形は carving.js。線は「柄」の層に、ひとまとまり（グループ）で入れる */
+    const r = carvingParts(plan.parts), ids = [], fallback = doc.layers.find(l => !l.locked && l.visible !== false)?.id, layer = r.lines.length ? decorLayerOr(fallback) : null;
+    if (layer) { cancel(); commit(() => { const gid = nextGroupId(doc.shapes, doc.holes), used = new Set(doc.shapes.map(s => s.id)); let n = 1; for (const ln of r.lines) { while (used.has('s' + n)) n++; used.add('s' + n); doc.shapes.push({ id: 's' + n, layer, type: 'polyline', closed: false, points: ln.points, carve: ln.kind, groupId: gid }); ids.push('s' + n); } selected = new Set(ids); }); }
+    note = t('mcpCarved', { n: r.placed }); text = `Placed ${r.placed} carving part(s) as ${ids.length} line(s) in one group: ${ids.join(', ')}` + (r.skipped.length ? ` (parts skipped as invalid: ${r.skipped.join(', ')})` : '') + '.';
   } else if (plan.kind === 'move') { selected = new Set(plan.ids); transformSelected(sh => translate(sh, plan.dx, plan.dy)); note = t('mcpMoved', { n: plan.ids.length, x: plan.dx, y: plan.dy }); text = `Moved ${plan.ids.length} shape(s) by (${plan.dx}, ${plan.dy}) mm.`; }
   else if (plan.kind === 'delete') { removeSelected(new Set(plan.ids)); note = t('mcpDeleted', { n: plan.ids.length }); text = `Deleted ${plan.ids.length} shape(s).`; }
   renderLayers();
@@ -6594,7 +6600,7 @@ function initLibrary() {
   $('copyBtn').onclick = () => { const text = clipboardText(); if (!text) { $('hint').textContent = t('selectFirst'); return; } $('pasteBox').value = text; if (typeof document.execCommand === 'function') { try { $('pasteBox').select(); document.execCommand('copy'); } catch { /* 手動コピー */ } } $('hint').textContent = t('copied'); };
   document.addEventListener?.('copy', e => onClipCopy(e, false));
   document.addEventListener?.('cut', e => onClipCopy(e, true));
-  document.addEventListener?.('paste', e => { if (isTextEntry(e.target) || isTextEntry(document.activeElement)) return; const text = e.clipboardData?.getData('text/plain'); if (text && beginPaste(text)) e.preventDefault(); });
+  document.addEventListener?.('paste', e => { if (isTextEntry(e.target) || isTextEntry(document.activeElement)) return; if (carveAskPasteEvent(e)) return; const text = e.clipboardData?.getData('text/plain'); if (text && beginPaste(text)) e.preventDefault(); });
   tabs = [{ name: t('tabDefault', { n: 1 }), doc, undo, redo, selected, activeLayer, dirty: false }]; activeTab = 0; renderTabs();
 }
 
@@ -10326,14 +10332,14 @@ function updateUI() {
   { const mt = document.querySelector?.('button[data-tool="mirror"]'); if (mt) mt.disabled = mode !== 'mirror' && !doc.shapes.some(s => selected.has(s.id) && editable(s)); }   /* 線対称は選んだ図形に作用する操作（選択中の並び）。何も選んでいないと押せない（作図中の線対称モードは続けられる） */
   $('delHoles').disabled = !(affectedHoles().length || (selected.size && doc.holes.length));   /* 線の上の穴は、押したときに数える（描くたびに全穴×選択を測らない） */ $('checkHoles').disabled = !affectedHoles().length; $('flipHoleSlant').disabled = !selected.size; $('slantFlipNow').disabled = !selected.size; refreshGapCount();
   $('unroll').disabled = $('unrollBand').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && stitchable(s));
-  $('mergeLines').disabled = !selectedShapeIds().size; $('selOutline').disabled = !selectedShapeIds().size; $('selDedupe').disabled = !selectedShapeIds().size; $('splitLines').disabled = !selectedShapeIds().size; $('smoothJoints').disabled = $('smoothJointsEven').disabled = !selectedShapeIds().size; $('smoothPoly').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && s.type === 'polyline' && s.points.length >= 3); $('intreOpen').disabled = !selectedShapeIds().size; $('alignTexts').disabled = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text').length < 2; $('offsetSel').disabled = !selectedShapeIds().size; $('closeGaps').disabled = !selectedShapeIds().size; $('group').disabled = selectedShapeIds().size < 2; $('ungroup').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && (groupIdOf(s) || s.type === 'polyline')); /* グループの解除、または矩形・折れ線の分解 */
+  $('mergeLines').disabled = !selectedShapeIds().size; $('selOutline').disabled = !selectedShapeIds().size; $('selDedupe').disabled = !selectedShapeIds().size; $('splitLines').disabled = !selectedShapeIds().size; $('smoothJoints').disabled = $('smoothJointsEven').disabled = !selectedShapeIds().size; $('smoothPoly').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && s.type === 'polyline' && s.points.length >= 3); $('intreOpen').disabled = !selectedShapeIds().size; $('carveOpen').disabled = !selectedShapeIds().size; $('alignTexts').disabled = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text').length < 2; $('offsetSel').disabled = !selectedShapeIds().size; $('closeGaps').disabled = !selectedShapeIds().size; $('group').disabled = selectedShapeIds().size < 2; $('ungroup').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && (groupIdOf(s) || s.type === 'polyline')); /* グループの解除、または矩形・折れ線の分解 */
   $('toPath').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && ['line','bezier','polyline'].includes(s.type));
   syncGridSettingsToSelection();   /* 格子のパッチの線・枠を選んだら、その格子の設定を欄に出す */
   $('count').textContent = t('count', { shapes: doc.shapes.filter(s => !s.holeLink).length, selected: doc.shapes.filter(s => !s.holeLink && selected.has(s.id)).length + doc.holes.filter(h => selected.has(h.id)).length }) + (b => b && (b.maxX - b.minX > 1e-9 || b.maxY - b.minY > 1e-9) ? t('countSize', { w: (b.maxX - b.minX).toFixed(2), h: (b.maxY - b.minY).toFixed(2) }) : '')(selectedSizeBox()) + (st => st ? t('countLine', { len: st.len.toFixed(2), holes: st.holes }) : '')(selectedLineHoleStats()) + selectedLayerText(); /* 見えない補助の線（holeLink）は数えない。選択数はこれまで通り（図形＋穴） */
   markSelectedLayers();   /* 選んだ図形が入っている層の行に目印 */
   $('status').textContent = t('status', { x: cursor.x.toFixed(2), y: cursor.y.toFixed(2), zoom: (scale / 4 * 100).toFixed(0) }) + (Math.abs(scale - actualScale()) < 0.005 ? t('actualMark') : '');
   const th = threadEstimate(doc); $('threadInfo').textContent = th.paths ? t('threadInfo', { m: (th.mm / 1000).toFixed(2), n: th.paths }) : t('threadNone');
-  refreshInfo(); refreshHoleShapeCard(); refreshTextFontCard(); refreshZipperBar(); refreshHwEdit(); refreshMoveCard(); refreshScaleCard(); refreshVertexCard(); refreshAlignCard(); refreshArrayCard(); refreshIntreBar(); refreshCalcCard(); refreshRectEdit(); refreshRotateBar(); refreshOffsetSelBar();
+  refreshInfo(); refreshHoleShapeCard(); refreshTextFontCard(); refreshZipperBar(); refreshHwEdit(); refreshMoveCard(); refreshScaleCard(); refreshVertexCard(); refreshAlignCard(); refreshArrayCard(); refreshIntreBar(); refreshCarveBar(); refreshCalcCard(); refreshRectEdit(); refreshRotateBar(); refreshOffsetSelBar();
 }
 /** 全く同じ位置（中心が 0.05mm 以内）・同じ菱目打ちの穴の重複を除く（先にあるほうを残す・事業主指示 2026-10-15）。除いた数を返す。近いだけの穴・別の目打ちの穴は残す。 */
 function dedupeHoles() {
@@ -10555,7 +10561,7 @@ function commit(fn) {
   scheduleAutosave();
   draw();
 }
-function cancel() { stretchArmed = false; if (zipperPicking) setZipperPicking(false); if (zipperRefPicking) setZipperRefPicking(null); komaSeamPicking = false; pasteGhost = null; stitchTab = 0; hideRoundHoleBar(); snapAlign = null; countStage = null; updateRouteChip(); attachState = null; clearStitchPreview(); closeRotateBar(); closeOffsetSelBar(); ruler = null; gesture = null; stage = null; snap = null; offsetSelection = null; detourState = null; gridPreview = null; $('offsetFloat').hidden = true; }
+function cancel() { stretchArmed = false; carveCutArmed = false; if (zipperPicking) setZipperPicking(false); if (zipperRefPicking) setZipperRefPicking(null); komaSeamPicking = false; pasteGhost = null; stitchTab = 0; hideRoundHoleBar(); snapAlign = null; countStage = null; updateRouteChip(); attachState = null; clearStitchPreview(); closeRotateBar(); closeOffsetSelBar(); ruler = null; gesture = null; stage = null; snap = null; offsetSelection = null; detourState = null; gridPreview = null; $('offsetFloat').hidden = true; }
 /** 柄（パッチワーク）のカードを「窓」にする／戻す（事業主指示 2026-10-21「パッチワークを選択したらスクリーン右メニューではなくて窓を出してほしい」・右メニュー＝右列）。DOM は動かさない（欄の ID・処理はそのまま）で、CSS（#patchCard[data-win="1"]）で画面の上に浮かせる。状態は dataset.win。窓を閉じても位置は覚えておく。 */
 function setPatchWin(on) { setCardWin('patchCard', on); }
 /** レイヤーの窓を開く（見出しをつかんで動かせる・×で閉じる）。図面は触れたまま。 */
@@ -10916,7 +10922,7 @@ function syncIntreRow() {
 /** 切り込みを入れる枠：選んだ図形がつくる一周（閉じた図形、または端がつながって一周する線）。いくつもあれば、いちばん広いもの。
  *  選んだ線だけでは一周しないとき（外周の線を1本だけ選んだとき）は、見えている線をたどって一周を探す。無ければ null。文字・寸法・前に作った切り込みは枠にしない。 */
 function intreFrame() {
-  const usable = s => editable(s) && visible(s) && s.type !== 'text' && s.type !== 'dimension' && !s.intre, sel = doc.shapes.filter(s => selected.has(s.id) && usable(s)); if (!sel.length) return null;
+  const usable = s => editable(s) && visible(s) && s.type !== 'text' && s.type !== 'dimension' && !s.intre && !s.carve, sel = doc.shapes.filter(s => selected.has(s.id) && usable(s)); if (!sel.length) return null;
   const best = pool => { let hit = null; const seen = new Set(); for (const s of sel.slice(0, 400)) { if (seen.has(s.id)) continue; const o = outlinePolygon(pool, s.id); if (!o) continue; for (const id of o.ids) seen.add(id); const area = areaOf(o.points); if (!hit || area > hit.area) hit = { ids: o.ids, points: o.points, area }; } return hit; };
   return best(sel) || best(doc.shapes.filter(usable));
 }
@@ -10974,6 +10980,345 @@ for (const id of ['intreWidth', 'intreGap']) { const on = () => { syncIntreRow()
 for (const row of ['intreBuy', 'intreNeedle']) for (const k of INTRE_SHOPS) $(row + '_' + k).addEventListener('click', () => countUse(row + k));   /* パンチの「買う」を押した回数（お店ごと・何も送らない・利用の数だけ） */
 { const on = () => { intreRowTouched = String($('intreRow').value).trim() !== ''; syncIntreRow(); scheduleIntreAuto(); }; $('intreRow').addEventListener('change', on); $('intreRow').addEventListener('input', on); }   /* 空にすると、また自動（幅＋となりとの間）に戻る */
 for (const id of ['intreAngle', 'intreMargin', 'intrePair']) { $(id).addEventListener('change', scheduleIntreAuto); if (id !== 'intrePair') $(id).addEventListener('input', scheduleIntreAuto); }
+/* カービング（革の彫刻）の図案を、選んだ枠の中だけに作る（事業主 2026-12-08「カービングのデザインを型紙に載せる機能」・シェリダンスタイル・設計は決定A「型紙の形に流れの円を自動で割り付け、自前の花・葉・渦を置く」
+   「枠内の余白が少なくなるように調整するほか、花の大きさ、葉の太さや長さ、花の位置など様々なパラメータをもとに操作する人の意図に沿ったものとなるようにする」）。
+   入口は右クリックの分類「カービング」（「パッチワーク」「イントレチャート」と同列）。数字は画面上部の小窓 #carveBar。図案の計算は carving.js の carvingPlan（花・葉・渦は数式で作る自前の形。ほかの作り手の図案は入れない：決定A）。
+   作った線は、柄の層（鍵をかけていれば枠と同じ層）の、開いた折れ線。carve の印（線の種類：border・stem・flower・leaf・scroll・hatch）と、1回分をまとめるグループが付く。同じ枠でもう一度作ると、前の図案（carve の印があり、枠の中にあるもの）を消して作りなおす。
+   枠の探し方は、イントレチャートと同じ（intreFrame：選んだ図形がつくる一周・いちばん広いもの。前に作った切り込み・図案の線は枠にしない）。 */
+let carveInfoTimer = null, carveAuto = false, carveLast = null, carveMs = 0, carveStats = null;   /* carveAuto・carveLast はイントレチャートと同じ使い方。carveMs：前回の計算にかかった時間。carveStats：最後に作った図案の { key: 枠, n, l, s, b } */
+const CARVE_SLOW_MS = 2500, CARVE_HATCH_COLOR = 'blue';   /* 計算がこれより長くかかる枠では、数字を変えても自動では作りなおさない（数値欄の入力を重くしない） */
+/** 小窓の数字。おかしな数字があれば null。空の欄（円の大きさ・円どうしの間・茎の幅・渦の数）は自動＝null。 */
+function carveParams() {
+  const raw = id => String($(id).value ?? '').trim(), num = id => raw(id) === '' ? NaN : Number(raw(id)), opt = id => raw(id) === '' ? null : Number(raw(id)), okOpt = (v, lo, hi) => v === null || (Number.isFinite(v) && v >= lo && v <= hi);
+  const margin = num('carveMargin'), dia = opt('carveDia'), gap = opt('carveGap'), stemW = opt('carveStem'), flower = num('carveFlower'), leafLen = num('carveLeafLen'), leafW = num('carveLeafW'), offsetX = num('carveOffX'), offsetY = num('carveOffY'), angleDeg = num('carveAngle'), scrolls = opt('carveScrolls'), density = Number($('carveDensity').value), seed = num('carveSeed'), flowerType = $('carveFlowerType').value, leafType = $('carveLeafType').value;
+  if (!(margin >= 0 && margin <= 100) || !okOpt(dia, 8, 300) || !okOpt(gap, 0, 100) || !okOpt(stemW, 0.5, 20) || !(flower >= 40 && flower <= 95) || !(leafLen >= 30 && leafLen <= 250) || !(leafW >= 30 && leafW <= 250) || !(Math.abs(offsetX) <= 500) || !(Math.abs(offsetY) <= 500) || !(Math.abs(angleDeg) <= 360) || !okOpt(scrolls, 0, 200) || ![0, 1, 2].includes(density) || !['notch', 'wave', 'point', 'mix'].includes(flowerType) || !['mix', 'blade', 'scallop'].includes(leafType) || !Number.isInteger(seed) || seed < 0 || seed > 999999) return null;
+  return { margin, dia, gap, stemW, flower: flower / 100, flowerType, leafType, leafLen: leafLen / 100, leafW: leafW / 100, offsetX, offsetY, angleDeg, scrolls, density, seed, hatch: !!$('carveHatch').checked };
+}
+const CARVE_ERRORS = { frame: 'carveNoFrame', big: 'carveBig', none: 'carveNone', many: 'carveMany' };
+/** いまの数字と枠で作れる図案（計算に時間がかかる：ボタンを押したとき・自動で作りなおすときだけ呼ぶ）。作れないときは { error: 文言のキー }。 */
+function carvePlan() {
+  const p = carveParams(); if (!p) return { error: 'carveBadNumber' };
+  const frame = intreFrame(); if (!frame) return { error: 'carveNoFrame' };
+  const t0 = Date.now(), r = carvingPlan(frame.points, p); carveMs = Date.now() - t0;
+  return r.error ? { error: CARVE_ERRORS[r.error] || 'carveNone' } : { p, frame, r };
+}
+const carveKey = frame => [...frame.ids].sort().join(',');
+/** この枠に前に作った図案の線（carve の印があり、点がすべて枠の中にある線）の id */
+function carveOldIds(frame) { return new Set(doc.shapes.filter(s => s.carve && s.type === 'polyline' && editable(s) && s.points.every(q => insideRing(q, frame.points))).map(s => s.id)); }
+function scheduleCarveAuto() { carveAuto = true; scheduleCarveInfo(); }
+/** 小窓の右の案内。ここでは図案を計算しない（数字と枠だけを見る）。数字が変わっていて、この枠に図案があれば、作りなおす。 */
+function refreshCarveInfo() {
+  if ($('carveBar').hidden !== false) return; const p = carveParams(), frame = p ? intreFrame() : null, err = !p ? 'carveBadNumber' : !frame ? 'carveNoFrame' : null;
+  if (carveAuto) { carveAuto = false; if (!err && carveOldIds(frame).size) { if (carveMs < CARVE_SLOW_MS) { makeCarving(true); return; } $('carveInfo').textContent = t('carveSlow'); $('carveRun').disabled = false; return; } }   /* makeCarving の最後で、もう一度ここを通る（carveAuto は下ろしてあるので繰り返さない） */
+  const st = !err && carveStats?.key === carveKey(frame) && carveOldIds(frame).size ? carveStats : null;
+  $('carveInfo').textContent = err ? t(err) : st ? t('carveInfo', st) : t('carveReady'); $('carveRun').disabled = $('carveNext').disabled = !!err;
+}
+function scheduleCarveInfo() { clearTimeout(carveInfoTimer); carveInfoTimer = setTimeout(refreshCarveInfo, 300); }   /* 数字を続けて変えても、作りなおしは 300ms 後に1回 */
+function refreshCarveBar() { if ($('carveBar').hidden === false) scheduleCarveInfo(); }   /* 選ぶ図形を変えたら、案内を直す */
+function openCarveBar() { $('carveBar').hidden = false; refreshCarveInfo(); }
+function closeCarveBar() { $('carveBar').hidden = true; clearTimeout(carveInfoTimer); }
+/** ボタン「図案を作る」：選んだ枠の中だけに、カービングの図案の線を作る。戻り値は作った線の本数。元に戻すは1回。枠は選んだまま（数字を変えて、すぐ作りなおせる）。
+ *  auto＝数字が変わったので作りなおす（小窓から）：同じ枠で、前に作ってから他の編集が無ければ、元に戻すを1回にまとめる。 */
+function makeCarving(auto = false) {
+  const plan = carvePlan(); if (plan.error) { $('hint').textContent = t(plan.error); $('carveInfo').textContent = t(plan.error); return 0; }
+  const { frame, r } = plan, base = doc.shapes.find(s => s.id === frame.ids[0]), keep = new Set(selected), key = carveKey(frame), old = carveOldIds(frame);
+  cancel(); const seq0 = commitSeq, merge = auto && old.size > 0 && carveLast?.seq === seq0 && carveLast.key === key && carveLast.len === undo.length;
+  commit(() => {
+    if (old.size) doc.shapes = doc.shapes.filter(s => !old.has(s.id));
+    const gid = nextGroupId(doc.shapes, doc.holes), used = new Set(doc.shapes.map(s => s.id)), layer = decorLayerOr(base.layer); let n = 1;
+    for (const ln of r.lines) { while (used.has('s' + n)) n++; used.add('s' + n); doc.shapes.push({ id: 's' + n, layer, ...(ln.kind === 'hatch' ? { color: CARVE_HATCH_COLOR } : {}), type: 'polyline', closed: false, points: ln.points, carve: ln.kind, groupId: gid }); }
+  });
+  if (merge && commitSeq !== seq0) undo.pop();   /* いま積んだ「作りなおす前」を捨て、その下の「最初に作る前」を残す */
+  carveLast = { seq: commitSeq, key, len: undo.length }; carveStats = { key, n: r.stats.circles, l: r.stats.leaves, s: r.stats.scrolls, b: Math.round(r.stats.background * 100) };
+  for (const [id, v] of [['carveDia', r.stats.dia], ['carveGap', r.stats.gap], ['carveStem', r.stats.stemW]]) $(id).placeholder = t('carveAuto') + ' ' + v;   /* 自動で決めた数字を、空の欄にうすく出す */
+  selected = new Set([...keep].filter(id => !old.has(id))); renderLayers(); updateUI(); draw();
+  $('hint').textContent = auto ? t('carveFollowed', carveStats) : t('carveDone', carveStats) + (old.size ? t('carveRemade') : ''); refreshCarveInfo(); return r.lines.length;
+}
+$('carveRun').onclick = () => { countUse('carving'); makeCarving(); }; $('carveClose').onclick = closeCarveBar;
+$('carveNext').onclick = () => { const v = Number($('carveSeed').value); $('carveSeed').value = String(Number.isInteger(v) && v >= 0 && v < 999999 ? v + 1 : 0); countUse('carvingNext'); makeCarving(); };   /* 別の図案：種を1つ進めて作りなおす */
+/* ---- 描いた下絵を置く（2026-12-08） ----
+   初めは、花と葉を絵を描く AI に描かせる入口として作った（事業主決定A「書き出して、置く」）。置いた下絵の絵は2回とも「全然だめ」「形が別物」（事業主）で、AI に頼む所（頼み文）は外した。
+   残したのは、人が描いた下絵を型紙に合わせて置く道具（部品や印の名前の Ai は、そのときの名残）。
+   ① 選んだ枠（外周と縁取りの線）を、白地に黒い線の絵で書き出す。印刷して手で描くか、お絵かきアプリでその上に描く。
+   ② 描いた絵を入れると、絵の外周の線を型紙の外周に合わせ、白い所を透明にし、外周の形で切り抜いて、「柄」の層に置く。印刷にも出て、保存したファイルにも入る。 */
+const CARVE_AI_PX = 2048, CARVE_AI_OUT_PX = 2400;
+const carveAiSay = (key, v) => { const s = t(key, v); $('hint').textContent = s; $('carveAiInfo').textContent = s; };
+function carveAiBase() {
+  const p = carveParams(); if (!p) return { error: 'carveBadNumber' };
+  const frame = intreFrame(); if (!frame) return { error: 'carveNoFrame' };
+  const rect = carvingAiFrame(frame.points); return rect ? { p, frame, rect } : { error: 'carveNoFrame' };
+}
+/** 下絵（白地に黒い線）を canvas に描く。rect＝下絵の範囲（mm）。canvas が使えなければ null。 */
+function carveAiCanvas(rect, outline, lines, plain = false) {
+  const c = document.createElement('canvas'), g = typeof c.getContext === 'function' ? c.getContext('2d') : null; if (!g) return null;
+  const k = CARVE_AI_PX / Math.max(rect.w, rect.h); c.width = Math.round(rect.w * k); c.height = Math.round(rect.h * k);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = '#000'; g.lineJoin = g.lineCap = 'round';
+  const path = (ps, close) => { g.beginPath(); ps.forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q.x - rect.x) * k, (q.y - rect.y) * k)); if (close) g.closePath(); g.stroke(); };
+  g.lineWidth = Math.max(2, 0.6 * k); path(outline, true); g.lineWidth = Math.max(1.5, 0.4 * k); for (const ln of lines) path(ln.points, false);
+  g.fillStyle = '#000'; if (!plain) for (const m of carvingFrameMarks(rect)) g.fillRect((m.x - rect.x) * k, (m.y - rect.y) * k, m.s * k, m.s * k);   /* 四すみの印：斜めから撮った写真の傾きを直すのに使う */
+  return c;
+}
+function carveAiOut() {
+  const b = carveAiBase(); if (b.error) return carveAiSay(b.error);
+  const r = carvingPlan(b.frame.points, { ...b.p, skeleton: true, hatch: false }); if (r.error) return carveAiSay(CARVE_ERRORS[r.error] || 'carveNone');
+  const c = carveAiCanvas(b.rect, b.frame.points, r.lines.filter(l => l.kind === 'border')); if (!c) return carveAiSay('carveAiNoCanvas');   /* 枠＝外周と縁取りの線だけ */
+  if (!regGuard('png', 'carveAi')) return carveAiSay('regNeed');
+  countUse('carveAiOut');
+  exportFile('carving-frame.png', new Promise(resolve => c.toBlob(resolve, 'image/png')), 'image/png', saved => carveAiSay('carveAiOutDone', { name: savedTo(saved) }));
+}
+/** 描いた絵から、型紙の外周の四角のぶんだけを切り出し、白を透明・線を黒にして、外周の形で切り抜く。戻り値 { dataUrl, fitted, straight }（fitted＝絵の外枠を見つけて合わせた／straight＝四すみの印から、写真の傾きを直した）。 */
+function carveAiCut(img, rect, outline) {
+  const mk = () => document.createElement('canvas'), probe = mk(); if (typeof probe.getContext !== 'function') return null;
+  const box = rect.box, pk = Math.min(1, 1200 / Math.max(img.width, img.height)); probe.width = Math.max(1, Math.round(img.width * pk)); probe.height = Math.max(1, Math.round(img.height * pk));
+  const pg = probe.getContext('2d'); pg.fillStyle = '#fff'; pg.fillRect(0, 0, probe.width, probe.height); pg.drawImage(img, 0, 0, probe.width, probe.height);
+  const pdata = pg.getImageData(0, 0, probe.width, probe.height).data, found = carvingFindMarks(pdata, probe.width, probe.height, { aspect: rect.w / rect.h });
+  const straight = found ? carveAiStraight(img, rect, found.map(q => ({ x: q.x / pk, y: q.y / pk })), mk) : null;   /* 四すみの印が4つ見つかった：印の位置から、枠の範囲をまっすぐに戻す（斜めから撮った写真） */
+  const ink = straight ? null : carvingInkBox(pdata, probe.width, probe.height), iw = ink ? ink.x1 - ink.x0 : 0, ih = ink ? ink.y1 - ink.y0 : 0;
+  /* 絵の外枠（線があるいちばん外）＝型紙の外周。縦横比が合わないとき（AI が外枠を描かなかった・切り落とした）は、渡した下絵の範囲に合わせる */
+  const fitted = iw > probe.width * 0.3 && ih > probe.height * 0.3 && Math.abs(Math.log((iw / ih) / (box.w / box.h))) < 0.06;
+  const src = fitted ? { x: ink.x0 / pk, y: ink.y0 / pk, w: iw / pk, h: ih / pk } : { x: (box.x - rect.x) * img.width / rect.w, y: (box.y - rect.y) * img.height / rect.h, w: box.w * img.width / rect.w, h: box.h * img.height / rect.h };
+  const k = straight ? straight.k : Math.min(CARVE_AI_OUT_PX / Math.max(box.w, box.h), Math.max(src.w / box.w, 4)), c = mk(); c.width = Math.max(1, Math.round(box.w * k)); c.height = Math.max(1, Math.round(box.h * k));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; if (!straight) g.drawImage(img, src.x, src.y, src.w, src.h, 0, 0, c.width, c.height);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data; if (straight) d.set(straight.warp(c.width, c.height));
+  const lumAt = i => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], hist = new Uint32Array(256); for (let i = 0; i < d.length; i += 16) hist[Math.round(lumAt(i))]++;
+  const white = carvingPaperWhite(hist); for (let i = 0; i < d.length; i += 4) { const a = carvingInkAlpha(Math.min(255, lumAt(i) * 255 / white)); d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = a; } g.putImageData(im, 0, 0);   /* 紙の白さに合わせてから、白を透明・線を黒にする（紙に描いて撮った写真は、紙が灰色がかる） */
+  const ring = () => { g.beginPath(); outline.forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q.x - box.x) * k, (q.y - box.y) * k)); g.closePath(); };
+  g.globalCompositeOperation = 'destination-in'; ring(); g.fillStyle = '#000'; g.fill();
+  g.globalCompositeOperation = 'destination-out'; ring(); g.lineWidth = 2.4 * k; g.lineJoin = 'round'; g.strokeStyle = '#000'; g.stroke(); g.globalCompositeOperation = 'source-over';   /* 絵に描いてある外周の線を消す（外周の線は、図面のほうにある） */
+  return { dataUrl: c.toDataURL('image/png'), fitted: fitted || !!straight, straight: !!straight };
+}
+/** 写真の中の印4つ（marks・写真の px）から、型紙の外周の四角（rect.box）をまっすぐに戻す用意をする。{ k（出す絵の 1mm あたりの px）, warp(幅, 高さ) → RGBA }。用意できなければ null。 */
+function carveAiStraight(img, rect, marks, mk) {
+  const box = rect.box, mm = carvingFrameMarks(rect).map(m => ({ x: m.x + m.s / 2, y: m.y + m.s / 2 })), len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const k = Math.min(CARVE_AI_OUT_PX / Math.max(box.w, box.h), Math.max(len(marks[0], marks[1]) / len(mm[0], mm[1]), 4));
+  const fk = Math.min(1, 3000 / Math.max(img.width, img.height)), full = mk(); full.width = Math.max(1, Math.round(img.width * fk)); full.height = Math.max(1, Math.round(img.height * fk));
+  const fg = full.getContext('2d'); fg.fillStyle = '#fff'; fg.fillRect(0, 0, full.width, full.height); fg.drawImage(img, 0, 0, full.width, full.height);
+  const H = carvingHomography(mm.map(m => ({ x: (m.x - box.x) * k, y: (m.y - box.y) * k })), marks.map(q => ({ x: q.x * fk, y: q.y * fk }))); if (!H) return null;
+  return { k, warp: (w, h) => carvingWarp(fg.getImageData(0, 0, full.width, full.height).data, full.width, full.height, H, w, h) };
+}
+/** ③ 持っている絵を、そのまま置く（事業主 2026-12-09「そのまま貼り付けた方が早くないか？」「うまく枠にクロスしないように自動修正して」）。
+ *  絵の線がある範囲を、縁取りの内側の形に合わせる。絵が枠を横切らないように、角とふちの近くだけ、まん中へ寄せる（まん中はそのまま）。枠を書き出す必要はない。
+ *  戻り値 { dataUrl, box（置く四角 mm）, bent（寄せた）} ／ { error: 文言のキー }。 */
+function carveFitCut(img, outline, margin) {
+  const mk = () => document.createElement('canvas'), probe = mk(); if (typeof probe.getContext !== 'function') return { error: 'carveAiNoCanvas' };
+  const fk = Math.min(1, 3000 / Math.max(img.width, img.height)); probe.width = Math.max(1, Math.round(img.width * fk)); probe.height = Math.max(1, Math.round(img.height * fk));
+  const pg = probe.getContext('2d'); if (!pg) return { error: 'carveAiNoCanvas' }; pg.fillStyle = '#fff'; pg.fillRect(0, 0, probe.width, probe.height); pg.drawImage(img, 0, 0, probe.width, probe.height);
+  const src = pg.getImageData(0, 0, probe.width, probe.height).data, found = carvingInkBox(src, probe.width, probe.height, { dark: 170, span: true }); if (!found || !(found.x1 - found.x0 > 8 && found.y1 - found.y0 > 8)) return { error: 'carveFitNoInk' };
+  const ink = found;
+  const fit = carvingFitMap(outline, margin, (ink.x1 - ink.x0) / (ink.y1 - ink.y0)); if (!fit) return { error: 'carveFitNoShape' };
+  const box = fit.box, k = Math.min(CARVE_AI_OUT_PX / Math.max(box.w, box.h), Math.max((ink.x1 - ink.x0) / (2 * fit.hw), 4)), c = mk(); c.width = Math.max(1, Math.round(box.w * k)); c.height = Math.max(1, Math.round(box.h * k));
+  const g = c.getContext('2d'), im = g.createImageData(c.width, c.height), d = im.data; d.set(carvingFitWarp(src, probe.width, probe.height, ink, fit, c.width, c.height));
+  const lumAt = i => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], hist = new Uint32Array(256); for (let i = 0; i < d.length; i += 16) hist[Math.round(lumAt(i))]++;
+  const white = carvingPaperWhite(hist); for (let i = 0; i < d.length; i += 4) { const a = carvingInkAlpha(Math.min(255, lumAt(i) * 255 / white)); d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = a; } g.putImageData(im, 0, 0);
+  return { dataUrl: c.toDataURL('image/png'), box, bent: fit.bend > 0.3, small: fit.small };
+}
+/** ②：できた絵を、選んだ枠に合わせて置く。同じ枠に前に置いた絵と、前に作った図案の線は、同じ1回で置きかえる（元に戻すは1回）。 */
+async function carveAiPlace(file, asIs = false) {
+  const b = carveAiBase(); if (b.error) return carveAiSay(b.error);
+  const dataUrl = await new Promise(resolve => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result || '')); fr.onerror = () => resolve(''); fr.readAsDataURL(file); });
+  const img = dataUrl && typeof Image === 'function' ? await new Promise(resolve => { const el = new Image(); el.onload = () => resolve(el); el.onerror = () => resolve(null); el.src = dataUrl; }) : null;
+  if (!img || !(img.width > 0 && img.height > 0)) return carveAiSay('carveAiBadFile');
+  const cut = asIs ? carveFitCut(img, b.frame.points, b.p.margin) : carveAiCut(img, b.rect, b.frame.points); if (!cut) return carveAiSay('carveAiNoCanvas'); if (cut.error) return carveAiSay(cut.error);
+  const imageId = await putImage(cut.dataUrl), key = carveKey(b.frame), old = carveOldIds(b.frame), base = doc.shapes.find(s => s.id === b.frame.ids[0]), box = asIs ? cut.box : b.rect.box;
+  cancel(); commit(() => {
+    doc.shapes = doc.shapes.filter(s => !old.has(s.id) && !(s.type === 'image' && s.carveAi === key && !s.carvePart));   /* 切り抜きは残す（絵を置きなおしても、足した花・葉・つるは消さない） */
+    doc.shapes.push({ id: freshId(doc.shapes, 's'), layer: decorLayerOr(base.layer), type: 'image', x: box.x, y: box.y, wMm: box.w, hMm: box.h, angleDeg: 0, opacity: 1, imageId, carveAi: key });
+  });
+  selected = new Set([...selected].filter(id => !old.has(id))); countUse(asIs ? 'carveFitIn' : 'carveAiIn');
+  await loadImageInto(imageId); renderLayers(); updateUI(); draw(); carveAiSay(asIs ? (cut.small ? 'carveFitPlacedSmall' : cut.bent ? 'carveFitPlacedBent' : 'carveFitPlaced') : cut.straight ? 'carveAiPlacedStraight' : cut.fitted ? 'carveAiPlaced' : 'carveAiPlacedLoose'); refreshCarveInfo(); return true;
+}
+/* ---- 絵を切り抜いて足す（事業主 2026-12-09「歪ませることなく花や葉やつるを追加したい」「A 原画から切り取る」）
+   置いた絵の上で、花・葉・つるのまわりをなぞって囲む → 囲んだ中の線を写し取った「切り抜き」（type:'image'・carveAi・carvePart）ができる。もとの絵は残る。
+   切り抜きは、動かす・回す・大きさを変える・裏返す だけ（形はゆがめない）。cover（囲んだ形。絵の左上を 0,0・右下を 1,1 とした点）の中は、下になる絵の線を隠す。 */
+let carveCutArmed = false, carveLayerOn = false, carveLayer = null;
+const CARVE_CUT_MAX_PX = 2400, CARVE_CUT_MIN_MM = 3, CARVE_CUT_RING = 240, CARVE_PART_TURN = 10, CARVE_PART_STEP = 1.1;
+/** 絵（切り抜きも）を描く前の用意：g は、絵の左上と向きに合わせてある。裏返しを入れ、hide のときは cover の中にある下の線を消す。 */
+function carvePartLocal(g, s, hide) {
+  if (s.flip) { g.translate(s.wMm, 0); g.scale(-1, 1); }
+  if (!hide || !Array.isArray(s.cover) || s.cover.length < 3 || typeof g.fill !== 'function') return;
+  const a = g.globalAlpha; g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; g.beginPath(); s.cover.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q.x * s.wMm, q.y * s.hMm)); g.closePath(); g.fillStyle = '#000'; g.fill(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = a;
+}
+/** 画面・PNG：置いた絵を描く。切り抜きがあるときは、別の紙（carveLayer）に重ねてから写す（切り抜きの下になる絵の線だけを消す。型紙の線・革の色は消さない）。 */
+function drawCarvePics() {
+  const pics = doc.shapes.filter(s => s.type === 'image' && s.carveAi && visible(s)); if (!pics.length) return;
+  const paint = () => { for (const s of pics) strokeShape(previewMoved(s), selected.has(s.id) ? '#c9a96e' : shapeLineColor(s) || '#d8d8d8'); };
+  const main = ctx, cv = main.canvas; if (!pics.some(s => s.cover) || !cv || typeof main.getTransform !== 'function' || typeof main.drawImage !== 'function') return paint();
+  const layer = carveLayer ||= document.createElement('canvas'), g = typeof layer.getContext === 'function' ? layer.getContext('2d') : null; if (!g || typeof g.setTransform !== 'function') return paint();
+  if (layer.width !== cv.width || layer.height !== cv.height) { layer.width = cv.width; layer.height = cv.height; }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, layer.width, layer.height); g.setTransform(main.getTransform());
+  ctx = g; carveLayerOn = true; try { paint(); } finally { ctx = main; carveLayerOn = false; }
+  main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.drawImage(layer, 0, 0); main.restore();
+}
+/** ④ のボタン：置いた絵が無ければ案内だけ。あれば、絵の上をなぞって囲む操作に入る。 */
+function carveCutStart() {
+  if (!doc.shapes.some(s => s.type === 'image' && s.carveAi && visible(s))) return carveAiSay('carveCutNoPic');
+  cancel(); setMode('select'); carveCutArmed = true; carveAiSay('carveCutStart'); draw();
+}
+/** なぞった線（図面の点の列）を、切り抜きの形にする：点を間引き、囲む四角を出す。小さすぎれば null。 */
+function carveCutRing(pts) {
+  const step = Math.max(1, Math.ceil(pts.length / CARVE_CUT_RING)), ring = pts.filter((q, i) => i % step === 0 && Number.isFinite(q?.x) && Number.isFinite(q?.y)); if (ring.length < 3) return null;
+  const xs = ring.map(q => q.x), ys = ring.map(q => q.y), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y; if (!(w >= CARVE_CUT_MIN_MM && h >= CARVE_CUT_MIN_MM)) return null;
+  const r4 = v => Math.round(v * 1e4) / 1e4; return { ring, x, y, w, h, cover: ring.map(q => ({ x: r4((q.x - x) / w), y: r4((q.y - y) / h) })) };
+}
+/** なぞって囲んだ所から、切り抜きを作って、同じ場所に置く（選んだ状態にする。ドラッグで動かせる）。囲みなおせるときは、もう一度なぞる操作に戻す。 */
+async function carveCutFinish(pts) {
+  const again = key => { carveCutArmed = true; carveAiSay(key); draw(); }, cut = carveCutRing(pts); if (!cut) return again('carveCutSmall');
+  const src = doc.shapes.filter(s => s.type === 'image' && s.carveAi && visible(s) && imageElement(s.imageId)).filter(s => { const b = bboxOf(s); return b.maxX > cut.x && b.minX < cut.x + cut.w && b.maxY > cut.y && b.minY < cut.y + cut.h; });
+  if (!src.length) return again('carveCutNoPic');
+  const c = document.createElement('canvas'), g = typeof c.getContext === 'function' ? c.getContext('2d') : null; if (!g || typeof g.clip !== 'function') return carveAiSay('carveAiNoCanvas');
+  const k = Math.min(CARVE_CUT_MAX_PX / Math.max(cut.w, cut.h), Math.max(4, ...src.map(s => imageElement(s.imageId).width / s.wMm))); c.width = Math.max(1, Math.round(cut.w * k)); c.height = Math.max(1, Math.round(cut.h * k));
+  g.setTransform(k, 0, 0, k, -cut.x * k, -cut.y * k); g.beginPath(); cut.ring.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q.x, q.y)); g.closePath(); g.clip();
+  for (const s of src) { g.save(); g.translate(s.x, s.y); g.rotate(s.angleDeg * Math.PI / 180); carvePartLocal(g, s, true); g.globalAlpha = 1; g.drawImage(imageElement(s.imageId), 0, 0, s.wMm, s.hMm); g.restore(); }
+  const d = g.getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) ink++;
+  if (ink < 30) return again('carveCutEmpty');
+  const imageId = await putImage(c.toDataURL('image/png')), top = src.at(-1); let sid = null;
+  cancel(); commit(() => { sid = freshId(doc.shapes, 's'); doc.shapes.push({ id: sid, layer: top.layer, type: 'image', x: cut.x, y: cut.y, wMm: cut.w, hMm: cut.h, angleDeg: 0, opacity: 1, imageId, carveAi: top.carveAi, carvePart: true, cover: cut.cover }); });
+  selected = new Set([sid]); countUse('carveCutIn'); await loadImageInto(imageId); updateUI(); draw(); carveAiSay('carveCutDone');
+}
+const selectedCarvePart = () => doc.shapes.find(s => s.type === 'image' && s.carvePart && selected.has(s.id) && editable(s)) || null;
+/** 選んだ切り抜きを、まん中を動かさずに直す：turn（度）だけ回す・f 倍にする・flip で裏返す。縦横は同じ倍率（形はゆがめない）。 */
+function carvePartEdit({ turn = 0, f = 1, flip = false } = {}) {
+  const s = selectedCarvePart(); if (!s) return carveAiSay('carvePartNone');
+  const rad = v => v * Math.PI / 180, a0 = rad(s.angleDeg), cx = s.x + Math.cos(a0) * s.wMm / 2 - Math.sin(a0) * s.hMm / 2, cy = s.y + Math.sin(a0) * s.wMm / 2 + Math.cos(a0) * s.hMm / 2;
+  const w = s.wMm * f, h = s.hMm * f; if (!(w >= 2 && h >= 2 && w <= 2000 && h <= 2000)) return carveAiSay('carvePartLimit');
+  const ang = ((s.angleDeg + turn) % 360 + 360) % 360, a1 = rad(ang);
+  commit(() => { s.angleDeg = ang; s.wMm = w; s.hMm = h; s.x = cx - Math.cos(a1) * w / 2 + Math.sin(a1) * h / 2; s.y = cy - Math.sin(a1) * w / 2 - Math.cos(a1) * h / 2; if (flip) { if (s.flip) delete s.flip; else s.flip = true; } });
+  draw(); carveAiSay('carvePartSaid', { a: Math.round(ang), w: w.toFixed(1), h: h.toFixed(1) });
+}
+/* ── 置いた絵を、線（曲線）に変える（事業主 2026-12-09「生成した画像をSVGとして変換して、曲線を手動で修正できるようにして」） ──
+   置いた絵（切り抜きも）は画像なので、線を1本ずつ直せない。絵を1枚に重ねて、線のまん中をなぞり、点を引っぱって直せる曲線（type:'path'・carve:'trace'）にする。
+   もとの絵は外す（元に戻すで、絵に戻る）。曲線は、ふつうの線と同じに、選ぶ・点を動かす・消す・SVG に書き出す、ができる。 */
+const CARVE_TRACE_PX = 2400, CARVE_TRACE_TOL_MM = 0.2, CARVE_TRACE_SPUR_MM = 0.5, CARVE_TRACE_MIN_MM = 0.8, CARVE_TRACE_INK = 110;
+async function carveToLines() {
+  const all = doc.shapes.filter(s => s.type === 'image' && s.carveAi && visible(s) && editable(s)), picked = all.filter(s => selected.has(s.id)), pics = picked.length ? picked : all;
+  if (!pics.length) return carveAiSay('carveTraceNoPic');
+  for (const s of pics) if (!imageElement(s.imageId)) await loadImageInto(s.imageId);
+  const src = pics.filter(s => imageElement(s.imageId)), c = document.createElement('canvas'), g = typeof c.getContext === 'function' ? c.getContext('2d') : null; if (!src.length || !g || typeof g.getImageData !== 'function') return carveAiSay('carveAiNoCanvas');
+  const bs = src.map(bboxOf), x = Math.min(...bs.map(b => b.minX)), y = Math.min(...bs.map(b => b.minY)), w = Math.max(...bs.map(b => b.maxX)) - x, h = Math.max(...bs.map(b => b.maxY)) - y; if (!(w > 0 && h > 0)) return carveAiSay('carveAiNoCanvas');
+  const k = Math.min(CARVE_TRACE_PX / Math.max(w, h), Math.max(4, ...src.map(s => imageElement(s.imageId).width / s.wMm))), pad = 2; c.width = Math.round(w * k) + pad * 2; c.height = Math.round(h * k) + pad * 2;
+  g.setTransform(k, 0, 0, k, pad - x * k, pad - y * k);
+  for (const s of src) { g.save(); g.translate(s.x, s.y); g.rotate(s.angleDeg * Math.PI / 180); carvePartLocal(g, s, true); g.globalAlpha = 1; g.drawImage(imageElement(s.imageId), 0, 0, s.wMm, s.hMm); g.restore(); }
+  const d = g.getImageData(0, 0, c.width, c.height).data, mask = new Uint8Array(c.width * c.height); for (let i = 0; i < mask.length; i++) mask[i] = d[i * 4 + 3] > CARVE_TRACE_INK ? 1 : 0;
+  const lines = carvingTrace(mask, c.width, c.height, { tol: Math.max(1, CARVE_TRACE_TOL_MM * k), spur: Math.max(4, CARVE_TRACE_SPUR_MM * k), minLen: Math.max(6, CARVE_TRACE_MIN_MM * k) }); if (!lines.length) return carveAiSay('carveTraceNone');
+  const r3 = v => Math.round(v * 1000) / 1000, toMm = q => ({ x: x + (q.x - pad) / k, y: y + (q.y - pad) / k }), layer = src.at(-1).layer, gone = new Set(src.map(s => s.id)); let n = 0;
+  cancel(); commit(() => {
+    doc.shapes = doc.shapes.filter(s => !gone.has(s.id)); const used = new Set(doc.shapes.map(s => s.id)); let m = 1;
+    for (const ln of lines) { const nodes = carvingTraceNodes(ln.points.map(toMm), ln.closed); if (!nodes) continue; for (const nd of nodes) for (const key of ['x', 'y', 'inX', 'inY', 'outX', 'outY']) nd[key] = r3(nd[key]); while (used.has('s' + m)) m++; used.add('s' + m); doc.shapes.push({ id: 's' + m, layer, type: 'path', nodes, closed: ln.closed, carve: 'trace' }); n++; }
+  });
+  selected = new Set(); countUse('carveToLines'); renderLayers(); updateUI(); draw(); carveAiSay('carveTraceDone', { n }); return n;
+}
+/* ── 線の切れ目をつなぐ（事業主 2026-12-09「花びらで途切れている部分は、つなぐ操作をN's CADで処置できるか」） ──
+   ⑤ で線に変えた曲線（carve:'trace'）の端を、線の向きにまっすぐのばして、すぐ先の線につなぐ。線を選んでいれば、その線の端だけ（葉の筋のように、わざと離してある線を、つなぎたくないときのため）。
+   ごく短い切れ目は端の点を動かし、それより長い切れ目は、端の先に点を1つ足す（もとの曲線の形は変えない）。元に戻すは1回。 */
+const CARVE_JOIN_MOVE_MM = 0.4;
+function carveJoinGaps() {
+  const all = doc.shapes.filter(s => s.type === 'path' && s.carve === 'trace' && Array.isArray(s.nodes) && s.nodes.length >= 2 && visible(s) && editable(s)); if (!all.length) return carveAiSay('carveJoinNoLines');
+  const raw = Number($('carveJoinMax').value), max = Math.min(10, Math.max(0.2, raw > 0 ? raw : 1.5)), sel = new Set(all.map((s, i) => (selected.has(s.id) ? i : -1)).filter(i => i >= 0));
+  const lines = all.map(s => { let pts; try { pts = flattenShape(s, 0.05); } catch { pts = s.nodes.map(n => ({ x: n.x, y: n.y })); } if (s.closed && pts.length > 2) pts = pts.slice(0, -1); return { pts, closed: !!s.closed }; });
+  const joins = carvingJoinGaps(lines, max, sel.size ? sel : null); if (!joins.length) return carveAiSay('carveJoinNone', { max: String(max) });
+  const next = new Map(), r3 = v => Math.round(v * 1000) / 1000; let far = 0;
+  for (const j of joins) {
+    const s = all[j.line], nodes = (next.get(s.id) || s).nodes.map(n => ({ ...n })), k = j.end ? nodes.length - 1 : 0, e = nodes[k], x = r3(j.to.x), y = r3(j.to.y); far = Math.max(far, j.gap);
+    if (j.gap <= CARVE_JOIN_MOVE_MM) { const dx = x - e.x, dy = y - e.y; nodes[k] = { ...e, x, y, inX: r3(e.inX + dx), inY: r3(e.inY + dy), outX: r3(e.outX + dx), outY: r3(e.outY + dy) }; }
+    else { const nd = { x, y, inX: x, inY: y, outX: x, outY: y, smooth: false }; if (j.end) { nodes[k] = { ...e, outX: e.x, outY: e.y }; nodes.push(nd); } else { nodes[k] = { ...e, inX: e.x, inY: e.y }; nodes.unshift(nd); } }
+    next.set(s.id, { ...s, nodes });
+  }
+  const keep = new Set(selected); cancel(); commit(() => { doc.shapes = doc.shapes.map(s => next.get(s.id) || s); });
+  selected = new Set([...keep].filter(id => doc.shapes.some(s => s.id === id))); countUse('carveJoin'); updateUI(); draw(); carveAiSay('carveJoinDone', { n: joins.length, max: String(Math.round(far * 100) / 100) });
+}
+/* ── AI に描かせる（事業主 2026-12-09「AI機能でGEMINIに作らせ、そのままN'sCADに反映させて／N's CADから指示を出したい」「無料枠でできる方法をとりたい」→ 決定C：無料の半自動と、有料の全自動の両方） ──
+   無料：枠の絵と頼み文をコピー → 利用者が AI のアプリに貼って描かせる → できた絵をコピーして貼ると、枠に合わせて置く（N's CAD は、外へ何も送らない）。
+   有料：AI サーバー（AI の設定の URL と合言葉）の /ai/image に、枠の絵・手本の絵・注文を送り、返ってきた絵をそのまま置く。
+   どちらも、「置いたら、線に変える」に印があれば、置いたあと ⑤ と同じに曲線へ変える。手本の絵は、図面にも端末にも保存しない（開いている間だけ覚える）。 */
+const CARVE_ASK_ASPECTS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '5:4', '4:5'], CARVE_ASK_REF_PX = 1280;
+const CARVE_ASK_WHY = { key: 'carveAskWhyKey', 'month-cap': 'carveAskWhyCap', rate: 'carveAskWhyRate', 'no-image-key': 'carveAskWhyNoKey', 'no-image': 'carveAskWhyNoImage' };
+let carveAskRefData = null, carveAskBusy = false;
+function carveAskRefShow() { const el = $('carveAskRefName'), name = (el.dataset && el.dataset.name) || ''; el.textContent = name ? t('carveAskRefSet', { name }) : t('carveAskRefNone'); $('carveAskRefClear').hidden = !name; }
+/** AI に渡す枠の絵：選んだ型紙の外周だけ（下書きの線・四すみの印は入れない）。 */
+function carveAskFrame() { const b = carveAiBase(); if (b.error) return { error: b.error }; const c = carveAiCanvas(b.rect, b.frame.points, [], true); return c ? { c } : { error: 'carveAiNoCanvas' }; }
+async function carveAskCopyFrame() {
+  const f = carveAskFrame(); if (f.error) return carveAiSay(f.error);
+  if (!regGuard('png', 'carveAi')) return carveAiSay('regNeed');
+  const clip = globalThis.navigator?.clipboard, Item = globalThis.ClipboardItem; if (!clip?.write || typeof Item !== 'function') return carveAiSay('carveAskNoClip');
+  try { const blob = await new Promise(resolve => f.c.toBlob(resolve, 'image/png')); if (!blob) throw new Error('blob'); await clip.write([new Item({ 'image/png': blob })]); } catch { return carveAiSay('carveAskNoClip'); }
+  countUse('carveAskCopyFrame'); carveAiSay('carveAskFrameCopied');
+}
+async function carveAskCopyText() {
+  const text = carvingAskPrompt($('carveAskWish').value, 'maybe');
+  try { const clip = globalThis.navigator?.clipboard; if (!clip?.writeText) throw new Error('clip'); await clip.writeText(text); } catch { return carveAiSay('carveAskNoClipText'); }
+  countUse('carveAskCopyText'); carveAiSay('carveAskTextCopied');
+}
+/** AI が描いた絵を、枠に合わせて置く。「置いたら、線に変える」に印があれば、続けて曲線に変える。置けたら true。 */
+async function carveAskPlace(file) { const ok = await carveAiPlace(file); if (ok && $('carveAskToLines').checked) await carveToLines(); return !!ok; }
+async function carveAskPaste() {
+  const clip = globalThis.navigator?.clipboard; if (!clip?.read) return carveAiSay('carveAskNoRead');
+  let file = null;
+  try { for (const it of await clip.read()) { const type = it.types.find(x => /^image\//.test(x)); if (type) { file = new File([await it.getType(type)], 'ai-picture', { type }); break; } } } catch { return carveAiSay('carveAskNoRead'); }
+  if (!file) return carveAiSay('carveAskNoImage');
+  countUse('carveAskPaste'); await carveAskPlace(file);
+}
+async function carveAskRefPick(file) {
+  const url = await new Promise(resolve => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result || '')); fr.onerror = () => resolve(''); fr.readAsDataURL(file); });
+  const img = url && typeof Image === 'function' ? await new Promise(resolve => { const el = new Image(); el.onload = () => resolve(el); el.onerror = () => resolve(null); el.src = url; }) : null;
+  const c = document.createElement('canvas'), g = img && typeof c.getContext === 'function' ? c.getContext('2d') : null; if (!g || !(img.width > 0 && img.height > 0)) return carveAiSay('carveAiBadFile');
+  const k = Math.min(1, CARVE_ASK_REF_PX / Math.max(img.width, img.height)); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  const data = typeof c.toDataURL === 'function' ? String(c.toDataURL('image/jpeg', 0.9)).split(',')[1] || '' : ''; if (!data) return carveAiSay('carveAiNoCanvas');
+  carveAskRefData = { type: 'image/jpeg', data }; $('carveAskRefName').dataset.name = String(file.name || '').slice(0, 40) || '1'; carveAskRefShow(); carveAiSay('carveAskRefPicked');
+}
+function carveAskRefClear() { carveAskRefData = null; $('carveAskRefName').dataset.name = ''; carveAskRefShow(); carveAiSay('carveAskRefCleared'); }
+async function carveAskRun() {
+  if (carveAskBusy) return;
+  const s = aiSettings(); if (!s.url) return carveAiSay('carveAskNeedSetup');
+  const f = carveAskFrame(); if (f.error) return carveAiSay(f.error);
+  if (!regGuard('png', 'carveAi')) return carveAiSay('regNeed');
+  const data = typeof f.c.toDataURL === 'function' ? String(f.c.toDataURL('image/png')).split(',')[1] || '' : ''; if (!data) return carveAiSay('carveAiNoCanvas');
+  const ratio = f.c.width / f.c.height, aspect = CARVE_ASK_ASPECTS.map(a => { const [w, h] = a.split(':').map(Number); return [Math.abs(Math.log(ratio / (w / h))), a]; }).sort((u, v) => u[0] - v[0])[0][1];
+  carveAskBusy = true; $('carveAskRun').disabled = true; carveAiSay('carveAskWait');
+  try {
+    const out = await postImage(s.url, s.key, { frame: { type: 'image/png', data }, ref: carveAskRefData ? { type: carveAskRefData.type, data: carveAskRefData.data } : null, wish: $('carveAskWish').value, aspect });
+    const bin = atob(out.image.data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    countUse('carveAskRun'); await carveAskPlace(new File([bytes], 'ai-picture', { type: out.image.type || 'image/png' }));
+    const yen = ' ' + t('carveAskYen', { yen: (Math.round((Number(out.yen) || 0) * 10) / 10).toFixed(1) }); $('hint').textContent += yen; $('carveAiInfo').textContent += yen;
+  } catch (err) { const m = String((err && err.message) || err); carveAiSay('carveAskFailed', { why: CARVE_ASK_WHY[m] ? t(CARVE_ASK_WHY[m]) : m.slice(0, 120) }); }
+  finally { carveAskBusy = false; $('carveAskRun').disabled = false; }
+}
+/** 画面・PNG 用：黒い線の絵に、層の線の色をつけたもの（色ごとに覚えておく）。 */
+const carveAiTints = new Map();
+function carveAiTint(id, img, color) {
+  const key = id + '|' + color, had = carveAiTints.get(key); if (had) return had;
+  const c = document.createElement('canvas'), g = typeof c.getContext === 'function' ? c.getContext('2d') : null; if (!g) return img;
+  c.width = img.width; c.height = img.height; g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+  if (carveAiTints.size >= 12) carveAiTints.clear(); carveAiTints.set(key, c); return c;
+}
+/** 印刷ページに出す絵（「描いた下絵を置く」で置いた絵だけ。ふつうの下絵の画像は、今までどおり印刷しない）。 */
+const printCarveImages = target => target.shapes.filter(s => s.type === 'image' && s.carveAi && target.layers.find(l => l.id === s.layer)?.visible).map(s => ({ x: s.x, y: s.y, w: s.wMm, h: s.hMm, angleDeg: s.angleDeg, opacity: s.opacity, href: imageElement(s.imageId)?.src || '', ...(s.flip ? { flip: true } : {}), ...(Array.isArray(s.cover) ? { cover: s.cover } : {}) }));
+/** 保存ファイルに入れる絵：図面（と、いっしょに保存する紙）にある 置いた下絵の絵だけ。{ imageId: data URL }。1つも無ければ null。 */
+const CARVE_IMAGE_MAX = 8e6;
+async function carveImagesOf(...docs) {
+  const out = {}; for (const d of docs) for (const s of d?.shapes || []) if (s.type === 'image' && s.carveAi && !(s.imageId in out)) { const u = await getImage(s.imageId).catch(() => null); if (typeof u === 'string' && u.startsWith('data:image/') && u.length <= CARVE_IMAGE_MAX) out[s.imageId] = u; }
+  return Object.keys(out).length ? out : null;
+}
+/** 開いたファイルに入っていた絵を、この端末の置き場へ戻す（絵の data URL だけを受け取る）。戻した数を返す。 */
+async function restoreCarveImages(pics) {
+  let n = 0; if (!pics || typeof pics !== 'object') return n;
+  for (const [id, u] of Object.entries(pics).slice(0, 40)) if (/^img-[a-z0-9]{1,40}$/.test(id) && typeof u === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u) && u.length <= CARVE_IMAGE_MAX) { imageCache.delete(id); carveAiTints.clear(); await putImage(u, id); n++; }
+  if (n) draw(); return n;
+}
+$('carveAiOut').onclick = carveAiOut;
+$('carveAiIn').onclick = () => { const b = carveAiBase(); if (b.error) return carveAiSay(b.error); $('carveAiFile').click(); };
+$('carveAiFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) carveAiPlace(f).catch(() => carveAiSay('carveAiBadFile')); };
+$('carveFitIn').onclick = () => { const b = carveAiBase(); if (b.error) return carveAiSay(b.error); $('carveFitFile').click(); };
+$('carveFitFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) carveAiPlace(f, true).catch(() => carveAiSay('carveAiBadFile')); };
+$('carveCutIn').onclick = carveCutStart;
+$('carvePartL').onclick = () => carvePartEdit({ turn: -CARVE_PART_TURN }); $('carvePartR').onclick = () => carvePartEdit({ turn: CARVE_PART_TURN });
+$('carvePartBig').onclick = () => carvePartEdit({ f: CARVE_PART_STEP }); $('carvePartSmall').onclick = () => carvePartEdit({ f: 1 / CARVE_PART_STEP }); $('carvePartFlip').onclick = () => carvePartEdit({ flip: true }); $('carveToLines').onclick = () => carveToLines().catch(() => carveAiSay('carveAiNoCanvas')); $('carveJoin').onclick = carveJoinGaps;
+$('carveAskCopyFrame').onclick = () => carveAskCopyFrame().catch(() => carveAiSay('carveAskNoClip')); $('carveAskCopyText').onclick = () => carveAskCopyText().catch(() => carveAiSay('carveAskNoClipText')); $('carveAskPaste').onclick = () => carveAskPaste().catch(() => carveAiSay('carveAskNoRead')); $('carveAskRun').onclick = () => carveAskRun();
+$('carveAskRef').onclick = () => $('carveAskRefFile').click(); $('carveAskRefFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) carveAskRefPick(f).catch(() => carveAiSay('carveAiBadFile')); }; $('carveAskRefClear').onclick = carveAskRefClear; carveAskRefShow();
+/** 小窓を開いたまま Ctrl+V：貼り付けに絵があれば、AI が描いた絵として、そのまま置く（図形の貼り付けと同じ登録から呼ぶ。文字の欄にいるときは呼ばれない）。置いたら true */
+function carveAskPasteEvent(e) { if ($('carveBar').hidden || !$('carveAi').open) return false; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (!f) return false; e.preventDefault(); countUse('carveAskPaste'); carveAskPlace(f).catch(() => carveAiSay('carveAiNoCanvas')); return true; }
+{ const CARVE_NUMS = ['carveMargin', 'carveDia', 'carveFlower', 'carveOffX', 'carveOffY', 'carveLeafLen', 'carveLeafW', 'carveSeed', 'carveGap', 'carveStem', 'carveAngle', 'carveScrolls'];
+  for (const id of [...CARVE_NUMS, 'carveDensity', 'carveFlowerType', 'carveLeafType', 'carveHatch']) { $(id).addEventListener('change', scheduleCarveAuto); if (CARVE_NUMS.includes(id)) $(id).addEventListener('input', scheduleCarveAuto); }
+  for (const id of CARVE_NUMS) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur?.(); makeCarving(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeCarveBar(); canvas.focus?.(); } }); }
 for (const id of ['intreGap', 'intreRow', 'intreAngle', 'intreMargin']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur?.(); if (id !== 'intreRow') syncIntreRow(); else intreRowTouched = String($('intreRow').value).trim() !== ''; makeIntrecciato(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeIntreBar(); canvas.focus?.(); } });
 function applyRotate() {
   const angle = Number($('rotateA').value);
@@ -12177,6 +12522,7 @@ function strokeShape(s, color = '#d8d8d8', dashed = false) {
   if (s.type === 'text') { const q = textDrawPos(s); ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(s.angleDeg * Math.PI / 180); ctx.font = `${textDrawMm(s)}px ${textFontCss(s.font)}`; ctx.fillStyle = color; ctx.textBaseline = 'alphabetic'; ctx.fillText(s.text, 0, 0); ctx.restore(); return; }
   if (s.type === 'image') {
     const img = imageElement(s.imageId); ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.angleDeg * Math.PI / 180); ctx.globalAlpha = s.opacity;
+    if (s.carveAi) { const pic = img ? carveAiTint(s.imageId, img, color) : null; carvePartLocal(ctx, s, carveLayerOn); if (pic && typeof ctx.drawImage === 'function') ctx.drawImage(pic, 0, 0, s.wMm, s.hMm); ctx.globalAlpha = 1; ctx.restore(); if (!imageCache.has(s.imageId)) loadImageInto(s.imageId); return; }   /* 描いたカービングの下絵の絵：線の色で描く（枠の点線は出さない） */
     if (img && typeof ctx.drawImage === 'function') ctx.drawImage(img, 0, 0, s.wMm, s.hMm); else { ctx.fillStyle = '#333'; ctx.fillRect(0, 0, s.wMm, s.hMm); }
     ctx.globalAlpha = 1; ctx.strokeStyle = color; ctx.setLineDash([2 / scale, 2 / scale]); ctx.strokeRect(0, 0, s.wMm, s.hMm); ctx.restore(); if (!imageCache.has(s.imageId)) loadImageInto(s.imageId); return;
   }
@@ -12374,7 +12720,8 @@ function lineEndHit(p) {
 }
 /** クリック位置にある図形を選ぶ。許容（画面7px）に入る図形のうち、一番近いものを優先する（ほぼ同じ近さ＝1.5px以内なら、上に描かれたものを優先）。近い線が、すぐ上に重なった別の線・曲線に取られないように。 */
 function pickShapeAt(p) {
-  const tol = 7 / scale, cands = []; for (const s of doc.shapes) { if (!editable(s) || s.holeLink) continue; const d = distTo(s, p); if (d <= tol) cands.push({ s, d }); else if (viewShow.zipper && isZipperShape(s) && d - zipperHalfWidth(s.zipper) <= tol) cands.push({ s, d: tol }); }   /* ファスナーにした線は、絵（テープ・歯・引き手）のどこを押しても選べる。ただし、絵の上に別の線が通っているときは、その線が先（近さは許容いっぱい＝一番あと） */ /* 見えない補助の線（holeLink）はクリックで選ばない */
+  const tol = 7 / scale, cands = []; for (const s of doc.shapes) { if (!editable(s) || s.holeLink) continue; const d = distTo(s, p); if (d <= tol) cands.push({ s, d: s.type === 'image' && s.carveAi ? tol : d });   /* 描いたカービングの下絵の絵は、型紙の外周いっぱいに置いてある：外周の線や中の線を押したときは、線のほうを選ぶ（絵は一番あと） */
+    else if (viewShow.zipper && isZipperShape(s) && d - zipperHalfWidth(s.zipper) <= tol) cands.push({ s, d: tol }); }   /* ファスナーにした線は、絵（テープ・歯・引き手）のどこを押しても選べる。ただし、絵の上に別の線が通っているときは、その線が先（近さは許容いっぱい＝一番あと） */ /* 見えない補助の線（holeLink）はクリックで選ばない */
   if (!cands.length) return undefined; const min = Math.min(...cands.map(c => c.d)), near = cands.filter(c => c.d <= min + 1.5 / scale);
   const lenOf = x => { const n = arcLength(x); return Number.isFinite(n) ? n : Infinity; }; /* ほぼ同じ近さ（つながった端など）なら、短い図形を優先：短い線は端が長い線に重なるので、上のものを選ぶと端をクリックしても選べない。同じ長さなら上に描かれたもの */
   let best = near[0], bl = lenOf(best.s); for (const c of near.slice(1)) { const l = lenOf(c.s); if (l <= bl + 1e-6) { best = c; bl = Math.min(l, bl); } } return best.s;
@@ -12549,7 +12896,7 @@ function drawSheetBody(lo, hi) {
   ctx.beginPath(); ctx.moveTo(lo.x, 0); ctx.lineTo(hi.x, 0); ctx.moveTo(0, lo.y); ctx.lineTo(0, hi.y); ctx.strokeStyle = '#454039'; ctx.stroke();
   ctx.lineWidth = 1.5 / scale;
   const hl = aiHighlight.until > Date.now() ? aiHighlight.ids : null;
-  for (const s of doc.shapes.filter(s => visible(s) && s.type === 'image')) strokeShape(s, selected.has(s.id) ? '#c9a96e' : '#555');
+  for (const s of doc.shapes.filter(s => visible(s) && s.type === 'image' && !s.carveAi)) strokeShape(s, selected.has(s.id) ? '#c9a96e' : '#555');
   // 革色・革の質感：部品の閉図形を塗る（カラーシミュレーション）。質感は図形自身の指定が優先、無ければ部品の指定。質感の無い部品は革色を半透明で
   const fillItems = viewShow.colors ? leatherItems(doc, visible, previewMoved, metalDrawItems()) : []; paintLeatherItems(fillItems); /* 革色・革の質感・型紙の輪郭の革色と、金属の色が付いた金具のべた塗り（線の下）を、層の並びの順に重ねる（画面・ほかの紙・PNG 書き出しで同じ見え方） */
   const rankDraw = layerRankMap(doc), metalEdge = metalEdgeColors(doc), strokeList = doc.shapes.filter(s => visible(s) && s.type !== 'image').sort((p, q) => (rankDraw.get(p.layer) || 0) - (rankDraw.get(q.layer) || 0)), strokeOne = s => strokeShape(gesture?.kind === 'dimOff' && gesture.preview?.has(s.id) ? { ...s, offset: gesture.preview.get(s.id) } : s.type === 'dimension' && s.anchors && gesture && !(gesture.kind === 'move' && gesture.ids.has(s.id)) ? liveDimension(s) : gesture?.kind === 'node' && gesture.id === s.id ? gesture.preview || s : gesture?.kind === 'lineEnd' && gesture.id === s.id ? lineEndMoved(s, gesture, cursor) : previewMoved(s), hl && hl.has(s.id) ? '#ff4040' : selected.has(s.id) && !(s.type === 'text' && isHex6(s.textColor)) ? '#c9a96e' : s.type === 'text' && isHex6(s.textColor) ? s.textColor : s.type === 'dimension' || s.type === 'text' ? TEXT_COLOR_DEFAULT : shapeLineColor(s) || metalEdge.get(s.id) || '#d8d8d8', s.lineStyle === 'dashed'); /* リングアーム（occlude）は、ほかの線のあとで、背景（金属の色が付いていればその塗り）で塗ってから描く：本体の縁の線がリングアームの下に隠れる（事業主の忠実な再現図 2026-10-13） */
@@ -12574,6 +12921,7 @@ function drawSheetBody(lo, hi) {
     for (const s of layerStrokes) if (s.occlude) { drawOccluder(s); strokeOne(s); }
     for (const h of doc.holes) if (holeRanks.get(h) === r) drawHoleOne(h);   /* この層の線に打った穴 */
   }
+  drawCarvePics();   /* 描いたカービングの下絵の絵は、革の色の塗りより上（線と同じ扱い） */
   ctx.setLineDash([]);
   if (mode === 'select' && selected.size === 1) { const s = doc.shapes.find(s => selected.has(s.id) && s.type === 'path' && editable(s)); if (s) drawNodes(gesture?.kind === 'node' && gesture.preview ? gesture.preview : s); }
   if (mode === 'select' && selected.size === 1) { const bz = doc.shapes.find(s => selected.has(s.id) && s.type === 'bezier' && editable(s)); if (bz) drawBezierCtrl(gesture?.kind === 'bzctrl' && gesture.preview ? gesture.preview : bz); }
@@ -12670,6 +13018,7 @@ function drawSheetBody(lo, hi) {
     strokeShape({ type: 'line', x1: s.x1, y1: s.y1, x2: s.c1x, y2: s.c1y }, '#888');
     strokeShape({ type: 'line', x1: s.x2, y1: s.y2, x2: s.c2x, y2: s.c2y }, '#888');
   }
+  if (gesture?.kind === 'carveCut' && gesture.pts.length > 1) { ctx.save(); ctx.strokeStyle = '#4fd0ff'; ctx.fillStyle = '#4fd0ff18'; ctx.lineWidth = 1.5 / scale; ctx.setLineDash([5 / scale, 4 / scale]); ctx.beginPath(); gesture.pts.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](q.x, q.y)); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }   /* 切り抜く所を囲んでいる線 */
   if (gesture?.kind === 'stretch') {   /* 範囲の四角と、伸びたあとの予定の形（薄い点線） */
     const rect = stretchRectOf(gesture.start, cursor), n = stretchNumbers();
     ctx.save(); ctx.strokeStyle = '#4fd0ff'; ctx.fillStyle = '#4fd0ff18'; ctx.lineWidth = 1 / scale; ctx.setLineDash([5 / scale, 4 / scale]); ctx.fillRect(rect.minX, rect.minY, rect.maxX - rect.minX, rect.maxY - rect.minY); ctx.strokeRect(rect.minX, rect.minY, rect.maxX - rect.minX, rect.maxY - rect.minY); ctx.restore();
@@ -12954,6 +13303,7 @@ canvas.addEventListener('pointerdown', drawOnce(e => {
   if (mode === 'select' && e.button === 0 && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) { const gm = gapMarkAt(cursor); if (gm) { fillOneGap(gm); return; } } /* 赤い輪（歯抜けの印）のクリックは、下の線の選択より優先 */
   if (mode === 'select' && e.button === 0) { const fh = foldHandleAt(p); if (fh) { startFoldHandleDrag(fh, world(p), p); return; } }
   if (mode === 'select' && e.button === 0 && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !pickShapeAt(cursor)) { const dk = foldDimKeyAt(p); if (dk) { openFoldHandleBar({ key: dk }); return; } }   /* 断面の寸法をクリック：その数字を入れる小窓（線・文字の下に図形があるときは、図形の選択が先） */
+  if (mode === 'select' && carveCutArmed && e.button === 0) { gesture = { kind: 'carveCut', pts: [world(p)], screen: p }; draw(); return; }   /* 絵の花・葉・つるを囲んで切り抜く：ふつうの選択の代わりに、まわりをなぞる */
   if (mode === 'select' && stretchArmed && e.button === 0) { gesture = { kind: 'stretch', start: cursor, screen: p }; draw(); return; }   /* 範囲を選んで伸ばす：ふつうの選択の代わりに、範囲の四角をドラッグ */
   if (mode === 'select') {
     const pathShape = selected.size === 1 ? doc.shapes.find(s => selected.has(s.id) && s.type === 'path' && editable(s)) : null;
@@ -13012,6 +13362,7 @@ canvas.addEventListener('pointermove', e => {
   if (touchPinchMove(e)) return;
   longPressMove(e);
   const p = local(e);
+  if (gesture?.kind === 'carveCut') { const w = world(p); if (distance(w, gesture.pts.at(-1)) >= 3 / scale) gesture.pts.push(w); cursor = w; draw(); return; }
   if (gesture?.kind === 'foldHandle') { dragFoldHandle(world(p), e); return; }
   if (gesture?.kind === 'rotate') { const c = world(p); cursor = c; gesture.cursor = c; gesture.angle = rotateAngleNow(gesture, c, e.shiftKey); $('hint').textContent = t('rotDrag', { a: gesture.angle }); draw(); return; }
   if (gesture?.kind === 'circleR') { const c = snapped(world(p), e.shiftKey, { x: gesture.cx, y: gesture.cy }); cursor = c; gesture.r = Math.max(0.05, Math.round(distance({ x: gesture.cx, y: gesture.cy }, c) * 1000) / 1000); $('hint').textContent = t('circleDrag', { r: circleNum(gesture.r), d: circleNum(gesture.r * 2) }); draw(); return; }
@@ -13218,7 +13569,7 @@ function fillCtxCards() {
 /** 右クリックメニューの階層化（事業主 2026-10-26「右クリックメニューはこれから膨れ上がるので、…単語ベースのカテゴリとし」「カテゴリをクリックするとどんどん詳細なメニューが出るイメージ」「いっそのこと全部右クリックでもいい」）。
  *  メニューは、カテゴリの一覧（HTML の ctxTree）。カテゴリを押すと、その中の項目が横に開く（スマホ幅は下に開く）。項目のボタン・id・処理・キーは、いままでどおり（起動時に、入れ物の中へ移すだけ）。
  *  カード（右列の窓）の項目は、fillCtxCards が ctxCards に作ってから、分類ごとに、カテゴリの入れ物（ctxCards-カテゴリ）へ配る。項目が1つも見えないカテゴリは出さない。 */
-const CTX_CATS = [['sel', ['ctxSel', 'ctx-move', 'ctx-textfont']], ['layer', ['ctxLayersTitle', 'ctxLayers']], ['stitch', ['ctx-stitch', 'ctx-mark', 'ctx-koma', 'ctx-holes-back', 'ctx-lines-to-holes', 'ctx-unlink-lines', 'ctx-lattice', 'ctx-round', 'ctx-diamond', 'ctx-lattice-round', 'ctxSelStitch', 'ctx-holeshape']], ['patch', ['ctx-patch', 'ctx-rpatch', 'ctx-rcolor', 'ctx-rsplit', 'ctx-outline']], ['intre', ['ctxSelIntre']], ['sim', []], ['parts', ['ctx-lib', 'ctx-zipper']], ['draw', ['ctx-chamfer', 'ctxChamferSub', 'ctx-offsettool', 'ctx-offset', 'ctx-offset-solid', 'ctx-mirror', 'ctx-trim', 'ctx-divide', 'ctx-tangent']], ['out', ['ctx-nest']]];   /* 編集の道具（面取り・オフセット・線対称・トリム）は作図オプションへ、外周の線だけ選ぶはパッチワークへ（事業主 2026-10-26） */
+const CTX_CATS = [['sel', ['ctxSel', 'ctx-move', 'ctx-textfont']], ['layer', ['ctxLayersTitle', 'ctxLayers']], ['stitch', ['ctx-stitch', 'ctx-mark', 'ctx-koma', 'ctx-holes-back', 'ctx-lines-to-holes', 'ctx-unlink-lines', 'ctx-lattice', 'ctx-round', 'ctx-diamond', 'ctx-lattice-round', 'ctxSelStitch', 'ctx-holeshape']], ['patch', ['ctx-patch', 'ctx-rpatch', 'ctx-rcolor', 'ctx-rsplit', 'ctx-outline']], ['intre', ['ctxSelIntre']], ['carve', ['ctxSelCarve']], ['sim', []], ['parts', ['ctx-lib', 'ctx-zipper']], ['draw', ['ctx-chamfer', 'ctxChamferSub', 'ctx-offsettool', 'ctx-offset', 'ctx-offset-solid', 'ctx-mirror', 'ctx-trim', 'ctx-divide', 'ctx-tangent']], ['out', ['ctx-nest']]];   /* 編集の道具（面取り・オフセット・線対称・トリム）は作図オプションへ、外周の線だけ選ぶはパッチワークへ（事業主 2026-10-26） */
 const CTX_CARD_CAT = { infoCard: 'sel', hwEditCard: 'parts', layerCard: 'layer' },   /* 分類「レイヤー」＝選んだ図形の移動先（層の一覧）＋レイヤーの窓（事業主 2026-10-28「図形選択→右クリック→レイヤー→移動→移動先レイヤー選択」） */ CTX_SIDE_CAT = { shape: 'draw', stitch: 'stitch', color: 'sim', fold: 'sim', parts: 'parts', out: 'out' };   /* 「色」「2つ折り」「3つ折り」は、1つのカテゴリ「シミュレーション」（事業主 2026-10-26「シミュレーションの中に「色」「２つ折り」「３つ折り」を入れる」） */
 const ctxCatOfCard = c => CTX_CARD_CAT[c?.id] || CTX_SIDE_CAT[sideGroupOf(c)] || 'draw';
 /** 「選んだ図形」のたたみ（2026-12-05 事業主「右クリックの図形」＝項目が一列に24もあって、よく使うものが探しにくい）：表に残すのは、コピー・削除・反転・回転・拡大縮小・移動・文字・情報。
@@ -13275,7 +13626,7 @@ const ctxLiveCount = el => { let n = 0; for (const x of el?.children ? [...el.ch
 function updateCtxTree() { closeCtxCats(); for (const [cat] of CTX_CATS) { const box = $('ctxCat-' + cat), fly = $('ctxFly-' + cat); if (box && fly) box.hidden = !ctxLiveCount(fly); } }
 /** 左メニュー「選択中」の操作を、右クリックメニューの「選んだ図形」「目打ち・縫い穴」に並べる（事業主 2026-10-26「左の選択中のメニューは右クリックにカテゴリにわけて登録して。ごちゃごちゃして見にくい」）。
  *  実行は左の同じボタンの処理（クリックを渡す）なので、キー操作・無効の条件は変わらない。出すのは、いま押せるものだけ。左の並びは class inCtx で隠す（ボタンは残す）。 */
-const CTX_SEL_GROUPS = [['ctxSel', ['copy', 'delete', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen']], ['ctxSelBoxLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelBoxOther', ['deleteKeepHoles', 'toPath', 'unroll', 'unrollBand', 'attachLeft', 'symCheck', 'alignTexts', 'group', 'ungroup']], ['ctxSelStitch', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']], ['ctxSelIntre', ['intreOpen']]];   /* ctxSelPatch＝パッチワークの中（事業主 2026-12-08「イントレチャートとパッチワークメニューが離れたところにあるので同じ並びに変えて」：イントレチャートは「その他」から、パッチワークの並びへ） */   /* [入れ先, 左のボタン]。ctxSel＝表、Box の2つ＝たたみの中、ctxSelStitch＝目打ち・縫い穴。unrollBand（帯をまっすぐに展開）は入れ忘れで左の基本の列に出ていた（事業主 2026-12-07「基本メニューにするにはおかしい」） */
+const CTX_SEL_GROUPS = [['ctxSel', ['copy', 'delete', 'mirrorX', 'mirrorY', 'rotate', 'scaleOpen']], ['ctxSelBoxLines', ['closeGaps', 'mergeLines', 'splitLines', 'smoothJoints', 'smoothJointsEven', 'smoothPoly']], ['ctxSelBoxOther', ['deleteKeepHoles', 'toPath', 'unroll', 'unrollBand', 'attachLeft', 'symCheck', 'alignTexts', 'group', 'ungroup']], ['ctxSelStitch', ['delHoles', 'checkHoles', 'pitchFitSel', 'flipHoleSlant']], ['ctxSelIntre', ['intreOpen']], ['ctxSelCarve', ['carveOpen']]];   /* ctxSelPatch＝パッチワークの中（事業主 2026-12-08「イントレチャートとパッチワークメニューが離れたところにあるので同じ並びに変えて」：イントレチャートは「その他」から、パッチワークの並びへ） */   /* [入れ先, 左のボタン]。ctxSel＝表、Box の2つ＝たたみの中、ctxSelStitch＝目打ち・縫い穴。unrollBand（帯をまっすぐに展開）は入れ忘れで左の基本の列に出ていた（事業主 2026-12-07「基本メニューにするにはおかしい」） */
 function initCtxSel() { for (const id of CTX_SEL_GROUPS.flatMap(g => g[1])) $(id)?.classList?.add('inCtx'); document.querySelector?.('[data-i18n="selection"]')?.classList?.add('inCtx'); }
 function fillCtxSel() {
   for (const [boxId] of CTX_SEL_GROUPS) { const el = $(boxId); if (el) el.textContent = ''; }
@@ -13420,6 +13771,8 @@ canvas.addEventListener('pointerup', drawOnce(e => {
     }
   } else if (g.kind === 'dimOff') {
     if (distance(p, g.screen) >= 4) { const pv = dimOffPreview(g, cursor); if (pv.size) { commit(() => { for (const s of doc.shapes) if (s.type === 'dimension' && pv.has(s.id)) s.offset = pv.get(s.id); }); $('hint').textContent = pv.size === 1 ? t('dimOffDragged', { off: Math.abs([...pv.values()][0]).toFixed(1) }) : t('dimOffDraggedMany', { n: pv.size }); } }   /* 寸法線だけを動かした（測る点はそのまま・追従の覚えも残る・事業主の希望 2026-10-19） */
+  } else if (g.kind === 'carveCut') {
+    carveCutArmed = false; carveCutFinish(g.pts).catch(() => carveAiSay('carveAiNoCanvas'));
   } else if (g.kind === 'stretch') {
     stretchArmed = false;
     if (distance(p, g.screen) >= 4) applyStretch(stretchRectOf(g.start, cursor)); else { $('hint').textContent = t('moveStretchStart'); stretchArmed = true; }   /* 動かさずに離した：もう一度、範囲を選べる */
@@ -13555,7 +13908,8 @@ async function save(asNew = false) {
   let why = '';   /* 前に保存したファイルへ上書きできなかった理由（選び直しの保存のあとに知らせる） */
   if (!asNew && tab?.fileHandle && typeof globalThis.showSaveFilePicker === 'function' && !(await canWriteHandle(tab.fileHandle))) { tab.fileHandle = null; why = t('saveWhyPermission'); }   /* 覚えていたファイルへの書き込みの許可を、Ctrl+S の押下の中で確かめる（再起動の直後は「確認」に戻っている）。断られたら選び直す */
   const keep = Number($('saveHistory').value) || 0, withHistory = keep && payload === doc && (undo.length || redo.length); /* 元に戻す履歴も一緒に保存（事業主指示 2026-10-17・既定100回・三面図の紙分けは対象外） */
-  const text = JSON.stringify(withHistory ? { ...payload, undoHistory: await encodeStacks({ undo, redo }, { keep }) } : payload, null, 2), fileName = (tab?.name ? tab.name.replace(/[\\/:*?"<>|]+/g, '_') : 'leather-pattern') + '.json';
+  const carveDocs = [payload, payload.threeViewSheets?.top, payload.threeViewSheets?.side], carvePics = carveDocs.some(d => d?.shapes?.some(s => s.type === 'image' && s.carveAi)) ? await carveImagesOf(...carveDocs) : null;   /* 置いた下絵の絵が無い図面は、待たない（今までと同じ順で保存する） */   /* 描いたカービングの下絵の絵は、ファイルにも入れる（別のパソコンで開いても出るように） */
+  const text = JSON.stringify({ ...(withHistory ? { ...payload, undoHistory: await encodeStacks({ undo, redo }, { keep }) } : payload), ...(carvePics ? { carveImages: carvePics } : {}) }, null, 2), fileName = (tab?.name ? tab.name.replace(/[\\/:*?"<>|]+/g, '_') : 'leather-pattern') + '.json';
   const clean = () => { for (const tb of (doc.threeViewSheet ? Object.values(sheets) : [tabs[activeTab]])) if (tb) tb.dirty = false; renderTabs(); };
   if (typeof globalThis.showSaveFilePicker !== 'function') {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));

@@ -78,3 +78,29 @@ export function validateActions(actions, doc) {
 export function estimateYen(inputTokens, outputTokens, { usdPerMtokIn = 4, usdPerMtokOut = 20, yenPerUsd = 150 } = {}) { return (inputTokens * usdPerMtokIn + outputTokens * usdPerMtokOut) / 1e6 * yenPerUsd; }
 /** 文字数からトークン数のざっくり見積（日本語 1 文字≈1 トークン、英数字 4 文字≈1 トークン）。 */
 export function roughTokens(text) { const s = String(text || ''); const ascii = (s.match(/[\x20-\x7e]/g) || []).length; return Math.ceil(ascii / 4) + (s.length - ascii); }
+
+/* ── カービングの図案を、画像を作る AI に頼む文（事業主 2026-12-09 決定C）。画面の「頼み文をコピー」と、AI サーバーの /ai/image が、同じ文を使う。
+   絵1＝枠（型紙の外周だけの絵）。絵2＝手本の線画（hasRef：true＝ある・false＝ない・'maybe'＝あるかもしれない＝利用者が AI のアプリで自分で付ける）。
+   「手本を枠のまん中に貼るだけ」「枠からはみ出す」「線が途中で切れる」を、文で止める。注文（wish）は、決まりをやぶらない範囲で聞いてもらう。 */
+export const CARVING_WISH_MAX = 500;
+export function carvingAskPrompt(wish = '', hasRef = false) {
+  const maybe = hasRef === 'maybe', ref = !!hasRef, w = String(wish ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/"{3,}/g, '"').trim().slice(0, CARVING_WISH_MAX);
+  const lines = [
+    maybe ? 'You are given one or two images.' : ref ? 'You are given two images.' : 'You are given one image.',
+    '- Image 1: an empty outline on a white background. This is the frame: the outline of a piece of leather.',
+    ...(ref ? [`- Image 2${maybe ? ' (only if a second image is attached)' : ''}: a reference line drawing for leather carving. Use it as the reference for style and motifs.`] : []),
+    '',
+    `Task: draw one new, complete leather-carving pattern (Sheridan-style floral: open flowers with a round center, fan-shaped leaves with flowing veins, scrolling vines) that fills the whole inside of the frame from Image 1${ref ? `, in exactly the drawing style of Image 2${maybe ? ' when it is attached' : ''}` : ''}.`,
+    '',
+    'Rules:',
+    ...(ref ? [`- ${maybe ? 'If Image 2 is attached: use' : 'Use'} the same motifs as Image 2: the same kind of flowers, leaves and vines, the same level of detail and the same line simplicity. Do not add detail, shading lines or curls that Image 2 does not have. Rearrange and extend its composition so that it fits the frame. Do not simply paste Image 2 into the middle of the frame.`] : []),
+    '- The vine is one continuous flow that scrolls around the flowers. Leaves grow from the vine. Flowers sit inside the vine scrolls.',
+    '- Fill the whole frame densely and evenly, right into every corner and tip. Do not leave large white gaps.',
+    '- Keep the frame outline exactly as in Image 1 (same position, size and shape). Nothing may cross or touch the outline. Leave a small even margin inside it.',
+    '- Line art only: clean, solid black lines of even thickness on a pure white background. Every line is continuous and joins the line it meets: no dotted or broken lines, no small gaps where lines meet, no shading, no gray, no fills, no hatching, no stippling.',
+    '- No text, no letters, no logos, no watermark, no signature.',
+    '- Output framing and aspect ratio: the same as Image 1.',
+  ];
+  if (w) lines.push('', 'Extra wishes from the person (they may be written in Japanese; follow them as long as they do not break the rules above):', '"""', w, '"""');
+  return lines.join('\n');
+}

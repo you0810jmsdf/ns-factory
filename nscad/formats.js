@@ -202,7 +202,12 @@ export function printPagesPlan(b0, shapes, pageMm, overlapMm = 10, calibration =
   return { b, fx, fy, pageMm, cols: layout.cols, rows: layout.rows, pages: pages.length ? pages : layout.pages.slice(0, 1), w, h, ox: Math.max(0, w * fx + 2 - pageMm.w), oy: Math.max(0, h * fy + 2 - pageMm.h) };
 }
 /** 1 ページ分の印刷用 SVG（viewBox をページ位置に合わせ、重なり部分に合わせ目の十字とページ番号を付ける）。 */
-export function pageSvg(doc, page, { pageMm = { w: 190, h: 277 }, overlapMm = 10, calibration = null, label = '', includeHoles = true, fontFamily = 'sans-serif', holeDot = 0, printLines = false, mainMm = MAIN_LINE_MM, strokeMm = 0.1, ruler = false } = {}) {
+/** 印刷ページの絵のうち、切り抜き（裏返し flip・下の線を隠す形 cover があるもの）：隠す形を白くぬってから、絵を置く（形はゆがめない）。 */
+function carvePartSvg(i, f, esc) {
+  const T = `translate(${f(i.x)} ${f(i.y)})${i.angleDeg ? ` rotate(${f(i.angleDeg)})` : ''}${i.flip ? ` translate(${f(i.w)} 0) scale(-1 1)` : ''}`, pts = (Array.isArray(i.cover) ? i.cover : []).filter(q => Number.isFinite(q?.x) && Number.isFinite(q?.y));
+  return `<g transform="${T}">${pts.length >= 3 ? `<polygon points="${pts.map(q => `${f(q.x * i.w)},${f(q.y * i.h)}`).join(' ')}" fill="#fff"/>` : ''}<image x="0" y="0" width="${f(i.w)}" height="${f(i.h)}" preserveAspectRatio="none" opacity="${f(i.opacity ?? 1)}" href="${esc(i.href)}"/></g>`;
+}
+export function pageSvg(doc, page, { pageMm = { w: 190, h: 277 }, overlapMm = 10, calibration = null, label = '', includeHoles = true, fontFamily = 'sans-serif', holeDot = 0, printLines = false, mainMm = MAIN_LINE_MM, strokeMm = 0.1, ruler = false, images = [] } = {}) {
   const fx = calibration?.fx || 1, fy = calibration?.fy || 1;
   const content = docToSvg(doc, { includeHoles, marginMm: 0, fontFamily, holeDot, lineColors: 'paper', printLines, mainMm, strokeMm }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   const cross = (x, y) => `<path d="M${f(x - 4)} ${f(y)}L${f(x + 4)} ${f(y)}M${f(x)} ${f(y - 4)}L${f(x)} ${f(y + 4)}" stroke="#888" stroke-width="0.15" fill="none"/>`;
@@ -216,7 +221,7 @@ export function pageSvg(doc, page, { pageMm = { w: 190, h: 277 }, overlapMm = 10
     if (slot) { const parts = rulerAt(slot, page),   /* 出力先の座標でのページの左上＝下の viewBox の始まり */
       txt = t => `<text x="${f(t.x)}" y="${f(t.y)}" font-size="${t.size}" font-family="${esc(fontFamily)}" fill="#000" transform="rotate(${t.angleDeg} ${f(t.x)} ${f(t.y)})">${esc(t.kind === 'label' ? t.text : RULER_NOTE)}</text>`;
       rulerSvg = `<g id="ruler100" stroke="#000" stroke-width="${f(strokeMm)}" fill="none">${parts.lines.map(([x1, y1, x2, y2]) => `<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}"/>`).join('')}</g>${parts.texts.map(txt).join('')}`; } }
-  const clipId = `area${page.col ?? 0}-${page.row ?? 0}`, drawn = `<g transform="scale(${f(fx)} ${f(fy)})">${content}</g>`;
+  const clipId = `area${page.col ?? 0}-${page.row ?? 0}`, pics = (images || []).filter(i => i && typeof i.href === 'string' && i.href && i.w > 0 && i.h > 0).map(i => i.flip || (Array.isArray(i.cover) && i.cover.length >= 3) ? carvePartSvg(i, f, esc) : `<image x="${f(i.x)}" y="${f(i.y)}" width="${f(i.w)}" height="${f(i.h)}" preserveAspectRatio="none" opacity="${f(i.opacity ?? 1)}"${i.angleDeg ? ` transform="rotate(${f(i.angleDeg)} ${f(i.x)} ${f(i.y)})"` : ''} href="${esc(i.href)}"/>`).join(''), drawn = `<g transform="scale(${f(fx)} ${f(fy)})">${pics}${content}</g>`;   /* pics＝絵（「描いた下絵を置く」で置いたカービングの下絵）：図面の線の下に、同じ伸び縮みで置く */
   const body = banded ? `<clipPath id="${clipId}"><rect x="${f(page.x)}" y="${f(page.y - 10)}" width="${f(pageMm.w)}" height="${f(areaH + 10)}"/></clipPath><g clip-path="url(#${clipId})">${drawn}</g>` : drawn;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(pageMm.w)}mm" height="${f(pageMm.h)}mm" viewBox="${f(page.x)} ${f(page.y)} ${f(pageMm.w)} ${f(pageMm.h)}">${body}${marks}${text}${rulerSvg}</svg>`;
 }

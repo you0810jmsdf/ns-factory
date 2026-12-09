@@ -1138,7 +1138,7 @@ export function foldBendWarp(spec, radii, thickness = 0) {
 export const DUST_LEN = 0.01;
 /** 線の両端（開いた図形の始点・終点）。円・閉じた図形・長さのない図形には端が無い。 */
 function openEnds(s) {
-  if (!s || s.type === 'circle' || s.closed || s.intre) return [];   /* イントレチャートの切り込み（intre）は、わざと開いた線：となりの切り込みとの間（1mm ほど）を「離れた端」として知らせない・閉じない（2026-12-08） */
+  if (!s || s.type === 'circle' || s.closed || s.intre || s.carve) return [];   /* カービングの図案の線（carve）も、わざと開いた線（重なりの下になる所で切れる） */   /* イントレチャートの切り込み（intre）は、わざと開いた線：となりの切り込みとの間（1mm ほど）を「離れた端」として知らせない・閉じない（2026-12-08） */
   let len = 0; try { len = arcLength(s); } catch { len = 0; }
   if (!(len > DUST_LEN)) return [];   /* 長さがほぼ 0 の線のかけら（丸め・トリムのあとに残ることがある）は、端として数えない。かけらの両端が別々に「離れた端」になり、片方を閉じると、もう片方が新しく離れた（事業主 2026-12-01「閉じて作るボタンを押すと反対側が開く」） */
   return [pointAtLength(s, 0), pointAtLength(s, len)];

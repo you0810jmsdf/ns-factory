@@ -24,6 +24,24 @@ const MCP_ACTION_OF = {
   set_thickness: a => ({ op: 'setThickness', partId: a.partId, thickness: a.thickness }),
   highlight: a => ({ op: 'highlight', shapeIds: a.shapeIds, note: a.note }),
 };
+/* カービングの部品（add_carving）：形は carving.js が決める。ここでは、数字と種類だけを確かめ、知っている項目だけを通す。 */
+export const MCP_CARVE_MAX = 80;
+const MCP_CARVE_KINDS = ['stem', 'flower', 'leaf', 'scroll'], MCP_CARVE_NUMS = ['angleDeg', 'curlDeg', 'lobes', 'widthRatio', 'width', 'endWidth'];
+const mcpXY = n => mcpFin(n) && Math.abs(n) <= 5000;
+/** 部品1つを確かめる。よければ整えた部品、だめなら英語の短い説明（文字列） */
+function mcpCarvePart(q) {
+  if (!q || typeof q !== 'object' || !MCP_CARVE_KINDS.includes(q.kind)) return `kind must be one of ${MCP_CARVE_KINDS.join(', ')}.`;
+  const out = { kind: q.kind };
+  for (const k of MCP_CARVE_NUMS) if (q[k] !== undefined) { if (!mcpFin(q[k]) || Math.abs(q[k]) > 3600) return `${k} must be a number.`; out[k] = q[k]; }
+  if (q.type !== undefined) { if (typeof q.type !== 'string' || q.type.length > 20) return 'type must be a short string.'; out.type = q.type; }
+  if (q.kind === 'stem') {
+    if (!Array.isArray(q.points) || q.points.length < 2 || q.points.length > 24 || !q.points.every(p => p && mcpXY(p.x) && mcpXY(p.y))) return 'a stem needs points: 2 to 24 of { x, y } in mm.';
+    out.points = q.points.map(p => ({ x: p.x, y: p.y })); return out;
+  }
+  if (!mcpXY(q.x) || !mcpXY(q.y)) return 'x and y must be numbers (mm).';
+  if (!mcpFin(q.size) || q.size < 2 || q.size > 300) return 'size must be 2 to 300 (mm).';
+  out.x = q.x; out.y = q.y; out.size = q.size; return out;
+}
 /** AI からの呼び出しを検査して、画面がすることに直す。{ kind, ... } か { error }（AI にそのまま返す英語の短い説明）。図面は変えない。 */
 export function planMcpCall(name, args, doc) {
   const a = args && typeof args === 'object' ? args : {};
@@ -33,6 +51,13 @@ export function planMcpCall(name, args, doc) {
   if (MCP_ACTION_OF[name]) {
     const { ok, errors } = validateActions([MCP_ACTION_OF[name](a)], doc);
     return ok.length ? { kind: 'actions', actions: ok } : { error: `Rejected (${errors.join(', ')}). Call get_drawing and use ids, layer ids and tool ids from it.` };
+  }
+  if (name === 'add_carving') {
+    const list = Array.isArray(a.parts) ? a.parts : [], parts = [];
+    if (!list.length) return { error: 'parts is empty.' };
+    if (list.length > MCP_CARVE_MAX) return { error: `Too many parts (${list.length}). Send up to ${MCP_CARVE_MAX} per call.` };
+    for (let i = 0; i < list.length; i++) { const p = mcpCarvePart(list[i]); if (typeof p === 'string') return { error: `parts[${i}]: ${p}` }; parts.push(p); }
+    return { kind: 'carve', parts };
   }
   if (name === 'move_shapes' || name === 'delete_shapes') {
     const ids = Array.isArray(a.shapeIds) ? [...new Set(a.shapeIds.map(String))] : [], have = new Set(doc.shapes.map(s => s.id)), unknown = ids.filter(id => !have.has(id));
