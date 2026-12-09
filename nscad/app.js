@@ -11234,22 +11234,48 @@ function carveJoinGaps() {
    無料：枠の絵と頼み文をコピー → 利用者が AI のアプリに貼って描かせる → できた絵をコピーして貼ると、枠に合わせて置く（N's CAD は、外へ何も送らない）。
    有料：AI サーバー（AI の設定の URL と合言葉）の /ai/image に、枠の絵・手本の絵・注文を送り、返ってきた絵をそのまま置く。
    どちらも、「置いたら、線に変える」に印があれば、置いたあと ⑤ と同じに曲線へ変える。手本の絵は、図面にも端末にも保存しない（開いている間だけ覚える）。 */
-const CARVE_ASK_ASPECTS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '5:4', '4:5'], CARVE_ASK_REF_PX = 1280, CARVE_ASK_REF_STEPS = [[CARVE_ASK_REF_PX, 0.9], [CARVE_ASK_REF_PX, 0.8], [1024, 0.8], [800, 0.75]], CARVE_ASK_REF_MAX = 3, CARVE_ASK_REF_CHARS = 250000;
-const CARVE_ASK_REFS_STORE = 'leather-cad.carveAskRefs', CARVE_ASK_KEY_STORE = 'leather-cad.carveAskKey';   /* 手本の絵と、自分の AI の鍵は、このブラウザの中にだけ置く（図面・公開物・AI サーバーには入れない） */
+const CARVE_ASK_ASPECTS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '5:4', '4:5'], CARVE_ASK_REF_PX = 1280, CARVE_ASK_REF_STEPS = [[CARVE_ASK_REF_PX, 0.9], [CARVE_ASK_REF_PX, 0.8], [1024, 0.8], [800, 0.75]], CARVE_ASK_REF_MAX = 60, CARVE_ASK_REF_CHARS = 250000, CARVE_ASK_THUMB_PX = 200, CARVE_ASK_THUMB_CHARS = 40000;
+const CARVE_ASK_REFS_STORE = 'leather-cad.carveAskRefs', CARVE_ASK_DB = 'leather-cad-carve', CARVE_ASK_KEY_STORE = 'leather-cad.carveAskKey';   /* 手本の絵と、自分の AI の鍵は、このブラウザの中にだけ置く（図面・公開物・AI サーバーには入れない） */
 const CARVE_ASK_WHY = { key: 'carveAskWhyKey', 'month-cap': 'carveAskWhyCap', rate: 'carveAskWhyRate', 'no-image-key': 'carveAskWhyNoKey', 'no-image': 'carveAskWhyNoImage', 'own-key': 'carveAskWhyOwnKey', 'no-key': 'carveAskWhyOwnKey', 'own-rate': 'carveAskWhyOwnRate' };
-let carveAskRefs = { sel: -1, list: [] }, carveAskBusy = false;
-/** 覚えている手本の絵（3枚まで）と、いま選んでいる番号。こわれた中身は捨てる。 */
-function carveAskRefsLoad() {
-  try { const o = JSON.parse(localStorage.getItem(CARVE_ASK_REFS_STORE)) || {};
-    const list = (Array.isArray(o.list) ? o.list : []).filter(r => r && typeof r.data === 'string' && r.data && r.data.length <= CARVE_ASK_REF_CHARS * 4 && /^[A-Za-z0-9+/=]+$/.test(r.data)).slice(0, CARVE_ASK_REF_MAX).map(r => ({ name: String(r.name || '').slice(0, 40) || '1', data: r.data }));
-    carveAskRefs = { sel: Number.isInteger(o.sel) && o.sel >= 0 && o.sel < list.length ? o.sel : -1, list };
-  } catch { carveAskRefs = { sel: -1, list: [] }; }
+let carveAskRefs = { sel: -1, list: [] }, carveAskBusy = false, carveAskDbP = null, carveAskDbOn = false, carveAskRefsTouched = false;
+/** 覚えている手本の絵（CARVE_ASK_REF_MAX 枚まで）と、いま選んでいる番号。こわれた中身は捨てる。thumb は、並べて見せるための小さな絵。 */
+const carveAskB64 = v => typeof v === 'string' && /^[A-Za-z0-9+/=]+$/.test(v);
+function carveAskRefsClean(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const list = (Array.isArray(o.list) ? o.list : []).filter(r => r && carveAskB64(r.data) && r.data.length <= CARVE_ASK_REF_CHARS * 4).slice(0, CARVE_ASK_REF_MAX).map(r => { const x = { name: String(r.name || '').slice(0, 40) || '1', data: r.data }; if (carveAskB64(r.thumb) && r.thumb.length <= CARVE_ASK_THUMB_CHARS) x.thumb = r.thumb; return x; });
+  return { sel: Number.isInteger(o.sel) && o.sel >= 0 && o.sel < list.length ? o.sel : -1, list };
 }
-function carveAskRefsSave() { try { localStorage.setItem(CARVE_ASK_REFS_STORE, JSON.stringify(carveAskRefs)); return true; } catch { return false; } }
+function carveAskRefsLoad() { try { carveAskRefs = carveAskRefsClean(JSON.parse(localStorage.getItem(CARVE_ASK_REFS_STORE))); } catch { carveAskRefs = { sel: -1, list: [] }; } }
+/* 手本が多くても覚えられるように、ブラウザの大きい置き場（IndexedDB）に置く。使えないブラウザでは、今までの置き場（localStorage）のまま。どちらも、このブラウザの中だけ。 */
+const carveAskDbOpen = () => carveAskDbP || (carveAskDbP = new Promise(resolve => {
+  try { if (typeof indexedDB === 'undefined' || !indexedDB) return resolve(null); const rq = indexedDB.open(CARVE_ASK_DB, 1); rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch { /* すでにある */ } }; rq.onsuccess = () => resolve(rq.result); rq.onerror = () => resolve(null); rq.onblocked = () => resolve(null); } catch { resolve(null); }
+}));
+const carveAskDbDo = (mode, fn) => carveAskDbOpen().then(db => db ? new Promise(resolve => {
+  try { const tx = db.transaction('kv', mode), rq = fn(tx.objectStore('kv'));
+    if (mode === 'readonly') { rq.onsuccess = () => resolve({ ok: true, value: rq.result }); rq.onerror = () => resolve({ ok: false }); } else { tx.oncomplete = () => resolve({ ok: true }); tx.onerror = () => resolve({ ok: false }); tx.onabort = () => resolve({ ok: false }); }
+  } catch { resolve({ ok: false }); }
+}) : { ok: false });
+/** 起動のあと、大きい置き場から読む。前の置き場に手本が残っていれば、大きい置き場へ移す。 */
+async function carveAskRefsLoadDb() {
+  const r = await carveAskDbDo('readonly', st => st.get('refs')); if (!r.ok) return false;
+  carveAskDbOn = true;
+  if (r.value && !carveAskRefsTouched) { carveAskRefs = carveAskRefsClean(r.value); carveAskRefShow(); } else if (carveAskRefs.list.length || carveAskRefsTouched) carveAskRefsSave();
+  return true;
+}
+function carveAskRefsSave() {
+  carveAskRefsTouched = true;
+  if (carveAskDbOn) {
+    carveAskDbDo('readwrite', st => st.put({ sel: carveAskRefs.sel, list: carveAskRefs.list.map(r => ({ ...r })) }, 'refs')).then(r => { if (!r.ok) return carveAiSay('carveAskRefNotKept'); try { localStorage.removeItem(CARVE_ASK_REFS_STORE); } catch { /* 前の置き場が使えないだけ */ } });
+    return true;
+  }
+  try { localStorage.setItem(CARVE_ASK_REFS_STORE, JSON.stringify(carveAskRefs)); return true; } catch { return false; }
+}
 const carveAskRefNow = () => carveAskRefs.list[carveAskRefs.sel] || null;
 function carveAskRefShow() {
-  const sel = $('carveAskRefSel'); sel.innerHTML = `<option value="-1">${escapeHtml(t('carveAskRefNone'))}</option>` + carveAskRefs.list.map((r, i) => `<option value="${i}">${escapeHtml(t('carveAskRefSet', { name: r.name }))}</option>`).join('');
-  sel.value = String(carveAskRefs.sel); $('carveAskRefClear').hidden = carveAskRefs.sel < 0;
+  const box = $('carveAskRefList'), now = carveAskRefNow();
+  box.innerHTML = carveAskRefs.list.length ? `<button type="button" class="cv-ref-none" data-ref="-1" aria-pressed="${carveAskRefs.sel < 0}">${escapeHtml(t('carveAskRefNone'))}</button>` + carveAskRefs.list.map((r, i) => `<button type="button" data-ref="${i}" aria-pressed="${i === carveAskRefs.sel}" title="${escapeHtml(r.name)}"><img alt="${escapeHtml(r.name)}" src="data:image/jpeg;base64,${r.thumb || r.data}"></button>`).join('') : '';
+  box.hidden = !carveAskRefs.list.length;
+  $('carveAskRefName').textContent = now ? t('carveAskRefSet', { name: now.name }) : t('carveAskRefNone'); $('carveAskRefClear').hidden = carveAskRefs.sel < 0;
 }
 function carveAskRefSelect(v) { const i = Number(v); carveAskRefs.sel = Number.isInteger(i) && i >= 0 && i < carveAskRefs.list.length ? i : -1; carveAskRefsSave(); carveAskRefShow(); }
 /** 自分の AI の鍵（絵を描く AI に、自分の契約で直接たのむための鍵）。このブラウザの中にだけ置く。 */
@@ -11286,20 +11312,31 @@ async function carveAskPaste() {
   if (!file) return carveAiSay('carveAskNoImage');
   countUse('carveAskPaste'); await carveAskPlace(file);
 }
-async function carveAskRefPick(file) {
+/** 手本を1枚足す。quiet のときは、案内を出さず・保存もしないで、結果の名前だけ返す（何枚かまとめて足すとき用）。 */
+async function carveAskRefPick(file, quiet = false) {
+  const say = (key, vars) => { if (!quiet) carveAiSay(key, vars); return key; };
   const url = await new Promise(resolve => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result || '')); fr.onerror = () => resolve(''); fr.readAsDataURL(file); });
   const img = url && typeof Image === 'function' ? await new Promise(resolve => { const el = new Image(); el.onload = () => resolve(el); el.onerror = () => resolve(null); el.src = url; }) : null;
-  const c = document.createElement('canvas'), g = img && typeof c.getContext === 'function' ? c.getContext('2d') : null; if (!g || !(img.width > 0 && img.height > 0)) return carveAiSay('carveAiBadFile');
+  const c = document.createElement('canvas'), g = img && typeof c.getContext === 'function' ? c.getContext('2d') : null; if (!g || !(img.width > 0 && img.height > 0)) return say('carveAiBadFile');
+  const shrink = (px, q) => { const k = Math.min(1, px / Math.max(img.width, img.height)); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); return typeof c.toDataURL === 'function' ? String(c.toDataURL('image/jpeg', q)).split(',')[1] || '' : ''; };
   let data = '';
   for (const [px, q] of CARVE_ASK_REF_STEPS) {   /* 覚えておける大きさに収まるまで、少しずつ小さくする */
-    const k = Math.min(1, px / Math.max(img.width, img.height)); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-    data = typeof c.toDataURL === 'function' ? String(c.toDataURL('image/jpeg', q)).split(',')[1] || '' : ''; if (!data || data.length <= CARVE_ASK_REF_CHARS) break;
+    data = shrink(px, q); if (!data || data.length <= CARVE_ASK_REF_CHARS) break;
   }
-  if (!data) return carveAiSay('carveAiNoCanvas');
+  if (!data) return say('carveAiNoCanvas');
   const name = String(file.name || '').slice(0, 40) || '1', at = carveAskRefs.list.findIndex(r => r.name === name);   /* 同じ名前の絵は、入れかえる */
-  if (at < 0 && carveAskRefs.list.length >= CARVE_ASK_REF_MAX) return carveAiSay('carveAskRefFull', { n: CARVE_ASK_REF_MAX });
-  if (at >= 0) carveAskRefs.list[at] = { name, data }; else carveAskRefs.list.push({ name, data });
-  carveAskRefs.sel = at >= 0 ? at : carveAskRefs.list.length - 1; const kept = carveAskRefsSave(); carveAskRefShow(); carveAiSay(kept ? 'carveAskRefPicked' : 'carveAskRefNotKept');
+  if (at < 0 && carveAskRefs.list.length >= CARVE_ASK_REF_MAX) return say('carveAskRefFull', { n: CARVE_ASK_REF_MAX });
+  const thumb = shrink(CARVE_ASK_THUMB_PX, 0.7), ref = thumb && thumb.length <= CARVE_ASK_THUMB_CHARS ? { name, data, thumb } : { name, data };   /* 並べて見せるための小さな絵 */
+  if (at >= 0) carveAskRefs.list[at] = ref; else carveAskRefs.list.push(ref);
+  carveAskRefs.sel = at >= 0 ? at : carveAskRefs.list.length - 1; const kept = quiet ? true : carveAskRefsSave(); if (!quiet) carveAskRefShow(); return say(kept ? 'carveAskRefPicked' : 'carveAskRefNotKept');
+}
+/** 選んだファイルを、まとめて手本に足す（1枚なら、今までどおり）。 */
+async function carveAskRefPickAll(files) {
+  const fs = [...(files || [])]; if (fs.length < 2) { if (fs[0]) await carveAskRefPick(fs[0]); return; }
+  let n = 0, last = '';
+  for (const f of fs) { last = await carveAskRefPick(f, true).catch(() => 'carveAiBadFile'); if (last === 'carveAskRefPicked') n++; else if (last === 'carveAskRefFull') break; }
+  const kept = n ? carveAskRefsSave() : true; carveAskRefShow();
+  if (last === 'carveAskRefFull') carveAiSay('carveAskRefFull', { n: CARVE_ASK_REF_MAX }); else carveAiSay(!n ? 'carveAiBadFile' : kept ? 'carveAskRefPickedMany' : 'carveAskRefNotKept', { n });
 }
 function carveAskRefClear() { if (carveAskRefs.sel < 0) return; carveAskRefs.list.splice(carveAskRefs.sel, 1); carveAskRefs.sel = -1; carveAskRefsSave(); carveAskRefShow(); carveAiSay('carveAskRefCleared'); }
 async function carveAskRun() {
@@ -11350,7 +11387,7 @@ $('carveCutIn').onclick = carveCutStart;
 $('carvePartL').onclick = () => carvePartEdit({ turn: -CARVE_PART_TURN }); $('carvePartR').onclick = () => carvePartEdit({ turn: CARVE_PART_TURN });
 $('carvePartBig').onclick = () => carvePartEdit({ f: CARVE_PART_STEP }); $('carvePartSmall').onclick = () => carvePartEdit({ f: 1 / CARVE_PART_STEP }); $('carvePartFlip').onclick = () => carvePartEdit({ flip: true }); $('carveToLines').onclick = () => carveToLines().catch(() => carveAiSay('carveAiNoCanvas')); $('carveJoin').onclick = carveJoinGaps;
 $('carveAskCopyFrame').onclick = () => carveAskCopyFrame().catch(() => carveAiSay('carveAskNoClip')); $('carveAskCopyText').onclick = () => carveAskCopyText().catch(() => carveAiSay('carveAskNoClipText')); $('carveAskPaste').onclick = () => carveAskPaste().catch(() => carveAiSay('carveAskNoRead')); $('carveAskRun').onclick = () => carveAskRun();
-$('carveAskRef').onclick = () => $('carveAskRefFile').click(); $('carveAskRefFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) carveAskRefPick(f).catch(() => carveAiSay('carveAiBadFile')); }; $('carveAskRefClear').onclick = carveAskRefClear; $('carveAskRefSel').onchange = e => carveAskRefSelect(e.target.value); carveAskRefsLoad(); carveAskRefShow();
+$('carveAskRef').onclick = () => $('carveAskRefFile').click(); $('carveAskRefFile').onchange = e => { const fs = [...(e.target.files || [])]; e.target.value = ''; carveAskRefPickAll(fs).catch(() => carveAiSay('carveAiBadFile')); }; $('carveAskRefClear').onclick = carveAskRefClear; $('carveAskRefList').onclick = e => { const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-ref]') : null; if (b) carveAskRefSelect(b.dataset.ref); }; carveAskRefsLoad(); carveAskRefShow(); carveAskRefsLoadDb();
 $('carveAskKeyOpen').onclick = () => { const box = $('carveAskKeyBox'); box.hidden = !box.hidden; if (!box.hidden) $('carveAskKey').focus?.(); }; $('carveAskKeySave').onclick = carveAskKeySave; $('carveAskKeyDel').onclick = carveAskKeyDel; carveAskKeyShow();
 $('carveHelp').onclick = () => { $('helpSearch').value = ''; showHelp(false, 'carving'); };   /* 使い方：ヘルプの「カービング」のページを、そのまま開く（前の検索の言葉は消す） */
 /** 小窓を開いたまま Ctrl+V：貼り付けに絵があれば、AI が描いた絵として、そのまま置く（図形の貼り付けと同じ登録から呼ぶ。文字の欄にいるときは呼ばれない）。置いたら true */
