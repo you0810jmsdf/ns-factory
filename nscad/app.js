@@ -11188,7 +11188,7 @@ function carvePartEdit({ turn = 0, f = 1, flip = false } = {}) {
 /* ── 置いた絵を、線（曲線）に変える（事業主 2026-12-09「生成した画像をSVGとして変換して、曲線を手動で修正できるようにして」） ──
    置いた絵（切り抜きも）は画像なので、線を1本ずつ直せない。絵を1枚に重ねて、線のまん中をなぞり、点を引っぱって直せる曲線（type:'path'・carve:'trace'）にする。
    もとの絵は外す（元に戻すで、絵に戻る）。曲線は、ふつうの線と同じに、選ぶ・点を動かす・消す・SVG に書き出す、ができる。 */
-const CARVE_TRACE_PX = 2400, CARVE_TRACE_TOL_MM = 0.2, CARVE_TRACE_SPUR_MM = 0.5, CARVE_TRACE_MIN_MM = 0.8, CARVE_TRACE_INK = 110;
+const CARVE_TRACE_PX = 2400, CARVE_TRACE_TOL_MM = 0.2, CARVE_TRACE_SPUR_MM = 0.5, CARVE_TRACE_MIN_MM = 0.8, CARVE_TRACE_DROP_MAX_MM = 20, CARVE_TRACE_INK = 110;
 async function carveToLines() {
   const all = doc.shapes.filter(s => s.type === 'image' && s.carveAi && visible(s) && editable(s)), picked = all.filter(s => selected.has(s.id)), pics = picked.length ? picked : all;
   if (!pics.length) return carveAiSay('carveTraceNoPic');
@@ -11199,7 +11199,7 @@ async function carveToLines() {
   g.setTransform(k, 0, 0, k, pad - x * k, pad - y * k);
   for (const s of src) { g.save(); g.translate(s.x, s.y); g.rotate(s.angleDeg * Math.PI / 180); carvePartLocal(g, s, true); g.globalAlpha = 1; g.drawImage(imageElement(s.imageId), 0, 0, s.wMm, s.hMm); g.restore(); }
   const d = g.getImageData(0, 0, c.width, c.height).data, mask = new Uint8Array(c.width * c.height); for (let i = 0; i < mask.length; i++) mask[i] = d[i * 4 + 3] > CARVE_TRACE_INK ? 1 : 0;
-  const lines = carvingTrace(mask, c.width, c.height, { tol: Math.max(1, CARVE_TRACE_TOL_MM * k), spur: Math.max(4, CARVE_TRACE_SPUR_MM * k), minLen: Math.max(6, CARVE_TRACE_MIN_MM * k) }); if (!lines.length) return carveAiSay('carveTraceNone');
+  const lines = carvingTrace(mask, c.width, c.height, { tol: Math.max(1, CARVE_TRACE_TOL_MM * k), spur: Math.max(4, CARVE_TRACE_SPUR_MM * k), minLen: Math.max(6, CARVE_TRACE_MIN_MM * k), drop: carveTraceDropMm() * k }); if (!lines.length) return carveAiSay('carveTraceNone');
   const r3 = v => Math.round(v * 1000) / 1000, toMm = q => ({ x: x + (q.x - pad) / k, y: y + (q.y - pad) / k }), layer = src.at(-1).layer, gone = new Set(src.map(s => s.id)); let n = 0;
   cancel(); commit(() => {
     doc.shapes = doc.shapes.filter(s => !gone.has(s.id)); const used = new Set(doc.shapes.map(s => s.id)); let m = 1;
@@ -11211,6 +11211,8 @@ async function carveToLines() {
    ⑤ で線に変えた曲線（carve:'trace'）の端を、線の向きにまっすぐのばして、すぐ先の線につなぐ。線を選んでいれば、その線の端だけ（葉の筋のように、わざと離してある線を、つなぎたくないときのため）。
    ごく短い切れ目は端の点を動かし、それより長い切れ目は、端の先に点を1つ足す（もとの曲線の形は変えない）。元に戻すは1回。 */
 const CARVE_JOIN_MOVE_MM = 0.4;
+/** 小窓の「短い線を消す mm」。CARVE_TRACE_MIN_MM（0.8）以下・数字でないときは 0（＝これまでどおり、ごみだけ捨てる） */
+function carveTraceDropMm() { const v = Number($('carveTraceMin').value); return v > CARVE_TRACE_MIN_MM ? Math.min(CARVE_TRACE_DROP_MAX_MM, v) : 0; }
 function carveJoinGaps() {
   const all = doc.shapes.filter(s => s.type === 'path' && s.carve === 'trace' && Array.isArray(s.nodes) && s.nodes.length >= 2 && visible(s) && editable(s)); if (!all.length) return carveAiSay('carveJoinNoLines');
   const raw = Number($('carveJoinMax').value), max = Math.min(10, Math.max(0.2, raw > 0 ? raw : 1.5)), sel = new Set(all.map((s, i) => (selected.has(s.id) ? i : -1)).filter(i => i >= 0));
@@ -11243,8 +11245,10 @@ async function carveAskCopyFrame() {
   try { const blob = await new Promise(resolve => f.c.toBlob(resolve, 'image/png')); if (!blob) throw new Error('blob'); await clip.write([new Item({ 'image/png': blob })]); } catch { return carveAiSay('carveAskNoClip'); }
   countUse('carveAskCopyFrame'); carveAiSay('carveAskFrameCopied');
 }
+/** 小窓の「絵の細かさ」：'simple'（すっきり）か 'normal'（ふつう）。無料の頼み文にも、有料の呼び出しにも使う */
+function carveAskStyle() { return $('carveAskStyle').value === 'normal' ? 'normal' : 'simple'; }
 async function carveAskCopyText() {
-  const text = carvingAskPrompt($('carveAskWish').value, 'maybe');
+  const text = carvingAskPrompt($('carveAskWish').value, 'maybe', carveAskStyle());
   try { const clip = globalThis.navigator?.clipboard; if (!clip?.writeText) throw new Error('clip'); await clip.writeText(text); } catch { return carveAiSay('carveAskNoClipText'); }
   countUse('carveAskCopyText'); carveAiSay('carveAskTextCopied');
 }
@@ -11275,7 +11279,7 @@ async function carveAskRun() {
   const ratio = f.c.width / f.c.height, aspect = CARVE_ASK_ASPECTS.map(a => { const [w, h] = a.split(':').map(Number); return [Math.abs(Math.log(ratio / (w / h))), a]; }).sort((u, v) => u[0] - v[0])[0][1];
   carveAskBusy = true; $('carveAskRun').disabled = true; carveAiSay('carveAskWait');
   try {
-    const out = await postImage(s.url, s.key, { frame: { type: 'image/png', data }, ref: carveAskRefData ? { type: carveAskRefData.type, data: carveAskRefData.data } : null, wish: $('carveAskWish').value, aspect });
+    const out = await postImage(s.url, s.key, { frame: { type: 'image/png', data }, ref: carveAskRefData ? { type: carveAskRefData.type, data: carveAskRefData.data } : null, wish: $('carveAskWish').value, aspect, style: carveAskStyle() });
     const bin = atob(out.image.data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     countUse('carveAskRun'); await carveAskPlace(new File([bytes], 'ai-picture', { type: out.image.type || 'image/png' }));
     const yen = ' ' + t('carveAskYen', { yen: (Math.round((Number(out.yen) || 0) * 10) / 10).toFixed(1) }); $('hint').textContent += yen; $('carveAiInfo').textContent += yen;

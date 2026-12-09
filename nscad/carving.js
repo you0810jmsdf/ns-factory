@@ -606,7 +606,7 @@ const CARVING = (() => {
      → 分かれ目で、まっすぐ続く道どうしをつなぐ（1本の長い線にする）→ 点を間引く。座標は画素（画素のまん中＝+0.5）。 */
   const CARVE_TRACE_MAX = 4000;
   function carvingTrace(mask, w, h, o = {}) {
-    const tol = o.tol > 0 ? o.tol : 1, spur = o.spur >= 0 ? o.spur : 6, minLen = o.minLen >= 0 ? o.minLen : 8, n = w * h;
+    const tol = o.tol > 0 ? o.tol : 1, spur = o.spur >= 0 ? o.spur : 6, minLen = o.minLen >= 0 ? o.minLen : 8, drop = o.drop > minLen ? o.drop : 0, n = w * h;
     if (!(w >= 3 && h >= 3) || !mask || mask.length < n) return [];
     const b = new Uint8Array(n); let ink = [];
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (mask[i]) { b[i] = 1; ink.push(i); } }
@@ -682,8 +682,11 @@ const CARVING = (() => {
     /* 7) 点を間引く。短すぎる線は捨てる。長い線から CARVE_TRACE_MAX 本まで */
     const res = [], keep = new Set(); for (const nd of nodes) if (!nd.end && nd.ends.filter(([e]) => edges[e].live).length >= 3) keep.add(nd.x + ',' + nd.y);   /* 分かれ目の点は、間引かない（枝の端が、通る線から離れないように） */
     const simp = ps => { const r = []; let from = 0; for (let k = 1; k < ps.length; k++) if (k === ps.length - 1 || keep.has(ps[k].x + ',' + ps[k].y)) { const part = carvingSimplify(ps.slice(from, k + 1), tol); for (let q = r.length ? 1 : 0; q < part.length; q++) r.push(part[q]); from = k; } return r; };
+    /* drop（事業主 2026-12-09「線をもう少し間引く」）：これより短い線のうち、端がどこにもつながっていない線（葉の筋・飾りの短い線）と、小さな輪を捨てる。両はしが分かれ目につながる線は、花や葉の形を閉じているので、短くても残す */
+    const free = new Set(); if (drop) for (const nd of nodes) if (nd.end) free.add(nd.x + ',' + nd.y);
     for (const c of out) {
       const l = len(c.pts) + (c.closed ? Math.hypot(c.pts[0].x - c.pts[c.pts.length - 1].x, c.pts[0].y - c.pts[c.pts.length - 1].y) : 0); if (l < minLen) continue;
+      if (drop && l < drop && (c.closed || free.has(c.pts[0].x + ',' + c.pts[0].y) || free.has(c.pts[c.pts.length - 1].x + ',' + c.pts[c.pts.length - 1].y))) continue;
       const pts = c.closed ? simp([...c.pts, c.pts[0]]).slice(0, -1) : simp(c.pts);
       if (pts.length < (c.closed ? 3 : 2)) continue;
       res.push({ points: pts.map(q => ({ x: q.x, y: q.y })), closed: c.closed, len: l });
