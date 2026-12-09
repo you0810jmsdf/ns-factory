@@ -1,0 +1,79 @@
+{
+  "id": "carving",
+  "page": "carving",
+  "title": "tut.carving.title",
+  "steps": [
+    {
+      "say": "tut.carving.1",
+      "click": "[data-tool=\"rect\"]",
+      "mode": "rect"
+    },
+    {
+      "drag": [20, 20, 120, 90],
+      "wait": 400
+    },
+    {
+      "say": "tut.carving.2",
+      "mode": "select",
+      "mouse": [20, 55],
+      "press": true,
+      "wait": 800
+    },
+    {
+      "say": "tut.carving.3",
+      "mouse": [20, 55],
+      "ctx": true,
+      "wait": 1500
+    },
+    {
+      "click": "#ctxCatBtn-carve",
+      "wait": 1200
+    },
+    {
+      "say": "tut.carving.4",
+      "click": "#carveOpen",
+      "wait": 1500
+    },
+    {
+      "say": "tut.carving.5",
+      "show": "#carveAsk",
+      "wait": 1500
+    },
+    {
+      "say": "tut.carving.6",
+      "show": "#carveAskCopyFrame"
+    },
+    {
+      "say": "tut.carving.7",
+      "show": "#carveAskCopyText"
+    },
+    {
+      "say": "tut.carving.8",
+      "show": "#carveAskPaste"
+    },
+    {
+      "say": "tut.carving.9",
+      "show": "#carveAskKeyOpen"
+    },
+    {
+      "say": "tut.carving.10",
+      "show": "#carveAskRun"
+    },
+    {
+      "say": "tut.carving.11",
+      "show": "#carveToLines"
+    },
+    {
+      "say": "tut.carving.12",
+      "show": "#carveJoin"
+    },
+    {
+      "say": "tut.carving.13",
+      "show": "#carveHelp"
+    },
+    {
+      "click": "#carveClose",
+      "wait": 300
+    }
+  ]
+}
