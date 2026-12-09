@@ -52,13 +52,19 @@ main{padding:0 10px 60px}
 .group h3 span{font-weight:400;color:var(--sub);font-size:12px}
 .plank{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end;padding:6px 6px 0;border-bottom:9px solid var(--wood);border-radius:0 0 3px 3px;background:linear-gradient(#fbf6ec,#f1e7d4);min-height:60px}
 /* 本の背 */
-.book{position:relative;width:58px;height:150px;border:1px solid #cdbfa8;border-radius:3px 3px 0 0;background:var(--card);cursor:pointer;padding:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;font:inherit;color:var(--ink)}
+/* 下の段（下から）：使った作品の点数 → 在庫のメーター → 金の帯／未使用の帯。上の名前とは重ならない（2026-12-10 事業主「点数が見えない」） */
+.book{position:relative;width:58px;height:192px;box-sizing:border-box;border:1px solid #cdbfa8;border-radius:3px 3px 0 0;background:var(--card);cursor:pointer;padding:0 0 46px;overflow:hidden;display:flex;flex-direction:column;align-items:center;font:inherit;color:var(--ink)}
 .book .ph{width:100%;height:56px;object-fit:cover;background:#e9dfcd;flex:0 0 auto;display:block}
-.book .nm{writing-mode:vertical-rl;font-size:11.5px;line-height:1.25;padding:5px 0 2px;flex:1 1 auto;overflow:hidden;max-height:70px;text-align:start}
-.book .ct{font-size:10.5px;color:var(--sub);padding-bottom:2px;flex:0 0 auto}
-.book.gold::after{content:"";position:absolute;left:0;right:0;bottom:20px;height:8px;background:linear-gradient(90deg,#b98a2c,#f0d47a,#b98a2c)}
+.book .nm{writing-mode:vertical-rl;font-size:11.5px;line-height:1.25;padding:5px 0 2px;flex:0 0 auto;box-sizing:border-box;height:88px;overflow:hidden;text-align:start}
+.book .ct{position:absolute;left:0;right:0;bottom:1px;font-size:10.5px;line-height:13px;color:var(--ink);text-align:center;font-weight:700}
+.book .mt{position:absolute;left:5px;right:5px;bottom:16px;height:7px;border-radius:4px;background:#e6dccb;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.book .mt i{display:block;height:100%;background:var(--ok)}
+.book .mt.lo i{background:var(--red)}.book .mt.mid i{background:var(--warn)}
+.book .mq{position:absolute;left:0;right:0;bottom:14px;font-size:9.5px;line-height:11px;text-align:center;color:var(--sub);white-space:nowrap}
+.book .mq.un{color:var(--red);font-weight:700}
+.book.gold::after{content:"";position:absolute;left:0;right:0;bottom:29px;height:7px;background:linear-gradient(90deg,#b98a2c,#f0d47a,#b98a2c)}
 .book.fresh::before{content:"";position:absolute;right:7px;top:0;width:11px;height:30px;background:var(--red);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);z-index:2}
-.book.unused .band{position:absolute;left:0;right:0;bottom:22px;background:#fff;border-top:1px solid #bbb;border-bottom:1px solid #bbb;font-size:10px;text-align:center;color:#666;letter-spacing:.1em}
+.book.unused .band{position:absolute;left:0;right:0;bottom:28px;background:#fff;border-top:1px solid #bbb;border-bottom:1px solid #bbb;font-size:10px;text-align:center;color:#666;letter-spacing:.1em}
 .book.dust{filter:grayscale(.75) brightness(.93)}
 .book.dust .ph{opacity:.7}
 .book.low{border-color:var(--warn);box-shadow:inset 0 -3px 0 var(--warn)}
@@ -152,7 +158,7 @@ main{padding:0 10px 60px}
 .ginfo h2{margin:0;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 .ginfo .top{display:flex;gap:10px;align-items:flex-start}.ginfo .top>div{min-width:0}
 .ginfo .top img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#e9dfcd;flex:0 0 auto}
-@media(min-width:700px){.book{width:66px;height:164px}.book .ph{height:64px}.works{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
+@media(min-width:700px){.book{width:66px;height:200px}.book .ph{height:64px}.works{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
 </style>
 </head>
 <body>
@@ -305,7 +311,7 @@ async function loadAll() {
     const pct = r.stock_pct === '' ? null : Number(r.stock_pct);
     mats.push({ key: 'leather:' + r.id, t: 'leather', id: r.id, name: r.name, shelf: 'leather',
       group: p > 0 ? r.name.slice(0, p) : r.name, color: p > 0 ? r.name.slice(p + 1) : '',
-      stockText: pct === null ? '未入力' : '残り ' + pct + '%', pctText: pct === null ? '未入力' : '残り ' + pct + '%', low: pct !== null && pct <= 10,
+      pct, stockText: pct === null ? '未入力' : '残り ' + pct + '%', pctText: pct === null ? '未入力' : '残り ' + pct + '%', low: pct !== null && pct <= 10,
       dsPrice: dsOf(r.id, cat[r.id] && cat[r.id].tags), img: cat[r.id] && cat[r.id].image ? cat[r.id].image : '', sub: cat[r.id] ? cat[r.id].sub || '' : '', note: r.note });
   });
   S.kanaguRows = parseCsv(kan).rows.filter(r => String(r.name || '').trim());
@@ -326,7 +332,7 @@ async function loadAll() {
     const cut = r.name.includes(' #') ? r.name.indexOf(' #') : (r.label ? r.name.indexOf(' ' + r.label) : -1);
     mats.push({ key: 'thread:' + r.thread_id, t: 'thread', id: r.thread_id, name: r.name, shelf: 'thread',
       // 糸の「#2」は色の番号なので、段は糸の種類（# の前）でまとめる
-      group: (cut > 0 ? r.name.slice(0, cut) : r.name) || '糸', color: cut > 0 ? r.name.slice(cut + 1) : '', stockText: ok ? 'あり' : 'なし', low: !ok, img: stitchImg[r.thread_id] || '', sub: '', note: r.note });
+      group: (cut > 0 ? r.name.slice(0, cut) : r.name) || '糸', color: cut > 0 ? r.name.slice(cut + 1) : '', has: ok, stockText: ok ? 'あり' : 'なし', low: !ok, img: stitchImg[r.thread_id] || '', sub: '', note: r.note });
   });
   S.mats = mats;
   S.matByKey = Object.fromEntries(mats.map(m => [m.key, m]));
@@ -334,7 +340,7 @@ async function loadAll() {
 }
 function kanaguMat(r) {
   const sp = kanaguSpec(r), has = String(r.stock).trim() !== '', st = Number(r.stock) || 0, rp = Number(r.reorder_point) || 0;
-  return { key: 'kanagu:' + r.id, t: 'kanagu', id: r.id, name: r.name, shelf: sp.shelf, group: sp.group, color: sp.color,
+  return { key: 'kanagu:' + r.id, t: 'kanagu', id: r.id, name: r.name, shelf: sp.shelf, group: sp.group, color: sp.color, qtyNum: has ? st : null, rp,
     stockText: has ? '在庫 ' + st + ' ' + matUnit({ t: 'kanagu', name: r.name, shelf: sp.shelf }) : '未入力', low: has && rp > 0 && st <= rp, img: safeUrl(r.image_url), sub: r.shop || '', url: safeUrl(r.url), row: r, note: r.note };
 }
 
@@ -392,7 +398,26 @@ function matHit(m, q) { return !q || (m.name + ' ' + m.group + ' ' + m.color + '
 function bookHtml(m) {
   const k = m.marks, cls = ['book', k.gold ? 'gold' : '', k.fresh ? 'fresh' : '', k.unused ? 'unused' : '', k.dust ? 'dust' : '', m.low ? 'low' : ''].join(' ');
   const img = m.img ? `<img class="ph" loading="lazy" src="${esc(m.img)}" alt="">` : `<span class="ph"></span>`;
-  return `<button class="${cls}" data-mat="${esc(m.key)}" title="${esc(m.name)}">${img}<span class="nm">${esc(m.color || m.name.slice(0, 18))}</span>${k.unused ? '<span class="band">未使用</span>' : ''}<span class="ct">${m.works.length ? m.works.length + '点' : '&nbsp;'}</span></button>`;
+  const g = gauge(m);
+  const meter = !g ? '' : g.unknown ? '<span class="mq un">未入力</span>'
+    : g.ratio === null ? `<span class="mq">${esc(g.label)}</span>`
+    : `<span class="mt ${g.cls}" title="${esc(g.label)}"><i style="width:${Math.round(g.ratio * 100)}%"></i></span>`;
+  return `<button class="${cls}" data-mat="${esc(m.key)}" title="${esc(m.name + '\n' + (g ? g.label : ''))}">${img}<span class="nm">${esc(m.color || m.name.slice(0, 18))}</span>${k.unused ? '<span class="band">未使用</span>' : ''}${meter}<span class="ct">${m.works.length ? m.works.length + '点' : '&nbsp;'}</span></button>`;
+}
+// 在庫のメーター（2026-12-10 事業主決定A）。ratio＝0〜1（null はメーターなしで個数だけ）、unknown＝在庫が未入力
+//   革＝残量％（10%以下は赤・30%以下は橙）／金具＝発注点の3倍を満タン（発注点以下は赤・2倍以下は橙。発注点が無ければ個数だけ）
+//   リング＝発注点が無いので個数だけ（0個は赤字）／糸＝あり＝満タン・なし＝空
+function gauge(m) {
+  if (m.t === 'leather') { if (m.pct === null || m.pct === undefined || !Number.isFinite(m.pct)) return { unknown: true, label: '残量 未入力' };
+    return { ratio: Math.min(1, Math.max(0, m.pct / 100)), cls: m.pct <= 10 ? 'lo' : m.pct <= 30 ? 'mid' : '', label: '残り ' + m.pct + '%' }; }
+  if (m.t === 'thread') return { ratio: m.has ? 1 : 0, cls: m.has ? '' : 'lo', label: m.has ? 'あり' : 'なし' };
+  if (m.t === 'kanagu' || m.t === 'ring') {
+    if (m.qtyNum === null || m.qtyNum === undefined) return { unknown: true, label: '在庫 未入力' };
+    const u = m.t === 'ring' ? '個' : matUnit(m), q = m.qtyNum;
+    if (m.rp > 0) return { ratio: Math.min(1, q / (m.rp * 3)), cls: q <= m.rp ? 'lo' : q <= m.rp * 2 ? 'mid' : '', label: '在庫 ' + q + u + '（発注点 ' + m.rp + '）' };
+    return { ratio: null, label: q + u };
+  }
+  return null;
 }
 function renderShelf() {
   const q = S.q.trim().toLowerCase();
@@ -1198,7 +1223,10 @@ function openMat(key) {
   const works = m.works.map(id => S.workById[id]).sort((a, b) => (parseDate(b.date) || 0) - (parseDate(a.date) || 0));
   let edit = '';
   if (m.t === 'leather') { const L = m.ds || leatherLedger(m.id);
-    edit = `<div class="sec">ds の在庫</div>
+    edit = `<div class="sec">残量（この画面で直せます）</div>
+      <div class="row"><label>半裁1枚を100%として いまの残り <input type="number" id="lPct" min="0" max="999" step="1" inputmode="numeric" value="${m.pct === null || m.pct === undefined ? '' : m.pct}"> %</label><button class="btn" data-act="savePct" data-id="${esc(m.id)}">保存</button></div>
+      <div class="kv">${m.pct === null || m.pct === undefined ? '<b style="color:var(--red)">残量が未入力です。</b>' : ''}目で見たおよその量で構いません。半裁2枚なら 200 と入れます。空欄で保存すると「未入力」に戻ります。</div>
+      <div class="sec">ds の在庫</div>
       <div class="kv">${L.op ? `${esc(L.op.date)} に合わせた量 <b>${dsNum(Number(L.op.ds))}ds</b> ＋ その後の仕入れ <b>${dsNum(L.bought)}ds</b> − その後の使用量 <b>${dsNum(L.used)}ds</b> ＝ 在庫 <b>${dsNum(L.stock)}ds</b>` : `まだ合わせていません（仕入れの記録 計 ${dsNum(L.boughtAll)}ds・使用量の記録 計 ${dsNum(L.used)}ds）`}${L.lastPrice ? `<br>最後の仕入れ単価：${yen(L.lastPrice)}/ds` : ''}</div>
       <div class="row"><label>いまある量 <input type="number" id="opDs" min="0" step="0.1" inputmode="decimal" value="${L.stock !== null ? dsNum(Math.max(L.stock, 0)) : ''}"> ds</label><button class="btn" data-act="openingSet" data-id="${esc(m.id)}">いまの量に合わせる</button></div>
       <div class="kv">実際に測った量を入れると、今日の日付で在庫をその量に合わせます（棚卸し）。</div>`;
@@ -1208,7 +1236,12 @@ function openMat(key) {
       <div class="row"><label>在庫数 <input type="number" id="kStock" min="0" inputmode="numeric" value="${esc(m.row.stock)}"></label>
       <label>発注点 <input type="number" id="kPoint" min="0" inputmode="numeric" value="${esc(m.row.reorder_point)}"></label>
       <button class="btn" data-act="saveKanagu" data-id="${esc(m.id)}">保存</button></div>
-      <div class="kv">発注点＝この数以下になったら「在庫が少ない」と出します。空欄なら出しません。</div>`;
+      <div class="kv">${m.qtyNum === null ? '<b style="color:var(--red)">在庫が未入力です。</b>' : ''}発注点＝この数以下になったら「在庫が少ない」と出します。空欄なら出しません。札のメーターは発注点の3倍を満タンとして出します。</div>`;
+  }
+  if (m.t === 'ring') {
+    edit = `<div class="sec">在庫（この画面で直せます）</div>
+      <div class="row"><label>在庫数 <input type="number" id="rQty" min="0" step="1" inputmode="numeric" value="${m.qtyNum === null || m.qtyNum === undefined ? '' : m.qtyNum}"> 個</label><button class="btn" data-act="saveRing" data-id="${esc(m.id)}">保存</button></div>
+      <div class="kv">${m.qtyNum === null || m.qtyNum === undefined ? '<b style="color:var(--red)">在庫が未入力です。</b>' : ''}空欄で保存すると「未入力」に戻ります。</div>`;
   }
   openSheet(`<div class="top">${m.img ? `<img src="${esc(m.img)}" alt="">` : ''}<div><h2>${esc(m.name)}</h2>
     <div class="kv">${esc(SHELVES.find(s => s.key === m.shelf).label)} ＞ ${esc(m.group)}${m.color ? ' ＞ ' + esc(m.color) : ''}</div>
@@ -1282,7 +1315,8 @@ async function ghToken() {
   return t;
 }
 const b64enc = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); };
-const b64dec = s => new TextDecoder('utf-8').decode(Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0)));
+const b64dec = s => new TextDecoder('utf-8', { ignoreBOM: true }).decode(   // 先頭の BOM を残す（書き戻しで消さない）
+Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0)));
 async function ghGet(path) {
   const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${path}?ref=${GH.branch}&t=${Date.now()}`,
     { headers: { Authorization: 'Bearer ' + await ghToken(), Accept: 'application/vnd.github+json' }, cache: 'no-store' });
@@ -1366,10 +1400,35 @@ async function adjustLeatherPct(delta, message) {
   return { applied, note: Object.keys(applied).length ? '・革の残量％を ' + Object.keys(applied).length + '件直しました' : '' ,
     miss };
 }
+// 在庫表（CSV）の1セルを、入れた値にそのまま置き換える（2026-12-10 事業主「不明なものは押して現在庫を入力」）。v は数か ''（未入力に戻す）
+async function setStockCell(path, col, keyOf, key, v, message) {
+  let hit = false;
+  const text = await ghUpdate(path, message, cur => {
+    hit = false;
+    const eol = cur.includes('\r\n') ? '\r\n' : '\n', lines = cur.split(eol), head = rawCells(lines[0].replace(/^﻿/, '')), ci = head.indexOf(col);
+    if (ci < 0) throw new Error(path + ' に ' + col + ' の列がありません');
+    for (let i = 1; i < lines.length; i++) { if (!lines[i]) continue;
+      const c = rawCells(lines[i]); if (keyOf(c.map(x => x.replace(/^"|"$/g, '')), head) !== key) continue;
+      c[ci] = String(v); lines[i] = c.join(','); hit = true; break; }
+    if (!hit) throw new Error('在庫表に ' + key + ' の行が見つかりません');
+    return lines.join(eol);
+  });
+  return text;
+}
+const RING_STOCK_PATH = 'order_estimate/ring-price-stock.csv';
+const ringKey = (c, h) => [c[h.indexOf('planner_type')], c[h.indexOf('ring_id')], c[h.indexOf('color_id')]].join('|');
+async function saveLeatherPct(id, v) {
+  const text = await setStockCell(LSTOCK_PATH, 'stock_pct', (c, h) => c[h.indexOf('id')], id, v, 'Leather stock: ' + id + ' の残量を ' + (v === '' ? '未入力' : v + '%') + ' に（材料の棚）');
+  refreshLeatherPct(text);
+}
+async function saveRingQty(id, v) {
+  await setStockCell(RING_STOCK_PATH, 'stock_qty', ringKey, id, v, 'Ring stock: ' + id + ' の在庫を ' + (v === '' ? '未入力' : v + '個') + ' に（材料の棚）');
+  const m = S.matByKey['ring:' + id]; if (m) { m.qtyNum = v === '' ? null : Number(v); m.stockText = v === '' ? '未入力' : '在庫 ' + v + ' 個'; m.low = v !== '' && Number(v) <= 0; }
+}
 function refreshLeatherPct(text) {        // 画面の「残り○%」を在庫表に合わせる
   const by = Object.fromEntries(parseCsv(text).rows.map(r => [r.id, r.stock_pct]));
   S.mats.forEach(m => { if (m.t !== 'leather' || !(m.id in by)) return; const pct = by[m.id] === '' ? null : Number(by[m.id]);
-    m.pctText = pct === null ? '未入力' : '残り ' + pct + '%'; m.low = pct !== null && pct <= 10; });
+    m.pct = pct; m.pctText = m.stockText = pct === null ? '未入力' : '残り ' + pct + '%'; m.low = pct !== null && pct <= 10; });
   computeLeatherDs();
 }
 // 作品の使用量（ds）→ 残量％の増減。old＝保存前の結び付け、items＝保存する結び付け（items の pct を書き込む）
@@ -1500,7 +1559,9 @@ document.addEventListener('click', async e => {
     else if (el.dataset.act === 'gin') { graphZoom(1.3, 0, 0); graphDraw(); }
     else if (el.dataset.act === 'gout') { graphZoom(1 / 1.3, 0, 0); graphDraw(); }
     else if (el.dataset.act === 'gfit') { G.sel = -1; graphFit(); graphInfo(); graphDraw(); }
-    else if (el.dataset.mat) { e.preventDefault(); if (draft && draft.dirty && !confirm('保存していない変更があります。破棄して移りますか？')) return; draft = null; openMat(el.dataset.mat); }
+    else if (el.dataset.mat) { e.preventDefault(); if (draft && draft.dirty && !confirm('保存していない変更があります。破棄して移りますか？')) return; draft = null; openMat(el.dataset.mat);
+      const mm = S.matByKey[el.dataset.mat], gg = mm && gauge(mm);   // 在庫が未入力なら、入れる欄へすぐ移る
+      if (gg && gg.unknown) { const f = $({ leather: 'lPct', ring: 'rQty', kanagu: 'kStock' }[mm.t]); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } } }
     else if (el.dataset.work) { openWork(el.dataset.work); }
     else if (el.dataset.group) { openGroup(el.dataset.group); }
     else if (el.dataset.act === 'close') { if (draft && draft.dirty && !confirm('保存していない変更があります。閉じますか？')) return; draft = null; closeSheet(); }
@@ -1512,6 +1573,12 @@ document.addEventListener('click', async e => {
       drawWork(); fillPicker(keep);
     }
     else if (el.dataset.act === 'saveWork') { el.disabled = true; await saveWork(); }
+    else if (el.dataset.act === 'savePct' || el.dataset.act === 'saveRing') {
+      const pct = el.dataset.act === 'savePct', inp = $(pct ? 'lPct' : 'rQty'), raw = inp.value.trim(), v = raw === '' ? '' : Math.round(Number(raw));
+      if (raw !== '' && !(Number.isFinite(Number(raw)) && Number(raw) >= 0)) { toast('0 以上の数を入れてください'); return; }
+      el.disabled = true;
+      if (pct) await saveLeatherPct(el.dataset.id, v); else await saveRingQty(el.dataset.id, v);
+      render(); openMat((pct ? 'leather:' : 'ring:') + el.dataset.id); toast('在庫を保存しました（公開ページへの反映は数分後）'); }
     else if (el.dataset.act === 'saveKanagu') { el.disabled = true; const s = await saveKanagu(el.dataset.id, { stock: numOrBlank($('kStock').value), reorder_point: numOrBlank($('kPoint').value) }); openMat('kanagu:' + s.id); }
     else if (el.dataset.act === 'newKanagu') { openNewKanagu(); }
     else if (el.dataset.act === 'addKanagu') {
