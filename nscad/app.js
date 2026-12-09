@@ -2001,8 +2001,7 @@ function keyLabel(id) { const el = document.querySelector?.(`[data-tool="${id}"]
 function showHelp(shortcuts = false, pageId = null) {
   const data = helpData();
   if (shortcuts) { $('helpBody').textContent = t('shortcutsText', { mod: isMac ? '⌘' : 'Ctrl+' }) + '\n\n' + t('shortcutsToolsHead') + '\n' + shortcutLines(keyLabel).join('\n'); $('helpDialog').showModal(); return; }
-  if (pageId !== null) $('helpPage').value = pageId;
-  renderHelpSelect();
+  renderHelpSelect(); if (pageId !== null) $('helpPage').value = pageId;   /* ページの一覧を作ってから選ぶ（最初の1回は一覧がまだ空で、先に選んでも効かず、先頭のページが開いていた） */
   const q = ($('helpSearch').value || '').toLowerCase(); if (!$('helpPage').value && !q && data.pages.length) $('helpPage').value = data.pages[0].id; const id = $('helpPage').value;
   const pages = data.pages.filter(p => (!id || p.id === id) && (!q || (p.title + ' ' + p.body).toLowerCase().includes(q)));
   $('helpBody').textContent = pages.length ? pages.map(p => p.title + '\n' + p.body).join('\n\n') : t('helpNoMatch');
@@ -11350,6 +11349,7 @@ $('carvePartBig').onclick = () => carvePartEdit({ f: CARVE_PART_STEP }); $('carv
 $('carveAskCopyFrame').onclick = () => carveAskCopyFrame().catch(() => carveAiSay('carveAskNoClip')); $('carveAskCopyText').onclick = () => carveAskCopyText().catch(() => carveAiSay('carveAskNoClipText')); $('carveAskPaste').onclick = () => carveAskPaste().catch(() => carveAiSay('carveAskNoRead')); $('carveAskRun').onclick = () => carveAskRun();
 $('carveAskRef').onclick = () => $('carveAskRefFile').click(); $('carveAskRefFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) carveAskRefPick(f).catch(() => carveAiSay('carveAiBadFile')); }; $('carveAskRefClear').onclick = carveAskRefClear; $('carveAskRefSel').onchange = e => carveAskRefSelect(e.target.value); carveAskRefsLoad(); carveAskRefShow();
 $('carveAskKeyOpen').onclick = () => { const box = $('carveAskKeyBox'); box.hidden = !box.hidden; if (!box.hidden) $('carveAskKey').focus?.(); }; $('carveAskKeySave').onclick = carveAskKeySave; $('carveAskKeyDel').onclick = carveAskKeyDel; carveAskKeyShow();
+$('carveHelp').onclick = () => { $('helpSearch').value = ''; showHelp(false, 'carving'); };   /* 使い方：ヘルプの「カービング」のページを、そのまま開く（前の検索の言葉は消す） */
 /** 小窓を開いたまま Ctrl+V：貼り付けに絵があれば、AI が描いた絵として、そのまま置く（図形の貼り付けと同じ登録から呼ぶ。文字の欄にいるときは呼ばれない）。置いたら true */
 function carveAskPasteEvent(e) { if ($('carveBar').hidden || !$('carveAi').open) return false; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (!f) return false; e.preventDefault(); countUse('carveAskPaste'); carveAskPlace(f).catch(() => carveAiSay('carveAiNoCanvas')); return true; }
 { const CARVE_NUMS = ['carveMargin', 'carveDia', 'carveFlower', 'carveOffX', 'carveOffY', 'carveLeafLen', 'carveLeafW', 'carveSeed', 'carveGap', 'carveStem', 'carveAngle', 'carveScrolls'];
