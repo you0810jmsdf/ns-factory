@@ -101,7 +101,7 @@ import { putImage, getImage, deleteImage, shrinkDataUrl } from './imgstore.js';
 import { encodeStacks, decodeStacks, saveUndoRecord, loadUndoRecord, clearUndoRecord, saveFilesRecord, loadFilesRecord, saveRecentFiles, loadRecentFiles, RECENT_FILES_MAX, UST_SUB_KEY } from './undostore.js';
 import { laminateCheck, laminateNow, partBox, lamFoldSpec, lamRimRelayout, lamRimBendZones, lamButtonPlan, lamBendGrowPlan, lamBendGrowApply, lamPartCircles, lamBendGuides, lamApexPlan } from './laminate.js';
 import { saveToSharedDir, canPickDir, getSavedDir, BUGDIR_NAME } from './bugdir.js';
-import { postChat, postImage } from './ai_client.js';
+import { postChat, postImage, postImageDirect } from './ai_client.js';
 import { BINDER_SPECS } from './data/binder.js';
 import { PHRASES_KEY, parsePhrases, serializePhrases, upsertPhrase, removePhrase, phraseLines, phraseShapes, mergePhrases, PHRASE_LINE_GAP, PHRASE_HISTORY_KEY, parsePhraseHistory, pushPhraseHistory, serializePhraseHistory } from './phrases.js';
 import { coverLayout, binderOverallExtent, leverArcDrop, binderMechParts, punchLines, PUNCH_MM_PER_NO } from './hardware.js';
@@ -191,7 +191,7 @@ function applyLanguage(lang) {
   document.querySelectorAll('[data-i18n-label]').forEach(el => { el.label = t(el.dataset.i18nLabel); });   /* 書体の選択欄の見出し（optgroup） */
   document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
-  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); }); carveAskRefShow();   /* 手本の絵の名前は、言葉を切りかえても残す */
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); }); carveAskRefShow(); carveAskKeyShow();   /* 手本の絵の名前と、鍵のボタンの文は、言葉を切りかえても残す */
   $('language').value = current;
   for (const [id, key] of [['undo', 'Z'], ['redo', 'Y'], ['copy', 'D'], ['save', 'S'], ['open', 'O']]) $(id).title = t(id) + ' (' + (isMac ? (id === 'redo' ? '⌘⇧Z' : '⌘' + key) : 'Ctrl+' + key) + ')';
   document.querySelectorAll('kbd[data-mod]').forEach(el => { el.textContent = modLabel(el.dataset.mod); }); /* ヘッダーのボタンのキー表示（Mac は ⌘） */
@@ -11232,10 +11232,33 @@ function carveJoinGaps() {
    無料：枠の絵と頼み文をコピー → 利用者が AI のアプリに貼って描かせる → できた絵をコピーして貼ると、枠に合わせて置く（N's CAD は、外へ何も送らない）。
    有料：AI サーバー（AI の設定の URL と合言葉）の /ai/image に、枠の絵・手本の絵・注文を送り、返ってきた絵をそのまま置く。
    どちらも、「置いたら、線に変える」に印があれば、置いたあと ⑤ と同じに曲線へ変える。手本の絵は、図面にも端末にも保存しない（開いている間だけ覚える）。 */
-const CARVE_ASK_ASPECTS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '5:4', '4:5'], CARVE_ASK_REF_PX = 1280;
-const CARVE_ASK_WHY = { key: 'carveAskWhyKey', 'month-cap': 'carveAskWhyCap', rate: 'carveAskWhyRate', 'no-image-key': 'carveAskWhyNoKey', 'no-image': 'carveAskWhyNoImage' };
-let carveAskRefData = null, carveAskBusy = false;
-function carveAskRefShow() { const el = $('carveAskRefName'), name = (el.dataset && el.dataset.name) || ''; el.textContent = name ? t('carveAskRefSet', { name }) : t('carveAskRefNone'); $('carveAskRefClear').hidden = !name; }
+const CARVE_ASK_ASPECTS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '5:4', '4:5'], CARVE_ASK_REF_PX = 1280, CARVE_ASK_REF_STEPS = [[CARVE_ASK_REF_PX, 0.9], [CARVE_ASK_REF_PX, 0.8], [1024, 0.8], [800, 0.75]], CARVE_ASK_REF_MAX = 3, CARVE_ASK_REF_CHARS = 250000;
+const CARVE_ASK_REFS_STORE = 'leather-cad.carveAskRefs', CARVE_ASK_KEY_STORE = 'leather-cad.carveAskKey';   /* 手本の絵と、自分の AI の鍵は、このブラウザの中にだけ置く（図面・公開物・AI サーバーには入れない） */
+const CARVE_ASK_WHY = { key: 'carveAskWhyKey', 'month-cap': 'carveAskWhyCap', rate: 'carveAskWhyRate', 'no-image-key': 'carveAskWhyNoKey', 'no-image': 'carveAskWhyNoImage', 'own-key': 'carveAskWhyOwnKey', 'no-key': 'carveAskWhyOwnKey', 'own-rate': 'carveAskWhyOwnRate' };
+let carveAskRefs = { sel: -1, list: [] }, carveAskBusy = false;
+/** 覚えている手本の絵（3枚まで）と、いま選んでいる番号。こわれた中身は捨てる。 */
+function carveAskRefsLoad() {
+  try { const o = JSON.parse(localStorage.getItem(CARVE_ASK_REFS_STORE)) || {};
+    const list = (Array.isArray(o.list) ? o.list : []).filter(r => r && typeof r.data === 'string' && r.data && r.data.length <= CARVE_ASK_REF_CHARS * 4 && /^[A-Za-z0-9+/=]+$/.test(r.data)).slice(0, CARVE_ASK_REF_MAX).map(r => ({ name: String(r.name || '').slice(0, 40) || '1', data: r.data }));
+    carveAskRefs = { sel: Number.isInteger(o.sel) && o.sel >= 0 && o.sel < list.length ? o.sel : -1, list };
+  } catch { carveAskRefs = { sel: -1, list: [] }; }
+}
+function carveAskRefsSave() { try { localStorage.setItem(CARVE_ASK_REFS_STORE, JSON.stringify(carveAskRefs)); return true; } catch { return false; } }
+const carveAskRefNow = () => carveAskRefs.list[carveAskRefs.sel] || null;
+function carveAskRefShow() {
+  const sel = $('carveAskRefSel'); sel.innerHTML = `<option value="-1">${escapeHtml(t('carveAskRefNone'))}</option>` + carveAskRefs.list.map((r, i) => `<option value="${i}">${escapeHtml(t('carveAskRefSet', { name: r.name }))}</option>`).join('');
+  sel.value = String(carveAskRefs.sel); $('carveAskRefClear').hidden = carveAskRefs.sel < 0;
+}
+function carveAskRefSelect(v) { const i = Number(v); carveAskRefs.sel = Number.isInteger(i) && i >= 0 && i < carveAskRefs.list.length ? i : -1; carveAskRefsSave(); carveAskRefShow(); }
+/** 自分の AI の鍵（絵を描く AI に、自分の契約で直接たのむための鍵）。このブラウザの中にだけ置く。 */
+function carveAskOwnKey() { try { return String(localStorage.getItem(CARVE_ASK_KEY_STORE) || '').trim(); } catch { return ''; } }
+function carveAskKeyShow() { const has = !!carveAskOwnKey(); $('carveAskKeyOpen').textContent = t(has ? 'carveAskKeySet' : 'carveAskKeyNone'); $('carveAskKeyDel').hidden = !has; }
+function carveAskKeySave() {
+  const v = String($('carveAskKey').value || '').trim(); if (!v) return carveAiSay('carveAskKeyEmpty');
+  try { localStorage.setItem(CARVE_ASK_KEY_STORE, v); } catch { return carveAiSay('storageUnavailable'); }
+  $('carveAskKey').value = ''; $('carveAskKeyBox').hidden = true; carveAskKeyShow(); carveAiSay('carveAskKeySaved');
+}
+function carveAskKeyDel() { try { localStorage.removeItem(CARVE_ASK_KEY_STORE); } catch { /* 保存できない所では、もともと入っていない */ } $('carveAskKey').value = ''; $('carveAskKeyBox').hidden = true; carveAskKeyShow(); carveAiSay('carveAskKeyRemoved'); }
 /** AI に渡す枠の絵：選んだ型紙の外周だけ（下書きの線・四すみの印は入れない）。 */
 function carveAskFrame() { const b = carveAiBase(); if (b.error) return { error: b.error }; const c = carveAiCanvas(b.rect, b.frame.points, [], true); return c ? { c } : { error: 'carveAiNoCanvas' }; }
 async function carveAskCopyFrame() {
@@ -11265,21 +11288,29 @@ async function carveAskRefPick(file) {
   const url = await new Promise(resolve => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result || '')); fr.onerror = () => resolve(''); fr.readAsDataURL(file); });
   const img = url && typeof Image === 'function' ? await new Promise(resolve => { const el = new Image(); el.onload = () => resolve(el); el.onerror = () => resolve(null); el.src = url; }) : null;
   const c = document.createElement('canvas'), g = img && typeof c.getContext === 'function' ? c.getContext('2d') : null; if (!g || !(img.width > 0 && img.height > 0)) return carveAiSay('carveAiBadFile');
-  const k = Math.min(1, CARVE_ASK_REF_PX / Math.max(img.width, img.height)); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-  const data = typeof c.toDataURL === 'function' ? String(c.toDataURL('image/jpeg', 0.9)).split(',')[1] || '' : ''; if (!data) return carveAiSay('carveAiNoCanvas');
-  carveAskRefData = { type: 'image/jpeg', data }; $('carveAskRefName').dataset.name = String(file.name || '').slice(0, 40) || '1'; carveAskRefShow(); carveAiSay('carveAskRefPicked');
+  let data = '';
+  for (const [px, q] of CARVE_ASK_REF_STEPS) {   /* 覚えておける大きさに収まるまで、少しずつ小さくする */
+    const k = Math.min(1, px / Math.max(img.width, img.height)); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    data = typeof c.toDataURL === 'function' ? String(c.toDataURL('image/jpeg', q)).split(',')[1] || '' : ''; if (!data || data.length <= CARVE_ASK_REF_CHARS) break;
+  }
+  if (!data) return carveAiSay('carveAiNoCanvas');
+  const name = String(file.name || '').slice(0, 40) || '1', at = carveAskRefs.list.findIndex(r => r.name === name);   /* 同じ名前の絵は、入れかえる */
+  if (at < 0 && carveAskRefs.list.length >= CARVE_ASK_REF_MAX) return carveAiSay('carveAskRefFull', { n: CARVE_ASK_REF_MAX });
+  if (at >= 0) carveAskRefs.list[at] = { name, data }; else carveAskRefs.list.push({ name, data });
+  carveAskRefs.sel = at >= 0 ? at : carveAskRefs.list.length - 1; const kept = carveAskRefsSave(); carveAskRefShow(); carveAiSay(kept ? 'carveAskRefPicked' : 'carveAskRefNotKept');
 }
-function carveAskRefClear() { carveAskRefData = null; $('carveAskRefName').dataset.name = ''; carveAskRefShow(); carveAiSay('carveAskRefCleared'); }
+function carveAskRefClear() { if (carveAskRefs.sel < 0) return; carveAskRefs.list.splice(carveAskRefs.sel, 1); carveAskRefs.sel = -1; carveAskRefsSave(); carveAskRefShow(); carveAiSay('carveAskRefCleared'); }
 async function carveAskRun() {
   if (carveAskBusy) return;
-  const s = aiSettings(); if (!s.url) return carveAiSay('carveAskNeedSetup');
+  const s = aiSettings(), own = carveAskOwnKey(); if (!own && !s.url) return carveAiSay('carveAskNeedSetup');   /* 自分の鍵があれば、その鍵で直接。無ければ AI サーバー（URL・合言葉） */
   const f = carveAskFrame(); if (f.error) return carveAiSay(f.error);
   if (!regGuard('png', 'carveAi')) return carveAiSay('regNeed');
   const data = typeof f.c.toDataURL === 'function' ? String(f.c.toDataURL('image/png')).split(',')[1] || '' : ''; if (!data) return carveAiSay('carveAiNoCanvas');
   const ratio = f.c.width / f.c.height, aspect = CARVE_ASK_ASPECTS.map(a => { const [w, h] = a.split(':').map(Number); return [Math.abs(Math.log(ratio / (w / h))), a]; }).sort((u, v) => u[0] - v[0])[0][1];
   carveAskBusy = true; $('carveAskRun').disabled = true; carveAiSay('carveAskWait');
   try {
-    const out = await postImage(s.url, s.key, { frame: { type: 'image/png', data }, ref: carveAskRefData ? { type: carveAskRefData.type, data: carveAskRefData.data } : null, wish: $('carveAskWish').value, aspect, style: carveAskStyle() });
+    const ref = carveAskRefNow(), body = { frame: { type: 'image/png', data }, ref: ref ? { type: 'image/jpeg', data: ref.data } : null, wish: $('carveAskWish').value, aspect, style: carveAskStyle() };
+    const out = own ? await postImageDirect(own, { prompt: carvingAskPrompt(body.wish, !!body.ref, body.style), frame: body.frame, ref: body.ref, aspect }) : await postImage(s.url, s.key, body);
     const bin = atob(out.image.data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     countUse('carveAskRun'); await carveAskPlace(new File([bytes], 'ai-picture', { type: out.image.type || 'image/png' }));
     const yen = ' ' + t('carveAskYen', { yen: (Math.round((Number(out.yen) || 0) * 10) / 10).toFixed(1) }); $('hint').textContent += yen; $('carveAiInfo').textContent += yen;
@@ -11317,7 +11348,8 @@ $('carveCutIn').onclick = carveCutStart;
 $('carvePartL').onclick = () => carvePartEdit({ turn: -CARVE_PART_TURN }); $('carvePartR').onclick = () => carvePartEdit({ turn: CARVE_PART_TURN });
 $('carvePartBig').onclick = () => carvePartEdit({ f: CARVE_PART_STEP }); $('carvePartSmall').onclick = () => carvePartEdit({ f: 1 / CARVE_PART_STEP }); $('carvePartFlip').onclick = () => carvePartEdit({ flip: true }); $('carveToLines').onclick = () => carveToLines().catch(() => carveAiSay('carveAiNoCanvas')); $('carveJoin').onclick = carveJoinGaps;
 $('carveAskCopyFrame').onclick = () => carveAskCopyFrame().catch(() => carveAiSay('carveAskNoClip')); $('carveAskCopyText').onclick = () => carveAskCopyText().catch(() => carveAiSay('carveAskNoClipText')); $('carveAskPaste').onclick = () => carveAskPaste().catch(() => carveAiSay('carveAskNoRead')); $('carveAskRun').onclick = () => carveAskRun();
-$('carveAskRef').onclick = () => $('carveAskRefFile').click(); $('carveAskRefFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) carveAskRefPick(f).catch(() => carveAiSay('carveAiBadFile')); }; $('carveAskRefClear').onclick = carveAskRefClear; carveAskRefShow();
+$('carveAskRef').onclick = () => $('carveAskRefFile').click(); $('carveAskRefFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) carveAskRefPick(f).catch(() => carveAiSay('carveAiBadFile')); }; $('carveAskRefClear').onclick = carveAskRefClear; $('carveAskRefSel').onchange = e => carveAskRefSelect(e.target.value); carveAskRefsLoad(); carveAskRefShow();
+$('carveAskKeyOpen').onclick = () => { const box = $('carveAskKeyBox'); box.hidden = !box.hidden; if (!box.hidden) $('carveAskKey').focus?.(); }; $('carveAskKeySave').onclick = carveAskKeySave; $('carveAskKeyDel').onclick = carveAskKeyDel; carveAskKeyShow();
 /** 小窓を開いたまま Ctrl+V：貼り付けに絵があれば、AI が描いた絵として、そのまま置く（図形の貼り付けと同じ登録から呼ぶ。文字の欄にいるときは呼ばれない）。置いたら true */
 function carveAskPasteEvent(e) { if ($('carveBar').hidden || !$('carveAi').open) return false; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (!f) return false; e.preventDefault(); countUse('carveAskPaste'); carveAskPlace(f).catch(() => carveAiSay('carveAiNoCanvas')); return true; }
 { const CARVE_NUMS = ['carveMargin', 'carveDia', 'carveFlower', 'carveOffX', 'carveOffY', 'carveLeafLen', 'carveLeafW', 'carveSeed', 'carveGap', 'carveStem', 'carveAngle', 'carveScrolls'];
