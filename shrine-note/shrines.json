@@ -14178,7 +14178,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/hokkaido.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（針葉樹の森に囲まれた、大きな千木をのせた神明造の社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a shinmei-style hall with large crossed finials, surrounded by conifer forest."
       },
       "checked": "2026-10-12",
       "note_geo": "住所検索の点は国土地理院の注記『北海道神宮』から約203m離れていたため、注記の位置に合わせた（2026-10-12 確認）。"
@@ -14422,7 +14425,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/dewa.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（杉木立と霧の中の、厚い萱葺き屋根の三神合祭殿と鏡池のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the thick thatched roof of the Sanjin Gosaiden among misty cedars, with the Mirror Pond."
       },
       "checked": "2026-10-12",
       "note_geo": "住所検索の点は国土地理院の注記『出羽三山神社』から約338m離れていたため、注記の位置に合わせた（2026-10-12 確認）。"
@@ -16301,7 +16307,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/iwakiyama.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（杉木立の中の丹塗りの楼門と、門の向こうの岩木山のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the vermilion tower gate among cedars, with Mt. Iwaki seen through it."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『岩木山神社』の位置に合わせた（住所検索の値 40.6240,140.3401 とは約242m ずれていたため。2026-10-12 確認）。"
@@ -17209,7 +17218,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/ube.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（椿の咲く石段と、その上の社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: stone steps with camellias and the shrine halls above."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『宇倍神社』の位置に合わせた（住所検索の値 35.4835,134.2717 とは約388m ずれていたため。2026-10-12 確認）。"
@@ -17463,7 +17475,10 @@
       "article_url": "https://note.com/you0810jmsdf/n/n42b7d6ed65f3",
       "article_url_en": "https://note.com/you0810jmsdf/n/naef5e8d15a12",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/ooasahiko.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（朱の大鳥居と砂利の参道、大楠、奥の拝殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a great vermilion torii, a gravel approach, a giant camphor tree and the worship hall."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『大麻比古神社』と約175m以内で一致（2026-10-12 確認）。"
@@ -18769,7 +18784,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/naminoue.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（海に突き出た石灰岩の崖の上の、赤瓦と朱の柱の社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the red-tiled, vermilion-pillared shrine on a limestone cliff above the sea."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『波上宮』と約60m以内で一致（2026-10-12 確認）。"
@@ -18892,7 +18910,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/isasumi.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（杉木立の石畳の参道と楼門、薄墨桜のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a stone-paved approach among cedars, the tower gate and the Usuzumi cherry tree."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『伊佐須美神社』と約7m以内で一致（2026-10-12 確認）。"
@@ -19019,7 +19040,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/kitaguchi.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（杉の巨木と石灯籠が並ぶ参道、その先の大鳥居と朱の社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: an approach lined with giant cedars and stone lanterns, leading to the great torii and vermilion halls."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『富士浅間神社』と約57m以内で一致（2026-10-12 確認）。"
@@ -19650,7 +19674,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/iminomiya.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（広い砂利の庭と石垣の上の素木の社殿、松のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a wide gravel court, unpainted halls above a stone wall and a pine."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『忌宮神社』と約87m以内で一致（2026-10-12 確認）。"
@@ -19775,7 +19802,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/sumiyoshihakata.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（丹塗りの柱と白い壁、直線の屋根の住吉造の本殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the sumiyoshi-style main hall with vermilion posts, white walls and a straight gabled roof."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『住吉神社』と約156m以内で一致（2026-10-12 確認）。"
@@ -19902,7 +19932,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/suwanagasaki.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（石垣にはさまれた長い石段と、頂の朱塗りの門、楠のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a long stairway between stone walls, the vermilion gate at the top and camphor trees."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『諏訪神社』と約85m以内で一致（2026-10-12 確認）。"
@@ -20548,7 +20581,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/kibitsuhiko.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（朝日の差す石の鳥居と狛犬、松並木の石畳の参道と神池のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a stone torii and guardian lions at sunrise, a pine-lined stone path and the sacred pond."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『吉備津彦神社』の位置に合わせた（住所検索の値 34.6753,133.8596 とは約385m ずれていたため。2026-10-12 確認）。"
@@ -20805,7 +20841,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/ishizuchi.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（朱の鳥居と石段、御神木と社殿、背後の石鎚の山々のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a vermilion torii, stone steps, a sacred tree and halls with the Ishizuchi range behind."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『石鎚神社口ノ宮』と約147m以内で一致（2026-10-12 確認）。"
@@ -21042,7 +21081,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/dazaifu.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（心字池にかかる朱の太鼓橋と楼門、梅と大樟のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: vermilion arched bridges over the pond, the tower gate, plum blossoms and a great camphor tree."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『太宰府天満宮』と約54m以内で一致（2026-10-12 確認）。"
@@ -21401,7 +21443,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/wakasahiko.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（杉の大木の間から見る素木の楼門と、奥の社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the unpainted tower gate seen between giant cedars, with the halls beyond."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『若狭彦神社』の位置に合わせた（住所検索の値 35.4722,135.7771 とは約687m ずれていたため。2026-10-12 確認）。"
@@ -21794,7 +21839,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/heian.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（白砂の前庭と、碧瓦・朱塗りの大極殿、左右の楼のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the white-sand court, the vermilion Daigokuden with green tiles and its two corner towers."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『平安神宮』と約113m以内で一致（2026-10-12 確認）。"
@@ -22026,7 +22074,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/yutoku.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（舞台造りの朱の本殿と極彩色の楼門、神池と太鼓橋のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the vermilion main hall on its tall stage, the richly coloured gate, the pond and arched bridge."
       },
       "checked": "2026-10-12"
     },
@@ -22298,7 +22349,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/hayatani.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（杉木立の参道と、素木の楼門、その奥の拝殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a cedar-lined approach, an unpainted wooden tower gate and the worship hall beyond."
       },
       "checked": "2026-10-12"
     },
@@ -23097,7 +23151,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/tsurugijinja.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（朱の鳥居と砂利の参道、森を背にした拝殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a vermilion torii, a gravel approach and the worship hall against the forest."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『劔神社』と約92m以内で一致（2026-10-12 確認）。"
@@ -23368,7 +23425,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/taiheizanmiyoshi.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（大きく反った屋根の社殿と、注連縄と鈴緒のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the hall with its strongly curved roof, sacred rope and bell cords."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『太平山三吉神社』と約23m以内で一致（2026-10-12 確認）。"
@@ -23905,7 +23965,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/kunozantoshogu.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（極彩色の門と社殿、森の斜面、眼下の駿河湾のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: brilliantly coloured gates and halls on a forested slope above Suruga Bay."
       },
       "checked": "2026-10-12",
       "note_geo": "OpenStreetMap の神社の位置（34.9648,138.4676）に合わせた（国土地理院には神社名の注記が無く、近くの博物館の注記のみだった。 元の値 34.9675,138.4665 とは約318m ずれていたため。2026-10-12 確認）。"
@@ -24019,7 +24082,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/izawa.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（萱葺きの神明造の社殿と玉垣、大楠、手前の御神田のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a thatched shinmei-style hall with its fence, a great camphor tree and the sacred rice field."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『伊雑宮』と約82m以内で一致（2026-10-12 確認）。"
@@ -24151,7 +24217,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/chokaisan.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（石の鳥居と急な石段、段々に建つ社殿と、背後の鳥海山のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a stone torii, steep steps, tiered shrine halls and Mt. Chokai behind."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『大物忌神社口ノ宮』と約131m以内で一致（2026-10-12 確認）。"
@@ -24293,7 +24362,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/izushi.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（丹塗りの神門と塀、その奥の拝殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the vermilion gate and fence with the worship hall beyond."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『出石神社』と約5m以内で一致（2026-10-12 確認）。"
@@ -24439,7 +24511,10 @@
       "article_url": "https://note.com/you0810jmsdf/n/n99b3ff09875a",
       "article_url_en": "https://note.com/you0810jmsdf/n/n125b3e0044eb",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/oyamaafuri.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（石の鳥居と石段、夫婦杉、朱の社殿と相模湾の眺め。別の場所にある滝も1枚に合わせて描いていますのイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a stone torii, steps, the twin cedars and a vermilion hall overlooking Sagami Bay; a waterfall located elsewhere is combined into the scene."
       },
       "checked": "2026-10-12",
       "note_geo": "地図の位置は下社にした。公式は下社を「主要施設で、大山詣りの主な参詣場所」とし、授与所・御朱印・祈祷の受付も下社にあるため、参拝の中心と判断（本社は下社から徒歩約90〜120分の山頂）。座標は国土地理院の住所検索APIで地名「阿夫利神社下社」を検索した値（35.43222, 139.23825）。同APIで「阿夫利神社」を検索すると山頂付近（35.4405, 139.2312）が返り、これが本社の位置と思われるが、本社の位置であることは未確認。住所「大山355」の検索結果は 35.4322, 139.2374 で下社付近を指した。"
@@ -24779,7 +24854,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/ichinomiyaasama.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（石の鳥居と、緑青の屋根の拝殿、白梅のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a stone torii, a worship hall with a green-patina roof and white plum blossoms."
       },
       "checked": "2026-10-16",
       "note_geo": "OpenStreetMap の神社の位置と約30m以内で一致（2026-10-16 確認）。"
@@ -25136,7 +25214,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/sumiyoshishimonoseki.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（千鳥破風が並ぶ檜皮葺きの本殿と、朱の楼門のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the bark-roofed main hall with its row of gables and the vermilion tower gate."
       },
       "checked": "2026-10-16",
       "note_geo": "OpenStreetMap の神社の位置と約32m以内で一致（2026-10-16 確認）。"
@@ -25303,7 +25384,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/yusuhara.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（彫刻のある南大門と大楠、奥へ続く社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the carved South Gate, a giant camphor tree and the halls beyond."
       },
       "checked": "2026-10-16",
       "note_geo": "OpenStreetMap の神社の位置と約13m以内で一致（2026-10-16 確認）。"
@@ -25478,7 +25562,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/ohirumemuchi.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（雪の境内の木造の社殿と石の鳥居、杉の巨木のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a wooden hall and stone torii in a snowy precinct among giant cedars."
       },
       "checked": "2026-10-16",
       "note_geo": "OpenStreetMap の神社の位置と約3m以内で一致（2026-10-16 確認）。"
@@ -25652,7 +25739,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/chiriku.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（石の肥前鳥居と、まっすぐ上る長い石段、頂の社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a stone Hizen-style torii, a long straight stairway and the shrine at the top."
       },
       "checked": "2026-10-16",
       "note_geo": "OpenStreetMap の神社の位置と約5m以内で一致（2026-10-16 確認）。"
@@ -27414,7 +27504,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/kamikawa.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（花崗岩の鳥居と石段、針葉樹林の中の神明造の社殿、桜のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a granite torii, stone steps, a shinmei-style hall among conifers and cherry blossoms."
       },
       "checked": "2026-10-16",
       "note_geo": "OpenStreetMap の神社の位置と約8m以内で一致（2026-10-16 確認）。"
@@ -27940,7 +28033,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/aekuni.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（朱の両部鳥居と石段、その奥の木造の拝殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a vermilion ryobu torii, stone steps and a wooden worship hall beyond."
       },
       "checked": "2026-10-29",
       "note_geo": "国土地理院の注記『敢国神社』と約59m以内で一致（2026-10-29 確認）。"
@@ -28214,7 +28310,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/mononobe.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（木の大鳥居と拝殿、その後ろにそびえる春日造の本殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a large wooden torii, the worship hall and the tall kasuga-style main hall behind."
       },
       "checked": "2026-10-29",
       "note_geo": "国土地理院の注記『物部神社』と約7m以内で一致（2026-10-29 確認）。住所検索の点は約1kmずれたため、OpenStreetMap と Wikipedia の座標を使用。"
@@ -28351,7 +28450,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/nitta.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（回廊に囲まれた朱塗りの社殿と、注連縄を巻いた大樟のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: vermilion halls enclosed by corridors and a great camphor tree with a sacred rope."
       },
       "checked": "2026-10-29",
       "note_geo": "座標は国土地理院の住所検索API（鹿児島県薩摩川内市宮内町1935-2）の返値（31.827938, 130.292221）。これは社務所の番地の位置で、本殿・可愛山陵の位置とは異なる可能性がある。Wikipediaの座標（31°49′39.5″N 130°17′33.6″E）とは約50m差。 ／ 国土地理院の注記『新田神社』と約49m以内で一致（2026-10-29 確認）。"
@@ -28631,7 +28733,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/nakayama_mimasaka.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（花崗岩の大鳥居とケヤキの大木、奥の社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a great granite torii, a giant zelkova and the shrine halls beyond."
       },
       "checked": "2026-10-29",
       "note_geo": "座標は35.1001, 133.9946。OpenStreetMap（Nominatim）の「中山神社, 一宮, 津山市」35.10007, 133.99476 と、Wikipediaの座標 35°6′0.7″N 133°59′40.5″E（=35.10019, 133.99458）が一致したため、これを採用。国土地理院の住所検索（岡山県津山市一宮695）は 35.100197, 133.992706 を返し、本殿の位置とは東西に約170m食い違う。 ／ 国土地理院の注記『中山神社』と約22m以内で一致（2026-10-29 確認）。"
@@ -29463,7 +29568,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/ono_tama.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（石の鳥居と彫刻のある随身門、その奥の朱塗りの社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a stone torii, a carved gate and the vermilion hall beyond."
       },
       "checked": "2026-10-29",
       "note_geo": "座標は国土地理院の住所検索API（東京都多摩市一ノ宮1-18-8）の返値 35.653000, 139.442139 を採用。OpenStreetMap（35.65306, 139.44195）と Wikipedia（35°39′10.81″N 139°26′32.18″E ＝ 35.65300, 139.44227）と20m以内で一致。 ／ 国土地理院の注記『小野神社』と約17m以内で一致（2026-10-29 確認）。"
@@ -29610,7 +29718,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/ogamiyama.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（自然石の石畳の参道と、杉林の奥の長い社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a natural-stone paved approach and the long shrine building deep in the cedar forest."
       },
       "checked": "2026-10-29",
       "note_geo": "座標は本社のもの。鳥取県神社庁の地図（35.41803, 133.40601）、OpenStreetMap（35.41809, 133.40586）、Wikipedia（35.4175, 133.40611）が一致する値（35.4180, 133.4060）を採用。国土地理院の住所検索API（米子市尾高1025）は地区の代表点 35.4205, 133.4089 を返し約400mずれる。奥宮は OpenStreetMap 35.38894, 133.53845・Wikipedia 35.38861, 133.53861 で一致（国土地理院の住所検索API 大山町大山は 35.3794, 133.5416 で約1kmずれる）。 ／ 国土地理院の注記『大神山神社』と約48m以内で一致（2026-10-29 確認）。住所検索の点は約400mずれたため、OpenStreetMap と Wikipedia が一致する座標を使用。"
@@ -30340,7 +30451,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/kora.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（長い石段の上の、朱の透塀に囲まれた社殿と、筑後平野の眺めのイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the shrine halls within a vermilion fence above long steps, overlooking the Chikugo Plain."
       },
       "checked": "2026-11-09",
       "note_geo": "住所検索の点が注記と約1.8kmずれていたため、国土地理院の注記『高良大社』の位置に直した。"
@@ -30448,7 +30562,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/tatsuta.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（紅葉の中の朱の鳥居と参道、拝殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a vermilion torii, the approach and the worship hall amid autumn maples."
       },
       "checked": "2026-11-09",
       "note_geo": "国土地理院の注記『龍田大社』と約10m以内で一致（2026-11-09 確認）。"
@@ -30572,7 +30689,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/hirose.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（社叢の中の砂利の参道と朱の鳥居、檜皮葺きの社殿、橘の木のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a gravel approach through the grove, a vermilion torii, bark-roofed halls and tachibana trees."
       },
       "checked": "2026-11-09",
       "note_geo": "住所検索の点が注記と約350mずれていたため、国土地理院の注記『廣瀬大社』の位置に直した。"
@@ -30816,7 +30936,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/omijingu.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（長い石段の上の朱塗りの楼門と、まわりの森のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the vermilion tower gate above a long stairway, surrounded by forest."
       },
       "checked": "2026-11-09",
       "note_geo": "国土地理院の注記『近江神宮』と約72m以内で一致（2026-11-09 確認）。"
@@ -31202,7 +31325,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/tsubakinakato.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（花を浮かべた手水鉢と、白い塀に囲まれた社殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a water basin filled with flowers and the shrine halls within white walls."
       },
       "checked": "2026-11-16",
       "note_geo": "国土地理院の注記（z14）に社名が見つからず突き合わせ未了。座標は住所検索の値。要確認。"
@@ -31319,7 +31445,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/sada.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（大社造の本殿が三つ並ぶ社殿と神門、狛犬、背後の山のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: three taisha-style main halls side by side, the gate, guardian lions and the hills behind."
       },
       "checked": "2026-10-12",
       "note_geo": "住所検索の点が注記と約236mずれていたため、国土地理院の注記『佐太神社』の位置に直した。"
@@ -31440,7 +31569,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/mikami_omi.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（檜皮葺きの楼門と拝殿、背後の三上山のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the bark-roofed tower gate and worship hall with Mt. Mikami behind."
       },
       "checked": "2026-10-12",
       "note_geo": "国土地理院の注記『御上神社』と約2m以内で一致（2026-11-16 確認）。"
@@ -31540,7 +31672,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/hitokotonushi_katsuragi.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（石の鳥居と石段、支柱に支えられた大銀杏、彼岸花のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: a stone torii and steps, a giant propped ginkgo and red spider lilies."
       },
       "checked": "2026-11-16",
       "note_geo": "住所検索の点が注記と約370mずれていたため、国土地理院の注記『一言主神社』の位置に直した。"
@@ -31647,7 +31782,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/takakamo.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（宮池と大杉、石段の上の社殿、手前の鳥居と鐘楼のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the shrine pond, a great cedar, the hall above stone steps, a torii and a bell shelter."
       },
       "checked": "2026-11-16",
       "note_geo": "国土地理院の注記『高鴨神社』と約47m以内で一致（2026-11-16 確認）。"
