@@ -118,7 +118,8 @@
     if (t !== 'kanagu') return '個';
     var r = find(t, id), n = String(r && r.name || '');
     if (/\d\s*組/.test(n) || /^バネホック(?!用)/.test(n) || /^ジャンパー(ホック|ボタン)(?!用)/.test(n)) return '組';
-    if (/\d\s*本/.test(n)) return '本';   // ウォレットロープ（4本編み）など。材料の棚と同じ読み方（2026-12-09 事業主指示）
+    // ウォレットロープ（4本編み）など名前に「N本」のある品と、ファスナーの棚（分類 ファスナー・スライダー）で長さ（cm）のある品は本。材料の棚と同じ読み方（2026-12-09 事業主指示）
+    if (/\d\s*本/.test(n) || (r && r.category === 'ファスナー・スライダー' && /\d\s*cm/i.test(n))) return '本';
     return '個';
   }
   function stockOf(t, id) {
