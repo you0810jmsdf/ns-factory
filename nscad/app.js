@@ -11288,7 +11288,9 @@ function carveAskKeySave() {
 }
 function carveAskKeyDel() { try { localStorage.removeItem(CARVE_ASK_KEY_STORE); } catch { /* 保存できない所では、もともと入っていない */ } $('carveAskKey').value = ''; $('carveAskKeyBox').hidden = true; carveAskKeyShow(); carveAiSay('carveAskKeyRemoved'); }
 /** AI に渡す枠の絵：選んだ型紙の外周だけ（下書きの線・四すみの印は入れない）。 */
-function carveAskFrame() { const b = carveAiBase(); if (b.error) return { error: b.error }; const c = carveAiCanvas(b.rect, b.frame.points, [], true); return c ? { c } : { error: 'carveAiNoCanvas' }; }
+function carveAskFrame() { const b = carveAiBase(); if (b.error) return { error: b.error }; const c = carveAiCanvas(b.rect, b.frame.points, [], true); return c ? { c, size: { w: b.rect.box.w, h: b.rect.box.h } } : { error: 'carveAiNoCanvas' }; }
+/** 型紙の外周の実寸（mm）。頼み文に入れる。外周を選んでいなければ null。 */
+function carveAskSize() { const b = carveAiBase(); return b.error ? null : { w: b.rect.box.w, h: b.rect.box.h }; }
 async function carveAskCopyFrame() {
   const f = carveAskFrame(); if (f.error) return carveAiSay(f.error);
   if (!regGuard('png', 'carveAi')) return carveAiSay('regNeed');
@@ -11299,7 +11301,7 @@ async function carveAskCopyFrame() {
 /** 小窓の「絵の細かさ」：'simple'（すっきり）か 'normal'（ふつう）。無料の頼み文にも、有料の呼び出しにも使う */
 function carveAskStyle() { return $('carveAskStyle').value === 'normal' ? 'normal' : 'simple'; }
 async function carveAskCopyText() {
-  const text = carvingAskPrompt($('carveAskWish').value, 'maybe', carveAskStyle());
+  const text = carvingAskPrompt($('carveAskWish').value, 'maybe', carveAskStyle(), carveAskSize());   /* 外周を選んでいれば、実寸と花の大きさの目安も入る */
   try { const clip = globalThis.navigator?.clipboard; if (!clip?.writeText) throw new Error('clip'); await clip.writeText(text); } catch { return carveAiSay('carveAskNoClipText'); }
   countUse('carveAskCopyText'); carveAiSay('carveAskTextCopied');
 }
@@ -11348,8 +11350,8 @@ async function carveAskRun() {
   const ratio = f.c.width / f.c.height, aspect = CARVE_ASK_ASPECTS.map(a => { const [w, h] = a.split(':').map(Number); return [Math.abs(Math.log(ratio / (w / h))), a]; }).sort((u, v) => u[0] - v[0])[0][1];
   carveAskBusy = true; $('carveAskRun').disabled = true; carveAiSay('carveAskWait');
   try {
-    const ref = carveAskRefNow(), body = { frame: { type: 'image/png', data }, ref: ref ? { type: 'image/jpeg', data: ref.data } : null, wish: $('carveAskWish').value, aspect, style: carveAskStyle() };
-    const out = own ? await postImageDirect(own, { prompt: carvingAskPrompt(body.wish, !!body.ref, body.style), frame: body.frame, ref: body.ref, aspect }) : await postImage(s.url, s.key, body);
+    const ref = carveAskRefNow(), body = { frame: { type: 'image/png', data }, ref: ref ? { type: 'image/jpeg', data: ref.data } : null, wish: $('carveAskWish').value, aspect, style: carveAskStyle(), size: f.size };
+    const out = own ? await postImageDirect(own, { prompt: carvingAskPrompt(body.wish, !!body.ref, body.style, body.size), frame: body.frame, ref: body.ref, aspect }) : await postImage(s.url, s.key, body);
     const bin = atob(out.image.data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     countUse('carveAskRun'); await carveAskPlace(new File([bytes], 'ai-picture', { type: out.image.type || 'image/png' }));
     const yen = ' ' + t('carveAskYen', { yen: (Math.round((Number(out.yen) || 0) * 10) / 10).toFixed(1) }); $('hint').textContent += yen; $('carveAiInfo').textContent += yen;

@@ -87,12 +87,23 @@ export const CARVING_WISH_MAX = 500;
    simple＝すっきり（大きな花と葉を少なく・葉の筋は2本まで）。normal＝ふつう（大きな形を残して、線は手本のおよそ半分・葉の筋は3本まで）。知らない値は simple。
    それまでの「すき間なく細かく埋める」「葉脈のある葉」は、線が多すぎた（手本なしで 746 本）ので、やめた。 */
 export const CARVING_STYLES = ['simple', 'normal'];
-export function carvingAskPrompt(wish = '', hasRef = false, style = 'simple') {
-  const simple = style !== 'normal';
+/* 型紙の実寸（事業主 2026-12-09「枠の絵をコピーする際にサイズ情報は伝わるのか？すごく小さかったり、大きい描画されないか心配です」→ A）。
+   枠の絵は形だけで、何 mm かは入っていない。花の数だけで頼むと、花の実寸が型紙の大きさに比例してしまう（大きなバッグで花が 100mm・小さなコースターで 15mm）。
+   そこで、実寸（幅×高さ mm）と、花の大きさの目安（幅 30〜40mm＝長い辺の何 % か）を文に入れ、花の数は枠の大きさから決めてもらう。size が無い・おかしいときは、今までの文。 */
+export const CARVING_FLOWER_MM = [30, 40];
+export function carvingAskSize(size) {
+  const w = Math.round(Number(size && size.w)), h = Math.round(Number(size && size.h));
+  return Number.isFinite(w) && Number.isFinite(h) && w >= 5 && h >= 5 && w <= 3000 && h <= 3000 ? { w, h } : null;
+}
+export function carvingAskPrompt(wish = '', hasRef = false, style = 'simple', size = null) {
+  const simple = style !== 'normal', sz = carvingAskSize(size), long = sz ? Math.max(sz.w, sz.h) : 0, short = sz ? Math.min(sz.w, sz.h) : 0, [f0, f1] = CARVING_FLOWER_MM;
+  const flowerRule = !sz ? null : short < f1 + 10 ? '- Flower size: the frame is small, so draw one open flower that nearly fills it, with a few leaves around it.'
+    : `- Flower size: each open flower is about ${f0} to ${f1} mm across at real size, which is about ${Math.round(f0 / long * 100)}% to ${Math.round(f1 / long * 100)}% of the longer side of the frame. Choose the number of flowers to match: more flowers on a large frame, only one or two on a small one. Do not draw flowers much larger or much smaller than this.`;
   const maybe = hasRef === 'maybe', ref = !!hasRef, w = String(wish ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/"{3,}/g, '"').trim().slice(0, CARVING_WISH_MAX);
   const lines = [
     maybe ? 'You are given one or two images.' : ref ? 'You are given two images.' : 'You are given one image.',
     '- Image 1: an empty outline on a white background. This is the frame: the outline of a piece of leather.',
+    ...(sz ? [`- Real size of the frame in Image 1: about ${sz.w} mm wide and ${sz.h} mm tall. The pattern will be carved into leather at this size.`] : []),
     ...(ref ? [`- Image 2${maybe ? ' (only if a second image is attached)' : ''}: a reference line drawing for leather carving. Use it as the reference for style and motifs.`] : []),
     '',
     `Task: draw one new, complete leather-carving pattern (Sheridan-style floral: open flowers with a round center, large fan-shaped leaves, scrolling vines) that fills the whole inside of the frame from Image 1${ref ? `, in exactly the drawing style of Image 2${maybe ? ' when it is attached' : ''}` : ''}.`,
@@ -100,8 +111,10 @@ export function carvingAskPrompt(wish = '', hasRef = false, style = 'simple') {
     'Rules:',
     ...(ref ? [`- ${maybe ? 'If Image 2 is attached: use' : 'Use'} the same motifs as Image 2: the same kind of flowers, leaves and vines, ${simple ? 'the same level of detail and the same line simplicity' : 'the same shapes of petals and leaves'}. Do not add detail, shading lines or curls that Image 2 does not have. Rearrange and extend its composition so that it fits the frame. Do not simply paste Image 2 into the middle of the frame.`] : []),
     '- The vine is one continuous flow that scrolls around the flowers. Leaves grow from the vine. Flowers sit inside the vine scrolls.',
-    simple ? '- Use few, large motifs: 2 to 4 large flowers and large leaves that together fill the frame right into the corners and tips. Do not fill small gaps with tiny leaves, small curls or extra lines; leave a small plain area instead.'
+    simple ? (sz ? '- Use large motifs: large flowers and large leaves that together fill the frame right into the corners and tips. Do not fill small gaps with tiny leaves, small curls or extra lines; leave a small plain area instead.'
+      : '- Use few, large motifs: 2 to 4 large flowers and large leaves that together fill the frame right into the corners and tips. Do not fill small gaps with tiny leaves, small curls or extra lines; leave a small plain area instead.')
       : '- Fill the whole frame evenly with the big shapes (flowers, leaves, vine scrolls), right into every corner and tip.',
+    ...(flowerRule ? [flowerRule] : []),
     simple ? '- Keep the inside of the shapes simple: at most 2 vein lines inside each leaf, and no lines inside a petal.'
       : `- Simplify: use only about half as many lines as ${maybe ? 'Image 2 would have at this size (without Image 2: half as many as a typical dense Sheridan pattern)' : ref ? 'Image 2 would have at this size' : 'a typical dense Sheridan pattern'}. Keep the big shapes and drop small curls, tiny filler leaves and most veins: each leaf has at most 3 veins.`,
     '- Keep the frame outline exactly as in Image 1 (same position, size and shape). Nothing may cross or touch the outline. Leave a small even margin inside it.',
