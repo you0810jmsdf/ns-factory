@@ -111,10 +111,19 @@
     if (t === 'ring') return [r.planner_type, r.series_label, r.size_label, r.color_label].filter(Boolean).join(' ');
     return r.name || id;
   }
+  // 数え方。金具は商品名から読む：「N組入」・バネホック・ジャンパーホック（ジャンパーボタン）は頭・バネ・ゲンコ・ホソで1組
+  // （材料の棚 material-shelf.html の matUnit と同じ決め方。「〜用」の部品は個。2026-12-09 事業主指示）
+  function unitOf(t, id) {
+    if (t === 'leather') return 'ds';
+    if (t !== 'kanagu') return '個';
+    var r = find(t, id), n = String(r && r.name || '');
+    if (/\d\s*組/.test(n) || /^バネホック(?!用)/.test(n) || /^ジャンパー(ホック|ボタン)(?!用)/.test(n)) return '組';
+    return '個';
+  }
   function stockOf(t, id) {
     var r = find(t, id); if (!r) return '';
     if (t === 'leather') return r.stock_pct === '' ? '残量未入力' : '残り ' + r.stock_pct + '%';
-    if (t === 'kanagu') return String(r.stock).trim() === '' ? '在庫未入力' : '在庫 ' + r.stock + '個';
+    if (t === 'kanagu') return String(r.stock).trim() === '' ? '在庫未入力' : '在庫 ' + r.stock + unitOf(t, id);
     return String(r.stock_qty).trim() === '' ? '在庫未入力' : '在庫 ' + r.stock_qty + '個';
   }
   // その革の半裁1枚の ds（材料の棚の halfDsOf と同じ：① その革の半裁の平均 → ② 同じ系列の平均 → ③ この1年の半裁の平均）
@@ -148,8 +157,8 @@
     return '使った量が半裁の 1% 未満のため';
   }
   function itemText(it) {
-    return LABEL[it.t] + ' ' + nameOf(it.t, it.id) + ' ' + it.q + UNIT[it.t]
-      + (it.t === 'leather' ? (it.pct ? '（残量 −' + it.pct + '%）' : '（残量％は動かしていません：' + noPctReason(it.id) + '）') : (it.n ? '（在庫 −' + it.n + '個）' : ''));
+    return LABEL[it.t] + ' ' + nameOf(it.t, it.id) + ' ' + it.q + unitOf(it.t, it.id)
+      + (it.t === 'leather' ? (it.pct ? '（残量 −' + it.pct + '%）' : '（残量％は動かしていません：' + noPctReason(it.id) + '）') : (it.n ? '（在庫 −' + it.n + unitOf(it.t, it.id) + '）' : ''));
   }
   function recordHtml() {
     var rec = D && D.record.orders[st.orderNo];
@@ -166,7 +175,7 @@
       + st.items.map(function (it, i) {
         return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><b style="width:3.5em">' + LABEL[it.t] + '</b>'
           + '<select data-om-id="' + i + '" style="max-width:60%">' + options(it.t, it.id) + '</select>'
-          + '<input type="number" min="0" step="' + (it.t === 'leather' ? '0.1' : '1') + '" data-om-q="' + i + '" value="' + esc(it.q) + '" style="width:70px">' + UNIT[it.t]
+          + '<input type="number" min="0" step="' + (it.t === 'leather' ? '0.1' : '1') + '" data-om-q="' + i + '" value="' + esc(it.q) + '" style="width:70px"><span data-om-u="' + i + '">' + unitOf(it.t, it.id) + '</span>'
           + '<button type="button" class="btn btn-edit" data-om="rm" data-i="' + i + '">外す</button></div>';
       }).join('')
       + '<div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-edit" data-om="add" data-t="leather">＋革</button><button type="button" class="btn btn-edit" data-om="add" data-t="kanagu">＋金具</button><button type="button" class="btn btn-edit" data-om="add" data-t="ring">＋リング</button>'
@@ -248,7 +257,7 @@
           var before = Number(s); if (!Number.isFinite(before)) { done[k] = 1; continue; }
           var after = Math.max(0, Math.round(before - delta[k]));
           c[ci] = String(after); ls[i] = c.join(','); applied[k] = before - after; done[k] = 1;
-          lines.push('✅ ' + LABEL[kind] + ' ' + nameOf(kind, k.slice(kind.length + 1)) + '：' + before + (kind === 'leather' ? '%' : '個') + ' → ' + after + (kind === 'leather' ? '%' : '個'));
+          lines.push('✅ ' + LABEL[kind] + ' ' + nameOf(kind, k.slice(kind.length + 1)) + '：' + before + (kind === 'leather' ? '%' : unitOf(kind, k.slice(kind.length + 1))) + ' → ' + after + (kind === 'leather' ? '%' : unitOf(kind, k.slice(kind.length + 1))));
         }
         return ls.join(eol);
       });
@@ -307,7 +316,7 @@
       return;
     }
     var i = e.target.getAttribute('data-om-id'), j = e.target.getAttribute('data-om-q');
-    if (i != null) st.items[+i].id = e.target.value;
+    if (i != null) { st.items[+i].id = e.target.value; var u = st.box.querySelector('[data-om-u="' + i + '"]'); if (u) u.textContent = unitOf(st.items[+i].t, st.items[+i].id); }
     if (j != null) st.items[+j].q = e.target.value;
   }
   var bound = false;
