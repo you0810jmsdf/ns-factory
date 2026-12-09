@@ -118,6 +118,7 @@
     if (t !== 'kanagu') return '個';
     var r = find(t, id), n = String(r && r.name || '');
     if (/\d\s*組/.test(n) || /^バネホック(?!用)/.test(n) || /^ジャンパー(ホック|ボタン)(?!用)/.test(n)) return '組';
+    if (/\d\s*本/.test(n)) return '本';   // ウォレットロープ（4本編み）など。材料の棚と同じ読み方（2026-12-09 事業主指示）
     return '個';
   }
   function stockOf(t, id) {
