@@ -335,7 +335,7 @@ async function loadAll() {
 function kanaguMat(r) {
   const sp = kanaguSpec(r), has = String(r.stock).trim() !== '', st = Number(r.stock) || 0, rp = Number(r.reorder_point) || 0;
   return { key: 'kanagu:' + r.id, t: 'kanagu', id: r.id, name: r.name, shelf: sp.shelf, group: sp.group, color: sp.color,
-    stockText: has ? '在庫 ' + st + ' 個' : '未入力', low: has && rp > 0 && st <= rp, img: safeUrl(r.image_url), sub: r.shop || '', url: safeUrl(r.url), row: r, note: r.note };
+    stockText: has ? '在庫 ' + st + ' ' + matUnit({ t: 'kanagu', name: r.name, shelf: sp.shelf }) : '未入力', low: has && rp > 0 && st <= rp, img: safeUrl(r.image_url), sub: r.shop || '', url: safeUrl(r.url), row: r, note: r.note };
 }
 
 // ====== 使われ方（帯・しおり・ほこり） ======
@@ -1042,6 +1042,8 @@ function matUnit(m) {
   if (m.t !== 'kanagu') return '';
   const n = String(m.name || '');
   if (/\d\s*組/.test(n)) return '組';
+  // バネホックは頭・バネ・ゲンコ・ホソで1組。店の書き方が「50個入」でも組で数える（2026-12-09 事業主指摘）。「バネホック用」の部品は除く
+  if (/^バネホック(?!用)/.test(n)) return '組';
   if (/\d\s*本/.test(n) || (m.shelf === 'zip' && /\d\s*cm/i.test(n))) return '本';
   return '個';
 }
