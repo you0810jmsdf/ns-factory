@@ -339,6 +339,7 @@ scene.add(terrain);
 // ---------- 神社の光 ----------
 const n = shrines.length;
 const NM = n + areas.length;   // 文化財のあかり＋地域のあかり
+const mOn = new Float32Array(NM).fill(1);   // 区分で絞り込んだとき、0 のあかりは描かない
 const mPos = new Float32Array(NM * 3), mPh = new Float32Array(NM), mSel = new Float32Array(NM), mVis = new Float32Array(NM), mRank = new Float32Array(NM), mArea = new Float32Array(NM);
 shrines.forEach((s, i) => {
   mPos.set([s._p.x, s._y + 0.003, s._p.z], i * 3);
@@ -352,16 +353,17 @@ mGeo.setAttribute('aVis', new THREE.BufferAttribute(mVis, 1));
 areas.forEach((a, i) => { mPos.set([a._p.x, a._y + 0.003, a._p.z], (n + i) * 3); mArea[n + i] = 1; mPh[n + i] = i * 2.1; });
 mGeo.setAttribute('aRank', new THREE.BufferAttribute(mRank, 1));
 mGeo.setAttribute('aArea', new THREE.BufferAttribute(mArea, 1));
+mGeo.setAttribute('aOn', new THREE.BufferAttribute(mOn, 1));
 const markerMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   uniforms: { uTime: { value: 0 }, uPx: { value: DPR }, uK: { value: 1 }, uDay: skyU.uDay, uFar: { value: 1 } },
   vertexShader: `
-    attribute float aPh, aSel, aVis, aRank, aArea; uniform float uTime, uPx, uK, uFar; varying float vP, vS, vV, vF;
+    attribute float aPh, aSel, aVis, aRank, aArea, aOn; uniform float uTime, uPx, uK, uFar; varying float vP, vS, vV, vF;
     void main(){
       vP = 0.72 + 0.28*sin(uTime*1.3 + aPh); vS = aSel; vV = aVis; vF = mix(1.0 - 0.8*uFar, uFar, aArea);
       vec4 mv = modelViewMatrix*vec4(position,1.);
       float s = (5.0 + aRank*2.0 + aSel*4.0) * uK / (-mv.z) * 12.0;
-      gl_PointSize = mix(clamp(s, 9.0, 30.0 + aRank*8.0 + aSel*28.0), 62.0 + 8.0*sin(uTime*1.6), aArea) * uPx;   // 国・県・市の順に大きい。地域のあかりは、ゆっくり脈を打つ
+      gl_PointSize = mix(clamp(s, 9.0, 30.0 + aRank*8.0 + aSel*28.0), 62.0 + 8.0*sin(uTime*1.6), aArea) * uPx * aOn;   // 国・県・市の順に大きい。地域のあかりは、ゆっくり脈を打つ
       gl_Position = projectionMatrix*mv;
     }`,
   fragmentShader: `
@@ -1142,6 +1144,7 @@ function screenOf(s) {
 function nearest(px, py, r) {
   let best = null, bd = r;
   for (const s of shrines) {
+    if (s._off) continue;   // 区分で隠した文化財は、タップでも選ばない
     const q = screenOf(s);
     if (q.z > 1) continue;
     const d = Math.hypot(q.x - px, q.y - py);
@@ -1173,6 +1176,36 @@ shrines.forEach((s) => {
   b.addEventListener('click', () => selectShrine(s.id));
   chipsEl.appendChild(b);
 });
+
+// 区分で絞り込む（すべて／国指定／国登録／県指定／市指定）。選んだ区分は、この端末に覚えておく
+const FILTER_KEY = 'bunkazai-note-filter';
+const DESIGS = ['国指定', '国登録', '県指定', '市指定'].filter((d) => shrines.some((s) => s.designation === d));
+// 置き場所は下の一覧の左端（スマホでは画面の下が混んでいるので、帯を増やさない）
+const filterEl = document.createElement('label');
+filterEl.className = 'dsel'; filterEl.id = 'dfilter';
+filterEl.innerHTML = `<span>区分</span><select aria-label="区分で絞り込む">${['', ...DESIGS].map((d) => `<option value="${d}">${d || 'すべて'}（${d ? shrines.filter((s) => s.designation === d).length : shrines.length}）</option>`).join('')}</select>`;
+chipsEl.prepend(filterEl);
+const filterSel = filterEl.querySelector('select');
+let curFilter = '';
+function applyFilter(d) {
+  if (d && !DESIGS.includes(d)) d = '';
+  curFilter = d;
+  shrines.forEach((s, i) => { const on = !d || s.designation === d; s._off = !on; mOn[i] = on ? 1 : 0; });
+  mGeo.attributes.aOn.needsUpdate = true;
+  const off = new Set(shrines.filter((s) => s._off).map((s) => s.id));
+  chipsEl.querySelectorAll('.chip[data-id]').forEach((b) => { b.hidden = off.has(b.dataset.id); });
+  filterSel.value = d; filterEl.classList.toggle('on', !!d);
+  chipsEl.scrollLeft = 0;
+  try { localStorage.setItem(FILTER_KEY, d); } catch (e) { /* 保存できなくても絞り込みは効く */ }
+}
+filterSel.addEventListener('change', () => applyFilter(filterSel.value));
+{
+  let d0 = '';
+  try { d0 = localStorage.getItem(FILTER_KEY) || ''; } catch (e) { d0 = ''; }
+  const linked = shrines.find((s) => s.id === new URLSearchParams(location.search).get('s'));
+  if (linked && d0 && linked.designation !== d0) d0 = '';   // 直接リンクで開いた文化財が隠れないように
+  applyFilter(d0);
+}
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function refs(ids) {
@@ -1920,10 +1953,10 @@ function finderMatch(q) {
 }
 function renderFinder() {
   const q = $('finderIn').value;
-  const list = finderMatch(q);
+  const list = finderMatch(q).filter((s) => !s._off);   // 区分で絞り込んでいるときは、その区分だけ
   const visited = new Set(stamps.all().map((v) => v.shrineId));
   const nm = (s) => shName(s);
-  $('finderCount').textContent = EN ? `${list.length} of ${shrines.length} shrines` : `${list.length}／${shrines.length}件`;
+  $('finderCount').textContent = EN ? `${list.length} of ${shrines.length} shrines` : `${list.length}／${shrines.length}件${curFilter ? `（${curFilter}だけを表示中。一覧の左端の「区分」で切り替え）` : ''}`;
   $('finderList').innerHTML = list.length ? list.map((s) => {
     const en = EN && enData.shrines[s.id];
     const place = en ? en.place : `${s.pref} ${s.city || ''}`;
@@ -2334,7 +2367,7 @@ function loop(now) {
   for (const s of shrines) {
     lblPos.set(s._p.x, s._y + 0.003, s._p.z).project(camera);
     const x = (lblPos.x * 0.5 + 0.5) * innerWidth, y = (-lblPos.y * 0.5 + 0.5) * innerHeight;
-    let show = !far && lblPos.z < 1 && (!selected || selected === s) && x > -20 && x < innerWidth - 40;
+    let show = !far && !s._off && lblPos.z < 1 && (!selected || selected === s) && x > -20 && x < innerWidth - 40;
     const w = s.name.length * 13 + 14;
     if (show) {
       const r = { x0: x + 8, x1: x + 8 + w, y0: y - 10, y1: y + 6 };
