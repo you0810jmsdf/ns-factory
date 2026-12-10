@@ -78,7 +78,7 @@ def city_of(addr, pref):
     return m.group(1) if m else ''
 
 keep = [s for s in data['shrines'] if s.get('area') not in KUNI_AREAS]
-sources = [x for x in data['sources'] if not str(x['id']).startswith(('kuni-', 'den-', 'shi-', 'mei-'))]
+sources = [x for x in data['sources'] if not str(x['id']).startswith(('kuni-', 'den-', 'shi-', 'mei-', 'mn-'))]
 items, missing, outside, seen = [], [], [], set()
 for (pref, name, iid, shubetsu, cls, jidai, jd, kd, addr, lat, lon, bld) in rows:
     if iid in seen:
@@ -150,9 +150,9 @@ if len(sys.argv) > 6:
             'checked': ACCESSED,
         })
 
-# 特別史跡（7・8番目の引数）と特別名勝（9・10番目）：一覧と書き直した文。区分は「国指定」、種別は「特別史跡」「特別名勝」
+# 特別史跡（7・8番目の引数）・特別名勝（9・10番目）・名勝（11・12番目）：一覧と書き直した文。区分は「国指定」、種別は「特別史跡」「特別名勝」
 SHI_DETAIL = 'https://kunishitei.bunka.go.jp/heritage/detail/401/'
-for ai, prefix, kname, base in [(7, 'shi-', '特別史跡', '史跡'), (9, 'mei-', '特別名勝', '名勝')]:
+for ai, prefix, kname, base in [(7, 'shi-', '特別史跡', '史跡'), (9, 'mei-', '特別名勝', '名勝'), (11, 'mn-', '名勝', '名勝')]:
     if len(sys.argv) <= ai + 1:
         continue
     shi_texts = load(sys.argv[ai + 1])
@@ -193,7 +193,7 @@ for aid, short, aname, view, _ in AREAS:
 data['shrines'] = keep + items
 data['areas'] = areas
 data['sources'] = sources
-data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）・重要伝統的建造物群保存地区・特別史跡・特別名勝、全国の国宝（建造物）。'
+data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）・重要伝統的建造物群保存地区・特別史跡・名勝（特別名勝をふくむ）、全国の国宝（建造物）。'
                 '印西市の分は印西市の公式ページ、国の分は文化庁「国指定文化財等データベース」をもとに要約したもの（各件の出典を参照）。位置は目安。')
 io.open(out_path, 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
 print(len(keep), 'kept +', len(items), 'added;', 'missing texts:', len(missing), missing[:5], '; outside map:', outside)
