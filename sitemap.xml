@@ -461,6 +461,13 @@
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
+  <!-- 文化財めぐりノート（2026-12-10 事業主指示で noindex を外し、検索に載せる） -->
+  <url>
+    <loc>https://you0810jmsdf.github.io/ns-factory/bunkazai-note/map/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
   <!-- 神社巡りノート（2026-11-13 事業主決定で noindex を外し、検索に載せる） -->
   <url>
     <loc>https://you0810jmsdf.github.io/ns-factory/shrine-note/map/</loc>
