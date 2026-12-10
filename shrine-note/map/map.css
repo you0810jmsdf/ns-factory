@@ -183,6 +183,8 @@ body:not(.open) .credit span:nth-child(2) { display: none; }
   body.open .photo { right: auto; left: 5vw; top: auto; bottom: max(9vh, calc(var(--credit-h, 124px) + 16px)); width: min(30vw, 400px); }
   body.open .photo.compact { width: min(30vw, 400px); left: 5vw; right: auto; top: auto; bottom: max(9vh, calc(var(--credit-h, 124px) + 16px)); }
   body.open .photo.compact figcaption { display: block; }
+  /* 高さの低い窓では写真を小さくして、上の「戻る」ボタンにかからないようにする（2026-12-10） */
+  @media (max-height: 700px) { body.open .photo, body.open .photo.compact { width: min(22vw, 280px); } }
   body.open .credit { right: auto; left: 8px; align-items: flex-start; text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) {
