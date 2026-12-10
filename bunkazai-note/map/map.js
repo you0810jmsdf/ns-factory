@@ -111,8 +111,8 @@ for (const s of shrines) {
 // 地域（市町村）ごとのまとまり。全景では地域のあかりを1つ見せ、寄ると1件ずつのあかりに分かれる
 const areas = (shrineData.areas || []).map((a) => { const p = toWorld(a.lon, a.lat); return { ...a, _p: p, _y: heightAt(p.u, p.vv), count: shrines.filter((x) => x.area === a.id).length }; });
 const areaOf = (s) => areas.find((a) => a.id === s.area) || areas[0] || null;
-const RANK = { '国指定': 2, '国登録': 1.4, '県指定': 1, '市指定': 0 };
-const DCLS = { '国指定': 'a', '国登録': 'a', '県指定': 'b', '市指定': 'c' };
+const RANK = { '国宝': 4, '国指定': 3, '国登録': 2, '県指定': 1, '市指定': 0 };   // 重要なものほど大きなあかり（5段）
+const DCLS = { '国宝': 'a', '国指定': 'a', '国登録': 'a', '県指定': 'b', '市指定': 'c' };
 
 // ---------- three.js ----------
 const canvas = $('gl');
@@ -358,21 +358,22 @@ const markerMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   uniforms: { uTime: { value: 0 }, uPx: { value: DPR }, uK: { value: 1 }, uDay: skyU.uDay, uFar: { value: 1 } },
   vertexShader: `
-    attribute float aPh, aSel, aVis, aRank, aArea, aOn; uniform float uTime, uPx, uK, uFar; varying float vP, vS, vV, vF;
+    attribute float aPh, aSel, aVis, aRank, aArea, aOn; uniform float uTime, uPx, uK, uFar; varying float vP, vS, vV, vF, vR;
     void main(){
-      vP = 0.72 + 0.28*sin(uTime*1.3 + aPh); vS = aSel; vV = aVis; vF = mix(1.0 - 0.8*uFar, uFar, aArea);
+      vP = 0.72 + 0.28*sin(uTime*1.3 + aPh); vS = aSel; vV = aVis; vF = mix(1.0 - 0.8*uFar, uFar, aArea); vR = aRank;
       vec4 mv = modelViewMatrix*vec4(position,1.);
-      float s = (5.0 + aRank*2.0 + aSel*4.0) * uK / (-mv.z) * 12.0;
-      gl_PointSize = mix(clamp(s, 9.0, 30.0 + aRank*8.0 + aSel*28.0), 62.0 + 8.0*sin(uTime*1.6), aArea) * uPx * aOn;   // 国・県・市の順に大きい。地域のあかりは、ゆっくり脈を打つ
+      float g = pow(1.6, aRank);   // 1段ごとに1.6倍（市6〜8px → 国宝39〜52px）
+      float s = (5.0*g + aSel*4.0) * uK / (-mv.z) * 12.0;
+      gl_PointSize = mix(clamp(s, 6.0*g, 8.0*g + aSel*28.0), 62.0 + 8.0*sin(uTime*1.6), aArea) * uPx * aOn;   // 国宝・国指定・国登録・県・市の順に大きい（引いて見ても差が残るよう、最小の大きさも段ごとに分ける）。地域のあかりは、ゆっくり脈を打つ
       gl_Position = projectionMatrix*mv;
     }`,
   fragmentShader: `
-    uniform float uDay; varying float vP, vS, vV, vF;
+    uniform float uDay; varying float vP, vS, vV, vF, vR;
     void main(){
       vec2 c = gl_PointCoord-0.5; float r = length(c)*2.0;
-      float core = exp(-r*r*34.0);
-      float halo = exp(-r*3.2)*0.85;
-      float a = (core*1.1 + halo)*vP*(0.85+vS*0.5);
+      float core = exp(-r*r*8.0);   // 見える芯は点の約3割（大きい区分ほど太く見える）
+      float halo = exp(-r*3.2)*(0.55 + 0.12*vR);
+      float a = (core*1.1 + halo)*vP*(0.85+vS*0.5);   // 明るさの差は、芯とにじみの太さで付ける
       vec3 col = mix(vec3(0.50,0.95,0.84), vec3(0.90,1.0,0.96), core);   // 夜は、青磁色のあかり
       col = mix(col, vec3(0.80,0.20,0.10), uDay*0.92);   // 昼は、明るい地図の上で見えるよう朱色寄りに
       col = mix(col, mix(vec3(1.0,0.50,0.34), vec3(0.10,0.22,0.60), uDay), vV);   // 訪ねた所：夜は朱、昼は藍          // 参拝した神社は、朱色の光
@@ -473,7 +474,7 @@ function stepRipples(now) {
 // 細い光の柱（控えめ）
 {
   const seg = [], al = [];
-  shrines.forEach((s) => { seg.push(s._p.x, s._y, s._p.z, s._p.x, s._y + 0.03 + (RANK[s.designation] || 0) * 0.008, s._p.z); al.push(0.5, 0); });
+  shrines.forEach((s) => { seg.push(s._p.x, s._y, s._p.z, s._p.x, s._y + 0.03 + (RANK[s.designation] || 0) * 0.006, s._p.z); al.push(0.5, 0); });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
   g.setAttribute('aA', new THREE.Float32BufferAttribute(al, 1));
@@ -995,7 +996,7 @@ function areaState(a) {
 }
 function syncBack() {
   const b = $('btnBack');
-  if (selected) { b.hidden = false; b.textContent = '← ' + (curArea ? curArea.name + 'の一覧へ' : '全国へ'); }
+  if (selected) { b.hidden = false; b.textContent = '← ' + (curArea ? (curArea.short || curArea.name) + 'の一覧へ' : '全国へ'); }
   else if (curArea) { b.hidden = false; b.textContent = '← 全国を見る'; }
   else b.hidden = true;
 }
@@ -1177,9 +1178,9 @@ shrines.forEach((s) => {
   chipsEl.appendChild(b);
 });
 
-// 区分で絞り込む（すべて／国指定／国登録／県指定／市指定）。選んだ区分は、この端末に覚えておく
+// 区分で絞り込む（すべて／国宝／国指定／国登録／県指定／市指定）。選んだ区分は、この端末に覚えておく
 const FILTER_KEY = 'bunkazai-note-filter';
-const DESIGS = ['国指定', '国登録', '県指定', '市指定'].filter((d) => shrines.some((s) => s.designation === d));
+const DESIGS = ['国宝', '国指定', '国登録', '県指定', '市指定'].filter((d) => shrines.some((s) => s.designation === d));
 // 置き場所は下の一覧の左端（スマホでは画面の下が混んでいるので、帯を増やさない）
 const filterEl = document.createElement('label');
 filterEl.className = 'dsel'; filterEl.id = 'dfilter';
@@ -1478,10 +1479,10 @@ function shrineHTML(s0) {
     ${rvs(visitBoxHTML(s), 8)}
     ${rvs(`<p class="hintnext">${U('readMore', '上へなぞって、続きを読む')}<span class="arw" aria-hidden="true">⌃</span></p>`, 10)}`;
   // 2 御祭神
-  const dlab = s.designation === '国登録' ? '国登録有形文化財' : s.designation + '文化財';
+  const dlab = s.designation === '国登録' ? '国登録有形文化財' : s.designation === '国宝' ? '国宝' : s.designation + '文化財';
   const frow = (k, v) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
   const c2 = `<h3 class="chh">あらまし</h3>` + rvs(`<dl class="row">${frow('区分', dlab)}${frow('種別', s.kind)}${frow('時代', s.era)}${frow('指定・登録', s.designated)}${frow('ある場所', s.facility)}${frow('所在地', s.address && s.address.text)}</dl>`, 1)
-    + rvs(`<p class="meta">区分は、国・県・市のどこが「守り伝える」と決めたかを表します。${refs(['list'])}</p>`, 2);
+    + rvs(`<p class="meta">区分は、国・県・市のどこが「守り伝える」と決めたかを表します。${refs(String(s.id).startsWith('kuni-') ? s.summary.src : ['list'])}</p>`, 2);
   // 3 由緒（時間の線）
   const hist = (s.history || []);
   const c3 = `<h3 class="chh">時代をたどる</h3><div class="tl">` + (hist.length ? hist.map((h, k) => {
@@ -1497,12 +1498,14 @@ function shrineHTML(s0) {
     + rvs(`<h3 class="chh sub">近くの文化財へ</h3><ul class="linklist">` + near.map(([o, km]) => `<li><button type="button" data-shrine="${esc(o.id)}">${esc(o.name)}<small>${esc(o.designation)}・${esc(o.kind)}｜${kmTxt(km)}</small></button></li>`).join('') + `</ul>`, hl.length + 2);
   // 5 行き方
   const row = (k, f) => f ? `<dt>${k}</dt><dd>${typeof f === 'string' ? esc(f) : esc(f.text) + refs(f.src) + stBadge(f.status)}</dd>` : `<dt>${k}</dt><dd><span class="badge todo">${U('toConfirm', '要確認')}</span></dd>`;
-  const cityUrl = (srcMap[((s.summary && s.summary.src) || [])[0]] || {}).url;
-  const cityName = (areaOf(s) || {}).name || '市';
+  const sumSrc = srcMap[((s.summary && s.summary.src) || [])[0]] || {}, cityUrl = sumSrc.url;
+  const kuni = /文化庁/.test(sumSrc.publisher || '');   // 文化庁のデータベースから取った件（都県の国宝・重文）
+  const cityName = kuni ? '文化庁データベース' : ((areaOf(s) || {}).name || '市');
+  const askName = kuni ? (s.city || '市区町村') : cityName;
   const c5 = `<h3 class="chh">行き方・見学</h3>
     <div id="routeBox" class="routebox"></div>
     <p class="meta">地図の位置は目安です。</p>
-    <dl class="row">${row('所在地', s.address)}${s.facility ? `<dt>ある場所</dt><dd>${esc(s.facility)}</dd>` : ''}<dt>見学</dt><dd>仏像・工芸品・古文書などは、ふだん公開していないものがあります。獅子舞や神楽は、行われる日が決まっています。出かける前に、${esc(cityName)}や所有者の案内でご確認ください。</dd></dl>
+    <dl class="row">${row('所在地', s.address)}${s.facility ? `<dt>ある場所</dt><dd>${esc(s.facility)}</dd>` : ''}<dt>見学</dt><dd>仏像・工芸品・古文書などは、ふだん公開していないものがあります。獅子舞や神楽は、行われる日が決まっています。出かける前に、${esc(askName)}や所有者の案内でご確認ください。</dd></dl>
     ${cityUrl ? `<p><a class="btn" data-art="ja" href="${esc(cityUrl)}" target="_blank" rel="noopener">${esc(cityName)}の解説ページを開く</a></p>` : ''}
     ${sourceList(used)}
     <p class="meta">情報確認日：${esc(s.checked || '未確認')}／文化財は地域の宝物です。私有地や建物の中へは無断で入らず、現地の表示と所有者の案内に従ってください。</p>`;
@@ -2057,7 +2060,7 @@ function renderBook() {
     const v = visited.has(s.id);
     const nm = shName(s);
     const short = s.name.replace(/（.*?）/g, '');
-    const ico = ({ '国指定': '国', '国登録': '国', '県指定': '県', '市指定': '市' })[s.designation] + (s.kind || '').slice(0, 1);   // しるしの字：区分と種別の頭文字（例：国建・県彫・市史）
+    const ico = ({ '国宝': '宝', '国指定': '国', '国登録': '国', '県指定': '県', '市指定': '市' })[s.designation] + (s.kind || '').slice(0, 1);   // しるしの字：区分と種別の頭文字（例：国建・県彫・市史）
     return `<button type="button" class="stp${v ? ' on' : ''}" data-shrine="${esc(s.id)}" data-bookgo="1" aria-label="${esc(nm)}${v ? (EN ? ' (visited)' : '（訪問ずみ）') : ''}"><i>${esc(ico)}</i><small>${esc(short)}</small></button>`;
   }).join('');
   const regs = S.regions.filter((r) => r.total > 0).map((r) => `<li><span>${esc(r.label)}</span><b>${r.done}${EN ? ' / ' : '／'}${r.total}</b><u style="--w:${Math.round((r.done / r.total) * 100)}%"></u></li>`).join('');
@@ -2425,12 +2428,20 @@ function loop(now) {
     userLbl.style.opacity = lblPos.z < 1 && ux > -20 && ux < innerWidth - 40 ? 0.85 : 0;
     userLbl.style.transform = `translate3d(${(ux + 12).toFixed(1)}px, ${(uy - 8).toFixed(1)}px, 0)`;
   }
+  const placed = [];   // 地域が近く並ぶと札が重なるので、先に置いた札の下へずらす
   for (const a of areas) {
     lblPos.set(a._p.x, a._y + 0.003, a._p.z).project(camera);
     const ax = (lblPos.x * 0.5 + 0.5) * innerWidth, ay = (-lblPos.y * 0.5 + 0.5) * innerHeight;
     a._lbl.style.opacity = far && lblPos.z < 1 ? 0.96 : 0;
-    const lw = a._lbl.offsetWidth || 150, lx = ax + 22 + lw > innerWidth - 8 ? ax - 22 - lw : ax + 22;   // 画面の右にはみ出すときは、あかりの左に出す
-    a._lbl.style.transform = `translate3d(${Math.max(8, lx).toFixed(1)}px, ${(ay - 22).toFixed(1)}px, 0)`;
+    const lw = a._lbl.offsetWidth || 150, lh = a._lbl.offsetHeight || 34;
+    const lx = Math.max(8, ax + 22 + lw > innerWidth - 8 ? ax - 22 - lw : ax + 22);   // 画面の右にはみ出すときは、あかりの左に出す
+    let ly = ay - 22;
+    for (let k = 0; k < placed.length; k++) {
+      const p = placed[k];
+      if (lx < p.x + p.w && p.x < lx + lw && ly < p.y + p.h + 2 && p.y < ly + lh + 2) { ly = p.y + p.h + 4; k = -1; }
+    }
+    placed.push({ x: lx, y: ly, w: lw, h: lh });
+    a._lbl.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
   }
   renderer.render(scene, camera);
 }
