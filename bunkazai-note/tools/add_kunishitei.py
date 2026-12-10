@@ -38,8 +38,8 @@ AREAS = [
     ('kyoto', '京都府', '国宝（建造物）', 0.9, ['京都府']),
     ('nara', '奈良県', '国宝（建造物）', 0.9, ['奈良県']),
     ('kinki', '近畿', '国宝（建造物）', 2.2, ['三重県', '大阪府', '兵庫県', '和歌山県']),
-    ('chugoku', '中国', '国宝（建造物）', 3.0, ['鳥取県', '島根県', '岡山県', '広島県', '山口県']),
-    ('shikoku', '四国', '国宝（建造物）', 2.2, ['徳島県', '香川県', '愛媛県', '高知県']),
+    ('chugoku', '中国', '国宝・重文（建造物）', 3.0, ['鳥取県', '島根県', '岡山県', '広島県', '山口県']),
+    ('shikoku', '四国', '国宝・重文（建造物）', 2.2, ['徳島県', '香川県', '愛媛県', '高知県']),
     ('kyushu', '九州', '国宝（建造物）', 3.0, ['福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県']),
 ]
 AREA_OF = {p: a[0] for a in AREAS for p in a[4]}
@@ -133,7 +133,7 @@ for aid, short, aname, view, _ in AREAS:
 data['shrines'] = keep + items
 data['areas'] = areas
 data['sources'] = sources
-data['note'] = ('千葉県印西市の指定・登録文化財と、北海道・東北・関東・中部の重要文化財（建造物）、全国の国宝（建造物）。'
+data['note'] = ('千葉県印西市の指定・登録文化財と、北海道・東北・関東・中部・中国・四国の重要文化財（建造物）、全国の国宝（建造物）。'
                 '印西市の分は印西市の公式ページ、国の分は文化庁「国指定文化財等データベース」をもとに要約したもの（各件の出典を参照）。位置は目安。')
 io.open(out_path, 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
 print(len(keep), 'kept +', len(items), 'added;', 'missing texts:', len(missing), missing[:5], '; outside map:', outside)
