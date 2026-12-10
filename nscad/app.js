@@ -1215,7 +1215,7 @@ function rpCompareOpen() {
   if (!rpLast) { $('hint').textContent = t('rpCompareNone'); return; }
   const region = rpRegionAt(rpLast); if (!region) { $('hint').textContent = t('rpNoRegion'); return; }
   const outline = region.points.map(q => ({ x: q.x, y: q.y })), r = randomCutLines(outline, { ...rpCutOpts(S), top: 4 });
-  if (r.error === 'notConvex') { $('hint').textContent = t('rpNotConvex'); return; } if (r.error || !r.top.length) { $('hint').textContent = t('rpNoCut', { min: S.minSide }); return; }
+  if (r.error || !r.top.length) { $('hint').textContent = t('rpNoCut', { min: S.minSide }); return; }   /* へこみのある外形も切る（2026-12-10）。切れないのは、小さすぎる・細すぎるときだけ */
   const xs = outline.map(q => q.x), ys = outline.map(q => q.y), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, big = Math.max(w, h, 1), sw = (big / 150).toFixed(3), pad = big * 0.03;
   list.textContent = '';
   r.top.forEach((c, i) => {
@@ -1234,7 +1234,6 @@ function rpatchAt(p, forced = null, rebuild = false) {   /* forced＝「案を�
   rpLast = { x: p.x, y: p.y }; let lines, cutInfo = null;
   if (S.how === 'random') {
     cutInfo = forced || randomCutLines(outline, rpCutOpts(S));
-    if (cutInfo.error === 'notConvex') { $('hint').textContent = t('rpNotConvex'); return 0; }
     if (cutInfo.error || !cutInfo.lines.length) { $('hint').textContent = t('rpNoCut', { min: S.minSide }); return 0; }
     lines = cutInfo.lines;
   } else { lines = rpExistingLines(outline); if (!lines.length) { $('hint').textContent = t('rpNoLines'); return 0; } }

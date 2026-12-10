@@ -1403,8 +1403,43 @@ export function convexMinWidth(ps) {
 /**
  * 凸の外形 outline を、ランダムに切る（T字に分けていく）。1回ごとに、いまのピースを1つ選び（面積が大きいほど選ばれやすい）、そのふちの2点を結ぶ線で2つに切る。
  * 切り口の端は、外形か、前に切った線の上なので、交わりは T字になる。ピースが細くなりすぎる切り方（最小の幅 minSide 未満）・ふちとの角が小さすぎる切り方（minAngle 度未満）・前の切り口の端や頂点に近すぎる切り方（endSep mm 未満）は、やりなおす。
- * 返り値：{ lines:[{a,b}], pieces:[点の並び], requested, made }。凸でない外形は { error: 'notConvex' }。
+ * 返り値：{ lines:[{a,b}], pieces:[点の並び], requested, made }。
+ * へこみのある外形（L字・コの字・曲線でくびれた形など）も切る（事業主 2026-12-10 決定A「へこみのある形でも切れるようにする」。それまでは { error: 'notConvex' } で断っていた）。
+ *  へこみのある外形だけ、次の3つを足して確かめる（へこみのない外形は、今までと同じ計算・同じ種なら同じ線）：
+ *  ①切り口が、ピースの外に出ない（ほかの辺を横切らない・真ん中がピースの中）。
+ *  ②切り口のそばに、細い所を作らない（切り口の上の点から、ピースのふちまでの距離が、端からの距離×k と 最小の幅の半分 の小さいほう以上）。
+ *  ③できた2つのピースのどちらにも、丸い広さがある（直径が、最小の幅の 6 割ほどの円が入る）。へこみのある形には「いちばん細い所の幅」が決められないので、その代わり。
+ *  端を置けない「角」は、前後 3mm の曲がりの合計が 25°を超える頂点だけ（ゆるい曲線の途中には、端を置ける）。
  */
+const rpTurnDeg = (a, b, c) => { const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y; return Math.hypot(ux, uy) < 1e-9 || Math.hypot(vx, vy) < 1e-9 ? 0 : Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) * 180 / Math.PI; };
+function rpCornerFlags(ps) {
+  const m = ps.length, turn = ps.map((p, i) => rpTurnDeg(ps[(i + m - 1) % m], p, ps[(i + 1) % m])), len = ps.map((p, i) => Math.hypot(ps[(i + 1) % m].x - p.x, ps[(i + 1) % m].y - p.y));
+  return ps.map((p, i) => {
+    if (Math.abs(turn[i]) > 25) return true; let sum = turn[i];
+    for (let j = i, s = 0, n = 0; n < m; n++) { s += len[j]; j = (j + 1) % m; if (s > 3 || j === i) break; sum += turn[j]; }
+    for (let j = i, s = 0, n = 0; n < m; n++) { j = (j + m - 1) % m; s += len[j]; if (s > 3 || j === i) break; sum += turn[j]; }
+    return Math.abs(sum) > 25;
+  });
+}
+function rpChordInside(ps, e1, e2, P1, P2) {
+  const m = ps.length; for (let i = 0; i < m; i++) { if (i === e1 || i === e2) continue; if (segCross(P1, P2, ps[i], ps[(i + 1) % m])) return false; }
+  return insidePolygon({ x: (P1.x + P2.x) / 2, y: (P1.y + P2.y) / 2 }, ps);
+}
+function rpChordClear(ps, P1, P2, minSide, k) {
+  const L = Math.hypot(P2.x - P1.x, P2.y - P1.y), n = Math.max(2, Math.ceil(L / (minSide / 4))), poly = { type: 'polyline', closed: true, points: ps };
+  for (let j = 1; j < n; j++) { const s = L * j / n, need = Math.min(minSide / 2, k * Math.min(s, L - s)); if (distToShape(poly, { x: P1.x + (P2.x - P1.x) * j / n, y: P1.y + (P2.y - P1.y) * j / n }) < need - 1e-9) return false; }
+  return true;
+}
+/** ピース ps の中に、半径 r の円の中心を置ける点があるか（重心を先に見て、だめなら r/2 の格子で探す）。 */
+function rpHasRoom(ps, r) {
+  const poly = { type: 'polyline', closed: true, points: ps }, ok = q => insidePolygon(q, ps) && distToShape(poly, q) >= r;
+  let cx = 0, cy = 0, a2 = 0; for (let i = 0; i < ps.length; i++) { const p = ps[i], q = ps[(i + 1) % ps.length], w = p.x * q.y - q.x * p.y; a2 += w; cx += (p.x + q.x) * w; cy += (p.y + q.y) * w; }
+  if (Math.abs(a2) > 1e-9 && ok({ x: cx / (3 * a2), y: cy / (3 * a2) })) return true;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of ps) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  if (x1 - x0 < 2 * r || y1 - y0 < 2 * r) return false; const step = r / 2;
+  for (let y = y0 + r; y <= y1 - r + 1e-9; y += step) for (let x = x0 + r; x <= x1 - r + 1e-9; x += step) if (ok({ x, y })) return true;
+  return false;
+}
 /** 外形をランダムに切るカット線。candidates（候補の数）が2以上のときは、種から決まる候補をまとめて作り、本数がいちばん多い案のうち、点数（ピースの面積のばらつき＝標準偏差÷平均 ＋ 形の偏りの減点）が小さいものを選ぶ（事業主 2026-11-12「面積を極力統一したり、カット線と外周線の交わる角度を制限したい」「四角形と三角形の偏りも考慮」）。
  *  minAngle＝カット線と外周線の最小の角度（°）、minAngleCut＝カット線どうしの最小の角度（°）。shareMax＝同じ形（三角形・四角形・五角形以上）が全ピースに占める割合の上限（0〜1・既定 1＝減点しない）。超えた分の2倍を、点数に足す。top＝返す上位の案の数。
  *  戻り値：{ lines, pieces, requested, made, areaMin, areaMax, cv, shapes: { tri, quad, other }, maxShare, score, candidates, top: [同じ形の案…（本数・点数の順）] }（外形が不適なときは error）。 */
@@ -1431,8 +1466,10 @@ export function randomCutLines(outline, opts = {}) {
 }
 function randomCutLinesOnce(outline, { count = 6, minSide = 20, seed = 1, minAngle = 30, minAngleCut = minAngle, endSep = 8, tries = 500 } = {}) {
   if (!Array.isArray(outline) || outline.length < 3) return { error: 'badOutline', lines: [], pieces: [], requested: count, made: 0 };
-  let base = outline.map(p => ({ x: p.x, y: p.y })); if (!isConvexPolygon(base)) return { error: 'notConvex', lines: [], pieces: [], requested: count, made: 0 };
+  let base = outline.map(p => ({ x: p.x, y: p.y })); const concave = !isConvexPolygon(base);   /* へこみのある外形：下の「concave」の所だけ、確かめを足す。へこみのない外形は、今までと同じ */
+  if (!(Math.abs(rpArea(base)) > 1e-6)) return { error: 'badOutline', lines: [], pieces: [], requested: count, made: 0 };
   if (rpArea(base) < 0) base.reverse();
+  const flagsOf = new Map(), cornerFlags = q => { let f = flagsOf.get(q); if (!f) { f = rpCornerFlags(q); flagsOf.set(q, f); } return f; }, kClear = Math.max(0.25, 0.8 * Math.sin(Math.min(minAngle, minAngleCut) * Math.PI / 180));
   const basePoly = { type: 'polyline', closed: true, points: base }, rnd = seededRandom(seed), lines = [], ends = []; let pieces = [base];
   const want = Math.max(0, Math.min(60, Math.floor(count) || 0));
   for (let k = 0; k < want; k++) {
@@ -1445,12 +1482,15 @@ function randomCutLinesOnce(outline, { count = 6, minSide = 20, seed = 1, minAng
       let e1 = pick(), e2 = pick(); if (e1 === e2) continue; if (e1 > e2) [e1, e2] = [e2, e1];
       const u1 = 0.08 + 0.84 * rnd(), u2 = 0.08 + 0.84 * rnd(), lerp = (i, u) => ({ x: ps[i].x + (ps[(i + 1) % m].x - ps[i].x) * u, y: ps[i].y + (ps[(i + 1) % m].y - ps[i].y) * u });
       const P1 = lerp(e1, u1), P2 = lerp(e2, u2), cl = Math.hypot(P2.x - P1.x, P2.y - P1.y); if (cl < 1.5 * minSide) continue;
-      if ([P1, P2].some(P => ps.some(v => Math.hypot(v.x - P.x, v.y - P.y) < endSep) || ends.some(v => Math.hypot(v.x - P.x, v.y - P.y) < endSep))) continue;
+      const cf = concave ? cornerFlags(ps) : null;   /* へこみのある外形：端を置けないのは「角」の近くだけ（曲線の途中の点は角ではない） */
+      if ([P1, P2].some(P => ps.some((v, i) => (!cf || cf[i]) && Math.hypot(v.x - P.x, v.y - P.y) < endSep) || ends.some(v => Math.hypot(v.x - P.x, v.y - P.y) < endSep))) continue;
       const cu = { x: (P2.x - P1.x) / cl, y: (P2.y - P1.y) / cl }, ang = i => { const e = { x: (ps[(i + 1) % m].x - ps[i].x) / lens[i], y: (ps[(i + 1) % m].y - ps[i].y) / lens[i] }; return Math.acos(Math.min(1, Math.abs(cu.x * e.x + cu.y * e.y))) * 180 / Math.PI; };
       const onBase = i => distToShape(basePoly, { x: (ps[i].x + ps[(i + 1) % m].x) / 2, y: (ps[i].y + ps[(i + 1) % m].y) / 2 }) < 1e-6;   /* その辺が外周線か（そうでなければ、すでに切ったカット線） */
       if (ang(e1) < (onBase(e1) ? minAngle : minAngleCut) || ang(e2) < (onBase(e2) ? minAngle : minAngleCut)) continue;
+      if (concave && (!rpChordInside(ps, e1, e2, P1, P2) || !rpChordClear(ps, P1, P2, minSide, kClear))) continue;
       const A = [P1, ...ps.slice(e1 + 1, e2 + 1), P2], B = [P2, ...ps.slice(e2 + 1), ...ps.slice(0, e1 + 1), P1];
-      if (Math.abs(rpArea(A)) < minSide * minSide || Math.abs(rpArea(B)) < minSide * minSide || convexMinWidth(A) < minSide || convexMinWidth(B) < minSide) continue;
+      if (Math.abs(rpArea(A)) < minSide * minSide || Math.abs(rpArea(B)) < minSide * minSide) continue;
+      if (concave ? !rpHasRoom(A, 0.3 * minSide) || !rpHasRoom(B, 0.3 * minSide) : convexMinWidth(A) < minSide || convexMinWidth(B) < minSide) continue;
       pieces = [...pieces.slice(0, pi), A, B, ...pieces.slice(pi + 1)]; lines.push({ a: P1, b: P2 }); ends.push(P1, P2); done = true;
     }
     if (!done) break;
