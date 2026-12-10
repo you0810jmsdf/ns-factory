@@ -1,5 +1,5 @@
 // めぐり手帳の集計（バッジ・区分ごとの進み具合）。画面の描画は map.js 側。
-const GROUPS = ['国指定', '国登録', '県指定', '市指定'];
+const GROUPS = ['国指定', '国選定', '国登録', '県指定', '市指定'];
 const COUNT_BADGES = [1, 5, 10, 25, 50, 100];
 
 export function regionOf(designation) {

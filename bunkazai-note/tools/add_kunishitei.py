@@ -78,7 +78,7 @@ def city_of(addr, pref):
     return m.group(1) if m else ''
 
 keep = [s for s in data['shrines'] if s.get('area') not in KUNI_AREAS]
-sources = [x for x in data['sources'] if not str(x['id']).startswith('kuni-')]
+sources = [x for x in data['sources'] if not str(x['id']).startswith(('kuni-', 'den-'))]
 items, missing, outside, seen = [], [], [], set()
 for (pref, name, iid, shubetsu, cls, jidai, jd, kd, addr, lat, lon, bld) in rows:
     if iid in seen:
@@ -121,6 +121,35 @@ for (pref, name, iid, shubetsu, cls, jidai, jd, kd, addr, lat, lon, bld) in rows
         'checked': ACCESSED,
     })
 
+# 重要伝統的建造物群保存地区（重伝建）：5番目・6番目の引数（一覧と書き直した文）。区分は「国選定」、種別は「町並み」
+DEN_DETAIL = 'https://kunishitei.bunka.go.jp/heritage/detail/103/'
+if len(sys.argv) > 6:
+    den_rows = load(sys.argv[5])['rows']
+    den_texts = load(sys.argv[6])
+    for r in den_rows:
+        if r['lat'] < LAT_MIN:
+            outside.append(r['name']); continue
+        pref = next((p for p in AREA_OF if r['addr'].startswith(p)), '')
+        t = den_texts.get(r['id'])
+        if not pref or not t:
+            missing.append(r['name']); continue
+        sid = 'den-' + r['id'].lstrip('0')
+        sources.append({'id': sid, 'label': '文化庁', 'title': '「%s」' % r['name'], 'publisher': PUBLISHER, 'url': DEN_DETAIL + r['id'], 'accessed': ACCESSED})
+        items.append({
+            'id': sid, 'area': AREA_OF[pref], 'name': r['name'], 'reading': r['yomi'],
+            'pref': pref, 'city': city_of(r['addr'], pref), 'lat': round(r['lat'], 6), 'lon': round(r['lon'], 6),
+            'designation': '国選定', 'kind': '町並み', 'era': '', 'era_year': None,
+            'designated': wareki(r['selected']),
+            'facility': t.get('facility', ''), 'deity_ids': [],
+            'summary': {'text': t['summary'], 'status': 'verified', 'src': [sid]},
+            'history': [{'type': 'fact', 'when': wareki(r['selected']), 'text': '%sに、重要伝統的建造物群保存地区に選ばれた（種別：%s%s）。' % (wareki(r['selected']), r['shubetsu'], '・面積 ' + r['area_ha'] if r['area_ha'] else ''), 'src': [sid]}],
+            'highlights': [], 'quiz': t['quiz'],
+            'address': {'text': r['addr'], 'src': [sid]},
+            'photo': ({'kind': 'ai', 'src': '../assets/generated/%s.jpg' % sid, 'note': 'AIが描いたイメージ図です。実物を写した写真ではありません。'}
+                      if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(out_path)), 'assets', 'generated', '%s.jpg' % sid)) else {'kind': 'placeholder'}),
+            'checked': ACCESSED,
+        })
+
 areas = [a for a in data['areas'] if a['id'] not in KUNI_AREAS]
 for aid, short, aname, view, _ in AREAS:
     mine = [s for s in items if s['area'] == aid]
@@ -133,7 +162,7 @@ for aid, short, aname, view, _ in AREAS:
 data['shrines'] = keep + items
 data['areas'] = areas
 data['sources'] = sources
-data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）、全国の国宝（建造物）。'
+data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）・重要伝統的建造物群保存地区、全国の国宝（建造物）。'
                 '印西市の分は印西市の公式ページ、国の分は文化庁「国指定文化財等データベース」をもとに要約したもの（各件の出典を参照）。位置は目安。')
 io.open(out_path, 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
 print(len(keep), 'kept +', len(items), 'added;', 'missing texts:', len(missing), missing[:5], '; outside map:', outside)

@@ -111,8 +111,8 @@ for (const s of shrines) {
 // 地域（市町村）ごとのまとまり。全景では地域のあかりを1つ見せ、寄ると1件ずつのあかりに分かれる
 const areas = (shrineData.areas || []).map((a) => { const p = toWorld(a.lon, a.lat); return { ...a, _p: p, _y: heightAt(p.u, p.vv), count: shrines.filter((x) => x.area === a.id).length }; });
 const areaOf = (s) => areas.find((a) => a.id === s.area) || areas[0] || null;
-const RANK = { '国宝': 4, '国指定': 3, '国登録': 2, '県指定': 1, '市指定': 0 };   // 重要なものほど大きなあかり（5段）
-const DCLS = { '国宝': 'a', '国指定': 'a', '国登録': 'a', '県指定': 'b', '市指定': 'c' };
+const RANK = { '国宝': 4, '国指定': 3, '国選定': 3, '国登録': 2, '県指定': 1, '市指定': 0 };   // 重要なものほど大きなあかり（5段）
+const DCLS = { '国宝': 'a', '国指定': 'a', '国選定': 'a', '国登録': 'a', '県指定': 'b', '市指定': 'c' };
 
 // ---------- three.js ----------
 const canvas = $('gl');
@@ -1186,9 +1186,9 @@ shrines.forEach((s) => {
   chipsEl.appendChild(b);
 });
 
-// 区分で絞り込む（すべて／国宝／国指定／国登録／県指定／市指定）。選んだ区分は、この端末に覚えておく
+// 区分で絞り込む（すべて／国宝／国指定／国選定（重伝建）／国登録／県指定／市指定）。選んだ区分は、この端末に覚えておく
 const FILTER_KEY = 'bunkazai-note-filter';
-const DESIGS = ['国宝', '国指定', '国登録', '県指定', '市指定'].filter((d) => shrines.some((s) => s.designation === d));
+const DESIGS = ['国宝', '国指定', '国選定', '国登録', '県指定', '市指定'].filter((d) => shrines.some((s) => s.designation === d));
 // 置き場所は下の一覧の左端（スマホでは画面の下が混んでいるので、帯を増やさない）
 const filterEl = document.createElement('label');
 filterEl.className = 'dsel'; filterEl.id = 'dfilter';
@@ -1487,7 +1487,7 @@ function shrineHTML(s0) {
     ${rvs(visitBoxHTML(s), 8)}
     ${rvs(`<p class="hintnext">${U('readMore', '上へなぞって、続きを読む')}<span class="arw" aria-hidden="true">⌃</span></p>`, 10)}`;
   // 2 御祭神
-  const dlab = s.designation === '国登録' ? '国登録有形文化財' : s.designation === '国宝' ? '国宝' : s.designation + '文化財';
+  const dlab = s.designation === '国選定' ? '重要伝統的建造物群保存地区' : s.designation === '国登録' ? '国登録有形文化財' : s.designation === '国宝' ? '国宝' : s.designation + '文化財';
   const frow = (k, v) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
   const c2 = `<h3 class="chh">あらまし</h3>` + rvs(`<dl class="row">${frow('区分', dlab)}${frow('種別', s.kind)}${frow('時代', s.era)}${frow('指定・登録', s.designated)}${frow('ある場所', s.facility)}${frow('所在地', s.address && s.address.text)}</dl>`, 1)
     + rvs(`<p class="meta">区分は、国・県・市のどこが「守り伝える」と決めたかを表します。${refs(String(s.id).startsWith('kuni-') ? s.summary.src : ['list'])}</p>`, 2);
@@ -2068,7 +2068,7 @@ function renderBook() {
     const v = visited.has(s.id);
     const nm = shName(s);
     const short = s.name.replace(/（.*?）/g, '');
-    const ico = ({ '国宝': '宝', '国指定': '国', '国登録': '国', '県指定': '県', '市指定': '市' })[s.designation] + (s.kind || '').slice(0, 1);   // しるしの字：区分と種別の頭文字（例：国建・県彫・市史）
+    const ico = ({ '国宝': '宝', '国指定': '国', '国選定': '選', '国登録': '国', '県指定': '県', '市指定': '市' })[s.designation] + (s.kind || '').slice(0, 1);   // しるしの字：区分と種別の頭文字（例：国建・県彫・市史）
     return `<button type="button" class="stp${v ? ' on' : ''}" data-shrine="${esc(s.id)}" data-bookgo="1" aria-label="${esc(nm)}${v ? (EN ? ' (visited)' : '（訪問ずみ）') : ''}"><i>${esc(ico)}</i><small>${esc(short)}</small></button>`;
   }).join('');
   const regs = S.regions.filter((r) => r.total > 0).map((r) => `<li><span>${esc(r.label)}</span><b>${r.done}${EN ? ' / ' : '／'}${r.total}</b><u style="--w:${Math.round((r.done / r.total) * 100)}%"></u></li>`).join('');
