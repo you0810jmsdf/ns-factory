@@ -1,0 +1,3451 @@
+{
+ "note": "印西市の指定・登録文化財。解説は印西市の公式ページを要約したもの（各件の出典を参照）。位置は目安。",
+ "areas": [
+  {
+   "id": "inzai",
+   "name": "印西市",
+   "pref": "千葉県",
+   "lat": 35.81199,
+   "lon": 140.17007,
+   "view": 0.34
+  }
+ ],
+ "shrines": [
+  {
+   "id": "houjuin-kannondo",
+   "area": "inzai",
+   "name": "宝珠院観音堂",
+   "reading": "ほうしゅいんかんのんどう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.819523,
+   "lon": 140.117325,
+   "designation": "国指定",
+   "kind": "建造物",
+   "era": "室町時代",
+   "era_year": 1563,
+   "designated": "昭和9年",
+   "facility": "宝珠院",
+   "deity_ids": [],
+   "summary": {
+    "text": "貞観年間（859〜877年）開基と伝わる宝珠院に残る観音堂。茅葺寄棟造で、内部の須弥壇や厨子に美しい色彩装飾が施され、通称「光堂」と呼ばれる。厨子内の墨書銘から永禄6年（1563年）頃の建立と推定される。",
+    "status": "verified",
+    "src": [
+     "i1"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "室町時代",
+     "text": "つくられた・始まった時期：室町時代",
+     "src": [
+      "i1"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和9年",
+     "text": "昭和9年に、国の文化財（建造物）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "宝珠院観音堂は美しい色彩装飾から、通称なんと呼ばれている？",
+    "a": "光堂",
+    "wrong": [
+     "月堂",
+     "花堂"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市小倉1138",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "senpukuji-yakushido",
+   "area": "inzai",
+   "name": "泉福寺薬師堂",
+   "reading": "せんぷくじやくしどう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.763841,
+   "lon": 140.168596,
+   "designation": "国指定",
+   "kind": "建造物",
+   "era": "室町時代末期",
+   "era_year": 1550,
+   "designated": "昭和52年",
+   "facility": "泉福寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "茅葺寄棟造の堂で、建築手法から室町時代末期の建立と考えられる。昭和56年の解体修理により、貞享2年（1685年）に現在の地へ移築されたことがわかった。",
+    "status": "verified",
+    "src": [
+     "i2"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "室町時代末期",
+     "text": "つくられた・始まった時期：室町時代末期",
+     "src": [
+      "i2"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和52年",
+     "text": "昭和52年に、国の文化財（建造物）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "泉福寺薬師堂について、貞享2年（1685年）にあった出来事は？",
+    "a": "現在の地への移築",
+    "wrong": [
+     "火災による焼失",
+     "屋根の葺き替え"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市岩戸1671",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "eifukuji-yakushido",
+   "area": "inzai",
+   "name": "栄福寺薬師堂",
+   "reading": "えいふくじやくしどう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.787163,
+   "lon": 140.190826,
+   "designation": "国指定",
+   "kind": "建造物",
+   "era": "室町時代",
+   "era_year": 1466,
+   "designated": "昭和29年",
+   "facility": "栄福寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "棟札に寛正7年（1466年）柱立などの墨書銘が残る、建立年代の明確なものとして千葉県下最古の建造物。茅葺寄棟造で、外陣の鏡天井には極彩色の天女図が描かれている。",
+    "status": "verified",
+    "src": [
+     "i3"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "室町時代",
+     "text": "つくられた・始まった時期：室町時代",
+     "src": [
+      "i3"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和29年",
+     "text": "昭和29年に、国の文化財（建造物）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "栄福寺薬師堂は「何として」千葉県下最古の建造物？",
+    "a": "建立年代が明確な建造物",
+    "wrong": [
+     "茅葺屋根の建物",
+     "薬師堂という名の建物"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市角田2",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "dozo-fudo-myoo",
+   "area": "inzai",
+   "name": "銅造不動明王立像",
+   "reading": "どうぞうふどうみょうおうりゅうぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.790338,
+   "lon": 140.135068,
+   "designation": "国指定",
+   "kind": "彫刻",
+   "era": "鎌倉時代",
+   "era_year": 1303,
+   "designated": "大正3年",
+   "facility": "結縁寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "像高47cmの鋳銅製の不動明王像。裳の刻銘から嘉元元年（1303年）の造像とわかる。写実的で迫力のある鎌倉時代の造形感覚をよく表した作品で、毎年9月28日に開帳される。",
+    "status": "verified",
+    "src": [
+     "i4"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "鎌倉時代",
+     "text": "つくられた・始まった時期：鎌倉時代",
+     "src": [
+      "i4"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "大正3年",
+     "text": "大正3年に、国の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "銅造不動明王立像の銘文に刻まれた造像年は？",
+    "a": "嘉元元年（1303年）",
+    "wrong": [
+     "建武5年（1338年）",
+     "永仁5年（1297年）"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市結縁寺516",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "shichibutsu-yakushi",
+   "area": "inzai",
+   "name": "木造薬師如来坐像・立像（七仏薬師）",
+   "reading": "もくぞうやくしにょらいざぞう・りゅうぞう（しちぶつやくし）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.789879,
+   "lon": 140.215014,
+   "designation": "国指定",
+   "kind": "彫刻",
+   "era": "平安時代末期",
+   "era_year": 1150,
+   "designated": "昭和34年",
+   "facility": "松虫寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "坐像の中尊と立像6躯からなる七仏薬師。坐像と立像の組み合わせは他に例がなく、古い様式の七仏薬師は全国でも松虫寺と滋賀県鶏足寺のみ。平安時代末期の造像と考えられ、33年ごとに開帳される。",
+    "status": "verified",
+    "src": [
+     "i5"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "平安時代末期",
+     "text": "つくられた・始まった時期：平安時代末期",
+     "src": [
+      "i5"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和34年",
+     "text": "昭和34年に、国の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "松虫寺の七仏薬師と同じ古い様式が残るのは全国でもう1か所、どこ？",
+    "a": "滋賀県の鶏足寺",
+    "wrong": [
+     "京都府の東寺",
+     "奈良県の法隆寺"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市松虫7",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "kioroshi-kaiso",
+   "area": "inzai",
+   "name": "木下貝層",
+   "reading": "きおろしかいそう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.836876,
+   "lon": 140.156723,
+   "designation": "国指定",
+   "kind": "天然記念物",
+   "era": "約12万年前の地層",
+   "era_year": -120000,
+   "designated": "平成14年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "約12万年前に古東京湾に堆積した砂層の露頭で、100種類以上の貝化石が確認されている。「県の石（化石）」「千葉の地層10選」にも選定。指定地（木下万葉公園内）での採集は法律で禁止されている。",
+    "status": "verified",
+    "src": [
+     "i6"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "約12万年前の地層",
+     "text": "つくられた・始まった時期：約12万年前の地層",
+     "src": [
+      "i6"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成14年",
+     "text": "平成14年に、国の文化財（天然記念物）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "木下貝層が堆積したのは約何年前？",
+    "a": "約12万年前",
+    "wrong": [
+     "約1万2千年前",
+     "約120万年前"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市木下1944",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "iwaike-jutaku-omoya",
+   "area": "inzai",
+   "name": "岩井家住宅主屋（旧武蔵屋店舗）",
+   "reading": "いわいけじゅうたくおもや（きゅうむさしやてんぽ）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.840096,
+   "lon": 140.146774,
+   "designation": "国登録",
+   "kind": "建造物",
+   "era": "大正3年ごろ移築",
+   "era_year": 1914,
+   "designated": "平成19年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "利根川の囲堤上にあった旅籠屋で、大正3年ごろに移築・改築された木造2階建。1階土間まわりや2階の手摺付縁に旅籠の雰囲気を残す。",
+    "status": "verified",
+    "src": [
+     "i7"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "大正3年ごろ移築",
+     "text": "つくられた・始まった時期：大正3年ごろ移築",
+     "src": [
+      "i7"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成19年",
+     "text": "平成19年に、国の登録有形文化財（建造物）に登録された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "岩井家住宅主屋はもともと何の建物だった？",
+    "a": "旅籠屋",
+    "wrong": [
+     "造り酒屋",
+     "呉服屋"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市木下1645",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "bishamonten-ryowakiji",
+   "area": "inzai",
+   "name": "木造毘沙門天及び両脇侍立像",
+   "reading": "もくぞうびしゃもんてんおよびりょうきょうじりゅうぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.77879,
+   "lon": 140.138245,
+   "designation": "県指定",
+   "kind": "彫刻",
+   "era": "鎌倉時代",
+   "era_year": 1289,
+   "designated": "昭和29年",
+   "facility": "多聞院",
+   "deity_ids": [],
+   "summary": {
+    "text": "毘沙門天・吉祥天・善膩師童子の三尊像。胎内の墨書銘から正応2年（1289年）に仏師賢光が造像したことが判明している。鎌倉時代仏像彫刻の写実性をよく表す作例で、毎年7月最終土曜日に開帳される。",
+    "status": "verified",
+    "src": [
+     "i8"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "鎌倉時代",
+     "text": "つくられた・始まった時期：鎌倉時代",
+     "src": [
+      "i8"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和29年",
+     "text": "昭和29年に、千葉県の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "木造毘沙門天及び両脇侍立像を造像した仏師は？",
+    "a": "賢光",
+    "wrong": [
+     "運慶",
+     "定朝"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市松崎396",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "enmei-jizo-senzoji",
+   "area": "inzai",
+   "name": "木造延命地蔵菩薩坐像",
+   "reading": "もくぞうえんめいじぞうぼさつざぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.818977,
+   "lon": 140.118103,
+   "designation": "県指定",
+   "kind": "彫刻",
+   "era": "平安末期〜鎌倉初期",
+   "era_year": 1190,
+   "designated": "昭和30年",
+   "facility": "泉倉寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "像高139cm、カヤ材寄木造の漆箔像。平安時代末から鎌倉時代初めの造像と考えられ、柔和な顔とおだやかな肉付けが慈悲深い地蔵の特色をよく表す。弘化4年（1847年）に井伊家より泉倉寺へ寄進された。",
+    "status": "verified",
+    "src": [
+     "i9"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "平安末期〜鎌倉初期",
+     "text": "つくられた・始まった時期：平安末期〜鎌倉初期",
+     "src": [
+      "i9"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和30年",
+     "text": "昭和30年に、千葉県の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "木造延命地蔵菩薩坐像は弘化4年（1847年）にどの家から泉倉寺へ寄進された？",
+    "a": "井伊家",
+    "wrong": [
+     "徳川家",
+     "上杉家"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市和泉971",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "dozo-juichimen-kannon",
+   "area": "inzai",
+   "name": "銅造十一面観音立像",
+   "reading": "どうぞうじゅういちめんかんのんりゅうぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.837219,
+   "lon": 140.151993,
+   "designation": "県指定",
+   "kind": "彫刻",
+   "era": "鎌倉時代",
+   "era_year": 1297,
+   "designated": "平成6年",
+   "facility": "三宝院・上町観音堂",
+   "deity_ids": [],
+   "summary": {
+    "text": "像高50.5cmの鋳銅製の十一面観音像。背面の銘文から永仁5年（1297年）の造像とわかる、鎌倉時代後期の金銅仏として重要な作例。毎年8月上旬の護摩焚きで開帳される。",
+    "status": "verified",
+    "src": [
+     "i10"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "鎌倉時代",
+     "text": "つくられた・始まった時期：鎌倉時代",
+     "src": [
+      "i10"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成6年",
+     "text": "平成6年に、千葉県の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "銅造十一面観音立像の銘文に刻まれた造像年は？",
+    "a": "永仁5年（1297年）",
+    "wrong": [
+     "嘉元元年（1303年）",
+     "弘安8年（1285年）"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市木下777",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "jizo-bosatsu-ryuzo-bessho",
+   "area": "inzai",
+   "name": "木造地蔵菩薩立像",
+   "reading": "もくぞうじぞうぼさつりゅうぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.825386,
+   "lon": 140.158615,
+   "designation": "県指定",
+   "kind": "彫刻",
+   "era": "鎌倉時代前期",
+   "era_year": 1220,
+   "designated": "平成7年",
+   "facility": "地蔵寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "ヒノキ材一木割矧造、像高97.5cmの地蔵菩薩像。鎌倉時代前期の作で、繊細な彫技に加え、表面の彩色・切金が当初の華麗なさまをとどめている。",
+    "status": "verified",
+    "src": [
+     "i11"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "鎌倉時代前期",
+     "text": "つくられた・始まった時期：鎌倉時代前期",
+     "src": [
+      "i11"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成7年",
+     "text": "平成7年に、千葉県の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "木造地蔵菩薩立像（地蔵寺）の材は？",
+    "a": "ヒノキ",
+    "wrong": [
+     "カヤ",
+     "マツ"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市別所1005",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "fudo-bishamon-saifukuji",
+   "area": "inzai",
+   "name": "木造不動明王立像及び毘沙門天立像",
+   "reading": "もくぞうふどうみょうおうりゅうぞうおよびびしゃもんてんりゅうぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.825325,
+   "lon": 140.19693,
+   "designation": "県指定",
+   "kind": "彫刻",
+   "era": "鎌倉時代後期",
+   "era_year": 1280,
+   "designated": "平成25年",
+   "facility": "西福寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "不動明王・毘沙門天の2躯とも像内に仏師賢光の銘があり、鎌倉時代後期の作。中世の一仏師の作例がこれほどまとまって残るのは稀で、日本の中世彫刻史上でも大きな意義を持つ。",
+    "status": "verified",
+    "src": [
+     "i12"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "鎌倉時代後期",
+     "text": "つくられた・始まった時期：鎌倉時代後期",
+     "src": [
+      "i12"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成25年",
+     "text": "平成25年に、千葉県の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "西福寺の不動明王立像・毘沙門天立像の像内銘にある仏師は？",
+    "a": "賢光",
+    "wrong": [
+     "快慶",
+     "運慶"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市小林1615",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "yakushi-nyorai-raifukuji",
+   "area": "inzai",
+   "name": "木造薬師如来坐像",
+   "reading": "もくぞうやくしにょらいざぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.754646,
+   "lon": 140.252396,
+   "designation": "県指定",
+   "kind": "彫刻",
+   "era": "鎌倉時代",
+   "era_year": 1285,
+   "designated": "昭和42年",
+   "facility": "来福寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "像高56cm、カヤ材一木造の薬師如来像。胎内の墨書銘から弘安8年（1285年）に仏師賢光が造ったことがわかる。毎年7月7日の薬師尊大護摩供で開帳される。",
+    "status": "verified",
+    "src": [
+     "i13"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "鎌倉時代",
+     "text": "つくられた・始まった時期：鎌倉時代",
+     "src": [
+      "i13"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和42年",
+     "text": "昭和42年に、千葉県の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "来福寺の木造薬師如来坐像が開帳されるのはいつ？",
+    "a": "毎年7月7日の薬師尊大護摩供",
+    "wrong": [
+     "毎年9月28日",
+     "33年ごと"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市平賀2146",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "kongo-rikishi-ryusuiji",
+   "area": "inzai",
+   "name": "木造金剛力士像",
+   "reading": "もくぞうこんごうりきしぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.819218,
+   "lon": 140.181854,
+   "designation": "県指定",
+   "kind": "彫刻",
+   "era": "鎌倉時代末期",
+   "era_year": 1320,
+   "designated": "平成3年",
+   "facility": "瀧水寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "阿形・吽形2躯のマツ材の金剛力士像で、像高は約230cm。誇張のない質実な力強さがあり、作風から鎌倉時代末期の造像と考えられている。",
+    "status": "verified",
+    "src": [
+     "i14"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "鎌倉時代末期",
+     "text": "つくられた・始まった時期：鎌倉時代末期",
+     "src": [
+      "i14"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成3年",
+     "text": "平成3年に、千葉県の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "瀧水寺の木造金剛力士像の像高は約どれくらい？",
+    "a": "約230cm",
+    "wrong": [
+     "約130cm",
+     "約330cm"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市滝1009",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "bonsho-oan",
+   "area": "inzai",
+   "name": "梵鐘（応安二年在銘）",
+   "reading": "ぼんしょう（おうあんにねんざいめい）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.830265,
+   "lon": 140.137497,
+   "designation": "県指定",
+   "kind": "工芸品",
+   "era": "南北朝時代",
+   "era_year": 1369,
+   "designated": "昭和47年",
+   "facility": "長楽寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "総高80.5cmの梵鐘で、応安2年（1369年）の記年銘が刻まれている。縦帯に残る大きな傷跡は、中にいた妖怪を退治するために切りつけた刀傷と伝えられる。",
+    "status": "verified",
+    "src": [
+     "i15"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "南北朝時代",
+     "text": "つくられた・始まった時期：南北朝時代",
+     "src": [
+      "i15"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和47年",
+     "text": "昭和47年に、千葉県の文化財（工芸品）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "梵鐘（応安二年在銘）の縦帯に残る大きな傷跡は、何と伝えられている？",
+    "a": "妖怪退治の刀傷",
+    "wrong": [
+     "落雷の痕",
+     "戦の鉄砲傷"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市大森2034-1",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "chudo-kujakumon-kei",
+   "area": "inzai",
+   "name": "鋳銅孔雀文磬",
+   "reading": "ちゅうどうくじゃくもんけい",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.789879,
+   "lon": 140.215014,
+   "designation": "県指定",
+   "kind": "工芸品",
+   "era": "南北朝時代",
+   "era_year": 1350,
+   "designated": "昭和60年",
+   "facility": "松虫寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "誦経など修法の際に打ち鳴らす鋳銅製の器具。裏表とも撞座の蓮華文に向かって翼を大きく張った孔雀が表現され、様式や制作手法から南北朝時代の作と推定される。",
+    "status": "verified",
+    "src": [
+     "i16"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "南北朝時代",
+     "text": "つくられた・始まった時期：南北朝時代",
+     "src": [
+      "i16"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和60年",
+     "text": "昭和60年に、千葉県の文化財（工芸品）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "鋳銅孔雀文磬の「磬」とは何をする道具？",
+    "a": "修法の時に打ち鳴らす",
+    "wrong": [
+     "香を焚く",
+     "経典を収める"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市松虫7",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "bonsho-ryufukuji",
+   "area": "inzai",
+   "name": "梵鐘（竜腹寺）",
+   "reading": "ぼんしょう（りゅうふくじ）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.802505,
+   "lon": 140.193298,
+   "designation": "県指定",
+   "kind": "工芸品",
+   "era": "南北朝時代",
+   "era_year": 1350,
+   "designated": "昭和47年",
+   "facility": "龍腹寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "総高122.7cmの梵鐘。撞座が1か所だけという大変珍しい形式で、銘文に下総印西荘龍腹寺の寺名が刻まれる。南北朝時代の制作と考えられる。",
+    "status": "verified",
+    "src": [
+     "i17"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "南北朝時代",
+     "text": "つくられた・始まった時期：南北朝時代",
+     "src": [
+      "i17"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和47年",
+     "text": "昭和47年に、千葉県の文化財（工芸品）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "竜腹寺の梵鐘の大変珍しい特徴は？",
+    "a": "撞座が1か所だけ",
+    "wrong": [
+     "撞座が4か所ある",
+     "龍頭がない"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市竜腹寺626",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "bonsho-kenmu",
+   "area": "inzai",
+   "name": "梵鐘（建武五年在銘）",
+   "reading": "ぼんしょう（けんむごねんざいめい）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.819218,
+   "lon": 140.181854,
+   "designation": "県指定",
+   "kind": "工芸品",
+   "era": "南北朝時代",
+   "era_year": 1338,
+   "designated": "昭和47年",
+   "facility": "瀧水寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "総高99.6cmの梵鐘で、建武5年（1338年）の記年銘をもつ。県内では他に例のない形式の撞座を備え、欠所の見当たらない鋳上がりの美しい梵鐘。",
+    "status": "verified",
+    "src": [
+     "i18"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "南北朝時代",
+     "text": "つくられた・始まった時期：南北朝時代",
+     "src": [
+      "i18"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和47年",
+     "text": "昭和47年に、千葉県の文化財（工芸品）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "梵鐘（建武五年在銘）の記年銘の年は西暦何年？",
+    "a": "1338年",
+    "wrong": [
+     "1369年",
+     "1275年"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市滝1009",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "magome-gato",
+   "area": "inzai",
+   "name": "馬込遺跡出土瓦塔",
+   "reading": "まごめいせきしゅつどがとう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.838242,
+   "lon": 140.154739,
+   "designation": "県指定",
+   "kind": "考古資料",
+   "era": "奈良〜平安時代",
+   "era_year": 800,
+   "designated": "平成20年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "木造の塔の形を模して作られた焼物の塔で、七重塔2基に復元できた。一遺跡から七層2基に復元できる瓦塔の出土は全国唯一の例で、古代東国の仏教信仰を知る貴重な考古資料。木下交流の杜歴史資料センターに展示中。",
+    "status": "verified",
+    "src": [
+     "i19"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "奈良〜平安時代",
+     "text": "つくられた・始まった時期：奈良〜平安時代",
+     "src": [
+      "i19"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成20年",
+     "text": "平成20年に、千葉県の文化財（考古資料）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "馬込遺跡出土の瓦塔は、何に復元できた？",
+    "a": "七重塔2基",
+    "wrong": [
+     "五重塔1基",
+     "三重塔3基"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市木下1489-1",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "oshitsuke-mizuka",
+   "area": "inzai",
+   "name": "押付の水塚",
+   "reading": "おしつけのみづか",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.819336,
+   "lon": 140.21118,
+   "designation": "県指定",
+   "kind": "有形民俗文化財",
+   "era": "江戸時代中期",
+   "era_year": 1700,
+   "designated": "昭和53年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "利根川下流域で洪水から住宅や生活用品を守るため、平地より高く土を盛った上に土蔵や住宅を建てたもの。築造年代は近世中期といわれる。個人宅のため許可なく立ち入ることはできない。",
+    "status": "verified",
+    "src": [
+     "i20"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "江戸時代中期",
+     "text": "つくられた・始まった時期：江戸時代中期",
+     "src": [
+      "i20"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和53年",
+     "text": "昭和53年に、千葉県の文化財（有形民俗文化財）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "押付の水塚は何のために築かれた？",
+    "a": "洪水から住宅や生活用品を守るため",
+    "wrong": [
+     "敵の侵入を防ぐため",
+     "稲を乾かすため"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市押付",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "tomi-jinja-shishimai",
+   "area": "inzai",
+   "name": "鳥見神社の獅子舞",
+   "reading": "とみじんじゃのししまい",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.833988,
+   "lon": 140.169006,
+   "designation": "県指定",
+   "kind": "無形民俗文化財",
+   "era": "室町時代起源と伝承",
+   "era_year": 1469,
+   "designated": "昭和30年",
+   "facility": "鳥見神社",
+   "deity_ids": [],
+   "summary": {
+    "text": "悪魔払いと豊作を祈願する三匹獅子舞。文明年間（1469〜87年）頃に大森の鳥見神社の祭礼で舞われていたものが、延宝6年（1678年）に平岡へ伝わったとされる。現在は5月3日の春の例大祭に奉納される。",
+    "status": "verified",
+    "src": [
+     "i21"
+    ]
+   },
+   "history": [
+    {
+     "type": "tradition",
+     "when": "室町時代起源と伝承",
+     "text": "つくられた・始まった時期：室町時代起源と伝承",
+     "src": [
+      "i21"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和30年",
+     "text": "昭和30年に、千葉県の文化財（無形民俗文化財）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "鳥見神社の獅子舞（平岡）が奉納されるのはいつ？",
+    "a": "5月3日の春の例大祭",
+    "wrong": [
+     "秋分の日",
+     "8月23日"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市平岡1476",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "urabe-kagura",
+   "area": "inzai",
+   "name": "浦部の神楽",
+   "reading": "うらべのかぐら",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.825478,
+   "lon": 140.100479,
+   "designation": "県指定",
+   "kind": "無形民俗文化財",
+   "era": "江戸時代初期と伝承",
+   "era_year": 1620,
+   "designated": "昭和42年",
+   "facility": "鳥見神社",
+   "deity_ids": [],
+   "summary": {
+    "text": "鳥見神社と阿夫利神社の例大祭で12の演目が演じられる十二座神楽。江戸時代初期に伝えられたといわれている。",
+    "status": "verified",
+    "src": [
+     "i22"
+    ]
+   },
+   "history": [
+    {
+     "type": "tradition",
+     "when": "江戸時代初期と伝承",
+     "text": "つくられた・始まった時期：江戸時代初期と伝承",
+     "src": [
+      "i22"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和42年",
+     "text": "昭和42年に、千葉県の文化財（無形民俗文化財）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "浦部の神楽の演目はいくつ？",
+    "a": "12",
+    "wrong": [
+     "8",
+     "16"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市浦部2125",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "tomi-jinja-kagura",
+   "area": "inzai",
+   "name": "鳥見神社の神楽",
+   "reading": "とみじんじゃのかぐら",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.808048,
+   "lon": 140.196982,
+   "designation": "県指定",
+   "kind": "無形民俗文化財",
+   "era": "室町時代起源と伝承",
+   "era_year": 1444,
+   "designated": "昭和36年",
+   "facility": "鳥見神社",
+   "deity_ids": [],
+   "summary": {
+    "text": "毎年10月17日の鳥見神社例大祭で演じられる大和神楽（十二座神楽）。文安年間（1444〜49年）から始まったと伝えられ、現在使われる16の面の大半に宝暦元年（1751年）作の銘が入っている。",
+    "status": "verified",
+    "src": [
+     "i23"
+    ]
+   },
+   "history": [
+    {
+     "type": "tradition",
+     "when": "室町時代起源と伝承",
+     "text": "つくられた・始まった時期：室町時代起源と伝承",
+     "src": [
+      "i23"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和36年",
+     "text": "昭和36年に、千葉県の文化財（無形民俗文化財）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "鳥見神社の神楽で使われる面の大半に入っている銘の年は？",
+    "a": "宝暦元年（1751年）",
+    "wrong": [
+     "文安元年（1444年）",
+     "明治元年（1868年）"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市中根1339",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "shogen-onibasu",
+   "area": "inzai",
+   "name": "将監のオニバス発生地",
+   "reading": "しょうげんのおにばすはっせいち",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.835157,
+   "lon": 140.20988,
+   "designation": "県指定",
+   "kind": "天然記念物",
+   "era": "",
+   "era_year": null,
+   "designated": "昭和52年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "大きな葉を水面に浮かべるスイレン科の水生植物オニバスの発生地。環境省レッドデータブックで絶滅危惧2類に記載される。指定地では昭和57年を最後に確認されていないが、埋土種子による再生の取り組みが続く。",
+    "status": "verified",
+    "src": [
+     "i24"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "昭和52年",
+     "text": "昭和52年に、千葉県の文化財（天然記念物）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "将監のオニバスが指定地で最後に確認されたのはいつ？",
+    "a": "昭和57年",
+    "wrong": [
+     "平成22年",
+     "昭和40年"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市将監",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "mida-isson-musashi-itabi",
+   "area": "inzai",
+   "name": "弥陀一尊武蔵型板碑",
+   "reading": "みだいっそんむさしがたいたび",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.824989,
+   "lon": 140.102264,
+   "designation": "市指定",
+   "kind": "歴史資料",
+   "era": "鎌倉時代",
+   "era_year": 1275,
+   "designated": "昭和57年",
+   "facility": "観音寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "緑泥片岩製の武蔵型板碑。阿弥陀如来を示す種字キリークと建治元年（1275年）12月の紀年銘が刻まれている。",
+    "status": "verified",
+    "src": [
+     "i25"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "鎌倉時代",
+     "text": "つくられた・始まった時期：鎌倉時代",
+     "src": [
+      "i25"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和57年",
+     "text": "昭和57年に、印西市の文化財（歴史資料）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "弥陀一尊武蔵型板碑の石材は？",
+    "a": "緑泥片岩",
+    "wrong": [
+     "粘板岩",
+     "黒雲母片岩"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市浦部1978-1",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "mida-sanzon-shimousa-itabi",
+   "area": "inzai",
+   "name": "弥陀三尊下総型板碑",
+   "reading": "みださんぞんしもうさがたいたび",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.829006,
+   "lon": 140.189499,
+   "designation": "市指定",
+   "kind": "歴史資料",
+   "era": "南北朝時代",
+   "era_year": 1341,
+   "designated": "昭和57年",
+   "facility": "光明寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "阿弥陀三尊の種子を刻んだ下総型板碑。暦応4年（1341年）の銘文があり、造立者が母の供養のために作ったもの。",
+    "status": "verified",
+    "src": [
+     "i26"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "南北朝時代",
+     "text": "つくられた・始まった時期：南北朝時代",
+     "src": [
+      "i26"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和57年",
+     "text": "昭和57年に、印西市の文化財（歴史資料）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "弥陀三尊下総型板碑は誰の供養のために造られた？",
+    "a": "造立者の母",
+    "wrong": [
+     "造立者の父",
+     "村の戦没者"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市小林1841",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "itaishi-toba-yoshitaka",
+   "area": "inzai",
+   "name": "板石塔婆（吉高）",
+   "reading": "いたいしとうば（よしたか）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.788116,
+   "lon": 140.238235,
+   "designation": "市指定",
+   "kind": "歴史資料",
+   "era": "南北朝時代",
+   "era_year": 1378,
+   "designated": "昭和51年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "十三仏種字と造立の趣意が刻まれた下総型板碑としては古く大型のもの。永和4年（1378年）に夫婦が生前に自らの死後の供養（逆修供養）のために造立した。",
+    "status": "verified",
+    "src": [
+     "i27"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "南北朝時代",
+     "text": "つくられた・始まった時期：南北朝時代",
+     "src": [
+      "i27"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和51年",
+     "text": "昭和51年に、印西市の文化財（歴史資料）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "板石塔婆（吉高）に刻まれた「逆修供養」とは？",
+    "a": "生前に自らの死後の供養を行うこと",
+    "wrong": [
+     "亡き母の供養を行うこと",
+     "戦勝を祈願すること"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市吉高533-1-2",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "itaishi-toba-iwato",
+   "area": "inzai",
+   "name": "板石塔婆（岩戸）",
+   "reading": "いたいしとうば（いわと）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.763012,
+   "lon": 140.167038,
+   "designation": "市指定",
+   "kind": "歴史資料",
+   "era": "南北朝時代",
+   "era_year": 1353,
+   "designated": "平成3年",
+   "facility": "印旛歴史民俗資料館",
+   "deity_ids": [],
+   "summary": {
+    "text": "粘板岩製の武蔵型板碑。阿弥陀一尊を示すキリークと文和2年（1353年）7月の銘が刻まれている。",
+    "status": "verified",
+    "src": [
+     "i28"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "南北朝時代",
+     "text": "つくられた・始まった時期：南北朝時代",
+     "src": [
+      "i28"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成3年",
+     "text": "平成3年に、印西市の文化財（歴史資料）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "板石塔婆（岩戸）に刻まれた種字「キリーク」が表す仏は？",
+    "a": "阿弥陀如来",
+    "wrong": [
+     "薬師如来",
+     "大日如来"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市岩戸1742",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "fukujuin-amida-sanzon",
+   "area": "inzai",
+   "name": "福聚院阿弥陀三尊立像",
+   "reading": "ふくじゅいんあみださんぞんりゅうぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.809856,
+   "lon": 140.199112,
+   "designation": "市指定",
+   "kind": "彫刻",
+   "era": "鎌倉時代初期",
+   "era_year": 1200,
+   "designated": "平成5年",
+   "facility": "福聚院",
+   "deity_ids": [],
+   "summary": {
+    "text": "製作技法や彫りの深い衣文線などの特徴から、鎌倉時代初期に運慶・快慶を中心とした慶派の仏師によって製作されたと思われる秀作。",
+    "status": "verified",
+    "src": [
+     "i29"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "鎌倉時代初期",
+     "text": "つくられた・始まった時期：鎌倉時代初期",
+     "src": [
+      "i29"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成5年",
+     "text": "平成5年に、印西市の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "福聚院阿弥陀三尊立像を製作したとみられる仏師集団は？",
+    "a": "慶派（運慶・快慶の一門）",
+    "wrong": [
+     "円派",
+     "院派"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市中根1378",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "yakushi-nyorai-takisuiji",
+   "area": "inzai",
+   "name": "薬師如来立像",
+   "reading": "やくしにょらいりゅうぞう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.818134,
+   "lon": 140.179108,
+   "designation": "市指定",
+   "kind": "彫刻",
+   "era": "平安時代後期",
+   "era_year": 1150,
+   "designated": "平成22年",
+   "facility": "瀧水寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "像高96.5cm、割矧造の薬師如来立像。平安時代後期（12世紀）の作と思われ、仏師定朝が生み出した定朝様の特徴を持つ、温雅で優美な像。",
+    "status": "verified",
+    "src": [
+     "i30"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "平安時代後期",
+     "text": "つくられた・始まった時期：平安時代後期",
+     "src": [
+      "i30"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成22年",
+     "text": "平成22年に、印西市の文化財（彫刻）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "瀧水寺の薬師如来立像の作風の源流となった平安時代の仏師は？",
+    "a": "定朝",
+    "wrong": [
+     "賢光",
+     "行基"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市滝1008-1",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "chudo-waniguchi-takefukuro",
+   "area": "inzai",
+   "name": "鋳銅鰐口（竹袋）",
+   "reading": "ちゅうどうわにぐち（たけふくろ）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.830238,
+   "lon": 140.157898,
+   "designation": "市指定",
+   "kind": "工芸品",
+   "era": "江戸時代",
+   "era_year": 1755,
+   "designated": "昭和54年",
+   "facility": "竹袋稲荷神社",
+   "deity_ids": [],
+   "summary": {
+    "text": "縦45cm・横50cmと市内で最も大きい鰐口。宝暦5年（1755年）に竹袋村の十九夜講中21人が奉納した銘文が刻まれている。",
+    "status": "verified",
+    "src": [
+     "i31"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "江戸時代",
+     "text": "つくられた・始まった時期：江戸時代",
+     "src": [
+      "i31"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和54年",
+     "text": "昭和54年に、印西市の文化財（工芸品）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "市内最大の鋳銅鰐口（竹袋）を宝暦5年に奉納したのは？",
+    "a": "十九夜講中の21人",
+    "wrong": [
+     "村の名主一族",
+     "松虫寺の別当"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市竹袋141",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "kannonji-chuzo-waniguchi",
+   "area": "inzai",
+   "name": "観音寺鋳造鰐口",
+   "reading": "かんのんじちゅうぞうわにぐち",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.824989,
+   "lon": 140.102264,
+   "designation": "市指定",
+   "kind": "工芸品",
+   "era": "江戸時代",
+   "era_year": 1680,
+   "designated": "昭和57年",
+   "facility": "観音寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "径16cmの鰐口で、延宝8年（1680年）の銘文が刻まれている。",
+    "status": "verified",
+    "src": [
+     "i32"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "江戸時代",
+     "text": "つくられた・始まった時期：江戸時代",
+     "src": [
+      "i32"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和57年",
+     "text": "昭和57年に、印西市の文化財（工芸品）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "観音寺鋳造鰐口の銘文にある延宝8年は西暦何年？",
+    "a": "1680年",
+    "wrong": [
+     "1580年",
+     "1780年"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市浦部1978-1",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "chudo-waniguchi-matsumushi",
+   "area": "inzai",
+   "name": "鋳銅鰐口（松虫）",
+   "reading": "ちゅうどうわにぐち（まつむし）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.789879,
+   "lon": 140.215014,
+   "designation": "市指定",
+   "kind": "工芸品",
+   "era": "安土桃山時代",
+   "era_year": 1585,
+   "designated": "昭和51年",
+   "facility": "松虫寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "径36cm・重さ8.9kgの鰐口。銘文から、天正13年（1585年）に松虫寺の別当栄澄が鋳物師の鵜沢信濃守敏信に注文したものと考えられている。",
+    "status": "verified",
+    "src": [
+     "i33"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "安土桃山時代",
+     "text": "つくられた・始まった時期：安土桃山時代",
+     "src": [
+      "i33"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和51年",
+     "text": "昭和51年に、印西市の文化財（工芸品）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "鋳銅鰐口（松虫）を天正13年に注文したのは松虫寺の誰？",
+    "a": "別当の栄澄",
+    "wrong": [
+     "住職の賢光",
+     "開山の行基"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市松虫7",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "mandara-kakejiku",
+   "area": "inzai",
+   "name": "曼荼羅掛軸",
+   "reading": "まんだらかけじく",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.81892,
+   "lon": 140.207016,
+   "designation": "市指定",
+   "kind": "工芸品",
+   "era": "製作年代不明",
+   "era_year": null,
+   "designated": "昭和54年",
+   "facility": "南陽院",
+   "deity_ids": [],
+   "summary": {
+    "text": "胎蔵界曼荼羅といわれる掛軸仕様の仏画。諸仏・諸尊を一定の法則によって配列して描いたもので、気品のある作品（製作年代は不明）。",
+    "status": "verified",
+    "src": [
+     "i34"
+    ]
+   },
+   "history": [
+    {
+     "type": "guess",
+     "when": "製作年代不明",
+     "text": "つくられた・始まった時期：製作年代不明",
+     "src": [
+      "i34"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和54年",
+     "text": "昭和54年に、印西市の文化財（工芸品）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "南陽院の曼荼羅掛軸は何曼荼羅といわれる？",
+    "a": "胎蔵界曼荼羅",
+    "wrong": [
+     "金剛界曼荼羅",
+     "星曼荼羅"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市笠神725",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "ryukoji-ema",
+   "area": "inzai",
+   "name": "龍湖寺絵馬",
+   "reading": "りゅうこじえま",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.820339,
+   "lon": 140.18924,
+   "designation": "市指定",
+   "kind": "工芸品",
+   "era": "江戸中期〜明治中期",
+   "era_year": 1800,
+   "designated": "平成5年",
+   "facility": "龍湖寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "江戸時代中期から明治時代中期に奉納された横1m以上の大型絵馬11面。安産・子育ての祈祷で信仰された覚海賛元禅師への「拝み絵馬」で、当時の信仰の形態や婦人の風俗を伝える。",
+    "status": "verified",
+    "src": [
+     "i35"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "江戸中期〜明治中期",
+     "text": "つくられた・始まった時期：江戸中期〜明治中期",
+     "src": [
+      "i35"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成5年",
+     "text": "平成5年に、印西市の文化財（工芸品）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "龍湖寺の大型絵馬は全部で何面？",
+    "a": "11面",
+    "wrong": [
+     "5面",
+     "33面"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市物木213",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "yoshiokake-kashi-monjo",
+   "area": "inzai",
+   "name": "吉岡家河岸関係文書",
+   "reading": "よしおかけかしかんけいもんじょ",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.839233,
+   "lon": 140.155243,
+   "designation": "市指定",
+   "kind": "古文書",
+   "era": "江戸時代〜明治初頭",
+   "era_year": 1600,
+   "designated": "平成3年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "木下河岸で代々問屋を営んだ吉岡家に伝わる176点の文書群。最盛期には年間4,000艘の出船があったという水陸交通の要所・木下河岸の様子を知るうえで重要。",
+    "status": "verified",
+    "src": [
+     "i36"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "江戸時代〜明治初頭",
+     "text": "つくられた・始まった時期：江戸時代〜明治初頭",
+     "src": [
+      "i36"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成3年",
+     "text": "平成3年に、印西市の文化財（古文書）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "木下河岸の最盛期には年間何艘の出船があったと伝わる？",
+    "a": "約4,000艘",
+    "wrong": [
+     "約400艘",
+     "約40,000艘"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市木下",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "tokoname-otsubo",
+   "area": "inzai",
+   "name": "常滑の大壺",
+   "reading": "とこなめのおおつぼ",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.763012,
+   "lon": 140.167038,
+   "designation": "市指定",
+   "kind": "考古資料",
+   "era": "室町時代（15世紀）",
+   "era_year": 1450,
+   "designated": "昭和51年",
+   "facility": "印旛歴史民俗資料館",
+   "deity_ids": [],
+   "summary": {
+    "text": "師戸城本丸内から明治20年ごろ畑の耕作中に出土した高さ60.5cmの常滑焼の大壺。城と同時期の15世紀のもの。",
+    "status": "verified",
+    "src": [
+     "i37"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "室町時代（15世紀）",
+     "text": "つくられた・始まった時期：室町時代（15世紀）",
+     "src": [
+      "i37"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和51年",
+     "text": "昭和51年に、印西市の文化財（考古資料）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "常滑の大壺が出土した場所は？",
+    "a": "師戸城の本丸内",
+    "wrong": [
+     "古墳の石室",
+     "印旛沼の湖底"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市岩戸1742",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "koganemaki-murakobata",
+   "area": "inzai",
+   "name": "小金牧鹿狩資料「村小旗」",
+   "reading": "こがねまきししがりしりょう「むらこばた」",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.838242,
+   "lon": 140.154739,
+   "designation": "市指定",
+   "kind": "歴史資料",
+   "era": "江戸時代",
+   "era_year": 1795,
+   "designated": "平成3年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "江戸時代の将軍の鹿狩りで使われた旗。染め抜き文字から別所村に10人の人足が割り当てられていたことがわかる。寛政の鹿狩り（1795年）以降に使用されたと考えられている。",
+    "status": "verified",
+    "src": [
+     "i38"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "江戸時代",
+     "text": "つくられた・始まった時期：江戸時代",
+     "src": [
+      "i38"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成3年",
+     "text": "平成3年に、印西市の文化財（歴史資料）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "村小旗からわかる、鹿狩りで別所村に割り当てられた人足の数は？",
+    "a": "10人",
+    "wrong": [
+     "100人",
+     "3人"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市木下1489-1",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "kosatsu-gobo-keiji",
+   "area": "inzai",
+   "name": "高札（五榜の掲示）",
+   "reading": "こうさつ（ごぼうのけいじ）",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.82774,
+   "lon": 140.230591,
+   "designation": "市指定",
+   "kind": "歴史資料",
+   "era": "明治元年",
+   "era_year": 1868,
+   "designated": "平成17年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "明治元年（1868年）に明治政府が掲示を命じた「五榜の掲示」のうちの第1札と第2札。五倫道徳の遵守、徒党・強訴・逃散の禁止などが記された。",
+    "status": "verified",
+    "src": [
+     "i39"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "明治元年",
+     "text": "つくられた・始まった時期：明治元年",
+     "src": [
+      "i39"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成17年",
+     "text": "平成17年に、印西市の文化財（歴史資料）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "高札「五榜の掲示」の掲示を命じたのは？",
+    "a": "明治政府",
+    "wrong": [
+     "江戸幕府",
+     "千葉県"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市酒直卜杭",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "bessho-shishimai",
+   "area": "inzai",
+   "name": "別所の獅子舞",
+   "reading": "べっしょのししまい",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.825386,
+   "lon": 140.158615,
+   "designation": "市指定",
+   "kind": "無形民俗文化財",
+   "era": "約800年前起源と伝承",
+   "era_year": 1220,
+   "designated": "昭和41年",
+   "facility": "地蔵寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "約800年前、獅子頭をかぶり囃子をつけて村内を巡り悪疫退散を祈願したのが起源と伝わる三匹獅子舞。江戸時代初期頃から現在の形態になったといわれ、現在は8月23日に宝泉院、翌24日に地蔵寺で演じられる。",
+    "status": "verified",
+    "src": [
+     "i40"
+    ]
+   },
+   "history": [
+    {
+     "type": "tradition",
+     "when": "約800年前起源と伝承",
+     "text": "つくられた・始まった時期：約800年前起源と伝承",
+     "src": [
+      "i40"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和41年",
+     "text": "昭和41年に、印西市の文化財（無形民俗文化財）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "別所の獅子舞の起源は約何年前と伝わる？",
+    "a": "約800年前",
+    "wrong": [
+     "約200年前",
+     "約1500年前"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市別所1005",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "inazaki-shishimai",
+   "area": "inzai",
+   "name": "いなざき獅子舞",
+   "reading": "いなざきししまい",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.820606,
+   "lon": 140.127258,
+   "designation": "市指定",
+   "kind": "無形民俗文化財",
+   "era": "",
+   "era_year": null,
+   "designated": "昭和41年",
+   "facility": "鳥見神社",
+   "deity_ids": [],
+   "summary": {
+    "text": "秋分の日に和泉の鳥見神社へ奉納される、三匹獅子に道化が加わった獅子舞。「いなざき」とは稲の収穫を前にしてという意味で、秋の豊作への感謝を表す。",
+    "status": "verified",
+    "src": [
+     "i41"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "昭和41年",
+     "text": "昭和41年に、印西市の文化財（無形民俗文化財）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "「いなざき獅子舞」の「いなざき」の意味は？",
+    "a": "稲の収穫を前にして",
+    "wrong": [
+     "稲妻が先に走る",
+     "地名の稲崎から"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市和泉622",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "hachiman-jinja-shishimai",
+   "area": "inzai",
+   "name": "八幡神社の獅子舞",
+   "reading": "はちまんじんじゃのししまい",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.802647,
+   "lon": 140.198059,
+   "designation": "市指定",
+   "kind": "無形民俗文化財",
+   "era": "",
+   "era_year": null,
+   "designated": "昭和49年",
+   "facility": "東漸寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "4月下旬、春の農作業の始まりの神事として行われる。獅子の面をかぶった3人の踊り手が小太鼓を打ちながら力強く踊り、籾蒔きの終わりを祝い豊穣を祈る。",
+    "status": "verified",
+    "src": [
+     "i42"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "昭和49年",
+     "text": "昭和49年に、印西市の文化財（無形民俗文化財）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "八幡神社の獅子舞は何の終わりを祝う舞？",
+    "a": "稲の籾蒔き",
+    "wrong": [
+     "稲刈り",
+     "田植え"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市中根1092",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "tsukikage-no-i",
+   "area": "inzai",
+   "name": "月影の井",
+   "reading": "つきかげのい",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.822718,
+   "lon": 140.106339,
+   "designation": "市指定",
+   "kind": "史跡",
+   "era": "鎌倉時代の伝承",
+   "era_year": 1200,
+   "designated": "昭和43年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "鎌倉時代にこの周辺で勢力があった大菅豊後守正氏が産湯や行水の水を汲んだと伝わる井戸。鎌倉の「星影の井」、二本松の「日影の井」とともに「日本三井」の一つに数えられる。",
+    "status": "verified",
+    "src": [
+     "i43"
+    ]
+   },
+   "history": [
+    {
+     "type": "tradition",
+     "when": "鎌倉時代の伝承",
+     "text": "つくられた・始まった時期：鎌倉時代の伝承",
+     "src": [
+      "i43"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和43年",
+     "text": "昭和43年に、印西市の文化財（史跡）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "月影の井とともに「日本三井」に数えられる鎌倉の井戸は？",
+    "a": "星影の井",
+    "wrong": [
+     "日影の井",
+     "月光の井"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市浦部1261-2",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "kamijuku-kofun",
+   "area": "inzai",
+   "name": "上宿古墳",
+   "reading": "かみじゅくこふん",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.831846,
+   "lon": 140.141497,
+   "designation": "市指定",
+   "kind": "史跡",
+   "era": "古墳時代（7世紀）",
+   "era_year": 650,
+   "designated": "昭和48年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "木下貝層から切り出した石材を積み上げた横穴式石室が良好な形で残る古墳。7世紀代の方墳と推定される。",
+    "status": "verified",
+    "src": [
+     "i44"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "古墳時代（7世紀）",
+     "text": "つくられた・始まった時期：古墳時代（7世紀）",
+     "src": [
+      "i44"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和48年",
+     "text": "昭和48年に、印西市の文化財（史跡）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "上宿古墳の石室の石材はどこから切り出された？",
+    "a": "木下貝層",
+    "wrong": [
+     "筑波山",
+     "鋸山"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市大森2346-2",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "takenishi-hyakukoshin-zuka",
+   "area": "inzai",
+   "name": "武西の百庚申塚",
+   "reading": "むざいのひゃくこうしんづか",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.793476,
+   "lon": 140.112488,
+   "designation": "市指定",
+   "kind": "史跡",
+   "era": "江戸時代",
+   "era_year": 1863,
+   "designated": "平成11年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "文久3年（1863年）造立の百庚申で、刻像塔10基・文字塔90基から成る。多くの塔を建てることでより多くの功徳を得たいという庚申信仰の表れ。",
+    "status": "verified",
+    "src": [
+     "i45"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "江戸時代",
+     "text": "つくられた・始まった時期：江戸時代",
+     "src": [
+      "i45"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成11年",
+     "text": "平成11年に、印西市の文化財（史跡）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "武西の百庚申塚の100基の内訳は？",
+    "a": "刻像塔10基・文字塔90基",
+    "wrong": [
+     "刻像塔50基・文字塔50基",
+     "文字塔100基"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市武西学園台三丁目128",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "izumishinden-nomabori-iseki",
+   "area": "inzai",
+   "name": "泉新田大木戸野馬堀遺跡",
+   "reading": "いずみしんでんおおきどのまぼりいせき",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.811615,
+   "lon": 140.126434,
+   "designation": "市指定",
+   "kind": "史跡",
+   "era": "江戸時代",
+   "era_year": 1673,
+   "designated": "平成17年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "江戸時代の幕府直轄の牧場「印西牧」で、馬の逃亡や外部からの侵入を防ぐために築かれた土手と堀の遺構。延宝期（1673〜81年）の新田開発で設けられ、牧と新田の境界を示していた。",
+    "status": "verified",
+    "src": [
+     "i46"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "江戸時代",
+     "text": "つくられた・始まった時期：江戸時代",
+     "src": [
+      "i46"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成17年",
+     "text": "平成17年に、印西市の文化財（史跡）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "泉新田大木戸野馬堀遺跡の堀は何を防ぐためのもの？",
+    "a": "馬の逃亡と外部からの侵入",
+    "wrong": [
+     "洪水",
+     "敵軍の攻撃"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市草深1878-7",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "dosaku-kofungun",
+   "area": "inzai",
+   "name": "道作古墳群",
+   "reading": "どうさくこふんぐん",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.827804,
+   "lon": 140.179094,
+   "designation": "市指定",
+   "kind": "史跡",
+   "era": "古墳時代（6世紀後半）",
+   "era_year": 575,
+   "designated": "平成26年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "前方後円墳7基・円墳14基・方墳1基の計22基から成る群集墳。全長46mの1号墳は印旛沼西岸域で最大の規模で、6世紀後半の築造と考えられる。",
+    "status": "verified",
+    "src": [
+     "i47"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "古墳時代（6世紀後半）",
+     "text": "つくられた・始まった時期：古墳時代（6世紀後半）",
+     "src": [
+      "i47"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成26年",
+     "text": "平成26年に、印西市の文化財（史跡）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "道作古墳群の1号墳の全長は？",
+    "a": "46m",
+    "wrong": [
+     "16m",
+     "146m"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市小林2826-1",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "entaigou",
+   "area": "inzai",
+   "name": "掩体壕",
+   "reading": "えんたいごう",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.795147,
+   "lon": 140.171341,
+   "designation": "市指定",
+   "kind": "史跡",
+   "era": "昭和（太平洋戦争期）",
+   "era_year": 1944,
+   "designated": "平成28年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "印旛飛行場に駐機する軍用機を空襲から守るために作られた無蓋型の格納庫跡。幅約30m・高さ3mで、太平洋戦争末期の首都防衛の痕跡を今に伝える。",
+    "status": "verified",
+    "src": [
+     "i48"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "昭和（太平洋戦争期）",
+     "text": "つくられた・始まった時期：昭和（太平洋戦争期）",
+     "src": [
+      "i48"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "平成28年",
+     "text": "平成28年に、印西市の文化財（史跡）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "掩体壕は何を守るための施設？",
+    "a": "軍用機",
+    "wrong": [
+     "戦車",
+     "食料"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市東の原3丁目108",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "yoshitaka-no-ozakura",
+   "area": "inzai",
+   "name": "吉高の大桜",
+   "reading": "よしたかのおおざくら",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.784828,
+   "lon": 140.231628,
+   "designation": "市指定",
+   "kind": "天然記念物",
+   "era": "樹齢推定500年以上",
+   "era_year": 1500,
+   "designated": "昭和56年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "樹齢推定500年以上のヤマザクラ。根回り6.65m・樹高11.7m・枝張最大幅24.5mで、花期のうすいピンク色のこんもりとしたシルエットが訪れる人の心をいやす。",
+    "status": "verified",
+    "src": [
+     "i49"
+    ]
+   },
+   "history": [
+    {
+     "type": "guess",
+     "when": "樹齢推定500年以上",
+     "text": "つくられた・始まった時期：樹齢推定500年以上",
+     "src": [
+      "i49"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和56年",
+     "text": "昭和56年に、印西市の文化財（天然記念物）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "吉高の大桜の樹種は？",
+    "a": "ヤマザクラ",
+    "wrong": [
+     "ソメイヨシノ",
+     "シダレザクラ"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市吉高930-1-1",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  },
+  {
+   "id": "fuji-no-ki-nakane",
+   "area": "inzai",
+   "name": "藤の木",
+   "reading": "ふじのき",
+   "pref": "千葉県",
+   "city": "印西市",
+   "lat": 35.808392,
+   "lon": 140.197952,
+   "designation": "市指定",
+   "kind": "天然記念物",
+   "era": "樹齢約1000年と伝承",
+   "era_year": 1030,
+   "designated": "昭和54年",
+   "facility": "",
+   "deity_ids": [],
+   "summary": {
+    "text": "熊野大権現のご神木として植えられたと伝わる樹齢約1000年の藤。この木に由来して昔この地は「藤の方」と呼ばれ、現在も小字名「藤方」として残っている。",
+    "status": "verified",
+    "src": [
+     "i50"
+    ]
+   },
+   "history": [
+    {
+     "type": "tradition",
+     "when": "樹齢約1000年と伝承",
+     "text": "つくられた・始まった時期：樹齢約1000年と伝承",
+     "src": [
+      "i50"
+     ]
+    },
+    {
+     "type": "fact",
+     "when": "昭和54年",
+     "text": "昭和54年に、印西市の文化財（天然記念物）に指定された。",
+     "src": [
+      "list"
+     ]
+    }
+   ],
+   "highlights": [],
+   "quiz": {
+    "q": "藤の木（中根）の樹齢は約何年と伝わる？",
+    "a": "約1000年",
+    "wrong": [
+     "約100年",
+     "約300年"
+    ]
+   },
+   "address": {
+    "text": "千葉県印西市中根",
+    "src": [
+     "list"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-08-19"
+  }
+ ],
+ "sources": [
+  {
+   "id": "list",
+   "label": "一覧",
+   "title": "印西市内の文化財一覧",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000000354.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i1",
+   "label": "1",
+   "title": "「宝珠院観音堂」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000004863.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i2",
+   "label": "2",
+   "title": "「泉福寺薬師堂」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005005.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i3",
+   "label": "3",
+   "title": "「栄福寺薬師堂」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005006.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i4",
+   "label": "4",
+   "title": "「銅造不動明王立像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005007.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i5",
+   "label": "5",
+   "title": "「木造薬師如来坐像・立像（七仏薬師）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005008.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i6",
+   "label": "6",
+   "title": "「木下貝層」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005009.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i7",
+   "label": "7",
+   "title": "「岩井家住宅主屋（旧武蔵屋店舗）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005084.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i8",
+   "label": "8",
+   "title": "「木造毘沙門天及び両脇侍立像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005010.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i9",
+   "label": "9",
+   "title": "「木造延命地蔵菩薩坐像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005013.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i10",
+   "label": "10",
+   "title": "「銅造十一面観音立像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005014.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i11",
+   "label": "11",
+   "title": "「木造地蔵菩薩立像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005015.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i12",
+   "label": "12",
+   "title": "「木造不動明王立像及び毘沙門天立像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005035.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i13",
+   "label": "13",
+   "title": "「木造薬師如来坐像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005036.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i14",
+   "label": "14",
+   "title": "「木造金剛力士像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005037.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i15",
+   "label": "15",
+   "title": "「梵鐘（応安二年在銘）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005044.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i16",
+   "label": "16",
+   "title": "「鋳銅孔雀文磬」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005086.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i17",
+   "label": "17",
+   "title": "「梵鐘（竜腹寺）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005045.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i18",
+   "label": "18",
+   "title": "「梵鐘（建武五年在銘）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005046.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i19",
+   "label": "19",
+   "title": "「馬込遺跡出土瓦塔」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005128.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i20",
+   "label": "20",
+   "title": "「押付の水塚」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005047.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i21",
+   "label": "21",
+   "title": "「鳥見神社の獅子舞」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005048.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i22",
+   "label": "22",
+   "title": "「浦部の神楽」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005050.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i23",
+   "label": "23",
+   "title": "「鳥見神社の神楽」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005051.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i24",
+   "label": "24",
+   "title": "「将監のオニバス発生地」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005052.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i25",
+   "label": "25",
+   "title": "「弥陀一尊武蔵型板碑」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005054.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i26",
+   "label": "26",
+   "title": "「弥陀三尊下総型板碑」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005055.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i27",
+   "label": "27",
+   "title": "「板石塔婆（吉高）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005056.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i28",
+   "label": "28",
+   "title": "「板石塔婆（岩戸）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005057.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i29",
+   "label": "29",
+   "title": "「福聚院阿弥陀三尊立像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005058.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i30",
+   "label": "30",
+   "title": "「薬師如来立像」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005059.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i31",
+   "label": "31",
+   "title": "「鋳銅鰐口（竹袋）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005060.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i32",
+   "label": "32",
+   "title": "「観音寺鋳造鰐口」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005061.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i33",
+   "label": "33",
+   "title": "「鋳銅鰐口（松虫）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005062.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i34",
+   "label": "34",
+   "title": "「曼荼羅掛軸」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005063.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i35",
+   "label": "35",
+   "title": "「龍湖寺絵馬」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005064.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i36",
+   "label": "36",
+   "title": "「吉岡家河岸関係文書」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005067.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i37",
+   "label": "37",
+   "title": "「常滑の大壺」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005065.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i38",
+   "label": "38",
+   "title": "「小金牧鹿狩資料「村小旗」」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005066.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i39",
+   "label": "39",
+   "title": "「高札（五榜の掲示）」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005069.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i40",
+   "label": "40",
+   "title": "「別所の獅子舞」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000011181.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i41",
+   "label": "41",
+   "title": "「いなざき獅子舞」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005070.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i42",
+   "label": "42",
+   "title": "「八幡神社の獅子舞」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005071.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i43",
+   "label": "43",
+   "title": "「月影の井」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005072.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i44",
+   "label": "44",
+   "title": "「上宿古墳」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005073.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i45",
+   "label": "45",
+   "title": "「武西の百庚申塚」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005074.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i46",
+   "label": "46",
+   "title": "「泉新田大木戸野馬堀遺跡」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005075.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i47",
+   "label": "47",
+   "title": "「道作古墳群」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005083.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i48",
+   "label": "48",
+   "title": "「掩体壕」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000006191.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i49",
+   "label": "49",
+   "title": "「吉高の大桜」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005081.html",
+   "accessed": "2026-08-19"
+  },
+  {
+   "id": "i50",
+   "label": "50",
+   "title": "「藤の木」",
+   "publisher": "印西市",
+   "url": "https://www.city.inzai.lg.jp/0000005082.html",
+   "accessed": "2026-08-19"
+  }
+ ]
+}

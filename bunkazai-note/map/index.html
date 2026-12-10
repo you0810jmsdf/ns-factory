@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/ns-factory/assets/icons/motif/inzai-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/ns-factory/assets/icons/motif/inzai-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="/ns-factory/assets/icons/motif/inzai-180.png">
+<title>文化財めぐりノート｜印西市の文化財50件を地図でたどる</title>
+<meta name="description" content="千葉県印西市の指定・登録文化財50件を、立体地図に灯るあかりとしてたどる特集。あかりを選ぶと、あらまし・時代・見どころ・行き方を出典つきで読めます。訪ねた記録を残せる「めぐり手帳」つき。">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0e1c">
+<link rel="canonical" href="https://you0810jmsdf.github.io/ns-factory/bunkazai-note/map/">
+<link rel="stylesheet" href="map.css">
+</head>
+<body>
+<canvas id="gl" aria-label="日本列島の立体地図。文化財のある場所が光っています。"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+
+<header class="bar">
+  <div class="brand">
+    <span class="eyebrow">BUNKAZAI NOTE</span>
+    <h1>文化財めぐりノート <small>第一集｜千葉県印西市の50件</small></h1>
+  </div>
+  <div class="acts">
+    <button id="btnFind" class="ghost" type="button">文化財を探す</button>
+    <button id="btnGps" class="ghost" type="button">現在地から光の筋</button>
+    <button id="btnTree" class="ghost" type="button" hidden>神々の系譜図</button>
+    <button id="btnKiki" class="ghost" type="button" hidden>古事記と日本書紀</button>
+    <button id="btnBook" class="ghost" type="button">めぐり手帳</button>
+    <button id="btnSet" class="ghost" type="button" aria-expanded="false" aria-controls="setGroup">設定 ♪ ▾</button>
+    <div id="setGroup" class="setgroup" hidden>
+      <button id="btnBgm" class="ghost" type="button" aria-pressed="true">♪ BGM：入</button>
+      <button id="btnBgmNext" class="ghost" type="button" hidden>曲：蔵のあかり</button>
+      <button id="btnSky" class="ghost" type="button" aria-expanded="false">時刻：いま</button>
+      <button id="btnLang" class="ghost" type="button" hidden>English</button>
+      <button id="btnFeedback" class="ghost" type="button">ご意見・ご要望</button>
+    </div>
+    <!-- 応援（OFUSE）は、スクロールしなくても見える上の列に常に置く（2026-12-04 事業主決定A・無料の特集への応援で、代金の窓口ではない） -->
+    <a id="btnOfuse" class="ghost ofuse-top" href="https://ofuse.me/e8c38b87" target="_blank" rel="noopener" title="この特集は無料で公開しています。役に立ったら、OFUSE から応援メッセージを送れます（メッセージだけでも、投げ銭つきでも・任意）。">♡ 応援する</a>
+  </div>
+</header>
+
+<div id="labels" aria-hidden="true"></div>
+
+<div id="hint" class="hint">あかりをタップすると、その地域へ近づきます</div>
+
+<nav id="chips" class="chips" aria-label="文化財の一覧"></nav>
+
+<button id="btnBack" class="back" type="button" hidden>← 全国を見る</button>
+
+<div id="hud" class="hud" hidden aria-live="polite"></div>
+
+<button id="btnStop" class="stop" type="button" hidden>走行をやめる</button>
+
+<figure id="photo" class="photo" hidden></figure>
+
+<section id="sheet" class="sheet" aria-live="polite" hidden>
+  <div class="grab" aria-hidden="true"></div>
+  <div id="sheetBody"></div>
+</section>
+
+<section id="emaki" class="emaki" hidden aria-label="時代の絵巻">
+  <button id="emakiClose" class="ghost emaki-x" type="button">閉じる</button>
+  <div id="emakiTrack" class="track"></div>
+</section>
+
+<section id="tree" class="tree" hidden aria-label="神々の系譜図">
+  <div class="tree-head">
+    <h2>神々の系譜図 <small>古事記を基準に作成</small></h2>
+    <span class="tree-btns"><button id="btnTreeFocus" class="ghost" type="button" aria-pressed="false">しぼりこみ</button> <button id="btnTreeClose" class="ghost" type="button">閉じる</button></span>
+  </div>
+  <p class="tree-note">金色の枠は、特集した神社の御祭神です。タップすると神様のページへ移ります（「しぼりこみ」を入れると、タップした神様につながる系譜だけを残します）。実線は親子、点線は夫婦です。</p>
+  <div id="treeFocusBar" class="tree-focus" hidden><span id="treeFocusName"></span><button id="btnTreeOpen" class="ghost" type="button">神様のページ</button><button id="btnTreeAll" class="ghost" type="button">全体に戻す</button></div>
+  <div id="treeBody" class="tree-body"></div>
+</section>
+
+<section id="kiki" class="tree kiki" hidden aria-labelledby="kikiTitle">
+  <div class="tree-head">
+    <h2 id="kikiTitle">古事記と日本書紀 <small>二つの書を比べて読む</small></h2>
+    <span class="tree-btns"><button id="btnKikiClose" class="ghost" type="button">閉じる</button></span>
+  </div>
+  <div id="kikiBody" class="tree-body kiki-body"></div>
+</section>
+
+<section id="feedback" class="tree feedback" hidden aria-label="ご意見・ご要望">
+  <div class="tree-head">
+    <h2 id="fbTitle">ご意見・ご要望</h2>
+    <span class="tree-btns"><button id="btnFbClose" class="ghost" type="button">閉じる</button></span>
+  </div>
+  <form id="fbForm" class="fb-form" autocomplete="off" novalidate>
+    <p id="fbLead" class="fb-lead">作者に、直接届きます。</p>
+    <div id="fbKinds" class="fb-kinds" role="radiogroup" aria-label="種類">
+      <button type="button" class="fbk on" data-kind="idea" role="radio" aria-checked="true">要望</button>
+      <button type="button" class="fbk" data-kind="bug" role="radio" aria-checked="false">不具合</button>
+      <button type="button" class="fbk" data-kind="cheer" role="radio" aria-checked="false">応援</button>
+    </div>
+    <label id="fbMsgL" class="fb-l" for="fbMsg">内容</label>
+    <textarea id="fbMsg" class="fb-msg" rows="6" maxlength="400" placeholder="どんなことでも、短くて大丈夫です"></textarea>
+    <p id="fbCount" class="fb-count">0 / 400</p>
+    <label id="fbContactL" class="fb-l" for="fbContact">返信がほしいとき（任意）</label>
+    <input id="fbContact" class="fb-contact" type="text" maxlength="120" placeholder="メールアドレスなど。書かなくても送れます">
+    <div class="fb-hp" aria-hidden="true"><label>空欄のままにしてください<input id="fbHp" type="text" tabindex="-1" autocomplete="off"></label></div>
+    <p id="fbNote" class="fb-note">名前や住所は不要です。個人情報は書かないでください。端末の種類・画面の大きさ・開いている文化財だけを、一緒に送ります。内容は作者だけが読みます。</p>
+    <button id="fbSend" class="btn fb-send" type="submit">送る</button>
+    <p id="fbStatus" class="fb-status" role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+<section id="finder" class="tree finder" hidden aria-label="文化財を探す">
+  <div class="tree-head">
+    <h2 id="finderTitle">文化財を探す</h2>
+    <span class="tree-btns"><button id="btnFindClose" class="ghost" type="button">閉じる</button></span>
+  </div>
+  <input id="finderIn" class="finder-in" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="名前・読み・種類（仏像・獅子舞）・時代で探す">
+  <p id="finderCount" class="finder-count" aria-live="polite"></p>
+  <ul id="finderList" class="finder-list"></ul>
+</section>
+
+<section id="book" class="tree book" hidden aria-label="めぐり手帳">
+  <div class="tree-head">
+    <h2>めぐり手帳 <small>この端末の中だけの記録</small></h2>
+    <span class="tree-btns"><button id="btnBookClose" class="ghost" type="button">閉じる</button></span>
+  </div>
+  <div id="bookBody" class="tree-body book-body"></div>
+</section>
+
+<input id="importIn" type="file" accept="application/json,.json" hidden>
+<input id="photoIn" type="file" accept="image/*" hidden>
+
+<div id="consent" class="consent" role="dialog" aria-modal="true" aria-labelledby="consentTitle" hidden>
+  <div class="consent-box">
+    <h2 id="consentTitle">道路の経路を調べますか？</h2>
+    <p>実際の道路をたどる光の筋を描くため、<b>現在地と文化財の位置（座標）</b>を、外部の経路サービス <b>OSRM</b>（router.project-osrm.org・無料の公開サーバー）へ送ります。</p>
+    <ul>
+      <li>この特集では、送った位置を保存しません。</li>
+      <li>サービス側での扱いは、そのサービスの規約によります。</li>
+      <li>道路（車）の経路で、複数の候補から<b>距離がいちばん短い近道</b>を選びます。電車・バスは含みません。</li>
+    </ul>
+    <button class="btn" type="button" data-c="road">同意して道路の経路を調べる</button>
+    <button class="btn off" type="button" data-c="cancel">やめる</button>
+  </div>
+</div>
+
+<div id="skyPanel" class="skybar" hidden><label for="skyRange">時刻</label><input id="skyRange" type="range" min="0" max="1439" step="5"><output id="skyOut"></output><button id="skyNow" class="ghost" type="button">いま</button></div>
+
+<footer class="credit">
+  <span>標高・道路：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>（標高タイル・最適化ベクトルタイル）を加工して作成。高さは強調、近景の細かな起伏は演出用</span>
+  <span>3D表示：three.js（MIT）</span>
+  <span id="gaNote">アクセス数と、見られた文化財・機能の回数だけを、匿名で数えています。現在地・スタンプの記録・写真は送りません。</span>
+  <span>文化財の解説：<a href="https://www.city.inzai.lg.jp/" target="_blank" rel="noopener">印西市</a>の公開ページをもとに作成（各カードに出典）。絵はAIによるイメージ図で、実物の写真ではありません。位置は目安です。</span>
+  <span><a href="#" id="fbLink">ご意見・ご要望</a>・<a href="https://ofuse.me/e8c38b87" id="ofuseLink" target="_blank" rel="noopener" title="このページは無料で公開しています。役に立ったら、OFUSE から応援メッセージを送れます（メッセージだけでも、投げ銭つきでも・任意）。">OFUSE で応援する</a></span>
+  <span>音楽：<span id="bgmTitle">（自作「蔵のあかり」）</span></span>
+</footer>
+
+<noscript><p class="noscript">この特集は JavaScript を使います。一覧は <a href="../bunkazai.json">bunkazai.json</a> をご覧ください。</p></noscript>
+<script type="module" src="map.js"></script>
+<script src="../../assets/access-counter.js" data-badge="off"></script>
+</body>
+</html>
