@@ -8,7 +8,7 @@ import { DIM_LAYER, ensureDimLayer, DECOR_LAYER, ensureDecorLayer, tangentPoints
 import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
-import { RULER_NOTE, rulerBottomMm, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } from './formats.js';
+import { RULER_NOTE, rulerYNote, rulerYMmOptions, rulerBottomMm, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } from './formats.js';
 import { svgToShapes, dxfToShapesFull } from './importers.js';
 import { beamStudioSvg, leathercraftDxf, importLeathercraft, recoverArcs, attachHoles } from './interop.js';
 import { buildPanels, applyFolds, project, collisions, viewMatrix, orthoViews, viewsToSvg, defaultCamera, v3, unfold, triangulate } from './sim3d.js';
@@ -4633,14 +4633,39 @@ function initInfo() {
 // ---- 出力（SVG・DXF・印刷・校正）----
 const PAGES = { a4: { w: 200, h: 287 }, a4l: { w: 287, h: 200 }, a3: { w: 287, h: 410 }, a3l: { w: 410, h: 287 } };   /* 印刷できる範囲＝用紙から、四辺 5mm ずつ引いた大きさ（事業主指示 2026-11-11「余白はぎりぎりにして」：以前は10mm。@page の margin と同じ値。「並べる」の印刷余白の初期値は、これに線の端の余裕 2mm を足した 7mm） */
 let calibration = { fx: 1, fy: 1 }, measuredCalibration = { fx: 1, fy: 1 };
+/* 印刷の補正は、用紙の向き（縦置き p・横置き l）ごとに覚える（事業主 2026-12-10「例えば用紙を横にしたらXとYは入れ替わる？」・決定A）。
+   プリンターの伸び縮みは、紙の送り方向と幅方向で決まる。横置きにすると、図面の X が紙の長い辺に乗るので、縦置きで測った補正は、そのままでは合わない。
+   calibStore＝向きごとに測った値（測っていなければ null）。calibration＝いまの用紙の向きで使う値。まだ測っていない向きは、もう片方の向きの値を、縦と横を入れ替えて使う（紙の送り方向は同じなので）。
+   保存の形：{ fx, fy, byOrient: { p, l } }。fx・fy は、いまの向きの値（前の版が読める形）。前の版が保存した { fx, fy } だけの値は、どちらの向きで測ったか分からないので、両方の向きの値にする（測り直すまで、今までと同じ動き）。 */
+const CALIB_KEY = 'leather-cad.calibration';
+let calibStore = { p: null, l: null }, calibOrient = 'p', measuredOrient = null;
+const paperOrient = () => /l$/.test(String($('paper')?.value || '')) ? 'l' : 'p';
+const calibOk = c => !!c && Number.isFinite(c.fx) && Number.isFinite(c.fy) && c.fx > 0 && c.fy > 0;
+const calibOrientName = o => t(o === 'l' ? 'calibOrientL' : 'calibOrientP');
+function calibFor(o) { const own = calibStore[o], other = calibStore[o === 'p' ? 'l' : 'p']; return own ? { fx: own.fx, fy: own.fy } : other ? { fx: other.fy, fy: other.fx } : { fx: 1, fy: 1 }; }
+/** 用紙の向きが変わっていたら、その向きの補正に入れ替える。印刷・PDF・印刷ガイドは、ここを通して補正を読む。 */
+function syncCalibration() { const o = paperOrient(); if (o !== calibOrient) { calibOrient = o; calibration = calibFor(o); showCalibration(); } return calibration; }
 /** 「縫い穴を点で印刷する」（出力カード・事業主の希望 2026-10-19）：印刷と PDF で、穴と菱の線を真ん中の●にする。入っていて直径が正の数ならその直径（mm）、それ以外は 0（今までどおりの形）。画面・保存データ・SVG・DXF・PNG は変えない。設定はブラウザに残す。 */
 const PRINT_DOTS_KEY = 'leather-cad.printDots'; let printDotLast = 1;
 const printDotMm = () => { if (!$('printDots')?.checked) return 0; const d = Number($('printDotD')?.value); return Number.isFinite(d) && d > 0 ? d : 0; };
 function savePrintDots() { const d = Number($('printDotD').value); if (Number.isFinite(d) && d > 0) printDotLast = d; else $('printDotD').value = String(printDotLast); try { localStorage.setItem(PRINT_DOTS_KEY, JSON.stringify({ on: !!$('printDots').checked, d: printDotLast })); } catch { /* 保存できなくても続ける */ } }
 function restorePrintDots() { let v = null; try { v = JSON.parse(localStorage.getItem(PRINT_DOTS_KEY) || 'null'); } catch { v = null; } $('printDots').checked = v?.on === true; const d = Number(v?.d); if (Number.isFinite(d) && d > 0) { printDotLast = d; $('printDotD').value = String(d); } }
-function loadCalibration() { try { const c = JSON.parse(localStorage.getItem('leather-cad.calibration')); if (c && Number.isFinite(c.fx) && Number.isFinite(c.fy) && c.fx > 0 && c.fy > 0) calibration = { fx: c.fx, fy: c.fy }; } catch { /* 既定 1.0 のまま。 */ } showCalibration(); }
-function showCalibration() { $('calibInfo').textContent = calibration.fx === 1 && calibration.fy === 1 ? t('calibNone') : t('calibCurrent', { fx: calibration.fx.toFixed(4), fy: calibration.fy.toFixed(4) }); }
-function saveCalibration(next) { calibration = next; try { localStorage.setItem('leather-cad.calibration', JSON.stringify(next)); } catch { $('hint').textContent = t('storageUnavailable'); } showCalibration(); }
+function loadCalibration() {
+  calibStore = { p: null, l: null };
+  try { const c = JSON.parse(localStorage.getItem(CALIB_KEY));
+    if (c && c.byOrient && typeof c.byOrient === 'object') { for (const k of ['p', 'l']) if (calibOk(c.byOrient[k])) calibStore[k] = { fx: c.byOrient[k].fx, fy: c.byOrient[k].fy }; }
+    else if (calibOk(c) && !(c.fx === 1 && c.fy === 1)) calibStore = { p: { fx: c.fx, fy: c.fy }, l: { fx: c.fx, fy: c.fy } };
+  } catch { /* 既定 1.0 のまま。 */ }
+  calibOrient = paperOrient(); calibration = calibFor(calibOrient); showCalibration();
+}
+function showCalibration() {
+  const o = calibOrient, other = o === 'p' ? 'l' : 'p', v = calibration.fx === 1 && calibration.fy === 1 ? t('calibNone') : t('calibCurrent', { fx: calibration.fx.toFixed(4), fy: calibration.fy.toFixed(4) });
+  $('calibInfo').textContent = t('calibInfoLine', { o: calibOrientName(o), v }) + (!calibStore[o] && calibStore[other] ? ' ' + t('calibDerived', { o: calibOrientName(o), other: calibOrientName(other) }) : '');
+}
+/** 向きごとの値（calibStore）から、いまの向きの補正を決め直して、ブラウザに覚える。 */
+function persistCalibration() { calibOrient = paperOrient(); calibration = calibFor(calibOrient); try { localStorage.setItem(CALIB_KEY, JSON.stringify({ fx: calibration.fx, fy: calibration.fy, byOrient: calibStore })); } catch { $('hint').textContent = t('storageUnavailable'); } showCalibration(); }
+/** 補正を、用紙の向き o（省略＝いまの用紙の向き）の値として覚える。 */
+function saveCalibration(next, o = paperOrient()) { calibStore[o] = { fx: next.fx, fy: next.fy }; persistCalibration(); }
 // ---- 利用登録（印刷・ファイル保存・書き出しの前に必要。サーバーの宛先が空のあいだは、今までどおり誰でも使える。事業主指示 2026-10-14） ----
 let registration = createRegistration({ storage: (() => { try { return localStorage; } catch { return null; } })(), fetchFn: typeof globalThis.fetch === 'function' && typeof location !== 'undefined' && location.protocol === 'https:' ? globalThis.fetch.bind(globalThis) : null, version: document.getElementById('buildVer')?.textContent ?? '' });
 const REG_EXT = { svg: 'svg', dxf: 'dxf', pdf: 'pdf', png: 'png', json: 'json', csv: 'csv', lcc: 'lcc' };
@@ -4829,8 +4854,8 @@ function exportPdf() {
   const { shapes, holes } = exportTargets($('outHoles').checked); if (exportIsEmpty(shapes, holes)) return;
   if (!regGuard('pdf', 'dl')) return;
   const paper = $('paper').value, pdfDoc = zipperOutDoc(vectorOutDoc()), ruler = printRulerOn(pdfDoc), textImages = pdfTextImages(pdfDoc.shapes);
-  if (ruler) for (const [k, v] of pdfTextImages([{ id: '__ruler_note', type: 'text', text: RULER_NOTE, sizeMm: 2.2, x: 0, y: 0, angleDeg: 0 }])) textImages.set(k, v);   /* 100mm の目盛りの一文（日本語）は、文字と同じく画像にする */
-  const bytes = docToPdf(pdfDoc, { textImages, ruler, paper: paper.startsWith('a3') ? 'a3' : 'a4', landscape: paper.endsWith('l'), includeHoles: $('outHoles').checked, calibration: $('outCalib').checked ? calibration : null, holeDot: printDotMm(), marginMm: 5, printLines: true, mainMm: printLineWidths().mainMm, strokeMm: printLineWidths().thinMm });   /* 実線は黒・外形の線は太く（白黒プリンタで、青の細線が点線に見えた） */   /* 余白は印刷と同じ 5mm（印刷範囲 200×287） */
+  if (ruler) for (const [k, v] of pdfTextImages([{ id: '__ruler_note', type: 'text', text: RULER_NOTE, sizeMm: 2.2, x: 0, y: 0, angleDeg: 0 }, ...rulerYMmOptions(PAGES[paper] || PAGES.a4).map(mm => ({ id: '__ruler_note_y' + mm, type: 'text', text: rulerYNote(mm), sizeMm: 2.2, x: 0, y: 0, angleDeg: 0 }))])) textImages.set(k, v);   /* 100mm の目盛りの一文（日本語）は、文字と同じく画像にする。縦の目盛りを置けないときの「縦（Y）は右の十字の間が ○mm」も（下の帯を空けないとき・空けるときの2つ。使うほうだけ PDF に入る） */
+  const bytes = docToPdf(pdfDoc, { textImages, ruler, paper: paper.startsWith('a3') ? 'a3' : 'a4', landscape: paper.endsWith('l'), includeHoles: $('outHoles').checked, calibration: $('outCalib').checked ? syncCalibration() : null, holeDot: printDotMm(), marginMm: 5, printLines: true, mainMm: printLineWidths().mainMm, strokeMm: printLineWidths().thinMm });   /* 実線は黒・外形の線は太く（白黒プリンタで、青の細線が点線に見えた） */   /* 余白は印刷と同じ 5mm（印刷範囲 200×287） */
   exportFile('leather-pattern.pdf', bytes, 'application/pdf', saved => { $('hint').textContent = t('pdfExported', { n: bytes.pages, s: bytes.skippedText }) + (ruler && !bytes.rulerPlaced ? ' ' + t('rulerNoSpace') : '') + outScopeNote() + dedupeNote() + savedTo(saved); setTimeout(supportNudge, 1200); });
 }
 /** 図面を PNG に描いてダウンロード。dpi 指定・白背景／透明。画素数が 5,000 万を超えるときは dpi を落とす。 */
@@ -4976,7 +5001,7 @@ function printPages(target, { dots = true } = {}) {
   document.documentElement.style.setProperty('--page-w', pageMm.w + 'mm'); document.documentElement.style.setProperty('--page-h', pageMm.h + 'mm');
   setPageStyle($('paper').value);
   $('hint').textContent = t('printHint', { n: layout.pages.length }) + (own ? outScopeNote() : '');
-  measuredCalibration = { fx: calib?.fx ?? 1, fy: calib?.fy ?? 1 };
+  measuredCalibration = { fx: calib?.fx ?? 1, fy: calib?.fy ?? 1 }; measuredOrient = paperOrient();   /* 測った値は、印刷したときの用紙の向きの補正として覚える */
   if (typeof window.alert === 'function') window.alert(t('printHint', { n: layout.pages.length }) + (own ? outScopeNote() : ''));
   if (typeof window.print === 'function') { window.print(); setTimeout(supportNudge, 1200); }   /* 印刷の画面を閉じたあとに、応援の案内を1回だけ */
   return layout;
@@ -4987,22 +5012,23 @@ function printCalibration() {
   const scaleDoc = newDoc();
   /* 紙に、どの線を測るかを1行入れる。この文が、L字の左に 8mm の余白も作る（事業主 2026-12-10「Y方向のスケールが印刷時に出てこないですがどこを計測すればいいですか？」：
      縦の線は、印刷範囲の左端から 2mm（余白 5mm と合わせて紙の端から 7mm）にあり、印刷の余白を「なし」にすると、プリンターが刷れない範囲に入って、縦の線だけ消えた。横の線は上端から 7mm あるので出た） */
-  scaleDoc.shapes = [...calibrationScale(), { type: 'text', layer: 'guide', x: -8, y: -9, text: t('calibPrintNote'), sizeMm: 3, angleDeg: 0 }].map((s,i) => ({...s,id:'calibration-'+i}));
+  scaleDoc.shapes = [...calibrationScale(), { type: 'text', layer: 'guide', x: -8, y: -9, text: t('calibPrintNote'), sizeMm: 3, angleDeg: 0 }, { type: 'text', layer: 'guide', x: -8, y: 116, text: t('calibPrintOrient', { o: calibOrientName(paperOrient()) }), sizeMm: 3, angleDeg: 0 }].map((s,i) => ({...s,id:'calibration-'+i}));   /* どの向きの用紙で刷った紙かも書く（補正は向きごとに覚える） */
+  scaleDoc.noRuler = true;
   return printPages(scaleDoc);
 }
 function applyMeasured() {
   const fx = calibrationFactor(100, Number($('measX').value)), fy = calibrationFactor(100, Number($('measY').value));
   if (!fx || !fy) { $('hint').textContent = t('invalidNumber'); return; }
-  saveCalibration({ fx: measuredCalibration.fx * fx, fy: measuredCalibration.fy * fy }); $('outCalib').checked = true; $('hint').textContent = t('calibSaved');
+  const o = measuredOrient || paperOrient();   /* 測った紙を刷ったときの用紙の向き（刷ったあとに用紙を切り替えても、刷った向きの値として覚える） */
+  saveCalibration({ fx: measuredCalibration.fx * fx, fy: measuredCalibration.fy * fy }, o); $('outCalib').checked = true; $('hint').textContent = t('calibSaved', { o: calibOrientName(o) });
 }
 function initOutput() {
   $('exportSvg').onclick = exportSvg; $('exportDxf').onclick = exportDxf; $('exportLcc').onclick = exportLcc; $('exportPdf').onclick = exportPdf; $('exportPng').onclick = exportPng; $('print').onclick = () => printPages(); if ($('printFitDims')) $('printFitDims').onclick = () => { fitDimsToOnePage(); draw(); };
   restorePrintLines();   /* 印刷・PDF の線の太さの欄（覚えた値を戻す） */
-  for (const id of ['printGuide', 'paper', 'outHoles', 'printRuler']) $(id)?.addEventListener('change', () => draw());   /* 印刷ガイドの出し入れ・用紙・縫い穴のチェックで、ガイドを描き直す */
+  for (const id of ['printGuide', 'paper', 'outHoles', 'printRuler']) $(id)?.addEventListener('change', () => { if (id === 'paper') syncCalibration(); draw(); });   /* 用紙の向きを変えたら、その向きの補正に入れ替えて、欄の下の表示を直す（印刷・PDF・印刷ガイドも、使う直前に同じ入れ替えをする） */   /* 印刷ガイドの出し入れ・用紙・縫い穴のチェックで、ガイドを描き直す */
   canvas.addEventListener('dragover', e => { e.preventDefault(); });
   canvas.addEventListener('drop', e => { e.preventDefault(); const file = e.dataTransfer?.files?.[0]; if (file) openFile(file); });
-  $('placeScale').onclick = placeScale; $('applyMeasured').onclick = applyMeasured; $('resetCalib').onclick = () => { measuredCalibration = {fx:1,fy:1}; saveCalibration({ fx: 1, fy: 1 }); $('measX').value = $('measY').value = '100'; };
-  $('restartCalib').onclick = () => { saveCalibration({fx:1,fy:1}); $('outCalib').checked = true; printCalibration(); };
+  $('placeScale').onclick = placeScale; $('applyMeasured').onclick = applyMeasured; $('resetCalib').onclick = () => { measuredCalibration = {fx:1,fy:1}; measuredOrient = null; calibStore = { p: null, l: null }; persistCalibration(); $('measX').value = $('measY').value = '100'; };   /* 「補正を戻す」は、縦置き・横置きの両方を消す */  $('restartCalib').onclick = () => { saveCalibration({fx:1,fy:1}); $('outCalib').checked = true; printCalibration(); };
   $('verifyCalib').onclick = printCalibration;
   loadCalibration();
   restorePrintDots(); for (const id of ['printDots', 'printDotD']) $(id).addEventListener('change', savePrintDots);
@@ -7242,13 +7268,13 @@ function openNestWin() { $('nestCard').hidden = false; setCardWin('nestCard', tr
 /** 図面に自前の定規があるか（事業主 2026-12-03・決定A「自前の定規がある型紙では 100mm の目盛りを足さない」）：販売用の書式（定型句「販売型紙（一式）」・用紙に並べるの書式）の「50 mm」、または「50mm目盛」の注意書きが、見えている層にあれば true。 */
 function ownRulerIn(d = doc) { const shown = s => !d?.layers || d.layers.find(l => l.id === s.layer)?.visible !== false; return (d?.shapes || []).some(s => s.type === 'text' && shown(s) && (/^50\s*mm$/.test(String(s.text || '').trim()) || /50\s*mm\s*目盛/.test(String(s.text || '')))); }
 /** 印刷・PDF に 100mm の目盛りを入れるか：「100mmの目盛りを入れる」に印があり、図面に自前の定規が無いとき（定規が二重にならない）。 */
-function printRulerOn(d = doc) { return $('printRuler')?.checked !== false && !ownRulerIn(d); }
+function printRulerOn(d = doc) { return $('printRuler')?.checked !== false && !d?.noRuler && !ownRulerIn(d); }   /* noRuler＝校正スケールの紙（自前のL字がある。L字は補正を掛けた長さ、目盛りは掛けない長さなので、同じ紙に並べない） */
 /** 100mm の目盛りの場所の答えを覚えておくための鍵（formats.js の rulerSlotMemo）：図面の版（commitSeq）と、出す図形・穴の id。図面を直す（commit）か、出すものが変われば、計算し直す。
  *  確定していない動き（ドラッグ中）は図面の版が変わらないので、置いたとき（commit）に計算し直す。 */
 function rulerMemoKey(shapes, holes) { return commitSeq + '|' + shapes.map(s => s.id).join(',') + '|' + holes.map(h => h.id).join(','); }
 function printPlan(base, shapes, holes) {
   const b0 = bboxOfDoc({ ...base, shapes, holes }); if (!b0) return null;
-  const calib = $('outCalib')?.checked ? calibration : null, pageMm = PAGES[$('paper').value] || PAGES.a4, r = printPagesPlan(b0, shapes, pageMm, 10, calib, printRulerOn(base) ? { doc: base, shapes, holes, key: base === doc ? rulerMemoKey(shapes, holes) : null } : null);
+  const calib = $('outCalib')?.checked ? syncCalibration() : null, pageMm = PAGES[$('paper').value] || PAGES.a4, r = printPagesPlan(b0, shapes, pageMm, 10, calib, printRulerOn(base) ? { doc: base, shapes, holes, key: base === doc ? rulerMemoKey(shapes, holes) : null } : null);
   return { ...r, calib, pageMm };
 }
 /** 印刷ガイド（事業主の要望 2026-11-11「印刷ガイド機能があったらいい」）：いま印刷・書き出しされるものの範囲に、印刷1ページぶんの範囲を重ねて出す。1ページに収まれば緑、分かれるなら赤とページ数。画面だけ（印刷・書き出しには出ない）。
