@@ -437,8 +437,11 @@ body.day::before { content: ""; position: fixed; left: 0; right: 0; top: 0; heig
 .lbl.area { color: var(--ink); text-shadow: none; }
 
 /* 区分で絞り込む（下の一覧の左端・スクロールしても左に残る） */
-.dsel { position: sticky; left: 0; z-index: 1; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px 0 14px; border-radius: 999px; background: rgba(11,14,28,0.92); border: 1px solid var(--line-strong); font: 12px var(--sans); color: var(--muted); letter-spacing: 0.06em; }
+.dsel { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px 0 14px; border-radius: 999px; background: rgba(11,14,28,0.92); border: 1px solid var(--line-strong); font: 12px var(--sans); color: var(--muted); letter-spacing: 0.06em; }
 .dsel.on { border-color: var(--gold); background: rgba(43,55,99,0.95); color: var(--gold); }
 .dsel select { appearance: none; -webkit-appearance: none; background: transparent; border: 0; color: var(--ink); font: 13px var(--serif); letter-spacing: 0.04em; padding: 10px 22px 10px 2px; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: right 9px center, right 4px center; background-size: 5px 5px; background-repeat: no-repeat; }
 .dsel select:focus-visible { outline: 1px solid var(--gold); border-radius: 6px; }
 .dsel option { color: #111; }
+/* 指定・登録の時期で並べたときは、一覧のボタンに年を添える */
+.chip .yr { display: none; margin-left: 8px; font: 11px var(--sans); color: var(--muted); letter-spacing: 0.04em; }
+.chips.by-year .chip .yr { display: inline; }

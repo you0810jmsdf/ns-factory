@@ -1207,6 +1207,48 @@ filterSel.addEventListener('change', () => applyFilter(filterSel.value));
   applyFilter(d0);
 }
 
+// 指定・登録された時期で並べ替える（下の一覧と探す窓）。和暦（昭和47年など）を西暦に直して比べる。選んだ並びは、この端末に覚えておく
+const SORT_KEY = 'bunkazai-note-sort';
+const ERA0 = { '明治': 1867, '大正': 1911, '昭和': 1925, '平成': 1988, '令和': 2018 };
+function desigYear(s) {
+  const m = /(明治|大正|昭和|平成|令和)(元|\d+)年/.exec(s.designated || '');
+  return m ? ERA0[m[1]] + (m[2] === '元' ? 1 : Number(m[2])) : null;
+}
+shrines.forEach((s, i) => { s._dy = desigYear(s); s._ord = i; });
+chipsEl.querySelectorAll('.chip[data-id]').forEach((b) => {
+  const s = shrines.find((x) => x.id === b.dataset.id);
+  if (s && s.designated) { const y = document.createElement('small'); y.className = 'yr'; y.textContent = s.designated; b.appendChild(y); }
+});
+const SORTS = [['', 'いつもの順'], ['new', '指定が新しい順'], ['old', '指定が古い順']];
+const sortEl = document.createElement('label');
+sortEl.className = 'dsel'; sortEl.id = 'dsort';
+sortEl.innerHTML = `<span>並び</span><select aria-label="指定・登録された時期で並べ替える">${SORTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
+filterEl.after(sortEl);
+const sortSel = sortEl.querySelector('select');
+let curSort = '';
+function sortList(list) {   // 年の分からない物は最後に。同じ年は、いつもの順
+  if (!curSort) return list;
+  const k = curSort === 'new' ? -1 : 1;
+  return list.slice().sort((a, b) => (a._dy == null) - (b._dy == null) || k * ((a._dy || 0) - (b._dy || 0)) || a._ord - b._ord);
+}
+function applySort(v) {
+  if (!SORTS.some(([x]) => x === v)) v = '';
+  curSort = v;
+  const byId = new Map([...chipsEl.querySelectorAll('.chip[data-id]')].map((b) => [b.dataset.id, b]));
+  sortList(shrines).forEach((s) => { const b = byId.get(s.id); if (b) chipsEl.appendChild(b); });   // 区分と並びの選択欄は先頭のまま
+  chipsEl.classList.toggle('by-year', !!v);
+  sortSel.value = v; sortEl.classList.toggle('on', !!v);
+  chipsEl.scrollLeft = 0;
+  if (!$('finder').hidden) renderFinder();
+  try { localStorage.setItem(SORT_KEY, v); } catch (e) { /* 保存できなくても並べ替えは効く */ }
+}
+sortSel.addEventListener('change', () => applySort(sortSel.value));
+{
+  let v0 = '';
+  try { v0 = localStorage.getItem(SORT_KEY) || ''; } catch (e) { v0 = ''; }
+  applySort(v0);
+}
+
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function refs(ids) {
   if (!ids || !ids.length) return '';
@@ -1953,14 +1995,14 @@ function finderMatch(q) {
 }
 function renderFinder() {
   const q = $('finderIn').value;
-  const list = finderMatch(q).filter((s) => !s._off);   // 区分で絞り込んでいるときは、その区分だけ
+  const list = sortList(finderMatch(q).filter((s) => !s._off));   // 区分で絞り込んでいるときは、その区分だけ。並びは一覧と同じ
   const visited = new Set(stamps.all().map((v) => v.shrineId));
   const nm = (s) => shName(s);
   $('finderCount').textContent = EN ? `${list.length} of ${shrines.length} shrines` : `${list.length}／${shrines.length}件${curFilter ? `（${curFilter}だけを表示中。一覧の左端の「区分」で切り替え）` : ''}`;
   $('finderList').innerHTML = list.length ? list.map((s) => {
     const en = EN && enData.shrines[s.id];
     const place = en ? en.place : `${s.pref} ${s.city || ''}`;
-    const sub = `${esc(s.designation)}・${esc(s.kind)}${s.era ? '｜' + esc(s.era) : ''}`;
+    const sub = `${esc(s.designation)}・${esc(s.kind)}${curSort && s.designated ? '｜' + esc(s.designated) + 'に指定・登録' : s.era ? '｜' + esc(s.era) : ''}`;
     return `<li><button type="button" data-shrine="${esc(s.id)}" data-finderpick="1"><b>${esc(nm(s))}${visited.has(s.id) ? `<span class="vis">${EN ? 'visited' : '訪問ずみ'}</span>` : ''}</b><small>${sub}</small></button></li>`;
   }).join('') : `<li><small>${EN ? 'No shrine found. Try another word (e.g. a prefecture or a deity).' : '見つかりませんでした。別の言葉（「仏像」「獅子舞」「鎌倉」など）でお試しください。'}</small></li>`;
 }
