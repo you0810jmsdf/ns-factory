@@ -101,7 +101,7 @@ import { DATA_STITCH_COLORS } from './data/stitch-colors.js';
 import { putImage, getImage, deleteImage, shrinkDataUrl } from './imgstore.js';
 import { encodeStacks, decodeStacks, saveUndoRecord, loadUndoRecord, clearUndoRecord, saveFilesRecord, loadFilesRecord, saveRecentFiles, loadRecentFiles, RECENT_FILES_MAX, UST_SUB_KEY } from './undostore.js';
 import { laminateCheck, laminateNow, partBox, lamFoldSpec, lamRimRelayout, lamRimBendZones, lamButtonPlan, lamBendGrowPlan, lamBendGrowApply, lamPartCircles, lamBendGuides, lamApexPlan } from './laminate.js';
-import { saveToSharedDir, canPickDir, getSavedDir, BUGDIR_NAME } from './bugdir.js';
+import { saveToSharedDir, canPickDir, getSavedDir, waitWithin, BUGDIR_NAME } from './bugdir.js';
 import { postChat, postImage, postImageDirect } from './ai_client.js';
 import { BINDER_SPECS } from './data/binder.js';
 import { PHRASES_KEY, parsePhrases, serializePhrases, upsertPhrase, removePhrase, phraseLines, phraseShapes, mergePhrases, PHRASE_LINE_GAP, PHRASE_HISTORY_KEY, parsePhraseHistory, pushPhraseHistory, serializePhraseHistory } from './phrases.js';
@@ -4574,11 +4574,21 @@ function initDesign() {
   $('ctx-lattice-round').onclick = () => { hideCtxMenu(); removeLatticeLines('both'); };
   $('ctx-move').onclick = () => { hideCtxMenu(); setCardWin('moveCard', true); $('moveDx').focus?.(); $('moveDx').select?.(); };   /* 移動のカードは、右列でなく窓で開く（事業主指示 2026-10-21） */   /* 右クリック → 移動…（選んだ図形・菱目を、距離を入れて動かす。移動カードを開いて距離の欄に入る・事業主の質問 2026-10-20「菱目の移動のボタンがみつからない」） */
   $('bugLog').onclick = async e => { /* 不具合記録：操作の記録と図面を、共有フォルダ（OneDrive の中のフォルダ。いちど選ぶと次から自動）へ保存する。使えないブラウザ・選ばなかったときは、ダウンロードに保存（外部へは送らない） */
-    const r = bugReport(), name = bugReportName(), text = JSON.stringify(r), shared = bugLogUsesSharedDir(), repick = shared && !!e?.shiftKey;   /* 共有フォルダ（OneDrive）を選ぶのは作者の端末だけ。ほかの人は飛ばして、ダウンロードに保存する（事業主決定 2026-11-04） */
-    if (shared && canPickDir() && (repick || !(await getSavedDir()))) $('hint').textContent = t('bugLogPick');
-    const res = shared ? await saveToSharedDir(name, text, { repick }) : { status: 'skipped' };
-    if (res.status === 'saved') { $('hint').textContent = t('bugLogSavedDir', { n: r.log.length, dir: res.dir }) + (res.expected ? '' : ' ' + t('bugLogWrongDir', { name: BUGDIR_NAME })) + (res.why && !repick ? ' ' + t('bugLogWhy', { why: res.why }) : ''); if (!repick) openFeedback(true); return; }   /* 保存のあと、一言を送る窓を開く（送るかどうかは本人が決める。保存先の選び直し＝Shift のときは開かない） */ /* 約束のフォルダ名でなければ、共有されない場所かもしれないと知らせる */
-    download(name, text, 'application/json', false); $('hint').textContent = t('bugLogSaved', { n: r.log.length }) + (res.status === 'cancelled' || res.status === 'error' ? ' ' + t('bugLogFallback') : ''); if (!repick) openFeedback(true);
+    /* 押したら、すぐ案内を出す。途中でブラウザが答えを返さない・失敗したときも、黙って止まらず、理由を出して、ダウンロードに保存する（事業主 2026-12-10「不具合記録ボタンをおしても反応がない」：共有フォルダには、この日の記録が1件も無かった。どこで止まったかは分からなかったので、止まった場所が次の記録に残るようにした） */
+    $('hint').textContent = t('bugLogBusy'); let r = null, name = '', text = '', repick = false;
+    try {
+      r = bugReport(); name = bugReportName(); text = JSON.stringify(r); const shared = bugLogUsesSharedDir(); repick = shared && !!e?.shiftKey;   /* 共有フォルダ（OneDrive）を選ぶのは作者の端末だけ。ほかの人は飛ばして、ダウンロードに保存する（事業主決定 2026-11-04） */
+      if (shared && canPickDir() && (repick || !(await waitWithin(getSavedDir(), 4000, 'db').catch(() => null)))) $('hint').textContent = t('bugLogPick');
+      const res = shared ? await saveToSharedDir(name, text, { repick, onStep: step => { if (step === 'ask') $('hint').textContent = t('bugLogAskPerm'); } }) : { status: 'skipped' };
+      if (res.status === 'saved') { $('hint').textContent = t('bugLogSavedDir', { n: r.log.length, dir: res.dir }) + (res.expected ? '' : ' ' + t('bugLogWrongDir', { name: BUGDIR_NAME })) + (res.why && !repick ? ' ' + t('bugLogWhy', { why: res.why }) : ''); if (!repick) openFeedback(true); return; }   /* 保存のあと、一言を送る窓を開く（送るかどうかは本人が決める。保存先の選び直し＝Shift のときは開かない） */ /* 約束のフォルダ名でなければ、共有されない場所かもしれないと知らせる */
+      const failed = res.status === 'cancelled' || res.status === 'error';
+      if (res.status === 'error') { r.sharedDirError = String(res.message || ''); text = JSON.stringify(r); }   /* 共有フォルダへ保存できなかった理由を、記録の中にも残す */
+      download(name, text, 'application/json', false); $('hint').textContent = t('bugLogSaved', { n: r.log.length }) + (failed ? ' ' + t('bugLogFallback') + (res.status === 'error' && res.message ? ' ' + t('bugLogWhyFail', { why: res.message }) : '') : ''); if (!repick) openFeedback(true);
+    } catch (err) {
+      const why = String(err?.message || err);
+      try { if (!text) text = JSON.stringify({ kind: 'ncad-bug-report', savedAt: new Date().toISOString(), app: $('buildVer')?.textContent ?? '', error: String(err?.stack || err), log: opLog.slice() }); download(name || bugReportName(), text, 'application/json', false); $('hint').textContent = t('bugLogFailedSaved', { why }); }
+      catch (err2) { $('hint').textContent = t('bugLogFailed', { why: why + ' / ' + String(err2?.message || err2) }); }
+    }
   };
   $('regSend').onclick = doRegister; $('regCheck').onclick = doRegCheck; $('regClose').onclick = () => $('regDialog').close(); registration.refresh();
   $('regLater').onclick = () => { $('regDialog').close(); regGateOn = false; $('hint').textContent = t('regLaterHint'); };   /* 今回だけ通す（このページを開いている間。次に開いたら、また聞く） */   /* 最初の登録で、サーバーにつながらないときだけ出る「今は使う」（次に開いたとき、また聞く） */
@@ -4975,7 +4985,9 @@ function placeScale() { const b = bboxOfDoc(doc), o = b ? { x: b.minX, y: b.maxY
 /** 校正だけの一時文書を印刷する。作業中の型紙とUndoは変更しない。 */
 function printCalibration() {
   const scaleDoc = newDoc();
-  scaleDoc.shapes = calibrationScale().map((s,i) => ({...s,id:'calibration-'+i}));
+  /* 紙に、どの線を測るかを1行入れる。この文が、L字の左に 8mm の余白も作る（事業主 2026-12-10「Y方向のスケールが印刷時に出てこないですがどこを計測すればいいですか？」：
+     縦の線は、印刷範囲の左端から 2mm（余白 5mm と合わせて紙の端から 7mm）にあり、印刷の余白を「なし」にすると、プリンターが刷れない範囲に入って、縦の線だけ消えた。横の線は上端から 7mm あるので出た） */
+  scaleDoc.shapes = [...calibrationScale(), { type: 'text', layer: 'guide', x: -8, y: -9, text: t('calibPrintNote'), sizeMm: 3, angleDeg: 0 }].map((s,i) => ({...s,id:'calibration-'+i}));
   return printPages(scaleDoc);
 }
 function applyMeasured() {
@@ -6532,7 +6544,9 @@ function clipboardText() {
 /** 貼り付ける図形全体の中心を、マウスの位置に置くときの、置き場所。マウスの位置は磁石・スナップを効かせる（事業主指示 2026-10-17：中心に貼り付けられない・スナップが効いていない） */
 function pasteTarget(data) {
   /* 中心は、見える図形だけで出す（菱目の持ち主の、見えない補助の線は入れない。入れると、薄い図がカーソルから大きくずれた） */
-  const all = data.payload.shapes || [], vis = all.filter(s => !s.holeLink), bb = bboxOfDoc({ shapes: vis.length ? vis : all, holes: [] }), k = Number($('pasteScale').value) || 1, cx = bb ? (bb.minX + bb.maxX) / 2 : 0, cy = bb ? (bb.minY + bb.maxY) / 2 : 0;
+  /* 菱目だけの貼り付け（見える図形が無い）は、菱目の集まりの中心をカーソルに合わせる（事業主 2026-12-10「コピーで菱目が消える」：それまでは、見えない補助の線の中心が基準で、菱目1個を貼ると、カーソルから平均 56mm・最大 90mm 離れた所に置かれ、画面の外へ消えたように見えた） */
+  const all = data.payload.shapes || [], vis = all.filter(s => !s.holeLink), hs = vis.length ? [] : (data.payload.holes || []).filter(h => Number.isFinite(h.x) && Number.isFinite(h.y));
+  const bb = hs.length ? { minX: Math.min(...hs.map(h => h.x)), maxX: Math.max(...hs.map(h => h.x)), minY: Math.min(...hs.map(h => h.y)), maxY: Math.max(...hs.map(h => h.y)) } : bboxOfDoc({ shapes: vis.length ? vis : all, holes: [] }), k = Number($('pasteScale').value) || 1, cx = bb ? (bb.minX + bb.maxX) / 2 : 0, cy = bb ? (bb.minY + bb.maxY) / 2 : 0;
   /* 貼る図形の点（端・中点・中心）のどれかが、今ある図形の点に近づいたら、ぴたりと合わせる（事業主 2026-12-01「基準線を重ね合わせられない」「線のスナップが効かない」：これまでは、全体の中心しか吸着しなかった） */
   const reach = magnetRadiusMm();
   if (reach > 0 && pasteGhost && pasteGhost.data === data) {
@@ -6881,10 +6895,14 @@ $('moveApply').onclick = applyMove;
 function applyMoveCopy() {
   const dx = Number($('moveDx').value), dy = Number($('moveDy').value);
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) { $('hint').textContent = t('invalidNumber'); return; }
-  if (!selectedShapeIds().size) { $('hint').textContent = t('moveCopyNeed'); return; }
+  /* 菱目だけを選んでいるときも、複製して動かす（事業主 2026-12-10「菱目だけ移動したい。もしくは間がぬけてしまった菱目を補間したい」：となりの菱目を、ピッチぶんずらして複製すれば、抜けた所を埋められる。それまでは「複製できるのは図形です」と断っていた） */
+  const holesOnly = !selectedShapeIds().size;
+  if (holesOnly && !selectedHoleIdSet().size) { $('hint').textContent = t('moveCopyNeed'); return; }
   if (dx === 0 && dy === 0) { $('hint').textContent = t('invalidNumber'); return; }   /* 0 だと、元と重なった複製ができるだけ */
   movePending = false;   /* 確定：予定位置の影は消す */
-  copySelectedOffsets([{ dx, dy }]); $('hint').textContent = t('movedCopy', { x: dx, y: dy });
+  const holes0 = doc.holes.length;
+  copySelectedOffsets([{ dx, dy }]); const made = doc.holes.length - holes0;   /* すでに同じ菱目がある位置へは、重ねて置かない（commit の重複除き）ので、増えた数で言う */
+  $('hint').textContent = !holesOnly ? t('movedCopy', { x: dx, y: dy }) : made > 0 ? t('movedCopyHoles', { n: made, x: dx, y: dy }) : t('movedCopyHolesDup');
 }
 $('moveCopy').onclick = applyMoveCopy;
 /** 範囲を選んで形を伸ばす（ストレッチ）（事業主 2026-10-29「範囲を選んで形を伸ばす機能を作って。右クリックの移動から使えるようにして、寸法も追従させて」）：移動カードの右へ・下への数字と、図面で四角に囲んだ範囲で、範囲に入る点だけを動かす（入らない点は動かない＝形が伸びる）。

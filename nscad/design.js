@@ -1409,7 +1409,8 @@ export function convexMinWidth(ps) {
  *  ①切り口が、ピースの外に出ない（ほかの辺を横切らない・真ん中がピースの中）。
  *  ②切り口のそばに、細い所を作らない（切り口の上の点から、ピースのふちまでの距離が、端からの距離×k と 最小の幅の半分 の小さいほう以上）。
  *  ③できた2つのピースのどちらにも、丸い広さがある（直径が、最小の幅の 6 割ほどの円が入る）。へこみのある形には「いちばん細い所の幅」が決められないので、その代わり。
- *  端を置けない「角」は、前後 3mm の曲がりの合計が 25°を超える頂点だけ（ゆるい曲線の途中には、端を置ける）。
+ *  端を置けない「角」は、前後 3mm の曲がりの合計が 25°を超える頂点だけ（ゆるい曲線の途中には、端を置ける）。これは、へこみのない外形でも同じ（丸・だ円も切れる・2026-12-10）。
+ *  その結果、ゆるい曲線（半径が約 14mm 以上）を持つ、へこみのない外形は、同じ種でも、2026-12-10 12:31 版までとは違う線になる（事業主に確認済み）。角だけの形（四角・多角形）は変わらない。
  */
 const rpTurnDeg = (a, b, c) => { const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y; return Math.hypot(ux, uy) < 1e-9 || Math.hypot(vx, vy) < 1e-9 ? 0 : Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) * 180 / Math.PI; };
 function rpCornerFlags(ps) {
@@ -1482,8 +1483,8 @@ function randomCutLinesOnce(outline, { count = 6, minSide = 20, seed = 1, minAng
       let e1 = pick(), e2 = pick(); if (e1 === e2) continue; if (e1 > e2) [e1, e2] = [e2, e1];
       const u1 = 0.08 + 0.84 * rnd(), u2 = 0.08 + 0.84 * rnd(), lerp = (i, u) => ({ x: ps[i].x + (ps[(i + 1) % m].x - ps[i].x) * u, y: ps[i].y + (ps[(i + 1) % m].y - ps[i].y) * u });
       const P1 = lerp(e1, u1), P2 = lerp(e2, u2), cl = Math.hypot(P2.x - P1.x, P2.y - P1.y); if (cl < 1.5 * minSide) continue;
-      const cf = concave ? cornerFlags(ps) : null;   /* へこみのある外形：端を置けないのは「角」の近くだけ（曲線の途中の点は角ではない） */
-      if ([P1, P2].some(P => ps.some((v, i) => (!cf || cf[i]) && Math.hypot(v.x - P.x, v.y - P.y) < endSep) || ends.some(v => Math.hypot(v.x - P.x, v.y - P.y) < endSep))) continue;
+      const cf = cornerFlags(ps);   /* 端を置けないのは「角」の近くだけ（ゆるい曲線の途中の点は角ではない）。へこみのない外形でも同じにした：丸・だ円は、全部の点が頂点なので、どこにも端を置けず、1本も切れなかった（事業主 2026-12-10 決定A「丸やだ円の外形でも切れるようにする」）。四角のような角だけの形は、全部の頂点が角なので、今までと同じ */
+      if ([P1, P2].some(P => ps.some((v, i) => cf[i] && Math.hypot(v.x - P.x, v.y - P.y) < endSep) || ends.some(v => Math.hypot(v.x - P.x, v.y - P.y) < endSep))) continue;
       const cu = { x: (P2.x - P1.x) / cl, y: (P2.y - P1.y) / cl }, ang = i => { const e = { x: (ps[(i + 1) % m].x - ps[i].x) / lens[i], y: (ps[(i + 1) % m].y - ps[i].y) / lens[i] }; return Math.acos(Math.min(1, Math.abs(cu.x * e.x + cu.y * e.y))) * 180 / Math.PI; };
       const onBase = i => distToShape(basePoly, { x: (ps[i].x + ps[(i + 1) % m].x) / 2, y: (ps[i].y + ps[(i + 1) % m].y) / 2 }) < 1e-6;   /* その辺が外周線か（そうでなければ、すでに切ったカット線） */
       if (ang(e1) < (onBase(e1) ? minAngle : minAngleCut) || ang(e2) < (onBase(e2) ? minAngle : minAngleCut)) continue;
