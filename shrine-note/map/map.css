@@ -179,8 +179,9 @@ body:not(.open) .credit span:nth-child(2) { display: none; }
   .sheet .grab { display: none; }
   #sheetBody { padding: 28px 28px 40px; }
   /* 写真は地図側（左寄り）に浮かべる */
-  body.open .photo { right: auto; left: 5vw; top: auto; bottom: 9vh; width: min(30vw, 400px); }
-  body.open .photo.compact { width: min(30vw, 400px); left: 5vw; right: auto; top: auto; bottom: 9vh; }
+  /* 写真の説明文が画面下の出典の文（.credit）に重ならないよう、出典の高さ（--credit-h・map.js が測る）より上に置く（2026-12-10） */
+  body.open .photo { right: auto; left: 5vw; top: auto; bottom: max(9vh, calc(var(--credit-h, 124px) + 16px)); width: min(30vw, 400px); }
+  body.open .photo.compact { width: min(30vw, 400px); left: 5vw; right: auto; top: auto; bottom: max(9vh, calc(var(--credit-h, 124px) + 16px)); }
   body.open .photo.compact figcaption { display: block; }
   body.open .credit { right: auto; left: 8px; align-items: flex-start; text-align: left; }
 }
