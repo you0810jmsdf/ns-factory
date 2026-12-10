@@ -500,7 +500,9 @@ shrines.forEach((s) => {
   labelsEl.appendChild(el);
   s._lbl = el;
 });
-areas.forEach((a) => { const el = document.createElement('div'); el.className = 'lbl area'; el.style.opacity = '0'; el.innerHTML = `<b>${a.pref} ${a.name}</b><small>${a.count}件の文化財</small>`; labelsEl.appendChild(el); a._lbl = el; });
+// 地域が多い（全国）ときは、札を「地域名＋件数」だけの小さな形にして重なりを減らす
+const AREA_COMPACT = areas.length > 6;
+areas.forEach((a) => { const el = document.createElement('div'); el.className = 'lbl area'; el.style.opacity = '0'; el.innerHTML = AREA_COMPACT ? `<b>${a.short || a.name}</b><small>${a.count}件</small>` : `<b>${a.pref} ${a.name}</b><small>${a.count}件の文化財</small>`; labelsEl.appendChild(el); a._lbl = el; });
 
 // ---------- 現在地と、最短経路の光の筋 ----------
 // 現在地はこの端末の画面の中だけで使い、送信も保存もしない。経路は地図上の最短（大圏）で、道路や鉄道の経路ではない。
@@ -979,8 +981,13 @@ function homeState() {
   const c = toWorld(137.2, 37.3);
   if (aspect < 0.8) {
     // スマホ縦: 列島の長い向き（南西→北東）を画面の縦に近づけ、真上寄りから大きく見せる
-    const a0 = areas[0], k = a0 ? 0.5 : 0;   // 掲載している地域が画面の外に出ないよう、中心を地域の側へ寄せる
-    return { tx: c.x + ((a0 ? a0._p.x : c.x) - c.x) * k, ty: 0, tz: c.z + ((a0 ? a0._p.z : c.z) - c.z) * k, dist: Math.max(15, distH * 0.62), az: -0.62, el: 0.98 };
+    // 掲載している地域が画面の外に出ないよう、中心を地域の広がりの真ん中へ寄せる
+    const xs = areas.map((a) => a._p.x), zs = areas.map((a) => a._p.z), wide = areas.length > 6, k = areas.length ? (wide ? 1 : 0.5) : 0;
+    let ax = areas.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : c.x, az = areas.length ? (Math.min(...zs) + Math.max(...zs)) / 2 : c.z;
+    // 全国に地域があるときは、下の案内文に九州が隠れないよう、中心を南西へずらして（地図を上へ寄せて）少し遠くから見る
+    // 右上のボタンの列に東北・関東が隠れないよう、東へもずらす（地図が左へ寄る）
+    if (wide) { ax += (Math.max(...xs) - ax) * 0.25; az += (Math.max(...zs) - az) * 0.3; }
+    return { tx: c.x + (ax - c.x) * k, ty: 0, tz: c.z + (az - c.z) * k, dist: Math.max(15, distH * 0.62) * (wide ? 1.6 : 1), az: -0.62, el: 0.98 };
   }
   return { tx: c.x, ty: 0, tz: c.z, dist: Math.max(20, Math.min(distW, distH * 1.6)) * 1.18, az: 0, el: 0.7 };
 }
@@ -988,7 +995,8 @@ let HOME = homeState();
 Object.assign(cam, HOME);
 let curArea = null;                 // いま見ている地域（全国を見ているときは null）
 const FAR_DIST = 2.2;               // これより遠いと、地域のあかりだけを見せる
-const isFar = () => !selected && cam.dist > FAR_DIST;
+// 地方のように広い地域を見ているときは、その地域の寄った距離より少し遠くまでを「近い」とみなす
+const isFar = () => !selected && cam.dist > (curArea ? Math.max(FAR_DIST, areaState(curArea).dist * 1.3) : FAR_DIST);
 const HINT_FAR = 'あかりをタップすると、その地域へ近づきます', HINT_NEAR = 'あかりをタップすると、その文化財が開きます';
 function areaState(a) {
   const narrow = innerWidth / innerHeight < 0.8;
@@ -2434,6 +2442,14 @@ function loop(now) {
     const ax = (lblPos.x * 0.5 + 0.5) * innerWidth, ay = (-lblPos.y * 0.5 + 0.5) * innerHeight;
     a._lbl.style.opacity = far && lblPos.z < 1 ? 0.96 : 0;
     const lw = a._lbl.offsetWidth || 150, lh = a._lbl.offsetHeight || 34;
+    if (AREA_COMPACT) {   // 札が多いときは、あかりの右・左・下・上の空いている所に置く。どこも空いていなければ出さない（あかりから離れた所へずらさない）
+      const hit = (x, y) => x < 8 || x + lw > innerWidth - 8 || placed.some((p) => x < p.x + p.w + 2 && p.x < x + lw + 2 && y < p.y + p.h + 2 && p.y < y + lh + 2);
+      const spot = [[ax + 16, ay - lh / 2], [ax - 16 - lw, ay - lh / 2], [ax - lw / 2, ay + 12], [ax - lw / 2, ay - lh - 12]].find(([x, y]) => !hit(x, y));
+      if (!spot) { a._lbl.style.opacity = 0; continue; }
+      placed.push({ x: spot[0], y: spot[1], w: lw, h: lh });
+      a._lbl.style.transform = `translate3d(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px, 0)`;
+      continue;
+    }
     const lx = Math.max(8, ax + 22 + lw > innerWidth - 8 ? ax - 22 - lw : ax + 22);   // 画面の右にはみ出すときは、あかりの左に出す
     let ly = ay - 22;
     for (let k = 0; k < placed.length; k++) {

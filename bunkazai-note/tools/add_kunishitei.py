@@ -1,27 +1,44 @@
 # -*- coding: utf-8 -*-
-"""隣接都県の国宝・重要文化財（建造物）を bunkazai.json に足す。
+"""国宝・重要文化財（建造物）を bunkazai.json に足す。
 
-使い方（build_data.py で印西市の分を作ったあとに実行する）:
-  python tools/add_kunishitei.py bunkazai.json tools/kunishitei_102_kanto3.json tools/kunishitei_desc.json tools/kunishitei_texts.json
+使い方（build_data.py で印西市の分を作ったあとに実行する。一覧・詳細・文はカンマ区切りで複数渡せる）:
+  python tools/add_kunishitei.py bunkazai.json \
+    tools/kunishitei_102_kanto3.json,tools/kunishitei_102_kokuho44.json \
+    tools/kunishitei_desc.json,tools/kunishitei_desc_kokuho44.json \
+    tools/kunishitei_texts.json,tools/kunishitei_texts_kokuho44.json
 
-- kunishitei_102_kanto3.json : 文化庁 国指定文化財等データベースの一覧（CSV出力を棟ごとにまとめたもの）
-- kunishitei_desc.json       : 各件の詳細ページから取った ふりがな・年代など（解説文の原文は表示に使わない）
-- kunishitei_texts.json      : 解説文を自分の言葉で書き直した要約・施設名・クイズ
-同じ都県の分は毎回入れ替える（何度実行しても重複しない）。
+- kunishitei_102_*.json : 文化庁 国指定文化財等データベースの一覧（CSV出力を棟ごとにまとめたもの）
+- kunishitei_desc*.json : 各件の詳細ページから取った ふりがな・年代など（解説文の原文は表示に使わない）
+- kunishitei_texts*.json: 解説文を自分の言葉で書き直した要約・施設名・クイズ
+茨城・埼玉・東京は都県ごと、ほかは地方ごと（京都・奈良・滋賀は府県ごと）にまとめる。
+国の分は毎回すべて入れ替える（何度実行しても重複しない）。
 """
 import io, json, os, re, sys
 
-out_path, list_path, desc_path, text_path = sys.argv[1:5]
+out_path = sys.argv[1]
+list_paths, desc_paths, text_paths = (a.split(',') for a in sys.argv[2:5])
 ACCESSED = '2026-12-10'
 DETAIL = 'https://kunishitei.bunka.go.jp/heritage/detail/102/'
 PUBLISHER = '文化庁 国指定文化財等データベース'
+# (地域id, 地図の札・戻るボタンに出す名前, 地域の名前, 寄ったときの距離, 都道府県)
 AREAS = [
-    {'id': 'ibaraki', 'pref': '茨城県'},
-    {'id': 'saitama', 'pref': '埼玉県'},
-    {'id': 'tokyo', 'pref': '東京都'},
+    ('ibaraki', '茨城県', '国宝・重文（建造物）', 1.5, ['茨城県']),
+    ('saitama', '埼玉県', '国宝・重文（建造物）', 1.2, ['埼玉県']),
+    ('tokyo', '東京都', '国宝・重文（建造物）', 1.0, ['東京都']),
+    ('tohoku', '東北', '国宝（建造物）', 4.0, ['北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県']),
+    ('kanto', '関東', '国宝（建造物）', 2.0, ['栃木県', '群馬県', '神奈川県', '千葉県']),
+    ('chubu', '中部', '国宝（建造物）', 3.5, ['新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県']),
+    ('shiga', '滋賀県', '国宝（建造物）', 1.3, ['滋賀県']),
+    ('kyoto', '京都府', '国宝（建造物）', 0.9, ['京都府']),
+    ('nara', '奈良県', '国宝（建造物）', 0.9, ['奈良県']),
+    ('kinki', '近畿', '国宝（建造物）', 2.2, ['三重県', '大阪府', '兵庫県', '和歌山県']),
+    ('chugoku', '中国', '国宝（建造物）', 3.0, ['鳥取県', '島根県', '岡山県', '広島県', '山口県']),
+    ('shikoku', '四国', '国宝（建造物）', 2.2, ['徳島県', '香川県', '愛媛県', '高知県']),
+    ('kyushu', '九州', '国宝（建造物）', 3.0, ['福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県']),
 ]
-AREA_OF = {a['pref']: a['id'] for a in AREAS}
-VIEW = {'ibaraki': 1.5, 'saitama': 1.2, 'tokyo': 1.0}
+AREA_OF = {p: a[0] for a in AREAS for p in a[4]}
+KUNI_AREAS = {a[0] for a in AREAS}
+LAT_MIN = 30.0   # 地図の範囲（map.js の LAT0）。沖縄はこの外なので入れない
 # 一覧の位置が明らかに違う件（所在地から置き直した目安の位置）
 FIX_POS = {'2161': (36.3724, 140.4688)}   # 板塔婆：一覧の位置が奈良にあるため、所在地（水戸市泉町）の目安へ
 
@@ -29,9 +46,10 @@ def load(p):
     return json.load(io.open(p, encoding='utf-8'))
 
 data = load(out_path)
-rows = load(list_path)['rows']
-desc = load(desc_path)
-texts = load(text_path)
+rows = [r for p in list_paths for r in load(p)['rows']]
+desc, texts = {}, {}
+for p in desc_paths: desc.update(load(p))
+for p in text_paths: texts.update(load(p))
 
 def era_ja(s):
     out = []
@@ -53,16 +71,23 @@ def city_of(addr, pref):
     m = re.match(r'(.{1,6}?[市区])', rest) or re.match(r'.+?郡(.+?[町村])', rest)   # 東村山市を「東村」と切らないよう、市・区を先に見る
     return m.group(1) if m else ''
 
-keep = [s for s in data['shrines'] if s.get('area') not in AREA_OF.values()]
+keep = [s for s in data['shrines'] if s.get('area') not in KUNI_AREAS]
 sources = [x for x in data['sources'] if not str(x['id']).startswith('kuni-')]
-items, missing = [], []
+items, missing, outside, seen = [], [], [], set()
 for (pref, name, iid, shubetsu, cls, jidai, jd, kd, addr, lat, lon, bld) in rows:
+    if iid in seen:
+        continue
+    seen.add(iid)
+    if pref not in AREA_OF:   # 2府県にまたがる件（琵琶湖疏水施設など）は、最初に出てくる府県に置く
+        pref = min((p for p in AREA_OF if p in pref + addr), key=lambda p: (pref + addr).find(p), default=pref)
+    lat, lon = FIX_POS.get(iid, (float(lat), float(lon)))
+    if lat < LAT_MIN or pref not in AREA_OF:
+        outside.append(name); continue
     t = texts.get(iid)
     if not t:
         missing.append(name); continue
     d = desc.get(iid, {})
     sid = 'kuni-' + iid.lstrip('0')
-    lat, lon = FIX_POS.get(iid, (float(lat), float(lon)))
     year = re.match(r'\d{3,4}', d.get('seireki', '') or '')
     designation = '国宝' if cls == '国宝' else '国指定'
     direct = cls == '国宝' and not kd      # 国宝の指定日が空＝重要文化財を経ずに、その日に国宝へ（迎賓館赤坂離宮）
@@ -90,19 +115,19 @@ for (pref, name, iid, shubetsu, cls, jidai, jd, kd, addr, lat, lon, bld) in rows
         'checked': ACCESSED,
     })
 
-areas = [a for a in data['areas'] if a['id'] not in AREA_OF.values()]
-for a in AREAS:
-    mine = [s for s in items if s['area'] == a['id']]
+areas = [a for a in data['areas'] if a['id'] not in KUNI_AREAS]
+for aid, short, aname, view, _ in AREAS:
+    mine = [s for s in items if s['area'] == aid]
     if not mine:
         continue
     lat = sorted(s['lat'] for s in mine)[len(mine) // 2]
     lon = sorted(s['lon'] for s in mine)[len(mine) // 2]
-    areas.append({'id': a['id'], 'name': '国宝・重文（建造物）', 'short': a['pref'], 'pref': a['pref'], 'lat': lat, 'lon': lon, 'view': VIEW[a['id']]})
+    areas.append({'id': aid, 'name': aname, 'short': short, 'pref': short, 'lat': lat, 'lon': lon, 'view': view})
 
 data['shrines'] = keep + items
 data['areas'] = areas
 data['sources'] = sources
-data['note'] = ('千葉県印西市の指定・登録文化財と、茨城県・埼玉県・東京都の国宝・重要文化財（建造物）。'
-                '印西市の分は印西市の公式ページ、都県の分は文化庁「国指定文化財等データベース」をもとに要約したもの（各件の出典を参照）。位置は目安。')
+data['note'] = ('千葉県印西市の指定・登録文化財と、茨城県・埼玉県・東京都の国宝・重要文化財（建造物）、全国の国宝（建造物）。'
+                '印西市の分は印西市の公式ページ、国の分は文化庁「国指定文化財等データベース」をもとに要約したもの（各件の出典を参照）。位置は目安。')
 io.open(out_path, 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
-print(len(keep), 'kept +', len(items), 'added;', 'missing texts:', len(missing), missing[:5])
+print(len(keep), 'kept +', len(items), 'added;', 'missing texts:', len(missing), missing[:5], '; outside map:', outside)
