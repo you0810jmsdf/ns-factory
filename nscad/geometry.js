@@ -1180,10 +1180,17 @@ export function stitchSegments(doc, { reach = 0.9, maxGap = 1.5, visible = () =>
       const half = (ap?.width || 0) / 2 * reach, th = angleOf(h) * Math.PI / 180, ux = Math.cos(th), uy = Math.sin(th), dot = ux * toward.x + uy * toward.y, k = dot >= 0 ? 1 : -1;
       return { x: h.x + k * ux * half, y: h.y + k * uy * half };
     };
+    /* 先端を選ぶ向き＝その穴の位置での、経路の進む向き（事業主 2026-12-10「角周辺のステッチが不自然」）。
+       前は、となりの穴へ向かう向きで選んでいた。角では、その向きが穴の傾きと直角に近くなり、入る糸と出る糸が同じ先端に集まって、矢じりの形になった。
+       経路の向きで選ぶと、どの穴でも、入る糸は前の先端・出る糸は後ろの先端（まっすぐな所は、今までと同じ）。経路の向き（s の増える向き）は、穴の並びと合うほうにそろえる。経路が無い穴は、となりの穴へ向かう向き */
+    const tans = new Map(); let dirSum = 0;
+    if (route) for (const h of hs) { try { const deg = pointAtLength(route, h.s).angleDeg; if (Number.isFinite(deg)) tans.set(h, { x: Math.cos(deg * Math.PI / 180), y: Math.sin(deg * Math.PI / 180) }); } catch { /* 向きが分からない穴は、となりの穴へ向かう向き */ } }
+    for (let i = 0; i + 1 < hs.length; i++) { const tn = tans.get(hs[i]); if (tn) dirSum += tn.x * (hs[i + 1].x - hs[i].x) + tn.y * (hs[i + 1].y - hs[i].y); }
+    const dir = dirSum < 0 ? -1 : 1, along = (h, chord) => { const tn = tans.get(h); return tn ? { x: tn.x * dir, y: tn.y * dir } : chord; };
     const link = (a, b) => {
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d < 1e-9) return;
       const tool = doc.tools?.find(t => t.id === a.toolId), pitch = (tool && tool.pitch) || 4; if (d > pitch * maxGap) return;
-      const fwd = { x: dx / d, y: dy / d }, rear = { x: -fwd.x, y: -fwd.y };
+      const chord = { x: dx / d, y: dy / d }, fa = along(a, chord), fwd = along(b, chord), rear = { x: -fa.x, y: -fa.y };
       const kind = holeAppearance(a, doc)?.kind === 'diamond' && holeAppearance(b, doc)?.kind === 'diamond' ? 'diamond' : 'round';   /* 太さを分けるための種類：両端とも菱目なら 'diamond'、丸目・スリットがからむなら 'round'（2026-10-28「丸目・スリットの縫い目の見た目（糸の太さの違い）を調整できるようにする」） */
       out.push({ pathId: path.id, a: tipOf(a, rear), b: tipOf(b, fwd), hex, kind });   /* 後ろの先端→前の先端（裏は、穴の傾きを反転してあるので、鏡像の斜めになる） */
     };

@@ -6064,7 +6064,10 @@ function applyThread() {
   let paths = doc.paths.filter(p => p.shapeIds.some(id => okIds.has(id)) || doc.holes.some(h => h.pathId === p.id && (selected.has(h.id) || range.has(h.id)))), whole = false;
   if (!paths.length && !selected.size) { paths = doc.paths.filter(p => doc.holes.some(h => h.pathId === p.id && holeVisible(h))); whole = true; }
   if (!paths.length) { $('hint').textContent = t('selectPathFirst'); return; }
-  commit(() => { for (const p of paths) { p.thread = th.id; p.threadHex = th.hex; } }); $('hint').textContent = t(whole ? 'threadAppliedAll' : 'threadApplied', { n: paths.length, name: th.label + ' ' + (th.jp || '') });
+  /* 糸の色を決めたら、糸の縫い目（ステッチのシミュレーション）を見せる（事業主 2026-12-10「糸の色を変えても菱目の色だけ変わるので、ステッチをシミュレーションして」）：
+     縫い目は「表示」→「ステッチ」が入っているときだけ描くので、切のままだと、菱目の色しか変わらなかった。切なら入れて、案内に書く（消すのは同じ所） */
+  const stitchOn = !viewShow.stitch; if (stitchOn) { viewShow.stitch = true; if ($('showStitch')) $('showStitch').checked = true; }
+  commit(() => { for (const p of paths) { p.thread = th.id; p.threadHex = th.hex; } }); $('hint').textContent = t(whole ? 'threadAppliedAll' : 'threadApplied', { n: paths.length, name: th.label + ' ' + (th.jp || '') }) + (stitchOn ? ' ' + t('threadStitchOn') : '');
 }
 function savePattern() {
   const name = ($('patternName').value || '').trim(); if (!name) { $('hint').textContent = t('needName'); return; }
@@ -7072,7 +7075,9 @@ function nestRun() {
   faces = faces.filter(f => !closedPolys.some(poly => within(f.points, poly)) && !faces.some(g => g !== f && g.area > f.area && within(f.points, g.points)));   /* 閉じた型紙の中・ほかの区画の中にある区画（スロットや窓）は、型紙にしない */
   for (const f of faces) { const xs = f.points.map(q => q.x), ys = f.points.map(q => q.y); shared.push({ piece: true, shared: true, points: f.points, ids: f.wholeIds, list: cands.filter(x => f.wholeIds.includes(x.id)), parts: f.parts, box: { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) } }); }
   const usedIds = new Set(faces.flatMap(f => [...f.wholeIds, ...f.parts.map(p => p.from)])); for (const c of openCl) if (c.ids.some(id => usedIds.has(id))) c.faces = true;
-  const pcs = [...clusters.filter(c => c.piece && c.points), ...shared], partSrc = new Set(shared.flatMap(c => c.parts.map(p => p.from))); nestOpen = nestOpenOf(clusters.filter(c => !c.faces), cands);
+  /* 丸だけの型紙（コースターなど・事業主 2026-12-10「革の厚みごとに分けて配置できない」：丸の型紙が、何も言わずに外れていた）：ほかの型紙の中に無い円は、1個の型紙として並べる。型紙の中の円（丸穴・飾り）は、今までどおり、その型紙といっしょに動く */
+  const rounds = clusters.filter(c => c.circle && !c.inner && Math.max(c.w, c.h) > 1 && !closedPolys.some(poly => nestInside({ x: (c.box.minX + c.box.maxX) / 2, y: (c.box.minY + c.box.maxY) / 2 }, poly))).map(c => { let pts = []; try { pts = flattenShape(c.list[0], 0.05).filter(q => Number.isFinite(q.x) && Number.isFinite(q.y)).map(q => ({ x: q.x, y: q.y })); } catch { pts = []; } if (pts.length > 3 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 1e-6) pts.pop(); return pts.length >= 3 ? { ...c, piece: true, points: pts } : null; }).filter(Boolean);
+  const pcs = [...clusters.filter(c => c.piece && c.points), ...rounds, ...shared], partSrc = new Set(shared.flatMap(c => c.parts.map(p => p.from))); nestOpen = nestOpenOf(clusters.filter(c => !c.faces), cands);
   if (!pcs.length) { nestPreview = null; $('nestApply').disabled = true; $('nestResult').textContent = t('nestNone') + nestOpenText(); $('hint').textContent = $('nestResult').textContent; draw(); return; }
   /* 型紙といっしょに動かすもの：型紙の外形の中に中心がある、見えて動かせる図形（菱目の線・スロット・ガイド・寸法・文字ほか）。いちばん小さい外形に入れる */
   const owner = new Map(), polys = pcs.map(nestFootprint), areas = polys.map(p => Math.abs(p.reduce((a, q, i) => a + q.x * p[(i + 1) % p.length].y - p[(i + 1) % p.length].x * q.y, 0)) / 2);
