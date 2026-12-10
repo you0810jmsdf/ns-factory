@@ -3,9 +3,11 @@
 # 使い方: py bunkazai-note/tools/build_data.py <元の bunkazai.json> <出力先 bunkazai.json>
 import io
 import json
+import os
 import sys
 
 src_path, out_path = sys.argv[1], sys.argv[2]
+ART = os.path.join(os.path.dirname(os.path.abspath(out_path)), 'assets', 'generated')
 d = json.load(io.open(src_path, encoding='utf-8'))
 ACCESSED = '2026-08-19'
 LIST_URL = 'https://www.city.inzai.lg.jp/0000000354.html'
@@ -41,7 +43,8 @@ for n, s in enumerate(spots, 1):
         'highlights': [],
         'quiz': {'q': q['q'], 'a': q['a'], 'wrong': q['wrong']} if q.get('q') else None,
         'address': {'text': '千葉県印西市' + s['address'], 'src': ['list']},
-        'photo': {'kind': 'placeholder'},
+        'photo': ({'kind': 'ai', 'src': '../assets/generated/%s.jpg' % s['id'], 'note': 'AIが描いたイメージ図です。実物を写した写真ではありません。'}
+                  if os.path.exists(os.path.join(ART, s['id'] + '.jpg')) else {'kind': 'placeholder'}),   # 絵は tools/embed_art.py で載せる
         'checked': ACCESSED,
     })
 
