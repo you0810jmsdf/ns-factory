@@ -25,7 +25,8 @@ AREAS = [
     ('ibaraki', '茨城県', '国宝・重文（建造物）', 1.5, ['茨城県']),
     ('saitama', '埼玉県', '国宝・重文（建造物）', 1.2, ['埼玉県']),
     ('tokyo', '東京都', '国宝・重文（建造物）', 1.0, ['東京都']),
-    ('tohoku', '東北', '国宝（建造物）', 4.0, ['北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県']),
+    ('hokkaido', '北海道', '国宝・重文（建造物）', 4.5, ['北海道']),
+    ('tohoku', '東北', '国宝・重文（建造物）', 4.5, ['青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県']),
     ('chiba', '千葉県', '国宝・重文（建造物）', 1.3, ['千葉県']),
     ('tochigi', '栃木県', '国宝・重文（建造物）', 1.5, ['栃木県']),
     ('gunma', '群馬県', '国宝・重文（建造物）', 1.5, ['群馬県']),
@@ -130,7 +131,7 @@ for aid, short, aname, view, _ in AREAS:
 data['shrines'] = keep + items
 data['areas'] = areas
 data['sources'] = sources
-data['note'] = ('千葉県印西市の指定・登録文化財と、関東1都6県の重要文化財（建造物）、全国の国宝（建造物）。'
+data['note'] = ('千葉県印西市の指定・登録文化財と、北海道・東北・関東の重要文化財（建造物）、全国の国宝（建造物）。'
                 '印西市の分は印西市の公式ページ、国の分は文化庁「国指定文化財等データベース」をもとに要約したもの（各件の出典を参照）。位置は目安。')
 io.open(out_path, 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
 print(len(keep), 'kept +', len(items), 'added;', 'missing texts:', len(missing), missing[:5], '; outside map:', outside)

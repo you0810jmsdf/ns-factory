@@ -986,8 +986,8 @@ function homeState() {
     let ax = areas.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : c.x, az = areas.length ? (Math.min(...zs) + Math.max(...zs)) / 2 : c.z;
     // 全国に地域があるときは、下の案内文に九州が隠れないよう、中心を南西へずらして（地図を上へ寄せて）少し遠くから見る
     // 右上のボタンの列に東北・関東が隠れないよう、東へもずらす（地図が左へ寄る）
-    if (wide) { ax += (Math.max(...xs) - ax) * 0.25; az += (Math.max(...zs) - az) * 0.3; }
-    return { tx: c.x + (ax - c.x) * k, ty: 0, tz: c.z + (az - c.z) * k, dist: Math.max(15, distH * 0.62) * (wide ? 1.6 : 1), az: -0.62, el: 0.98 };
+    if (wide) { ax += (Math.max(...xs) - ax) * 0.25; az += (Math.max(...zs) - az) * 0.6; }
+    return { tx: c.x + (ax - c.x) * k, ty: 0, tz: c.z + (az - c.z) * k, dist: Math.max(15, distH * 0.62) * (wide ? 2.3 : 1), az: -0.62, el: 0.98 };
   }
   return { tx: c.x, ty: 0, tz: c.z, dist: Math.max(20, Math.min(distW, distH * 1.6)) * 1.18, az: 0, el: 0.7 };
 }
