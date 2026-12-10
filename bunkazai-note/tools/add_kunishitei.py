@@ -78,7 +78,7 @@ def city_of(addr, pref):
     return m.group(1) if m else ''
 
 keep = [s for s in data['shrines'] if s.get('area') not in KUNI_AREAS]
-sources = [x for x in data['sources'] if not str(x['id']).startswith(('kuni-', 'den-', 'shi-'))]
+sources = [x for x in data['sources'] if not str(x['id']).startswith(('kuni-', 'den-', 'shi-', 'mei-'))]
 items, missing, outside, seen = [], [], [], set()
 for (pref, name, iid, shubetsu, cls, jidai, jd, kd, addr, lat, lon, bld) in rows:
     if iid in seen:
@@ -150,25 +150,27 @@ if len(sys.argv) > 6:
             'checked': ACCESSED,
         })
 
-# 特別史跡：7番目・8番目の引数（一覧と書き直した文）。区分は「国指定」、種別は「史跡」
+# 特別史跡（7・8番目の引数）と特別名勝（9・10番目）：一覧と書き直した文。区分は「国指定」、種別は「特別史跡」「特別名勝」
 SHI_DETAIL = 'https://kunishitei.bunka.go.jp/heritage/detail/401/'
-if len(sys.argv) > 8:
-    shi_texts = load(sys.argv[8])
-    for r in load(sys.argv[7])['rows']:
+for ai, prefix, kname, base in [(7, 'shi-', '特別史跡', '史跡'), (9, 'mei-', '特別名勝', '名勝')]:
+    if len(sys.argv) <= ai + 1:
+        continue
+    shi_texts = load(sys.argv[ai + 1])
+    for r in load(sys.argv[ai])['rows']:
         t = shi_texts.get(r['id'])
         if r['lat'] < LAT_MIN or r['pref'] not in AREA_OF:
             outside.append(r['name']); continue
         if not t:
             missing.append(r['name']); continue
-        sid = 'shi-' + r['id'].lstrip('0')
+        sid = prefix + r['id'].lstrip('0')
         sources.append({'id': sid, 'label': '文化庁', 'title': '「%s」' % r['name'], 'publisher': PUBLISHER, 'url': SHI_DETAIL + r['id'], 'accessed': ACCESSED})
-        hist = [{'type': 'fact', 'when': wareki(r['designated']), 'text': '%sに、国の史跡に指定された。' % wareki(r['designated']), 'src': [sid]}]
+        hist = [{'type': 'fact', 'when': wareki(r['designated']), 'text': '%sに、国の%sに指定された。' % (wareki(r['designated']), base), 'src': [sid]}]
         if r['special']:
-            hist.append({'type': 'fact', 'when': wareki(r['special']), 'text': '%sに、特別史跡に指定された。' % wareki(r['special']), 'src': [sid]})
+            hist.append({'type': 'fact', 'when': wareki(r['special']), 'text': '%sに、%sに指定された。' % (wareki(r['special']), kname), 'src': [sid]})
         items.append({
             'id': sid, 'area': AREA_OF[r['pref']], 'name': r['name'], 'reading': r['yomi'],
             'pref': r['pref'], 'city': city_of(r['addr'], r['pref']), 'lat': round(r['lat'], 6), 'lon': round(r['lon'], 6),
-            'designation': '国指定', 'kind': '特別史跡', 'era': '', 'era_year': None,
+            'designation': '国指定', 'kind': kname, 'era': '', 'era_year': None,
             'designated': wareki(r['special'] or r['designated']),
             'facility': t.get('facility', ''), 'deity_ids': [],
             'summary': {'text': t['summary'], 'status': 'verified', 'src': [sid]},
@@ -191,7 +193,7 @@ for aid, short, aname, view, _ in AREAS:
 data['shrines'] = keep + items
 data['areas'] = areas
 data['sources'] = sources
-data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）・重要伝統的建造物群保存地区・特別史跡、全国の国宝（建造物）。'
+data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）・重要伝統的建造物群保存地区・特別史跡・特別名勝、全国の国宝（建造物）。'
                 '印西市の分は印西市の公式ページ、国の分は文化庁「国指定文化財等データベース」をもとに要約したもの（各件の出典を参照）。位置は目安。')
 io.open(out_path, 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
 print(len(keep), 'kept +', len(items), 'added;', 'missing texts:', len(missing), missing[:5], '; outside map:', outside)
