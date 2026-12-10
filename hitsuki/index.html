@@ -226,6 +226,19 @@ a{color:inherit;text-decoration:none}
       <small>総数は文化庁『宗教年鑑』令和5年版の神社の合計。掲載は、出典を確かめながら少しずつ増やしています。<a href="../shrine-note/criteria.html">掲載の基準を見る →</a></small>
     </div>
 
+    <div class="section-label" style="margin-top:32px">文化財めぐりノート</div>
+    <div class="tool-grid">
+      <a class="tool-card" href="../bunkazai-note/map/">
+        <span class="tag">NEW</span>
+        <h3>文化財めぐりノート｜全国の国宝・重要文化財（建造物）</h3>
+        <p>全国の国宝と重要文化財の建造物、千葉県印西市の指定・登録文化財を、立体地図に灯るあかりとしてたどる特集。あかりを選ぶと、あらまし・時代・見どころ・行き方を出典つきで読め、訪ねた記録も残せます。</p>
+      </a>
+    </div>
+    <div class="shrine-progress" id="bunkazaiProgress" hidden>
+      <div class="sp-row"><span>このサイトの掲載数</span><span><b id="bzCount">-</b>件</span></div>
+      <small id="bzBreak"></small>
+    </div>
+
     <div class="note">
       教育幕僚室は、精神教育・道徳・心理学・古典文献の研究を通じて、事業主の魂の成長と意思決定を支える部署です。<br>
       各アーカイブは順次整備します。
@@ -251,6 +264,19 @@ a{color:inherit;text-decoration:none}
     var bar = document.getElementById('spBar'); bar.setAttribute('aria-valuenow', pct);
     document.getElementById('shrineProgress').hidden = false;
     setTimeout(function () { document.getElementById('spFill').style.width = pct + '%'; }, 60);
+  }).catch(function () { /* 読めなければ、表示しないだけ */ });
+})();
+</script>
+<script>
+// 文化財めぐりノートの掲載数（bunkazai.json の件数をそのまま読む。文化財を足すと自動で増える）
+(function () {
+  fetch('../bunkazai-note/bunkazai.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
+    var list = d.shrines || d; if (!list.length) return;
+    var c = { '国宝': 0, '国指定': 0 }, other = 0;
+    list.forEach(function (x) { if (String(x.id).indexOf('kuni-') !== 0) other++; else if (x.designation in c) c[x.designation]++; });
+    document.getElementById('bzCount').textContent = list.length.toLocaleString('ja-JP');
+    document.getElementById('bzBreak').textContent = '内訳：国宝 ' + c['国宝'] + '件・重要文化財 ' + c['国指定'].toLocaleString('ja-JP') + '件・印西市の文化財 ' + other + '件。出典は文化庁「国指定文化財等データベース」ほか。';
+    document.getElementById('bunkazaiProgress').hidden = false;
   }).catch(function () { /* 読めなければ、表示しないだけ */ });
 })();
 </script>
