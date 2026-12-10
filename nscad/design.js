@@ -1,5 +1,6 @@
 // 革の厚みを考慮した設計：折り代・重ね補正・コバ帯・駒合わせ・パッチワークの目打ち最適化・ピース寸法提案。
 // 純粋関数のみ（DOM 禁止）。単位 mm・角度は度。
+import { simplify } from './trace.js';
 import { distance, offsetPolyline, arcLength, pointAtLength, resolvePath, cornerHoles, equalDivide, chainShapes, contourChain, flattenShape, areaOf, allIntersections, offsetShape, intersections, distToShape, bboxOf, circlePoint } from './geometry.js';
 
 const DEPS = 1e-9;
@@ -787,12 +788,22 @@ export function offsetSpan(shapes, hit, p, whole = false, tol = 0.01) {
 }
 /** オフセットの結果図形を返す（不成立は null）。d>0 は閉じた図形の外側／開いた線の進行方向の左、d<0 は内側／右。
  *  全体が1つの円・円弧・線などなら正確な図形、つながった線や区間は平坦化した折れ線（閉じていれば閉じた折れ線）。 */
-export function offsetSpanResult(sel, d, { join = 'miter' } = {}) {
+export function offsetSpanResult(sel, d, { join = 'miter', info = null } = {}) {
   if (!sel || !Number.isFinite(d) || d === 0) return null;
   if (sel.whole && sel.single && sel.single.type !== 'polyline') return offsetShape(sel.single, d);
   const points = offsetPolyline(sel.points, d, sel.closed, { join });
-  return points.length >= (sel.closed ? 3 : 2) ? { type: 'polyline', points, closed: sel.closed } : null;
+  if (points.length >= (sel.closed ? 3 : 2)) return { type: 'polyline', points, closed: sel.closed };
+  /* 作れなかった閉じた輪郭は、ふちの細かいギザギザを少しならしてから、もう一度作る：写真をトレースした輪郭は、画素の段々で点が細かく、内側へずらすと折り返しを取りきれずに、全体が作れなかった（事業主 2026-12-10「トレースしたやつの線のオフセットができない状態です」）。
+     ならす量は、小さい順に試し、距離の 1/4（最大 1.5mm）まで。ならした量は info.smoothed（mm）に入れて、呼び出し側が案内に出す。そのまま作れる形は、今までどおり（ならさない）。
+     ふちがとても粗い形（段が 1mm を超える）は、これでも作れないことがある（そのときは、下絵の「単純化の許容」を上げて線を作りなおす）。オフライン版は trace を design より前に読む（tools/build_offline.js の modules の並び） */
+  if (sel.closed && sel.points.length >= OFFSET_SMOOTH_MIN_POINTS) for (const e of OFFSET_SMOOTH_STEPS) {
+    if (e > Math.min(1.5, Math.abs(d) * 0.25) + 1e-9) break;
+    const sp = simplify(sel.points, e, true); if (sp.length < 3 || sp.length === sel.points.length) continue;
+    const ps = offsetPolyline(sp, d, true, { join }); if (ps.length >= 3) { if (info) info.smoothed = e; return { type: 'polyline', points: ps, closed: true }; }
+  }
+  return null;
 }
+const OFFSET_SMOOTH_MIN_POINTS = 24, OFFSET_SMOOTH_STEPS = [0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5];
 
 /* ── 回避：出っ張った図形を、すき間をあけて滑らかによける線 ───────────────────────────────── */
 const polyLen = pts => pts.reduce((n, p, i) => i ? n + distance(p, pts[i - 1]) : 0, 0);

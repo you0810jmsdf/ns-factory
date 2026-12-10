@@ -916,6 +916,44 @@ function stitchPlansForPair(pair, kind, n, tool, flip = false) {
   const count = kind === 'count' ? n : Math.max(2, Math.round(total / tool.pitch) + 1), r = stitchJointCountPlans(c1, pair.c, joint, count, tool, true);   /* 間隔をそろえる方式も、またぐ側では、両端を含めて等間隔（個数＝長さ÷ピッチ＋1） */
   return r.error ? r : { plans: r.plans, wrap: true, closed: true, count, pitch: r.P };
 }
+/** 閉じた経路（一周する線）の全部に打つ計画：start（経路の上の点）を基準に、一周（事業主 2026-12-10「繋がっている線上では自動で入れたい。固定ピッチでは選んだ点を起点に実施」「閉じている図形はダブルクリックでクリックした点を基準に目打ちする」）。図面は変えない。失敗は { error }。
+ *  固定ピッチ＝start からピッチずつ（最後の1か所だけ間隔が変わる。leftover＝その間隔。ぴったり閉じるときは 0）／可変ピッチ＝一周を等分（長さ÷ピッチに近い個数）／個数指定＝n 個を等分。始端・終端の空きは入れない（一周する線には端が無い）。
+ *  apply() は commit の中で呼ぶ：この経路の前の穴と区間を消してから打ち（一周ぜんぶの打ち直し）、打った穴の id の一覧を返す。計画は、区間を空にした写し（work）で立てる：前の区間のつなぎ目を「補う穴」として拾わないため。 */
+function stitchLoopPlans(start, kind, n, tool) {
+  const real = start.state.saved, len = arcLength(start.state.route);
+  if (!real.closed || !(len > 1e-9) || !(tool.pitch > 0)) return { error: t('invalidRange') };
+  const work = { ...real, segments: [] }, state = { ...start.state, saved: work }, s0 = start.s <= 1e-6 || start.s >= len - 1e-6 ? 0 : start.s, c = { key: start.key, state, s: s0 }, off = { noStartOffset: true, noEndOffset: true };
+  let plans, pitch = tool.pitch, leftover = null;
+  if (kind === 'fixed') {
+    const p1 = stitchRangePlan({ first: c, c: { ...c, s: len } }, 'fixed', n, tool, off); if (p1.error) return { error: p1.error };
+    plans = [p1];
+    if (s0 > 1e-6) { const r = p1.info.leftover ?? 0, exact = r < 0.005, p2 = stitchRangePlan({ first: { key: c.key, s: 0, anchorS: exact ? 0 : -r }, c }, 'fixed', n, tool, { ...off, forceAnchor: exact }); if (p2.error) return { error: p2.error }; plans.push(p2); }
+    const relOf = p => ((p.s - s0) % len + len) % len, lastOf = () => plans.flatMap(p => p.info.points).filter(p => { const v = relOf(p); return v > 1e-6 && v < len - 1e-6; }).reduce((m, p) => !m || relOf(p) > relOf(m) ? p : m, null);
+    let last = lastOf(), gap = last ? len - relOf(last) : len;   /* 最後の穴から、基準の穴へ戻るまでの長さ */
+    if (last && gap < Math.max(0.5, pitch * 0.4)) { for (const p of plans) { const i = p.info.points.indexOf(last); if (i >= 0) p.info.points.splice(i, 1); } last = lastOf(); gap = last ? len - relOf(last) : len; }   /* あまりがごく短い（ピッチの 40% 未満・1穴だけ打つときの「近すぎる」と同じ目安）ときは、最後の穴を打たない：基準の穴にほぼ重なるため。最後の間隔は、少し長くなる */
+    leftover = Math.abs(gap - pitch) <= STITCH_END_TOL_MM + 0.005 ? 0 : gap;
+  } else {
+    const k = kind === 'count' ? n : Math.max(2, Math.round(len / tool.pitch)); if (!(k >= 2)) return { error: t('invalidRange') };
+    const r = stitchJointCountPlans(c, c, { j1: len, j2: 0, d: 0 }, k + 1, tool, true); if (r.error) return { error: r.error };   /* 両端（どちらも基準の点）を含めて k+1 個＝一周に k 個 */
+    plans = r.plans; pitch = r.P;
+  }
+  const apply = () => { doc.holes = doc.holes.filter(h => h.pathId !== real.id); const ids = plans.flatMap(p => p.apply()); if (!start.state.fresh) real.segments = work.segments; return ids.filter(id => doc.holes.some(h => h.id === id)); };
+  return { plans, apply, pitch, leftover, len };
+}
+/** 閉じた線のダブルクリック：start を基準に、一周ぜんぶに打つ（元に戻すは1回）。 */
+function stitchLoopPunch(start, kind, n, tool) {
+  const res = stitchLoopPlans(start, kind, n, tool); if (res.error) { $('hint').textContent = res.error; return; }
+  countStage = null; stitchPreview = null; stitchTab = 0; stitchRouteChoices = { n: 1, i: 0 }; updateRouteChip();
+  commit(() => { selected = new Set(res.apply()); });
+  $('hint').textContent = t('loopPlaced', { n: selected.size, pitch: res.pitch.toFixed(2), len: res.len.toFixed(2) }) + (res.leftover === null ? '' : ' ' + (res.leftover < 0.005 ? t('loopLeftNone') : t('loopLeft', { r: res.leftover.toFixed(2) }))); draw();
+}
+/** 目打ちのクリックが、ダブルクリックの2回目か（同じ所・0.45秒以内）。pointerdown には回数（detail）が入らないので、時刻と位置で数える。3回目は、また1回目から。 */
+let stitchLastDown = null;
+function stitchIsDblClick(e, p) {
+  const ts = Number.isFinite(e.timeStamp) ? e.timeStamp : null, last = stitchLastDown, close = !!last && Math.hypot(p.x - last.x, p.y - last.y) <= 6;
+  const dbl = close && (e.detail === 2 || (e.detail !== 1 && ts !== null && last.ts !== null && ts - last.ts <= 450));
+  stitchLastDown = dbl ? null : { x: p.x, y: p.y, ts }; return dbl;
+}
 /** 始点と同じ場所をもう一度クリックしたとき：その点（経路 c の位置 c.s）に菱目を1つだけ打つ。そこにすでに菱目があれば、増やさずに案内する。 */
 /** 1穴だけを打つとき（始点の再クリック・Alt+クリック）：近く（ピッチの40%・0.5mm 以上）に、すでに穴があれば、その穴 { d: 距離, r: しきい値 } を返す。重ねて打つと、規則正しい並びの途中に、中途半端な位置の穴ができるため（事業主 2026-11-18「中途半端な位置に菱目ができる」：0.07mm 離れた重なった穴が、0.05mm の判定をすり抜けた）。無ければ null。 */
 function nearestHoleTo(q, tool) {
@@ -955,10 +993,14 @@ function stitchMergeOwnedChain(startList, endList) {
   if (doc.shapes.length >= before) { selected = picked; return false; }
   countStage = null; stitchTab = 0; clearStitchPreview(); $('hint').textContent = t('stitchChainMerged', { n: chain.shapeIds.length }); draw(); return true;
 }
-function rangeStitchClick(w, flip = false) {
+function rangeStitchClick(w, flip = false, dbl = false) {
   const tool = doc.tools.find(x => x.id === $('stitchTool').value), kind = placementKind(), n = stitchCountN(), near = stitchPointCandidates(w);
   if (!tool || !near.length) { $('hint').textContent = t('countNoLine'); return; }
   if (kind === 'count' && !n) { $('hint').textContent = t('countNeedN'); return; }
+  if (dbl && countStage) {   /* 閉じた線（一周する線）のダブルクリック：1回目のクリックの点を基準に、一周ぜんぶに打つ。閉じた線が無ければ、今までどおり（同じ点の2回目＝1穴） */
+    const loop = countStage.list.filter(f => f.state.saved.closed && near.some(c => c.key === f.key)).sort((p, q) => p.dist - q.dist)[0];
+    if (loop) { stitchLoopPunch(loop, kind, n, tool); return; }
+  }
   const pair = countStage ? pickStitchPair(near) : null;
   if (!pair) { /* 始点（交点では重なった線の全部を候補にして、2回目のクリックで同じ線に当たったものを使う） */
     if (countStage) { const same = near.find(c => countStage.list.some(f => f.key === c.key && Math.abs(f.s - c.s) < 1e-6)); if (same) { stitchSingleAt(same, tool); return; } } /* 始点と同じ場所（交点など）をもう一度クリック：そこに菱目を1つだけ打つ（事業主指示 2026-10-17） */
@@ -1159,7 +1201,8 @@ function rpKindTool(cur, kind) {
 const rpIsCut = s => s.type === 'line' && s.color === 'blue';
 function rpRegionAt(p) {
   const base = doc.shapes.filter(s => visible(s) && stitchable(s) && !s.holeLink && !s.rpatch && !rpIsCut(s) && !['text', 'dimension', 'image'].includes(s.type));   /* 青い直線（カット線）は、外形を分けてしまうので、外形を探すときは除く */
-  return regionAt(base, p, 0.05);
+  /* 実線の外形が無いときだけ、点線で囲まれた形も外形に使う：部品ライブラリの用紙の枠（A4 など）は点線なので、外形が見つからなかった（事業主 2026-12-10「部品ライブラリから作図した図形に対してランダムパッチワークができない」）。実線の外形があれば、今までどおり実線だけで決める */
+  return regionAt(base, p, 0.05) || closedRegions(base, 0.05, { dashed: true }).filter(r => insidePolygon(p, r.points)).sort((x, y) => x.area - y.area)[0] || null;
 }
 function rpExistingLines(outline) {
   const poly = { type: 'polyline', closed: true, points: outline }, inside = q => insidePolygon(q, outline) || distToShape(poly, q) <= 0.4;
@@ -1253,7 +1296,7 @@ function rcPieces(pt) {
   const region = rpRegionAt(pt); if (!region) return { error: 'rpNoRegion' };
   const poly = region.points, line = { type: 'polyline', closed: true, points: poly }, inside = q => insidePolygon(q, poly) || distToShape(line, q) <= 0.4;
   const cuts = doc.shapes.filter(s => visible(s) && rpIsCut(s) && inside({ x: s.x1, y: s.y1 }) && inside({ x: s.x2, y: s.y2 })), ids = new Set([...region.shapeIds, ...cuts.map(s => s.id)]);
-  const regs = enclosedAreasAround(regionShapes().filter(s => ids.has(s.id)), ids, { maxRegions: 80 }).filter(r => insidePolygon({ x: r.points.reduce((a, q) => a + q.x, 0) / r.points.length, y: r.points.reduce((a, q) => a + q.y, 0) / r.points.length }, poly)).sort((a, b) => a.points[0].y - b.points[0].y || a.points[0].x - b.points[0].x);   /* 順番を決めて、同じ設定なら同じ結果にする */
+  const edge = new Set(region.shapeIds), regs = enclosedAreasAround(doc.shapes.filter(s => ids.has(s.id) && (edge.has(s.id) || regionShapes().includes(s))), ids, { maxRegions: 80 })   /* 外形の線は、点線でも囲みに使う（実線の外形が無いときの、用紙の枠など・2026-12-10）。カット線は、今までどおり見えている実線だけ */.filter(r => insidePolygon({ x: r.points.reduce((a, q) => a + q.x, 0) / r.points.length, y: r.points.reduce((a, q) => a + q.y, 0) / r.points.length }, poly)).sort((a, b) => a.points[0].y - b.points[0].y || a.points[0].x - b.points[0].x);   /* 順番を決めて、同じ設定なら同じ結果にする */
   if (!regs.length) return { error: 'rcNoPieces' };
   return { region, regs, tag: 'rc' + region.shapeIds.slice().sort().join('+').slice(0, 56) };
 }
@@ -11717,12 +11760,12 @@ function offsetSelectedShapes(opts = {}) {
   const v = ['in', 'out', 'both'].includes(opts.side) ? opts.side : offsetSelSideKey(), used = new Set(), groups = [];   /* 向き：距離の小窓で選んだもの（opts.side）、なければ作図オプションの向き（「カーソルの側」は外側） */
   for (const s of pool) { if (used.has(s.id)) continue; const sel = offsetSpan(pool, s, null, true); if (!sel) continue; for (const id of sel.shapeIds) used.add(id); groups.push({ sel, layer: s.layer, src: s }); }
   const sideOf = (sel, inner) => { let d = inner ? -dist : dist; if (!sel.closed) { const k = bendInnerSign(sel.points); if (k) d = (inner ? k : -k) * dist; } return d; };   /* 開いた線の「内側」は、曲がりの内側（今のオフセットと同じ）。まっすぐなら、進行方向の左が外側 */
-  const results = []; let failed = 0;
-  for (const g of groups) { const ds = v === 'both' ? [sideOf(g.sel, true), sideOf(g.sel, false)] : [sideOf(g.sel, v === 'in')], rs = ds.map(d => offsetSpanResult(g.sel, d, { join: $('offsetJoin').value })); if (rs.some(r => !r)) { failed++; continue; } results.push(...rs.map(r => ({ r, g }))); }
+  const results = [], info = {}; let failed = 0;
+  for (const g of groups) { const ds = v === 'both' ? [sideOf(g.sel, true), sideOf(g.sel, false)] : [sideOf(g.sel, v === 'in')], rs = ds.map(d => offsetSpanResult(g.sel, d, { join: $('offsetJoin').value, info })); if (rs.some(r => !r)) { failed++; continue; } results.push(...rs.map(r => ({ r, g }))); }
   if (!results.length) { $('hint').textContent = t('impossible'); return; }
   const dest = doc.layers.find(l => l.id === 'guide' && l.visible && !l.locked)?.id || doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked)?.id || groups[0].layer;
   cancel(); offsetSelection = null; commit(() => { selected = new Set(); for (const { r, g } of results) { const id = freshId(doc.shapes, 's'); if (solid) { const o = { ...r, id, layer: g.layer }; delete o.lineStyle; if (g.src.color) o.color = g.src.color; else delete o.color; doc.shapes.push(o); } else doc.shapes.push({ ...r, id, layer: dest, color: 'yellow', lineStyle: 'dashed' }); selected.add(id); } });
-  $('hint').textContent = t(solid ? 'offsetSelDoneSolid' : 'offsetSelDone', { n: groups.length - failed, d: dist, side: v === 'both' ? t('offsetSelBothName') : t(v === 'in' ? 'offsetIn' : 'offsetOut') }) + (failed ? ' ' + t('offsetSelFailed', { k: failed }) : ''); draw();
+  $('hint').textContent = t(solid ? 'offsetSelDoneSolid' : 'offsetSelDone', { n: groups.length - failed, d: dist, side: v === 'both' ? t('offsetSelBothName') : t(v === 'in' ? 'offsetIn' : 'offsetOut') }) + (failed ? ' ' + t('offsetSelFailed', { k: failed }) : '') + (info.smoothed ? ' ' + t('offsetSmoothed', { e: info.smoothed }) : ''); draw();
 }
 /** オフセットの結果が、ゆるやかに曲がっている折れ線（曲線を細かい折れ線にしたもの）なら、なめらかな曲線（節点の少ないペンの線）にして返す（事業主 2026-11-18「オフセットは曲線でできないとこのアプリの効果は半減する」）。角（25°超）は角のまま。まっすぐな折れ線・矩形のような角だけの折れ線は、そのまま。 */
 function offsetAsCurve(r) {
@@ -11752,12 +11795,12 @@ function runOffset(override = null) {
       sides = [{ d: dot > 0 ? dist : -dist, key: 'offset' + v[0].toUpperCase() + v.slice(1) }];
     } else sides = v === 'both' ? [sideOf(true), sideOf(false)] : [sideOf(v === 'in')];
   }
-  const results = sides.map(sd => offsetSpanResult(sel, sd.d, { join: $('offsetJoin').value })); if (results.some(r => !r)) { $('hint').textContent = t('impossible'); return; }
+  const info = {}, results = sides.map(sd => offsetSpanResult(sel, sd.d, { join: $('offsetJoin').value, info })); if (results.some(r => !r)) { $('hint').textContent = t('impossible'); return; }   /* info.smoothed＝ふちのギザギザをならしてから作ったときの、ならした量（mm）。案内に出す */
   /* 結果は点線なのでガイドの層へ（ガイドが非表示・ロック中なら、見えなくならないよう作図先、なければ元の図形の層） */
   const dest = doc.layers.find(l => l.id === 'guide' && l.visible && !l.locked)?.id || doc.layers.find(l => l.id === activeLayer && l.visible && !l.locked)?.id || sel.layer; /* 点線はガイド。ガイドが使えないときだけ作図先・元の層 */
   offsetSelection = null; commit(() => { selected = new Set(); for (const r of results) { const id = freshId(doc.shapes, 's'); doc.shapes.push({ ...offsetAsCurve(r), id, layer: dest, color: 'yellow', lineStyle: 'dashed' }); selected.add(id); } }); /* 両側でも元に戻すのは1回で済む */
   const turnedOn = showDashedView();   /* 結果は点線：「点線を表示」がオフなら、見えるようにオンにする（事業主 2026-11-05「オフセットした線が見えない」） */
-  $('hint').textContent = (sides.length > 1 ? t('offsetDoneBoth', { d: Math.abs(sides[0].d) }) : t('offsetDone', { d: Math.abs(sides[0].d), side: t(sides[0].key) })) + (turnedOn ? ' ' + t('dashedViewAutoOn') : ''); draw();
+  $('hint').textContent = (sides.length > 1 ? t('offsetDoneBoth', { d: Math.abs(sides[0].d) }) : t('offsetDone', { d: Math.abs(sides[0].d), side: t(sides[0].key) })) + (info.smoothed ? ' ' + t('offsetSmoothed', { e: info.smoothed }) : '') + (turnedOn ? ' ' + t('dashedViewAutoOn') : ''); draw();
 }
 /** すでに丸めた角（円弧）を、もっと丸く（または小さく）しなおす：円弧の両端につながる2本の線を、交わる角まで延ばして戻し、新しい半径で丸めなおす。つながる2本が直線（2点だけの折れ線を含む）でなければ、できない。 */
 function reroundArc(arc) {
@@ -13336,7 +13379,7 @@ canvas.addEventListener('pointerdown', drawOnce(e => {
   if (foldCutPicking) { foldCutPickClick(snapped(world(p), e.shiftKey, anchor())); return; }   /* 断面の位置の指定：クリックした高さ（磁石あり）を指定にして、1回で終わる */
   if (mode === 'offset' && offsetSelection && $('offsetSide').value === 'cursor' && !pickShapeAt(world(p)) && distTo({ type: 'polyline', points: offsetSelection.points, closed: offsetSelection.closed }, world(p)) <= (Number($('offsetDist').value) || 0) * 4 + 40 / scale) { offsetCursor = world(p); runOffset(); return; } /* 向き「カーソルの側」：何もない所のクリックで、その側へ実行 */
   if (mode === 'offset' || mode === 'chamfer' || mode === 'fillet') { offsetAlt = !!e.altKey; if (mode === 'offset') offsetCursor = world(p); editAt(world(p)); return; }
-  if (mode === 'stitch') { if (e.altKey) stampAt(world(p), true, 'tool', false); else rangeStitchClick(world(p), e.shiftKey); return; } /* Alt＝1穴だけ／ふつうのクリック＝始点→終点の2回で範囲を決めて打つ */ /* Alt＝1つだけ・Shift＝交点から交点までの区間だけ */
+  if (mode === 'stitch') { if (e.altKey) stampAt(world(p), true, 'tool', false); else rangeStitchClick(world(p), e.shiftKey, stitchIsDblClick(e, p)); return; } /* Alt＝1穴だけ／ふつうのクリック＝始点→終点の2回で範囲を決めて打つ／閉じた線のダブルクリック＝クリックした点を基準に一周 */ /* Alt＝1つだけ・Shift＝交点から交点までの区間だけ */
   if (mode === 'rpatch') { rpatchAt(world(p)); return; }
   if (mode === 'rcolor') { rcApplyAt(world(p)); return; }
   if (mode === 'rsplit') { rsplitAt(world(p)); return; }   /* ピースを分けて保存：外形の中をクリック */   /* ランダム配色：外形の中をクリック */   /* ランダムパッチワーク：外形の中をクリック */
