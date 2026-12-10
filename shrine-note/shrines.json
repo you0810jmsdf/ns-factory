@@ -31056,7 +31056,10 @@
       },
       "article_url": "",
       "photo": {
-        "kind": "placeholder"
+        "kind": "ai",
+        "src": "../assets/generated/mihojinja.jpg",
+        "note": "AIが描いた想像図です。実在の社殿や神像を写した写真ではありません（松並木の「神の道」の先の羽衣の松と海と富士山、手前の舞殿と拝殿のイメージ）。",
+        "note_en": "An imaginary illustration (AI-generated), not a photograph of the actual shrine: the pine-lined Kami-no-Michi leading to the Hagoromo pine, the sea and Mt. Fuji, with the dance stage and worship hall in the foreground."
       },
       "checked": "2026-11-09",
       "note_geo": "住所検索の点が注記と約220mずれていたため、国土地理院の注記『御穂神社』の位置に直した。"
