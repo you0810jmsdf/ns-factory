@@ -4674,10 +4674,11 @@ const regFeatureOf = name => REG_EXT[String(name).split('.').pop().toLowerCase()
 let regGateOn = REG_GATE_ON; /* false の間は、未登録でも保存・書き出し・印刷を通す（一時解除。registration.js の REG_GATE_ON） */
 function regGuard(feature, kind = '') {
   if (!registration.enabled()) return true;
-  if (regGateOn && registration.needsProfile?.()) { openRegistration(); return false; }   /* 未登録・前の登録で名前や区分が無い人：保存・書き出し・印刷のときに聞く（2026-11-30 最初に開いたときには聞かない） */
+  const gateShow = () => { countUse('regShow_' + feature); openRegistration(); return false; };   /* 登録の窓を出した回数を、何を押して出たか（json＝保存・pdf・svg・print など）ごとに数える（2026-12-11 事業主決定A：窓で帰った人を数えるため。名前・メールは送らない） */
+  if (regGateOn && registration.needsProfile?.()) return gateShow();   /* 未登録・前の登録で名前や区分が無い人：保存・書き出し・印刷のときに聞く（2026-11-30 最初に開いたときには聞かない） */
   if (registration.allowed()) { registration.track(feature, kind); registration.refresh(); return true; }
   if (!regGateOn) return true;
-  openRegistration(); return false;
+  return gateShow();
 }
 /** 有料版の機能のロック（パッチワーク・三つ折り・三面図）。インターネットの公開版（登録サーバーが使えるとき）だけロックがかかり、確認済みのオーナーのメールで利用登録した端末では外れる。
  *  手元で開いたファイル（file://）や開発中（http://localhost）は、ロックしない。 */
