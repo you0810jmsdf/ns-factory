@@ -7,9 +7,10 @@ const RAKUTEN_HOST = /(^|\.)rakuten\.co\.jp$/;
 /** イントレチャートの切り込みを抜くパンチ（クラフト社 28400・幅 7mm と 9mm）を売っている楽天のお店。小窓で選んだ幅のものを、お店ごとの「買う」リンクにする（buyLinkOf で楽天アフィリエイトに直る）。
  *  事業主 2026-12-08「2種類の工具を使う。アフィリエイトも含めて連携させたい」→ A：7mm と 9mm ／「パレット以外に販売している店はない？」→「全て掲載」。
  *  12-08 に確かめた値段はどこも 2,145円（税込）。在庫は日々変わるので画面には出さない（売り切れでも、お店のページで再入荷の知らせを受け取れる）。お店の名前は文言（intreShop_<キー>）の側に書く（英語の画面に日本語を出さない）。 */
-export const INTRE_SHOPS = Object.freeze(['palette', 'goodleather', 'dubro']);
+export const INTRE_SHOPS = Object.freeze(['palette', 'goodleather', 'dubro', 'mabashi']);   /* mabashi：まばし商店（アイランドパピーの打ち具セット 8mm・事業主 2026-12-11「8mmと10mmのパンチの購入リンクも探して」。クラフト社のパンチは 7mm・9mm だけ。10mm は 12-11 に楽天で見つからず） */
 export const INTRE_PUNCHES = Object.freeze({
   7: Object.freeze({ palette: 'https://item.rakuten.co.jp/lc-palette/c28400-07/', goodleather: 'https://item.rakuten.co.jp/good-leather/10003497/', dubro: 'https://item.rakuten.co.jp/dubro-works/intrecciatopunch/' }),
+  8: Object.freeze({ mabashi: 'https://item.rakuten.co.jp/mabashistore/59082696160/' }),   /* アイランドパピー IPIT008（打ち具・デザインマップ・製作ガイドのセット・12-11 に 3,644円 送料無料） */
   9: Object.freeze({ palette: 'https://item.rakuten.co.jp/lc-palette/c28400-09/', goodleather: 'https://item.rakuten.co.jp/good-leather/10003497/', dubro: 'https://item.rakuten.co.jp/dubro-works/intrecciatopunch/' }),
 });   /* ぱれっとは幅ごとに別ページ。グッドレザー・ドゥブロは1ページで幅を選ぶ */
 /** 編み込みの革ひもを通す針（クラフト社 21193 特製レース針 太）。事業主 2026-12-08「針のリンクも同じ形で足して」→ A。12-08 に売っていたのは INTRE_SHOPS のうち ぱれっと（715円）・ドゥブロ（528円）。グッドレザーには無い（キーが無いお店は出さない）。 */
