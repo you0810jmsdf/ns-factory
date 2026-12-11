@@ -840,6 +840,21 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       cursor: pointer;
     }
     .badge-voice:hover, .badge-voice:focus-visible { background: #c9a96e; color: #1f1a14; outline: none; }
+    /* ===== カラーシミュレーターの札（2026-12-11 事業主「カラーシミュレーションができるものはカードにボタンを付けて」）。hasPattern の作品だけ ===== */
+    .badge-sim {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #c9a96e;
+      background: #fffaf0;
+      color: #7a5a24;
+      font-size: 11px;
+      font-weight: 700;
+      vertical-align: middle;
+      cursor: pointer;
+    }
+    .badge-sim:hover, .badge-sim:focus-visible { background: #c9a96e; color: #1f1a14; outline: none; }
     /* 一覧の上に重ねる小窓。商品モーダル(.modal z-index:30)より上・相談チャット(4000)より下 */
     .customer-voice-overlay {
       position: fixed;
@@ -1365,6 +1380,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     'avail.noRestock': 'No restock planned',
     'cta.reorder': 'Request a re-make (create a quote)',
     'badge.madeToOrder': 'Made to order',
+    'badge.colorSim': '🎨 Try colors',
     'avail.madeToOrder': 'Made to order (crafted after you order)',
     'cta.orderThis': 'Order this piece (made to order: send your name and contact)',
     'cta.buyQuote': 'Get a quote to buy this piece (rough simulation)',
@@ -1826,7 +1842,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
             : '<span class="thumb-placeholder">' + T('gallery.loadingPhoto', '写真を読み込み中') + '</span>'}
           <span class="card-body">
             ${work.id ? `<span class="work-id" data-id="${esc(work.id)}" onclick="copyWorkId(event, this)" title="クリックでIDをコピー">ID: ${esc(work.id)}</span>` : ''}
-            <span class="work-title">${esc(work.title).replace(/_/g, '_<wbr>')}${badge}${work.videos && work.videos.length ? '<span class="badge-video">🎬 動画</span>' : ''}${hasCustomerVoice(work) ? '<span class="badge-voice" role="button" tabindex="0">' + esc(customerVoiceBadgeLabel(work)) + '</span>' : ''}</span>
+            <span class="work-title">${esc(work.title).replace(/_/g, '_<wbr>')}${badge}${work.videos && work.videos.length ? '<span class="badge-video">🎬 動画</span>' : ''}${hasCustomerVoice(work) ? '<span class="badge-voice" role="button" tabindex="0">' + esc(customerVoiceBadgeLabel(work)) + '</span>' : ''}${work.hasPattern && work.folderId ? '<span class="badge-sim" role="button" tabindex="0">' + esc(T('badge.colorSim', '🎨 色を試す')) + '</span>' : ''}</span>
             <span class="work-details">
               ${compact([work.category, work.material, work.color]) ? `<span>${esc(compact([work.category, work.material, work.color]))}</span>` : ''}
               ${compact([work.size, formatPrice(work.price)]) ? `<span>${esc(compact([work.size, formatPrice(work.price)]))}</span>` : ''}
@@ -2556,6 +2572,13 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
         openCustomerVoicePanel(work);
         return;
       }
+      // カードの「🎨 色を試す」札：詳細は開かず、カラーシミュレーターを直接開く（12-11 事業主指示）
+      if (event.target.closest('.badge-sim')) {
+        event.preventDefault();
+        logProductAction(work, 'テクスチャシミュレーター起動（カード）');
+        openTextureSim(work);
+        return;
+      }
       if (!work.photosLoaded) {
         loadDrivePhotos(work).then(() => {
           if (work.photos.length) openWork(work);
@@ -2580,7 +2603,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
         return;
       }
       // カードの札にフォーカスして Enter／Space を押したら声の小窓を開く（詳細は開かない）
-      const voiceBadge = event.target && event.target.closest && event.target.closest('.badge-voice');
+      const voiceBadge = event.target && event.target.closest && event.target.closest('.badge-voice, .badge-sim');
       if (voiceBadge && (event.key === 'Enter' || event.key === ' ')) {
         event.preventDefault();
         voiceBadge.click();
