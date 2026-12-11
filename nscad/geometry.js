@@ -1562,6 +1562,10 @@ export function filletCurves(sA, pA, sB, pB, r) {
   const done = res => res ? { arc: res.arc, a: whole(sA, res.a, res.qa), b: whole(sB, res.b, res.qb) } : null;
   const first = filletCurvesRaw(sA, pA, sB, pB, r); if (first) return done(first);
   /* 交わっていない直線（円に届いていない・端が触れているだけ）は、直線をのばして丸める。残すのは、もとの直線のクリックした側の端から接点まで（接点がその端より手前に来るときは作らない） */
+  /* 2点だけの開いた折れ線は、直線と同じにのばす（事業主 2026-12-11「丸められない」：縦の点線が2点の折れ線で、下の線に届いていなかった）。結果は折れ線に戻す */
+  const two = s => s?.type === 'polyline' && !s.closed && s.points?.length === 2, asLine = s => two(s) ? { ...s, type: 'line', x1: s.points[0].x, y1: s.points[0].y, x2: s.points[1].x, y2: s.points[1].y } : s;
+  const toPoly = (orig, ln) => { if (!two(orig) || ln?.type !== 'line') return ln; const { x1, y1, x2, y2, ...rest } = ln; return { ...rest, ...orig, points: [{ x: x1, y: y1 }, { x: x2, y: y2 }] }; };
+  if (two(sA) || two(sB)) { const r2 = filletCurves(asLine(sA), pA, asLine(sB), pB, r); return r2 ? { ...r2, a: toPoly(sA, r2.a), b: toPoly(sB, r2.b) } : null; }
   if (sA?.type !== 'line' && sB?.type !== 'line') return null;
   const size = s => { try { const b = bboxOf(s); return Math.hypot(b.maxX - b.minX, b.maxY - b.minY); } catch { return 0; } }, reach = size(sA) + size(sB) + distance(pA, pB) + 4 * r + 10;
   const longer = s => { if (s.type !== 'line') return s; const L = Math.hypot(s.x2 - s.x1, s.y2 - s.y1); if (L < EPS) return s; const ux = (s.x2 - s.x1) / L, uy = (s.y2 - s.y1) / L; return { ...s, x1: s.x1 - ux * reach, y1: s.y1 - uy * reach, x2: s.x2 + ux * reach, y2: s.y2 + uy * reach }; };
