@@ -3314,13 +3314,29 @@ async function publishRingToGitHub() {
   });
 }
 
+// 革・糸の在庫も、押した時点の最新に、この画面で変えたセルだけを重ねて書く（材料の棚・オーダー進捗の変更を消さない・2026-12-11 事業主「直して」）
+//   BOM は糸＝付ける（今のファイルと同じ）・革＝付けない（接客画面の簡易パーサと互換）。読み込んだ時点で BOM は消えているので、ファイルごとに決める
+function makeStockMerge(base, mine, keyCols, what, bom) {
+  return remoteText => {
+    if (!base || !remoteText) return mine;
+    const r = mergeCsvChanges(base, mine, remoteText, keyCols);
+    if (r.conflicts.length) {
+      const list = r.conflicts.slice(0, 8).map(c => `・${c.k} の ${c.h}：ほかの画面 ${c.remote || '（空）'} ／ この画面 ${c.mine || '（空）'}`).join('\n');
+      if (!confirm(`ほかの画面（材料の棚など）でも、${what}の同じ所が変わっています（${r.conflicts.length}件）。\n${list}\n\nOK＝この画面の値で書く／キャンセル＝反映をやめる（読み直すと最新になります）`)) return null;
+    }
+    return bom ? r.text : r.text.replace(/^﻿/, '');
+  };
+}
+let threadPubBase = '', leatherPubBase = '';
 function publishThreadStockToGitHub() {
   return publishCsvToGitHub({
     path: THREAD_STOCK_CSV_PATH,
     fileName: 'stitch-thread-stock.csv',
     csvText: threadStockToCsv(),
     buttonId: 'publishThreadGithubBtn',
-    onSuccess: () => {
+    merge: makeStockMerge(threadPubBase, threadStockToCsv(), ['thread_id'], '糸の在庫', true),
+    onSuccess: written => {
+      if (written) { threadRows = parseCsv(written).rows; threadPubBase = threadStockToCsv(); renderThreadStockList(); }   // ほかの画面の変更も取り込む
       threadDirty = false;
       updateThreadMeta();
     }
@@ -5438,6 +5454,7 @@ async function loadThreadStockCsv() {
   if (!res.ok) throw new Error(`糸在庫CSV読込失敗: HTTP ${res.status}`);
   const text = await res.text();
   threadRows = parseCsv(text).rows;
+  threadPubBase = threadStockToCsv();   // 公開CSVから読んだ時の内容。反映のとき「この画面で変えた所」を見分ける元
   threadDirty = false;
   renderThreadStockList();
 }
@@ -6026,6 +6043,7 @@ async function loadLeatherStockCsv() {
     stock_pct: r.stock_pct === undefined ? '' : String(r.stock_pct),
     note: r.note || ''
   }));
+  leatherPubBase = leatherStockToCsv();   // 公開CSVから読んだ時の内容（反映のとき重ねる元）
   leatherDirty = false;
   buildLeatherFamFilter();
   updateLeatherDirtyPill();
@@ -6191,7 +6209,12 @@ function publishLeatherStockToGitHub() {
     fileName: 'leather-stock.csv',
     csvText: leatherStockToCsv(),
     buttonId: 'publishLeatherGithubBtn',
-    onSuccess: () => {
+    merge: makeStockMerge(leatherPubBase, leatherStockToCsv(), ['id'], '革の残量', false),
+    onSuccess: written => {
+      if (written) {   // ほかの画面の変更も、この画面の表に取り込む
+        leatherRows = parseCsv(written).rows.map(r => ({ id: r.id || '', name: r.name || '', stock_pct: r.stock_pct === undefined ? '' : String(r.stock_pct), note: r.note || '' }));
+        leatherPubBase = leatherStockToCsv(); renderLeatherTable();
+      }
       leatherDirty = false;
       updateLeatherDirtyPill();
     }

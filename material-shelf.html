@@ -1611,11 +1611,16 @@ document.addEventListener('click', async e => {
     }
   } catch (err) { console.error(err); toast('うまくいきませんでした：' + err.message, 7000); if (el.disabled) el.disabled = false; }
 });
+function pairMqApply(el) {
+  S.pair.mq = el.value; const pos = el.selectionStart;
+  renderPair(S.q.trim().toLowerCase());
+  const f = $('pairMq'); if (f) { f.focus(); try { f.setSelectionRange(pos, pos); } catch (er) {} }
+}
+document.addEventListener('compositionend', e => { if (e.target.id === 'pairMq') pairMqApply(e.target); });   // 変換を確定したときに絞り込む
 document.addEventListener('input', e => {
   if (e.target.id === 'pairMq') {                // 材料の列の絞り込み：描き直したあとも入力欄に文字の位置を戻す
-    S.pair.mq = e.target.value; const pos = e.target.selectionStart;
-    renderPair(S.q.trim().toLowerCase());
-    const f = $('pairMq'); if (f) { f.focus(); try { f.setSelectionRange(pos, pos); } catch (er) {} }
+    if (e.isComposing) return;                    // 日本語の変換中は描き直さない（入力欄を作り直すと変換が壊れる・12-11 事業主「日本語入力がうまくいかない」）
+    pairMqApply(e.target);
     return;
   }
   if (e.target.id === 'wHours' && draft) {       // 製作時間
