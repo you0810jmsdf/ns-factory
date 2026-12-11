@@ -128,6 +128,8 @@ main{padding:0 10px 60px}
 .pedit{flex:1 1 100%;min-width:0}.pedit .mat{margin-top:5px}.pedit .cost{margin-top:6px}
 .pall{font-size:11px;font-weight:400;display:flex;align-items:center;gap:2px;white-space:nowrap}
 .pcol h3{flex-wrap:wrap}
+#pairMq{flex:1 1 100%;min-width:0;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.pgh{position:sticky;top:-4px;z-index:1;margin:6px 0 2px;padding:3px 6px;font-size:11.5px;font-weight:700;color:var(--wood2);background:#f6efe2;border-radius:6px}
 @media(max-width:699px){.pc{position:relative;flex-direction:column;align-items:flex-start;gap:3px;padding:5px 4px;border-bottom:1px solid var(--line)}.pc span{display:block;-webkit-line-clamp:unset;overflow:visible;font-size:13px;line-height:1.35;word-break:break-all}.pc small{font-size:11.5px}.pc:has(.padd){padding-bottom:30px}.padd{position:absolute;right:4px;bottom:4px;margin:0}}
 /* スマホは写真が小さく文字が頼りなので、名前を打ち切らずに全文を出す（2026-12-05 事業主指摘） */
 .pc.hit{border-color:var(--gold);background:#fff6da}
@@ -856,6 +858,18 @@ function pairMats() {               // 右に並べる材料：すべての材�
 const workMissing = wid => (S.links[wid] || []).filter(it => itemCost(it) === null).length;
 const workGap = wid => !(S.links[wid] || []).length ? 'none' : workMissing(wid) ? 'cost' : '';
 const pairItemKey = it => it.id ? it.t + ':' + it.id : 'series:' + it.series;
+// 手持ちか：革＝残量未入力か1%以上／金具＝在庫1以上／リング＝在庫未入力か1以上／糸＝あり。色・厚みが未確定の系統は在庫を持たない
+function pairInStock(x) {
+  const m = S.matByKey[x.key]; if (!m) return false;
+  if (m.t === 'leather') return m.pct === null || m.pct > 0;
+  if (m.t === 'kanagu') return m.qtyNum > 0;
+  if (m.t === 'ring') return m.qtyNum === null || m.qtyNum > 0;
+  return !!m.has;
+}
+const PAIR_ORDER = { leather: 0, kanagu: 1, ring: 2, thread: 3 }, PAIR_TNAME = { leather: '革', kanagu: '金具', ring: 'リング', thread: '糸' };
+const pairGroupOrder = x => PAIR_ORDER[x.t] ?? 9;
+const pairGroupName = x => { const m = S.matByKey[x.key]; if (!m) return '色・厚みが未確定'; return m.t === 'kanagu' ? (m.row && m.row.category) || 'その他' : m.group || ''; };
+const pairGroupLabel = x => PAIR_TNAME[x.t] + '：' + pairGroupName(x);
 function renderPair(q, jump) {
   const P = S.pair, full = pairMats(), matByKey = Object.fromEntries(full.map(m => [m.key, m]));
   if (P.sel && (P.sel.kind === 'work' ? !S.workById[P.sel.id] : !matByKey[P.sel.id])) P.sel = null;
@@ -873,12 +887,20 @@ function renderPair(q, jump) {
   if (hitWorks.size) works = works.filter(w => hitWorks.has(w.id)).concat(works.filter(w => !hitWorks.has(w.id)));
   // 検索の文字が選んだ作品に当てはまるとき（作品番号で作品を探した）は、材料の列をその文字で絞らない（12-03「リングが出てこない」）
   const sw = selWork && S.workById[selWork], qm = q && sw && (sw.id + ' ' + sw.name + ' ' + (sw.material || '') + ' ' + (sw.color || '')).toLowerCase().includes(q) ? '' : q;
-  let mats = allMats.filter(m => m.key === selMat || hitMats.has(m.key) || ((!P.type || m.t === P.type) && (!qm || m.name.toLowerCase().includes(qm))));
-  if (hitMats.size) mats = mats.filter(m => hitMats.has(m.key)).concat(mats.filter(m => !hitMats.has(m.key)));
+  // 作品に材料を足すときは、手持ちの材料（在庫あり）だけを種類ごとにまとめて出し、列の上の欄で絞り込める。在庫0は「在庫なしも」で出す（2026-12-11 事業主「まだ膨大なリストでたどり着けない」・革と糸も同じ形に）
+  const mq = String(P.mq || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const mqHit = m => { const r = S.matByKey[m.key]; const s = (m.name + ' ' + (r ? (r.id || '') + ' ' + (r.group || '') + ' ' + (r.sub || '') + ' ' + (r.row ? r.row.category || '' : '') : '')).toLowerCase(); return mq.every(w => s.includes(w)); };
+  const hideNone = selWork && !P.none;
+  let mats = allMats.filter(m => m.key === selMat || hitMats.has(m.key) || ((!P.type || m.t === P.type) && (!qm || m.name.toLowerCase().includes(qm)) && mqHit(m) && !(hideNone && !pairInStock(m))));
+  const nHidden = hideNone ? allMats.filter(m => !pairInStock(m) && (!P.type || m.t === P.type) && mqHit(m)).length : 0;
+  if (selWork) mats = mats.filter(m => !hitMats.has(m.key)).sort((a, b) => pairGroupOrder(a) - pairGroupOrder(b) || pairGroupName(a).localeCompare(pairGroupName(b), 'ja') || b.works.length - a.works.length || a.name.localeCompare(b.name, 'ja'));
+  if (hitMats.size) mats = allMats.filter(m => hitMats.has(m.key)).concat(mats.filter(m => !hitMats.has(m.key)));
   const cats = [...new Set(S.works.map(w => w.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
   const wHtml = works.map(w => { const u = safeUrl(w.mainPhoto), n = (S.links[w.id] || []).length;
     return `<div role="button" tabindex="0" class="pc${w.id === selWork ? ' sel' : ''}${hitWorks.has(w.id) ? ' hit' : ''}" data-pw="${esc(w.id)}">${u ? `<img loading="lazy" src="${esc(u + (u.includes('?') ? '&' : '?') + 'sz=w160')}" alt="">` : '<i></i>'}<span>${esc(w.name || '')}<small>${esc(w.id.replace('NF', ''))}・材料 ${n}件${n && P.gap === 'cost' ? `（未入力 ${workMissing(w.id)}）` : ''}</small></span></div>`; }).join('');
-  const mHtml = mats.map(m => `<div role="button" tabindex="0" class="pc${m.key === selMat ? ' sel' : ''}${hitMats.has(m.key) ? ' hit' : ''}" data-pm="${esc(m.key)}">${m.img ? `<img loading="lazy" src="${esc(m.img)}" alt="">` : '<i></i>'}<span>${esc(m.name)}<small>${m.sub ? esc(m.sub) + '・' : ''}作品 ${m.works.length}点</small></span>${selWork && !hitMats.has(m.key) && S.matByKey[m.key] ? `<b class="padd" data-padd="${esc(m.key)}">＋足す</b>` : ''}</div>`).join('');
+  let lastG = null;
+  const head = m => { if (!selWork || hitMats.has(m.key)) return ''; const g = pairGroupLabel(m); if (g === lastG) return ''; lastG = g; return `<div class="pgh">${esc(g)}</div>`; };
+  const mHtml = mats.map(m => head(m) + `<div role="button" tabindex="0" class="pc${m.key === selMat ? ' sel' : ''}${hitMats.has(m.key) ? ' hit' : ''}" data-pm="${esc(m.key)}">${m.img ? `<img loading="lazy" src="${esc(m.img)}" alt="">` : '<i></i>'}<span>${esc(m.name)}<small>${m.sub ? esc(m.sub) + '・' : ''}作品 ${m.works.length}点</small></span>${selWork && !hitMats.has(m.key) && S.matByKey[m.key] ? `<b class="padd" data-padd="${esc(m.key)}">＋足す</b>` : ''}</div>`).join('');
   // 上の要約
   let sum = '<span class="kv" style="margin:0">作品か材料を押してください。</span>';
   if (selWork) { const w = S.workById[selWork], items = S.links[selWork] || []; let c = 0, n = 0; items.forEach(it => { const v = itemCost(it); if (v !== null) { c += v; n++; } });
@@ -894,7 +916,7 @@ function renderPair(q, jump) {
   $('main').innerHTML = `<div class="psum" id="psum">${sum}</div>
     <div class="pair${P.sel ? ' on' : ''}" id="pair">
       <div class="pcol"><h3>作品 ${works.length}<select id="pairCat" aria-label="作品の種類"><option value="">すべての種類</option>${cats.map(c => `<option${c === P.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select id="pairGap" aria-label="結び付けの足りない作品だけ"><option value="">結び付け：すべて</option><option value="none"${P.gap === 'none' ? ' selected' : ''}>材料なしだけ</option><option value="cost"${P.gap === 'cost' ? ' selected' : ''}>原価が出ないだけ</option></select></h3><div class="plist" id="pl">${wHtml || '<div class="empty">当てはまる作品がありません。</div>'}</div></div>
-      <div class="pcol"><h3>材料 ${mats.length}${selWork ? '' : `<label class="pall"><input type="checkbox" id="pairAll"${P.all ? ' checked' : ''}>未使用も</label>`}<select id="pairType" aria-label="材料の種類">${PAIR_TYPES.map(([k, l]) => `<option value="${k}"${k === P.type ? ' selected' : ''}>${l}</option>`).join('')}</select></h3><div class="plist" id="pr">${mHtml || '<div class="empty">作品に結ばれた材料がありません。</div>'}</div></div>
+      <div class="pcol"><h3>材料 ${mats.length}${selWork ? `<label class="pall"><input type="checkbox" id="pairNone"${P.none ? ' checked' : ''}>在庫なしも${nHidden ? '（' + nHidden + '）' : ''}</label>` : `<label class="pall"><input type="checkbox" id="pairAll"${P.all ? ' checked' : ''}>未使用も</label>`}<select id="pairType" aria-label="材料の種類">${PAIR_TYPES.map(([k, l]) => `<option value="${k}"${k === P.type ? ' selected' : ''}>${l}</option>`).join('')}</select><input type="search" id="pairMq" value="${esc(P.mq || '')}" placeholder="材料を絞り込み（例：ハトメ 真鍮）" aria-label="材料を絞り込み"></h3><div class="plist" id="pr">${mHtml || `<div class="empty">${mq.length || hideNone ? '当てはまる手持ちの材料がありません。' + (hideNone && nHidden ? '「在庫なしも」で在庫0の材料も出せます。' : '') : '作品に結ばれた材料がありません。'}</div>`}</div></div>
       <svg id="plines" aria-hidden="true"></svg></div>`;
   if (keep) { $('pl').scrollTop = keep.l; $('pr').scrollTop = keep.r; }
   if (keepSel) $(keepSel.id).scrollTop = keepSel.top;     // 押した側は動かさず、相手の側だけ上へ戻す
@@ -1590,6 +1612,12 @@ document.addEventListener('click', async e => {
   } catch (err) { console.error(err); toast('うまくいきませんでした：' + err.message, 7000); if (el.disabled) el.disabled = false; }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'pairMq') {                // 材料の列の絞り込み：描き直したあとも入力欄に文字の位置を戻す
+    S.pair.mq = e.target.value; const pos = e.target.selectionStart;
+    renderPair(S.q.trim().toLowerCase());
+    const f = $('pairMq'); if (f) { f.focus(); try { f.setSelectionRange(pos, pos); } catch (er) {} }
+    return;
+  }
   if (e.target.id === 'wHours' && draft) {       // 製作時間
     const v = Number(e.target.value); draft.hours = v > 0 ? v : ''; draft.dirty = true; draft.hoursNote = '';
     if ($('hoursNote')) $('hoursNote').textContent = '';
@@ -1612,6 +1640,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'pairCat') { S.pair.cat = e.target.value; renderPair(S.q.trim().toLowerCase()); }
   if (e.target.id === 'invAll') { S.invAll = e.target.checked; renderShelf(); }
   if (e.target.id === 'pairAll') { S.pair.all = e.target.checked; renderPair(S.q.trim().toLowerCase()); }
+  if (e.target.id === 'pairNone') { S.pair.none = e.target.checked; renderPair(S.q.trim().toLowerCase()); }
   if (e.target.id === 'pairType') { S.pair.type = e.target.value; renderPair(S.q.trim().toLowerCase()); }
   if (e.target.id === 'pShelf') fillPicker();
   if (e.target.id === 'pGroup') fillMats();
