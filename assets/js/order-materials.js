@@ -140,7 +140,24 @@
   }
 
   // ---- 画面 ----
-  function options(t, sel) {
+  // 金具は在庫のある品だけを種類ごとにまとめ、在庫0・未入力は一番下の「在庫なし」へ。q は絞り込みの文字（2026-12-11 事業主「種類が多すぎて目的の金具にたどり着かない」→決定A）
+  function kanaguOptions(sel, q) {
+    var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    var hit = function (r) { var s = (r.id + ' ' + r.name + ' ' + (r.category || '') + ' ' + (r.shop || '')).toLowerCase(); return words.every(function (w) { return s.indexOf(w) >= 0; }); };
+    var has = function (r) { return Number(r.stock) > 0; };
+    var opt = function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === sel ? ' selected' : '') + '>' + esc(r.id + ' ' + r.name + '（' + stockOf('kanagu', r.id) + '）') + '</option>'; };
+    var rows = D.kanagu.filter(function (r) { return r.id === sel || hit(r); });
+    var groups = {}, order = [];
+    rows.filter(has).forEach(function (r) { var c = r.category || 'その他'; if (!groups[c]) { groups[c] = []; order.push(c); } groups[c].push(r); });
+    order.sort(function (a, b) { return a.localeCompare(b, 'ja'); });
+    var none = rows.filter(function (r) { return !has(r); });
+    var h = '<option value="">' + (rows.length ? '（選ぶ）' : '（当てはまる金具がありません）') + '</option>';
+    order.forEach(function (c) { h += '<optgroup label="' + esc(c + '（' + groups[c].length + '）') + '">' + groups[c].map(opt).join('') + '</optgroup>'; });
+    if (none.length) h += '<optgroup label="' + esc('在庫なし・未購入（' + none.length + '）') + '">' + none.map(opt).join('') + '</optgroup>';
+    return h;
+  }
+  function options(t, sel, q) {
+    if (t === 'kanagu') return kanaguOptions(sel, q);
     var list;
     if (t === 'leather') list = D.leather.map(function (r) { return [r.id, r.name + '（' + stockOf(t, r.id) + '）']; });
     else if (t === 'kanagu') list = D.kanagu.map(function (r) { return [r.id, r.id + ' ' + r.name + '（' + stockOf(t, r.id) + '）']; });
@@ -176,7 +193,8 @@
       + (st.cadNote ? '<div style="font-size:.78rem;line-height:1.6;margin:4px 0">' + st.cadNote + '</div>' : '')
       + st.items.map(function (it, i) {
         return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><b style="width:3.5em">' + LABEL[it.t] + '</b>'
-          + '<select data-om-id="' + i + '" style="max-width:60%">' + options(it.t, it.id) + '</select>'
+          + (it.t === 'kanagu' ? '<input type="search" data-om-find="' + i + '" value="' + esc(it.find || '') + '" placeholder="絞り込み（例：ハトメ 真鍮）" style="width:11em">' : '')
+          + '<select data-om-id="' + i + '" style="max-width:60%">' + options(it.t, it.id, it.find) + '</select>'
           + '<input type="number" min="0" step="' + (it.t === 'leather' ? '0.1' : '1') + '" data-om-q="' + i + '" value="' + esc(it.q) + '" style="width:70px"><span data-om-u="' + i + '">' + unitOf(it.t, it.id) + '</span>'
           + '<button type="button" class="btn btn-edit" data-om="rm" data-i="' + i + '">外す</button></div>';
       }).join('')
@@ -315,6 +333,12 @@
     if (e.type === 'change' && e.target.getAttribute('data-om-cad')) {
       var fl = e.target.files; if (!fl || !fl.length) return;
       fromCad(fl).then(render).catch(function (err) { st.cadNote = '<span style="color:#c0392b">⚠ 型紙を読めません：' + esc(err.message) + '</span>'; render(); });
+      return;
+    }
+    var f = e.target.getAttribute('data-om-find');
+    if (f != null) {   // 金具の絞り込み：選ぶ欄の中身だけ入れ替える（入力中の欄から文字の位置を奪わない）
+      st.items[+f].find = e.target.value;
+      var s = st.box.querySelector('[data-om-id="' + f + '"]'); if (s) s.innerHTML = options('kanagu', st.items[+f].id, e.target.value);
       return;
     }
     var i = e.target.getAttribute('data-om-id'), j = e.target.getAttribute('data-om-q');
