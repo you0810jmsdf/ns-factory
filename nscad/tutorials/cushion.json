@@ -1,0 +1,53 @@
+{
+  "id": "cushion",
+  "page": "drawing",
+  "title": "tut.cushion.title",
+  "steps": [
+    {
+      "say": "tut.cushion.1",
+      "click": "[data-tool=\"cushion\"]",
+      "mode": "cushion",
+      "wait": 600
+    },
+    {
+      "say": "tut.cushion.2",
+      "value": {
+        "#cushNewBy": "4",
+        "#cushNewBx": "4",
+        "#cushNewR": "10"
+      },
+      "wait": 600
+    },
+    {
+      "say": "tut.cushion.3",
+      "drag": [
+        29,
+        26,
+        104,
+        86
+      ],
+      "wait": 1000
+    },
+    {
+      "say": "tut.cushion.4",
+      "value": {
+        "#cushBy": "-3"
+      },
+      "wait": 1200
+    },
+    {
+      "say": "tut.cushion.5",
+      "click": "[data-tool=\"select\"]",
+      "mode": "select",
+      "wait": 800
+    },
+    {
+      "mouse": [
+        122.5,
+        98
+      ],
+      "press": true,
+      "wait": 600
+    }
+  ]
+}
