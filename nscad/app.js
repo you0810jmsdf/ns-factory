@@ -919,7 +919,24 @@ function stitchPlansForPair(pair, kind, n, tool, flip = false) {
 /** 閉じた経路（一周する線）の全部に打つ計画：start（経路の上の点）を基準に、一周（事業主 2026-12-10「繋がっている線上では自動で入れたい。固定ピッチでは選んだ点を起点に実施」「閉じている図形はダブルクリックでクリックした点を基準に目打ちする」）。図面は変えない。失敗は { error }。
  *  固定ピッチ＝start からピッチずつ（最後の1か所だけ間隔が変わる。leftover＝その間隔。ぴったり閉じるときは 0）／可変ピッチ＝一周を等分（長さ÷ピッチに近い個数）／個数指定＝n 個を等分。始端・終端の空きは入れない（一周する線には端が無い）。
  *  apply() は commit の中で呼ぶ：この経路の前の穴と区間を消してから打ち（一周ぜんぶの打ち直し）、打った穴の id の一覧を返す。計画は、区間を空にした写し（work）で立てる：前の区間のつなぎ目を「補う穴」として拾わないため。 */
-function stitchLoopPlans(start, kind, n, tool) {
+/** 一周する経路 route が、外接の四角の中心の縦線（左右対称・v）・横線（上下対称・h）で対称か。どちらかが対称なら { v, h, s }：s＝打ち始める点（対称の軸と輪が交わる点＝上下左右の辺の中心のうち、クリックした点 click にいちばん近い点）の経路上の位置。どちらでもなければ null。
+ *  事業主 2026-12-11「１周で打つ場合は、上下左右の対称性を考慮して、無理であれば、ピッチに合わせる機能を発動させる」。 */
+const LOOP_SYM_TOL_MM = 0.05;
+function loopSymmetry(route, click = null) {
+  let L = 0; try { L = arcLength(route); } catch { return null; } if (!(L > 1e-6)) return null;
+  const N = 96, pts = Array.from({ length: N }, (_, i) => pointAtLength(route, L * i / N));
+  const minX = Math.min(...pts.map(p => p.x)), maxX = Math.max(...pts.map(p => p.x)), minY = Math.min(...pts.map(p => p.y)), maxY = Math.max(...pts.map(p => p.y)), cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const ok = f => pts.every(p => { const q = f(p), pr = projectOnPath(route, q); return distance(pr, q) <= LOOP_SYM_TOL_MM; });
+  const v = ok(p => ({ x: 2 * cx - p.x, y: p.y })), h = ok(p => ({ x: p.x, y: 2 * cy - p.y })); if (!v && !h) return null;
+  const axisPts = [...(v ? [{ x: cx, y: minY - 1 }, { x: cx, y: maxY + 1 }] : []), ...(h ? [{ x: minX - 1, y: cy }, { x: maxX + 1, y: cy }] : [])].map(q => projectOnPath(route, q));   /* 軸と輪の交わる点（上・下・左・右の辺の中心）。クリックにいちばん近い点から打つ */
+  const at = click ? axisPts.reduce((m, q) => distance(q, click) < distance(m, click) ? q : m) : axisPts[0];
+  return { v, h, s: at.s >= L - 1e-6 ? 0 : at.s };
+}
+/** 固定ピッチで、一周を対称に打てるか：一周の長さがピッチでちょうど割り切れる（上下左右とも対称なら、穴の数が偶数）。 */
+function loopSymFixedOk(len, pitch, sym) {
+  const m = len / pitch, k = Math.round(m); return k >= 2 && Math.abs(len - k * pitch) <= 0.01 && !(sym.v && sym.h && k % 2);
+}
+function stitchLoopPlans(start, kind, n, tool, sym = null) {
   const real = start.state.saved, len = arcLength(start.state.route);
   if (!real.closed || !(len > 1e-9) || !(tool.pitch > 0)) return { error: t('invalidRange') };
   const work = { ...real, segments: [] }, state = { ...start.state, saved: work }, s0 = start.s <= 1e-6 || start.s >= len - 1e-6 ? 0 : start.s, c = { key: start.key, state, s: s0 }, off = { noStartOffset: true, noEndOffset: true };
@@ -933,7 +950,7 @@ function stitchLoopPlans(start, kind, n, tool) {
     if (last && gap < Math.max(0.5, pitch * 0.4)) { for (const p of plans) { const i = p.info.points.indexOf(last); if (i >= 0) p.info.points.splice(i, 1); } last = lastOf(); gap = last ? len - relOf(last) : len; }   /* あまりがごく短い（ピッチの 40% 未満・1穴だけ打つときの「近すぎる」と同じ目安）ときは、最後の穴を打たない：基準の穴にほぼ重なるため。最後の間隔は、少し長くなる */
     leftover = Math.abs(gap - pitch) <= STITCH_END_TOL_MM + 0.005 ? 0 : gap;
   } else {
-    const k = kind === 'count' ? n : Math.max(2, Math.round(len / tool.pitch)); if (!(k >= 2)) return { error: t('invalidRange') };
+    const k = kind === 'count' ? n : sym?.v && sym?.h ? 2 * Math.max(1, Math.round(len / tool.pitch / 2)) : Math.max(2, Math.round(len / tool.pitch)); if (!(k >= 2)) return { error: t('invalidRange') };   /* 上下左右とも対称な輪は、穴の数を偶数にする（奇数だと、上下か左右のどちらかが対称にならない） */
     const r = stitchJointCountPlans(c, c, { j1: len, j2: 0, d: 0 }, k + 1, tool, true); if (r.error) return { error: r.error };   /* 両端（どちらも基準の点）を含めて k+1 個＝一周に k 個 */
     plans = r.plans; pitch = r.P;
   }
@@ -942,10 +959,14 @@ function stitchLoopPlans(start, kind, n, tool) {
 }
 /** 閉じた線のダブルクリック：start を基準に、一周ぜんぶに打つ（元に戻すは1回）。 */
 function stitchLoopPunch(start, kind, n, tool) {
-  const res = stitchLoopPlans(start, kind, n, tool); if (res.error) { $('hint').textContent = res.error; return; }
+  /* 輪が上下・左右に対称なら、クリックした点ではなく、いちばん近い対称の軸の上（上下左右の辺の中心）から打つ：穴の並びも対称になる。固定ピッチで一周がピッチで割り切れない（対称に打てない）ときは、打ったあと「ピッチに合わせる」で型紙ごと大きさを合わせる（事業主 2026-12-11） */
+  const sym = loopSymmetry(start.state.route, pointAtLength(start.state.route, start.s)); if (sym) start = { ...start, s: sym.s };
+  const res = stitchLoopPlans(start, kind, n, tool, sym); if (res.error) { $('hint').textContent = res.error; return; }
   countStage = null; stitchPreview = null; stitchTab = 0; stitchRouteChoices = { n: 1, i: 0 }; updateRouteChip();
   commit(() => { selected = new Set(res.apply()); });
-  $('hint').textContent = t('loopPlaced', { n: selected.size, pitch: res.pitch.toFixed(2), len: res.len.toFixed(2) }) + (res.leftover === null ? '' : ' ' + (res.leftover < 0.005 ? t('loopLeftNone') : t('loopLeft', { r: res.leftover.toFixed(2) }))); draw();
+  const symNote = sym ? ' ' + t(sym.v && sym.h ? 'loopSymBoth' : sym.v ? 'loopSymV' : 'loopSymH') : '';
+  if (sym && kind === 'fixed' && !loopSymFixedOk(res.len, res.pitch, sym)) { const before = $('hint').textContent; pitchFit({ even: sym.v && sym.h, startS: sym.s }); if ($('hint').textContent !== before) $('hint').textContent = t('loopSymFit') + ' ' + $('hint').textContent; draw(); return; }
+  $('hint').textContent = t(sym ? 'loopPlacedSym' : 'loopPlaced', { n: selected.size, pitch: res.pitch.toFixed(2), len: res.len.toFixed(2) }) + (res.leftover === null ? '' : ' ' + (res.leftover < 0.005 ? t('loopLeftNone') : t('loopLeft', { r: res.leftover.toFixed(2) }))) + symNote; draw();
 }
 /** 目打ちのクリックが、ダブルクリックの2回目か（同じ所・0.45秒以内）。pointerdown には回数（detail）が入らないので、時刻と位置で数える。3回目は、また1回目から。 */
 let stitchLastDown = null;
@@ -7635,13 +7656,13 @@ function pitchFitLooseTarget() {
   const dropShapeIds = new Set(dropPaths.flatMap(pp => pp.shapeIds).filter(id => !inLoop.has(id) && doc.shapes.find(sh => sh.id === id)?.holeLink));
   return { saved, route, loose: { holeIds, dropPathIds: new Set(dropPaths.map(pp => pp.id)), dropShapeIds, h0: { ...first.h, s: first.s }, pitch: measured } };
 }
-function pitchFit() {
+function pitchFit(opts = {}) {   /* opts.even：穴の数を偶数にする（上下左右とも対称な輪）・opts.startS：打ち直す最初の穴の位置（拡大縮小する前の経路の位置。対称の軸の上） */
   const tg = pitchFitTarget(); if (!tg) { $('hint').textContent = t('pitchFitNone'); return; } if (tg.many) { $('hint').textContent = t('pitchFitMany', { n: tg.many }); return; }
   const hs = doc.holes.filter(h => h.pathId === tg.saved.id).sort((a, b) => a.s - b.s), h0 = tg.loose ? tg.loose.h0 : hs[0], tool = doc.tools.find(x => x.id === h0.toolId) || stitchToolCurrent();
   const pitch0 = tg.saved.segments?.[0]?.pitch > 0 && tg.saved.segments.every(sg => sg.pitch === tg.saved.segments[0].pitch) ? tg.saved.segments[0].pitch : tool?.pitch;
   const pitch = tg.loose?.pitch > 0 ? tg.loose.pitch : pitch0;
   if (!(pitch > 0)) { $('hint').textContent = t('pitchFitNone'); return; }
-  const L = arcLength(tg.route), n = Math.max(3, Math.round(L / pitch)), k = n * pitch / L;
+  const L = arcLength(tg.route), n = opts.even ? Math.max(4, 2 * Math.round(L / pitch / 2)) : Math.max(3, Math.round(L / pitch)), k = n * pitch / L;
   /* 拡大縮小する図形：縫い線・それを囲む革の外形（いちばん小さい囲み）・選んでいる図形。外形の中にある別の図形（参考の型など）は、選んでいなければ動かさない */
   const ids = new Set([...tg.saved.shapeIds, ...doc.shapes.filter(sh => selected.has(sh.id)).map(sh => sh.id)]);
   const own = new Set(tg.saved.shapeIds), regions = closedRegions(doc.shapes.filter(sh => visible(sh) && stitchable(sh) && !sh.holeLink && !own.has(sh.id)), 0.01), samples = [0.1, 0.35, 0.6, 0.85].map(f => pointAtLength(tg.route, L * f));
@@ -7649,7 +7670,7 @@ function pitchFit() {
   const outerIds = new Set(outer ? outer.shapeIds.filter(id => !own.has(id)) : []);
   const list = doc.shapes.filter(sh => ids.has(sh.id) && editable(sh)), b = bboxOfDoc({ shapes: list, holes: [] }), o = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
   if (Math.abs(k - 1) < 1e-9) { $('hint').textContent = t('pitchFitAlready', { n, p: circleNum(pitch) }); return; }
-  const off = ((h0.angleDeg - pointAtLength(tg.route, h0.s).angleDeg) % 360 + 360) % 360, s0 = h0.s * k, keep = { toolId: h0.toolId, mark: h0.mark || 'tool', ...(h0.depth ? { depth: h0.depth } : {}) };
+  const off = ((h0.angleDeg - pointAtLength(tg.route, h0.s).angleDeg) % 360 + 360) % 360, s0 = (Number.isFinite(opts.startS) ? opts.startS : h0.s) * k, keep = { toolId: h0.toolId, mark: h0.mark || 'tool', ...(h0.depth ? { depth: h0.depth } : {}) };
   const before = selected; selected = new Set(list.map(sh => sh.id));
   const kept = new Map(list.filter(sh => outerIds.has(sh.id)).map(sh => [sh.id, scaleKeepOffset(sh, k, o, tg.route)]));   /* 外形の新しい形は、動かす前の縫い線から測って先に決めておく */
   const offMm = outer ? pitchFitOffsetOf(doc.shapes.filter(sh => outerIds.has(sh.id)), tg.route) : null;
@@ -7697,7 +7718,7 @@ function applyScale() {
   $('scaleX').value = $('scaleY').value = '100'; $('scaleAngle').value = '0';
   $('hint').textContent = !angle ? t(curved ? 'scaleToPoly' : 'scaled', { x: px, y: py }) : scales ? t('scaledRotated', { x: px, y: py, a: angle }) : t('rotDone', { a: angle }); refreshScaleCard(true);
 }
-$('scaleApply').onclick = applyScale; $('pitchFit').onclick = pitchFit; $('pitchFitSel').onclick = pitchFit; $('dupMerge').onclick = mergeOverlaps; $('dupHide').onclick = hideDupWarning;
+$('scaleApply').onclick = applyScale; $('pitchFit').onclick = () => pitchFit(); $('pitchFitSel').onclick = () => pitchFit(); $('dupMerge').onclick = mergeOverlaps; $('dupHide').onclick = hideDupWarning;
 for (const id of ['scaleX', 'scaleY', 'scaleW', 'scaleH']) $(id).addEventListener('input', () => syncScaleInput(id));
 /** 金具の編集カード：金具（外形に hw を持つ図形のグループ）を全体まで選んでいるときだけ出す。規格・リング径・角度を変えて「作り直す」と、位置はそのままで金具を作り直す。 */
 let hwEditKey = '', hwEditArmed = 0;

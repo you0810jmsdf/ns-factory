@@ -745,6 +745,13 @@ export function chainShapes(shapes,tol=0.01,{through=false,exclude=null}={}) {
     const travel=outward(edge.shape,last), arms=[];
     for(const s of open) for(const e of [false,true]) { if(s===edge.shape&&e===last)continue; if(distance(p,end(s,e))<=tol)arms.push({shape:s,last:e,turn:turn(travel,inward(s,e))}); }
     arms.sort((a,b)=>a.turn-b.turn);
+    { /* まっすぐ続く線が2本以上あっても、それらが同じ所に重なった線（トリム・分割の残りのかけらなど）なら、いちばん長い線へ進む。同じ長さで重なった2本は、どちらへ進むか決められないので、今までどおり止まる（事業主 2026-12-11「上を回る経路で菱目が打てない」：上の辺に、折れ線と、同じ位置のペンの線のかけら 0.05mm＋残りが重なっていて、角で分かれ道とみなされ、経路が開いたままになった） */
+      const straight=arms.filter(a=>a.turn<=THROUGH_STRAIGHT_DEG);
+      if(straight.length>1) {
+        const len=a=>arcLength(a.shape), longest=straight.reduce((m,a)=>len(a)>len(m)?a:m), lies=a=>{ const L=len(a); return [L/2,L].every(at=>distToShape(longest.shape,pointAtLength(a.shape,a.last?L-at:at))<=Math.max(tol,0.02)); };
+        if(straight.every(a=>a===longest||(len(a)<len(longest)-0.01&&lies(a)))&&arms.every(a=>straight.includes(a)||a.turn>=THROUGH_BRANCH_DEG)&&remaining.has(longest.shape)) return {shape:longest.shape,reversed:prepend?!longest.last:longest.last};
+      }
+    }
     const best=arms[0]; if(!best||!(best.turn<=THROUGH_STRAIGHT_DEG)||(arms[1]&&!(arms[1].turn>=THROUGH_BRANCH_DEG))||!remaining.has(best.shape))return null;   /* 向きが数にならないとき（NaN）は通り抜けない */
     return {shape:best.shape,reversed:prepend?!best.last:best.last};
   };
