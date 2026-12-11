@@ -2177,8 +2177,8 @@ function startTabWatch() {
 }
 if ($('rejectBarClose')) $('rejectBarClose').onclick = () => { $('rejectBar').hidden = true; };
 $('restoreApply').onclick = restoreAutosave; $('restoreDiscard').onclick = discardAutosave; $('restoreGen')?.addEventListener('change', () => { const c = restoreChoices[Number($('restoreGen').value)]; if (c) showRestoreOffer(c, restoreChoices); });   /* 世代を選ぶと、その保存を開く対象にする */
-/** 起動時の「はじめに」（6枚）。6枚目は操作ガイドの案内：目玉の機能のガイドを「見る」か、見ずに「始める」か（事業主 2026-11-17「見たい人は見る・そうでない人はスキップの形で」「だれがどのくらい見たか統計を撮りたい」）。
- *  数えるのは、見た枚数・スキップした枚数・選んだガイドだけ（匿名・ncad_use の kind。公開版以外・作家の端末では何もしない）：tour_s1〜s6＝その枚まで進んだ／tour_skip1〜6＝その枚で「スキップ」／tour_done＝最後の「始める」／tg_<ガイド>＝ツアーから選んだ。ガイド自体の再生は playTutorial が tut_・tutend_・tutleft_ で数える。 */
+/** 起動時の「はじめに」（3枚・2026-12-11 事業主決定A で6枚から短くした：1枚目を見た66回のうち2枚目へ進んだのは13回だった）。最後の枚は操作ガイドの案内：目玉の機能のガイドを「見る」か、見ずに「始める」か（事業主 2026-11-17「見たい人は見る・そうでない人はスキップの形で」「だれがどのくらい見たか統計を撮りたい」）。
+ *  数えるのは、見た枚数・スキップした枚数・選んだガイドだけ（匿名・ncad_use の kind。公開版以外・作家の端末では何もしない）：tour_s1〜s3＝その枚まで進んだ／tour_skip1〜3＝その枚で「スキップ」／tour_done＝最後の「始める」／tg_<ガイド>＝ツアーから選んだ。ガイド自体の再生は playTutorial が tut_・tutend_・tutleft_ で数える。 */
 const TOUR_GUIDES = ['basics', 'stitch', 'library', 'hardware', 'recipe', 'rpatch', 'view3d'];   /* 目玉の機能のガイド（TUTORIALS の id）。足す・替えるときはここだけ */
 const tourIsDone = () => { try { return localStorage.getItem('leather-cad.tourDone') === '1'; } catch { return true; } };
 const tourSetDone = () => { try { localStorage.setItem('leather-cad.tourDone', '1'); } catch { /* 省略 */ } };
@@ -2225,7 +2225,7 @@ function offerStartEntry() {
   placePcHint();
 }
 function showTour(force = false) {
-  if (!force && tourIsDone()) return; let i = 0; const N = 6;
+  if (!force && tourIsDone()) return; let i = 0; const N = 3;
   const close = () => { $('tourDialog').close(); if ($('tourSkipAlways').checked) tourSetDone(); else if ($('tourHint')) $('tourHint').hidden = false; };
   const host = $('tourGuides'); host.textContent = ''; host.style.flexWrap = 'wrap'; let built = 0;
   for (const id of TOUR_GUIDES) {
