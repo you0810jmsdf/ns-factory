@@ -1488,7 +1488,7 @@ function shrineHTML(s0) {
     ${rvs(visitBoxHTML(s), 8)}
     ${rvs(`<p class="hintnext">${U('readMore', '上へなぞって、続きを読む')}<span class="arw" aria-hidden="true">⌃</span></p>`, 10)}`;
   // 2 御祭神
-  const dlab = s.designation === '国選定' ? (s.kind === '重要文化的景観' ? '国選定文化財（重要文化的景観）' : '重要伝統的建造物群保存地区') : s.designation === '国登録' ? (/記念物/.test(s.kind || '') ? '国登録記念物' : '国登録有形文化財') :s.designation === '国宝' ? '国宝' : s.designation + '文化財';
+  const dlab = s.designation === '国選定' ? (s.kind === '重要文化的景観' ? '国選定文化財（重要文化的景観）' : '重要伝統的建造物群保存地区') : s.designation === '国登録' ? (/^登録(記念物|有形民俗)/.test(s.kind || '') ? '国' + s.kind : '国登録有形文化財') :s.designation === '国宝' ? '国宝' : s.designation + '文化財';
   const frow = (k, v) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
   const c2 = `<h3 class="chh">あらまし</h3>` + rvs(`<dl class="row">${frow('区分', dlab)}${frow('種別', s.kind)}${frow('時代', s.era)}${frow('指定・登録', s.designated)}${frow('ある場所', s.facility)}${frow('所在地', s.address && s.address.text)}</dl>`, 1)
     + rvs(`<p class="meta">区分は、国・県・市のどこが「守り伝える」と決めたかを表します。${refs(String(s.id).startsWith('kuni-') ? s.summary.src : ['list'])}</p>`, 2);
