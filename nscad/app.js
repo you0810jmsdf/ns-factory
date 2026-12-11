@@ -11004,8 +11004,9 @@ let intreRowTouched = false, intreInfoTimer = null, intreAuto = false, intreLast
 /** 小窓の数字。おかしな数字があれば null。 */
 function intreParams() {
   const num = id => { const raw = String($(id).value).trim(); return raw === '' ? NaN : Number(raw); };
-  const width = num('intreWidth'), gap = num('intreGap'), rowPitch = num('intreRow'), angleDeg = num('intreAngle'), margin = num('intreMargin');
-  if (!INTRE_WIDTHS.includes(width) || !(gap >= 0) || !(rowPitch > 1) || !Number.isFinite(angleDeg) || Math.abs(angleDeg) > 360 || !(margin >= 0)) return null;
+  const width = num('intreWidth'), gap = num('intreGap'), rowPitch = num('intreRow'), angleDeg = num('intreAngle');
+  const margin = { top: num('intreMarginT'), bottom: num('intreMarginB'), left: num('intreMarginL'), right: num('intreMarginR') };   /* 縁からの空きは、図面の上・下・左・右で別々（事業主 2026-12-11） */
+  if (!INTRE_WIDTHS.includes(width) || !(gap >= 0) || !(rowPitch > 1) || !Number.isFinite(angleDeg) || Math.abs(angleDeg) > 360 || !Object.values(margin).every(m => m >= 0)) return null;
   return { width, gap, rowPitch, angleDeg, margin, pairOnly: !!$('intrePair').checked };
 }
 /** 段の間隔の欄：自分で入れるまでは「切り込みの幅＋となりとの間」（正方形の市松）を入れておく。 */
@@ -11048,6 +11049,7 @@ function fillIntreShops(prefix, urls, lead) {
 function syncIntreBuy() {
   const w = Number($('intreWidth').value); fillIntreShops('intreBuy', INTRE_PUNCHES[w] || {}, t('intreBuyLead', { w }));   /* パンチ：選んだ幅のもの */
   fillIntreShops('intreNeedle', INTRE_NEEDLE, t('intreNeedleLead'));   /* 針：幅によらず同じ */
+  $('intreTools').hidden = $('intreBuy').hidden && $('intreNeedle').hidden;   /* 「使う道具」の折りたたみ（初めは閉じる・事業主 2026-12-11「購入のボタンは目立たないように畳んで」「使う道具としてまとめて」）。中身が無ければ出さない */
 }
 function scheduleIntreInfo() { clearTimeout(intreInfoTimer); intreInfoTimer = setTimeout(refreshIntreInfo, 250); }   /* 数字を続けて変えても、数え直しは 250ms 後に1回 */
 function refreshIntreBar() { if ($('intreBar').hidden === false) scheduleIntreInfo(); }   /* 選ぶ図形を変えたら、本数を数え直す */
@@ -11073,7 +11075,7 @@ $('intreRun').onclick = () => { countUse('intrecciato'); makeIntrecciato(); }; $
 for (const id of ['intreWidth', 'intreGap']) { const on = () => { syncIntreRow(); syncIntreBuy(); scheduleIntreAuto(); }; $(id).addEventListener('change', on); $(id).addEventListener('input', on); }   /* 打っている途中（input）でも追従する。続けて打っても、作り直しは 250ms 後に1回 */
 for (const row of ['intreBuy', 'intreNeedle']) for (const k of INTRE_SHOPS) $(row + '_' + k).addEventListener('click', () => countUse(row + k));   /* パンチの「買う」を押した回数（お店ごと・何も送らない・利用の数だけ） */
 { const on = () => { intreRowTouched = String($('intreRow').value).trim() !== ''; syncIntreRow(); scheduleIntreAuto(); }; $('intreRow').addEventListener('change', on); $('intreRow').addEventListener('input', on); }   /* 空にすると、また自動（幅＋となりとの間）に戻る */
-for (const id of ['intreAngle', 'intreMargin', 'intrePair']) { $(id).addEventListener('change', scheduleIntreAuto); if (id !== 'intrePair') $(id).addEventListener('input', scheduleIntreAuto); }
+for (const id of ['intreAngle', 'intreMarginT', 'intreMarginB', 'intreMarginL', 'intreMarginR', 'intrePair']) { $(id).addEventListener('change', scheduleIntreAuto); if (id !== 'intrePair') $(id).addEventListener('input', scheduleIntreAuto); }
 /* カービング（革の彫刻）の図案を、選んだ枠の中だけに作る（事業主 2026-12-08「カービングのデザインを型紙に載せる機能」・シェリダンスタイル・設計は決定A「型紙の形に流れの円を自動で割り付け、自前の花・葉・渦を置く」
    「枠内の余白が少なくなるように調整するほか、花の大きさ、葉の太さや長さ、花の位置など様々なパラメータをもとに操作する人の意図に沿ったものとなるようにする」）。
    入口は右クリックの分類「カービング」（「パッチワーク」「イントレチャート」と同列）。数字は画面上部の小窓 #carveBar。図案の計算は carving.js の carvingPlan（花・葉・渦は数式で作る自前の形。ほかの作り手の図案は入れない：決定A）。
@@ -11496,7 +11498,7 @@ function carveAskPasteEvent(e) { if ($('carveBar').hidden || !$('carveAi').open)
 { const CARVE_NUMS = ['carveMargin', 'carveDia', 'carveFlower', 'carveOffX', 'carveOffY', 'carveLeafLen', 'carveLeafW', 'carveSeed', 'carveGap', 'carveStem', 'carveAngle', 'carveScrolls'];
   for (const id of [...CARVE_NUMS, 'carveDensity', 'carveFlowerType', 'carveLeafType', 'carveHatch']) { $(id).addEventListener('change', scheduleCarveAuto); if (CARVE_NUMS.includes(id)) $(id).addEventListener('input', scheduleCarveAuto); }
   for (const id of CARVE_NUMS) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur?.(); makeCarving(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeCarveBar(); canvas.focus?.(); } }); }
-for (const id of ['intreGap', 'intreRow', 'intreAngle', 'intreMargin']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur?.(); if (id !== 'intreRow') syncIntreRow(); else intreRowTouched = String($('intreRow').value).trim() !== ''; makeIntrecciato(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeIntreBar(); canvas.focus?.(); } });
+for (const id of ['intreGap', 'intreRow', 'intreAngle', 'intreMarginT', 'intreMarginB', 'intreMarginL', 'intreMarginR']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur?.(); if (id !== 'intreRow') syncIntreRow(); else intreRowTouched = String($('intreRow').value).trim() !== ''; makeIntrecciato(); } else if (e.key === 'Escape') { e.stopPropagation?.(); closeIntreBar(); canvas.focus?.(); } });
 function applyRotate() {
   const angle = Number($('rotateA').value);
   if (String($('rotateA').value).trim() === '' || !Number.isFinite(angle)) { $('hint').textContent = t('invalidNumber'); return; }

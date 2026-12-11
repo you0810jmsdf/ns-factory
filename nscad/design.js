@@ -1784,8 +1784,8 @@ export function cushionShapes(p) {
   return { shapes, bx, by, r };
 }
 
-/** イントレチャート（編み込み）の切り込みの幅（mm）：道具の幅は 7mm と 9mm（事業主 2026-12-08「切り込みの幅は7mmと9mmがあるはず」）。 */
-export const INTRE_WIDTHS = [7, 9];
+/** イントレチャート（編み込み）の切り込みの幅（mm）：道具の幅は 7mm と 9mm（事業主 2026-12-08「切り込みの幅は7mmと9mmがあるはず」）に、8mm・10mm を足した（事業主 2026-12-11「8mmと10mmもあるらしいので追加して」）。 */
+export const INTRE_WIDTHS = [7, 8, 9, 10];
 /** イントレチャート（編み込み）の切り込みを、枠（閉じた多角形）の中だけに並べる（事業主 2026-12-08「N's CAD にイントレチャート機能を実装する」）。
  *  並びは、事業主の実データ（練習用 9mm・Micro5 の市松模様の表紙）と同じ：
  *  ・切り込みは「コの字」（幅 width・足 leg）。横は width＋gap ごと、段は rowPitch ごと（空なら width＋gap＝正方形の市松）。
@@ -1793,22 +1793,34 @@ export const INTRE_WIDTHS = [7, 9];
  *  ・pairOnly：組の相手が枠に入らない切り込みは作らない（実作の表紙は、いちばん上と下の段が1つおき）。
  *  ・angleDeg：並び全体を、枠の真ん中を軸に回す（0＝横向き。45 で斜めの編み込み）。
  *  ・margin：枠の線から、これより近い所には作らない（縫い穴・コバの分）。枠の外には、1本も作らない。
+ *    数字1つなら四方とも同じ。{ top, bottom, left, right } なら、図面の上・下・左・右で別々（事業主 2026-12-11「縁からの空きは上下左右でそれぞれ設定できるようにしてほしい」）。
+ *    枠の辺ごとに、外向きの向き（上・下・左・右のいちばん近いもの）で、その辺に使う空きを決める。角度を付けても、上下左右は図面の向き。並びの真ん中は、空きを除いた範囲の真ん中に寄せる。
  *  戻り値 { slits: [{ points: 4点, row, col, down }], rows, cols }。down は足が次の段のほうを向く切り込み。作れないときは slits が空。 */
 export function intrecciatoSlits(points, { width = 9, gap = 1, rowPitch = null, leg = 1, margin = 6, angleDeg = 0, pairOnly = true, maxSlits = 20000 } = {}) {
   const none = { slits: [], rows: 0, cols: 0 };
-  if (!Array.isArray(points) || points.length < 3 || ![width, gap, leg, margin, angleDeg].every(Number.isFinite) || !(width > 0) || gap < 0 || leg < 0 || margin < 0) return none;
+  const mg = margin && typeof margin === 'object' ? margin : { top: margin, bottom: margin, left: margin, right: margin }, mT = mg.top, mB = mg.bottom, mL = mg.left, mR = mg.right;
+  if (!Array.isArray(points) || points.length < 3 || ![width, gap, leg, mT, mB, mL, mR, angleDeg].every(Number.isFinite) || !(width > 0) || gap < 0 || leg < 0 || Math.min(mT, mB, mL, mR) < 0) return none;
   const pitch = width + gap, rp = Number.isFinite(rowPitch) && rowPitch > 0 ? rowPitch : pitch; if (!(rp > leg)) return none;
   const xs = points.map(p => p.x), ys = points.map(p => p.y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const th = angleDeg * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th);
   const toLocal = p => ({ x: cx + (p.x - cx) * cos + (p.y - cy) * sin, y: cy - (p.x - cx) * sin + (p.y - cy) * cos });
   const toWorld = p => ({ x: Math.round((cx + (p.x - cx) * cos - (p.y - cy) * sin) * 1000) / 1000, y: Math.round((cy + (p.x - cx) * sin + (p.y - cy) * cos) * 1000) / 1000 });
   const local = points.map(toLocal), lx = local.map(p => p.x), ly = local.map(p => p.y);
-  const W = Math.max(...lx) - Math.min(...lx) - 2 * margin, H = Math.max(...ly) - Math.min(...ly) - 2 * margin, mx = (Math.min(...lx) + Math.max(...lx)) / 2, my = (Math.min(...ly) + Math.max(...ly)) / 2;
+  /* 空きを除いた範囲：並びの向き（angleDeg を 90 度刻みに丸めた向き）で、横・縦から引く空きを選ぶ。真ん中は、図面の上下左右の空きの差の半分だけずらす */
+  const turned = ((Math.round(angleDeg / 90) % 2) + 2) % 2 === 1, sx = (mL - mR) / 2, sy = (mT - mB) / 2;
+  const W = Math.max(...lx) - Math.min(...lx) - (turned ? mT + mB : mL + mR), H = Math.max(...ly) - Math.min(...ly) - (turned ? mL + mR : mT + mB);
+  const mx = (Math.min(...lx) + Math.max(...lx)) / 2 + sx * cos + sy * sin, my = (Math.min(...ly) + Math.max(...ly)) / 2 - sx * sin + sy * cos;
   const cols = Math.floor((W + gap + 1e-9) / pitch), rows = Math.floor((H - leg + 1e-9) / rp) + 1;
   if (!(cols >= 1) || !(H >= leg) || !(rows >= 1) || cols * rows > maxSlits) return none;
   const x0 = mx - (cols * pitch - gap) / 2, y0 = my - ((rows - 1) * rp + leg) / 2;
-  const edgeDist = p => { let best = Infinity; for (let i = 0; i < local.length; i++) { const a = local[i], b = local[(i + 1) % local.length], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, u = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0; best = Math.min(best, Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy)); } return best; };
-  const fits = p => insidePolygon(p, local) && edgeDist(p) >= margin - 1e-6;
+  /* 辺ごとの空き：図面の座標で、辺の外向き（辺の真ん中から少し出た点が枠の外になる向き）が、上・下・左・右のどれにいちばん近いか */
+  const edgeM = points.map((a, i) => {
+    if (mT === mB && mB === mL && mL === mR) return mT;
+    const b = points[(i + 1) % points.length], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); if (!(l > 0)) return Math.min(mT, mB, mL, mR);
+    let nx = dy / l, ny = -dx / l; if (insidePolygon({ x: (a.x + b.x) / 2 + nx * 0.01, y: (a.y + b.y) / 2 + ny * 0.01 }, points)) { nx = -nx; ny = -ny; }
+    return Math.abs(nx) >= Math.abs(ny) ? (nx > 0 ? mR : mL) : (ny > 0 ? mB : mT);
+  });
+  const fits = p => { if (!insidePolygon(p, local)) return false; for (let i = 0; i < local.length; i++) { const a = local[i], b = local[(i + 1) % local.length], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, u = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0; if (Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy) < edgeM[i] - 1e-6) return false; } return true; };
   /* 枠に入るか（足の先・角・横棒の途中を確かめる）は、足の向きによらない：コの字の外側の四角が同じため */
   const ok = []; for (let r = 0; r < rows; r++) { ok.push([]); for (let c = 0; c < cols; c++) { const x = x0 + c * pitch, y = y0 + r * rp, n = Math.max(2, Math.ceil(width / 2)); let good = true; for (let i = 0; i <= n && good; i++) good = fits({ x: x + width * i / n, y }) && fits({ x: x + width * i / n, y: y + leg }); ok[r].push(good); } }
   const build = parity => {
