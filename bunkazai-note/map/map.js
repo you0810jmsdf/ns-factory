@@ -1224,8 +1224,9 @@ function desigYear(s) {
   return m ? ERA0[m[1]] + (m[2] === '元' ? 1 : Number(m[2])) : null;
 }
 shrines.forEach((s, i) => { s._dy = desigYear(s); s._ord = i; });
+const shrineById = new Map(shrines.map((s) => [s.id, s]));   // 2万件あるので、1件ずつ全件から探さない
 chipsEl.querySelectorAll('.chip[data-id]').forEach((b) => {
-  const s = shrines.find((x) => x.id === b.dataset.id);
+  const s = shrineById.get(b.dataset.id);
   if (s && s.designated) { const y = document.createElement('small'); y.className = 'yr'; y.textContent = s.designated; b.appendChild(y); }
 });
 const SORTS = [['', 'いつもの順'], ['new', '指定が新しい順'], ['old', '指定が古い順']];
@@ -2427,6 +2428,8 @@ function loop(now) {
       if (selected !== s && (lblShown >= lblMax || taken.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0))) show = false;
       else { taken.push(r); lblShown++; }
     }
+    if (!show && !s._lblOn) continue;   // 隠れたままの札は触らない（2万件の札を毎コマ動かすと重いため）
+    s._lblOn = show;
     s._lbl.style.opacity = show ? (selected === s ? 0.95 : 0.8) : 0;
     s._lbl.style.transform = `translate3d(${(x + 10).toFixed(1)}px, ${(y - 8).toFixed(1)}px, 0)`;
   }
