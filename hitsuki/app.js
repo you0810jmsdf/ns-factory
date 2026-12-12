@@ -160,7 +160,7 @@
     const totalChapters = passageRecords.filter((record) => record.status !== 'missing').length;
     els.statVolumeCount.textContent = String(volumes.length);
     els.statChapterCount.textContent = String(totalChapters);
-    els.statVideoCount.textContent = String(videos.length);
+    if (els.statVideoCount) els.statVideoCount.textContent = String(videos.length);
   }
 
   function renderVolumeList() {
