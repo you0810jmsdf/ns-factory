@@ -182,7 +182,6 @@
           <span class="volume-period">${escapeHtml(volume.period)}</span>
           <span class="volume-card-bottom">
             <span>${volume.totalChapters}帖</span>
-            <span>${videoCount ? `${videoCount}動画` : '動画未設定'}</span>
           </span>
         </button>
       `;
