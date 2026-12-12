@@ -1,4 +1,4 @@
-const CACHE = 'pw-manager-v67';
+const CACHE = 'pw-manager-v68';
 const ASSETS = [
   './',
   './index.html',
