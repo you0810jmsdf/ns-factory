@@ -1575,15 +1575,35 @@ function seriesList(){
   return out.sort((a,b)=>b.n-a.n);
 }
 
+/* 色だけ選ぶ入口（?start=leather・2026-12-12 事業主指摘「いきなり色を聞いた方が良い」）。
+   形が決まったお客様に、革の色だけを選んでもらう。最初に「何を作るか」を聞かない。
+   選んだ革は画面に並べ、やり取り中のLINE・メールで名前を知らせてもらう（工房へは送らない）。 */
+function startLeatherOnly(){
+  state._leatherOnly=true; state._picked=[];
+  hideIntro();
+  addMsg('bot','革の色選びのページです🎨\n工房にいま在庫のある革を、写真でご覧いただけます。');
+  showLeatherGallery(STOCK_MAP?'stock':'ask');
+}
+function pickLeatherOnly(name,t){
+  if(state._picked.indexOf(name)<0) state._picked.push(name);
+  addMsg('bot','『'+name+'』ですね！'+(t?('こちらは「'+TIER_BADGE[t.key]+'」です。'):'')+
+    '\n\nタップした革：'+state._picked.join('、')+
+    '\n\n使いたい色が決まったら、革の名前を、やり取り中のLINEかメールでお知らせください🙂');
+}
+
 function showLeatherGallery(fam){
   lastTopic='leather';
   const backLabel = state._picking ? '◀ アイテム選択に戻る' : '◀ 相談の続きに戻る';
+  // 色だけ選ぶ入口（?start=leather）では相談の流れに戻さず、在庫の一覧へ戻す（2026-12-12）
+  const backChip = state._leatherOnly
+    ? {label:'◀ 在庫の一覧に戻る',sub:'',val:'',onClick:()=>showLeatherGallery('stock')}
+    : {label:backLabel,sub:'',val:'',onClick:backToFlow};
   // 革の種類（シリーズ）一覧: 「革の種類が知りたい」「色ではない」への回答
   if(fam==='series'){
     const list=seriesList();
     addMsg('bot','当工房で取り扱っている革の種類（シリーズ）はこちらです📚\n気になるシリーズをタップすると、色と在庫をご覧いただけます。');
     renderQuick([
-      {label:backLabel,sub:'',val:'',onClick:backToFlow},
+      backChip,
       {label:'🎨 色の系統から探す',sub:'',val:'',onClick:()=>showLeatherGallery('ask')}
     ].concat(list.map(s=>({label:s.tag, sub:s.n+'色', val:'', onClick:()=>showLeatherGallery(s.tag)}))));
     return;
@@ -1613,17 +1633,16 @@ function showLeatherGallery(fam){
     if(totals.out) msg+='\n📦お取り寄せ（'+totals.out+'色）は2〜3週間ほど＋取寄せ経費が若干かかります。';
     msg+='\n\n系統を選ぶと写真をご覧いただけます。';
     addMsg('bot', msg);
-    renderQuick([
-      {label:backLabel,sub:'',val:'',onClick:backToFlow},
+    renderQuick((state._leatherOnly?[]:[backChip]).concat([
       {label:'📚 革の種類から探す',sub:'',val:'',onClick:()=>showLeatherGallery('series')}
-    ].concat(famChips));
+    ]).concat(famChips));
     return;
   }
   if(fam==='ask'){
     const fams=colorFamilies();
     addMsg('bot','革のお色は '+fams.join('・')+' をご用意しています🎨 どの系統がお好みですか？\nシリーズ名（ホースバット・コードバン・マルゴーフォグ など）で聞いていただいてもOKです！');
     const askHead=[
-      {label:backLabel,sub:'',val:'',onClick:backToFlow},
+      backChip,
       {label:'📚 革の種類から探す',sub:'',val:'',onClick:()=>showLeatherGallery('series')}
     ];
     if(STITCH_COLORS) askHead.push({label:'🧵 ステッチの色を見る',sub:'',val:'',onClick:showStitchGallery});
@@ -1649,7 +1668,9 @@ function showLeatherGallery(fam){
   }else{
     lead=fam+'は'+list.length+'色ございます📷';
   }
-  lead += state._awaitKey==='leather'
+  lead += state._leatherOnly
+    ? '\n気に入った色をタップすると、選んだ革として下に控えます。'
+    : state._awaitKey==='leather'
     ? '\n気に入った色をタップすると、そのまま革の色として選択できます。'
     : '\n気になる色は、あとで革の色を伺う際にお選びいただけます。';
   addMsg('bot', lead);
@@ -1659,11 +1680,12 @@ function showLeatherGallery(fam){
       onClick:()=>{
         VISIT.leather=String(l.name).slice(0,40);   // 訪問記録: 選んだ革（2026-11-17）
         if(state._awaitKey==='leather'){ handleAnswer(l.name, l.name); return; }
+        if(state._leatherOnly){ pickLeatherOnly(l.name, t); return; }
         addMsg('bot','『'+l.name+'』ですね！'+(t?('こちらは「'+TIER_BADGE[t.key]+'」です。'):'')+'ヒアリングで革の色を伺う際に、この名前をお選びください🧵');
       } };
   });
   renderQuick([
-    {label:backLabel,sub:'',val:'',onClick:backToFlow},
+    backChip,
     {label:'他の系統も見る',sub:'',val:'',onClick:()=>showLeatherGallery('ask')}
   ].concat(swatchChips));
 }
@@ -2419,7 +2441,11 @@ Promise.all([
   // 作品集の「この作品をもとに相談する」から来たとき（?work=作品ID・2026-11-07）。読めなければ通常の開始
   let refWorkId='';
   try{ refWorkId=new URLSearchParams(location.search).get('work')||''; }catch(e){}
-  if(refWorkId && !isEN()){
+  // 色だけ選ぶ入口（?start=leather・2026-12-12）
+  let startMode='';
+  try{ startMode=new URLSearchParams(location.search).get('start')||''; }catch(e){}
+  if(startMode==='leather' && !isEN() && LEATHERS && LEATHERS.length){ startLeatherOnly(); }
+  else if(refWorkId && !isEN()){
     startFromWork(refWorkId).then(ok=>{ if(!ok && !offerResume()) startPicker(); });
   }else if(!offerResume()) startPicker();   // 前回の続きがあれば先に提案する（2026-09-05）
   maybeShowModeTip();   // ⚙AI会話モードの説明（初回訪問時のみ・2026-08-19）
