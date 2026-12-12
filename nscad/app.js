@@ -6370,6 +6370,12 @@ async function mcpCall(name, args) {
     note = t('mcpCarved', { n: r.placed }); text = `Placed ${r.placed} carving part(s) as ${ids.length} line(s) in one group: ${ids.join(', ')}` + (r.skipped.length ? ` (parts skipped as invalid: ${r.skipped.join(', ')})` : '') + '.';
   } else if (plan.kind === 'move') { selected = new Set(plan.ids); transformSelected(sh => translate(sh, plan.dx, plan.dy)); note = t('mcpMoved', { n: plan.ids.length, x: plan.dx, y: plan.dy }); text = `Moved ${plan.ids.length} shape(s) by (${plan.dx}, ${plan.dy}) mm.`; }
   else if (plan.kind === 'delete') { removeSelected(new Set(plan.ids)); note = t('mcpDeleted', { n: plan.ids.length }); text = `Deleted ${plan.ids.length} shape(s).`; }
+  else if (plan.kind === 'style') {   /* 線の種類（実線・点線）：画面の「線の種類」の欄と同じ restyled で当てる（点線はガイドの層へ・実線は型紙の層へ）。穴は線に付いたまま（事業主 2026-12-13「菱目ラインは点線にして」） */
+    const ids = new Set(plan.ids), v = plan.lineStyle === 'dashed' ? 'dashed' : '', nexts = new Map();
+    for (const x of doc.shapes) if (ids.has(x.id) && editable(x) && INFO_FIELDS[x.type]?.includes('color') && (x.lineStyle || '') !== v) nexts.set(x.id, restyled(x, 'lineStyle', v).next);
+    if (nexts.size && validateDoc({ ...doc, shapes: doc.shapes.map(x => nexts.get(x.id) || x) })) { cancel(); commit(() => { doc.shapes = doc.shapes.map(x => nexts.get(x.id) || x); }); }
+    note = t(v ? 'mcpDashed' : 'mcpSolid', { n: nexts.size }); text = `Made ${nexts.size} line(s) ${plan.lineStyle}` + (nexts.size < ids.size ? ` (${ids.size - nexts.size} skipped: already ${plan.lineStyle}, not a line, or on a locked or hidden layer)` : '') + '.';
+  }
   renderLayers();
   if (commitSeq === seq0) { mcpNote(t('mcpNothing')); return mcpText('Nothing changed (the shapes may be on a locked or hidden layer, or the values were invalid).', true); }
   mcpUndo.record(seq0, commitSeq, undo.length); mcpNote(note + ' ' + t('mcpUndoHint'));

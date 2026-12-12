@@ -59,11 +59,12 @@ export function planMcpCall(name, args, doc) {
     for (let i = 0; i < list.length; i++) { const p = mcpCarvePart(list[i]); if (typeof p === 'string') return { error: `parts[${i}]: ${p}` }; parts.push(p); }
     return { kind: 'carve', parts };
   }
-  if (name === 'move_shapes' || name === 'delete_shapes') {
+  if (name === 'move_shapes' || name === 'delete_shapes' || name === 'set_line_style') {
     const ids = Array.isArray(a.shapeIds) ? [...new Set(a.shapeIds.map(String))] : [], have = new Set(doc.shapes.map(s => s.id)), unknown = ids.filter(id => !have.has(id));
     if (!ids.length) return { error: 'shapeIds is empty.' };
     if (unknown.length) return { error: `Unknown shape ids: ${unknown.slice(0, 10).join(', ')}. Call get_drawing first.` };
     if (name === 'delete_shapes') return { kind: 'delete', ids };
+    if (name === 'set_line_style') return a.lineStyle === 'solid' || a.lineStyle === 'dashed' ? { kind: 'style', ids, lineStyle: a.lineStyle } : { error: 'lineStyle must be solid or dashed.' };
     if (!mcpFin(a.dx) || !mcpFin(a.dy) || Math.abs(a.dx) > 5000 || Math.abs(a.dy) > 5000) return { error: 'dx and dy must be numbers (mm, up to ±5000).' };
     if (a.dx === 0 && a.dy === 0) return { error: 'dx and dy are both 0.' };
     return { kind: 'move', ids, dx: a.dx, dy: a.dy };
