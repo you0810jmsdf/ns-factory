@@ -132,6 +132,16 @@ body{
 /* 見積もり連動（2026-09-19）: 選択肢の差額・いまの目安・オプション画面・PDF控え */
 .quick button .price{display:block;font-size:11px;font-weight:700;color:#a0522d;margin-top:2px}
 .quick button:hover .price{color:#fff}
+/* 色だけ選ぶ入口の「選んだ革」バー（2026-12-13）: 画面の下に貼り付け、LINEへ送る・コピーをいつでも押せるようにする */
+.lo-bar{position:sticky;bottom:0;z-index:5;background:#fffaf3;border-top:2px solid #d4b896;padding:10px 14px 12px;box-shadow:0 -4px 12px rgba(0,0,0,.08)}
+.lo-bar .lo-head{font-size:12.5px;font-weight:700;color:#6b3a1f;margin-bottom:6px}
+.lo-bar .lo-names{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.lo-bar .lo-name{background:#fff;border:1px solid #d4b896;border-radius:14px;padding:4px 6px 4px 10px;font-size:12.5px;color:#4a2a14}
+.lo-bar .lo-name button{border:0;background:none;color:#a0522d;font-size:13px;padding:0 4px;margin-left:2px;cursor:pointer}
+.lo-bar .lo-acts{display:flex;flex-wrap:wrap;gap:8px}
+.lo-bar .lo-acts button{border-radius:20px;padding:9px 14px;font-size:13.5px;font-weight:700;cursor:pointer;border:1.5px solid #d4b896;background:#fff;color:#6b3a1f}
+.lo-bar .lo-acts button.lo-line{background:#06c755;border-color:#06c755;color:#fff}
+.lo-bar .lo-msg{font-size:11.5px;color:#7a5a3a;margin-top:6px}
 .quick-note{flex-basis:100%;font-size:11px;color:#8a6a52}
 .price-bar{margin:0 14px 4px 52px;font-size:11.5px;color:#8a6a52;text-align:right;line-height:1.4}
 .price-bar[hidden]{display:none}
@@ -281,6 +291,9 @@ body{
   <div class="sim-entry" id="simEntry"></div>
   <!-- いまの目安（手帳の見積もり連動ガイドだけ・2026-09-19） -->
   <div class="price-bar" id="priceBar" hidden></div>
+  <!-- 色だけ選ぶ入口（?start=leather）の「選んだ革」バー（2026-12-13）。LINEに戻ると選んだ色が消え、
+       名前を打たないと伝えられず、12-12夜に同じ方が10回出入りした。選んだ革は端末に覚え、LINEへ1タップで送る。 -->
+  <div class="lo-bar" id="loBar" hidden></div>
 
 <!-- 革・ステッチ写真の拡大モーダル（2026-08-31）
      スワッチ104×64pxでは質感が分からず、お客様が「大きくして見たいだけなんですが」と
@@ -1579,16 +1592,71 @@ function seriesList(){
    形が決まったお客様に、革の色だけを選んでもらう。最初に「何を作るか」を聞かない。
    選んだ革は画面に並べ、やり取り中のLINE・メールで名前を知らせてもらう（工房へは送らない）。 */
 function startLeatherOnly(){
-  state._leatherOnly=true; state._picked=[];
+  state._leatherOnly=true; state._picked=loLoad();
   hideIntro();
-  addMsg('bot','革の色選びのページです🎨\n工房にいま在庫のある革を、写真でご覧いただけます。');
+  addMsg('bot','革の色選びのページです🎨\n工房にいま在庫のある革を、写真でご覧いただけます。'+
+    (state._picked.length ? '\n\n前回タップした革を、画面の下に残してあります。' : '\n\n気に入った色をタップすると画面の下に控えます。決まったら「LINEで送る」を押すだけで工房に届きます。'));
   showLeatherGallery(STOCK_MAP?'stock':'ask');
+  renderLoBar();
+}
+/* 選んだ革は端末に覚える（LINEのトークに戻って開き直しても消えない・30日）。送るのは革の名前だけ。 */
+const LO_KEY='nsf_leather_picked_v1';
+const LO_LINE_ID='@269qvqzk';   // N's factory 公式LINE（Messaging API の basicId で確認・2026-12-13）
+function loLoad(){
+  try{
+    const d=JSON.parse(localStorage.getItem(LO_KEY)||'null');
+    if(d && Array.isArray(d.names) && Date.now()-(d.t||0) < 30*864e5) return d.names.filter(n=>typeof n==='string').slice(0,10);
+  }catch(e){}
+  return [];
+}
+function loSave(){ try{ localStorage.setItem(LO_KEY, JSON.stringify({t:Date.now(), names:state._picked})); }catch(e){} }
+function loText(){ return '革の色は、こちらを考えています。\n'+state._picked.map(n=>'・'+n).join('\n'); }
+function loCopy(msgEl){
+  const t=loText();
+  const done=()=>{ msgEl.textContent='コピーしました。LINEやメールに貼り付けてお送りください。'; };
+  const fallback=()=>{
+    const ta=document.createElement('textarea'); ta.value=t; ta.setAttribute('readonly','');
+    ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select();
+    let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+    ta.remove(); ok ? done() : (msgEl.textContent='コピーできませんでした。お手数ですが、上の名前を長押しでコピーしてください。');
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(done, fallback); } else fallback();
+}
+function renderLoBar(){
+  const bar=document.getElementById('loBar');
+  if(!bar) return;
+  if(!state._leatherOnly || !state._picked.length){ bar.hidden=true; bar.innerHTML=''; return; }
+  bar.innerHTML='';
+  const head=document.createElement('div'); head.className='lo-head';
+  head.textContent='選んだ革（'+state._picked.length+'色）'; bar.appendChild(head);
+  const names=document.createElement('div'); names.className='lo-names';
+  state._picked.forEach(n=>{
+    const sp=document.createElement('span'); sp.className='lo-name'; sp.textContent=n;
+    const x=document.createElement('button'); x.type='button'; x.textContent='×'; x.setAttribute('aria-label',n+'を外す');
+    x.onclick=()=>{ state._picked=state._picked.filter(v=>v!==n); loSave(); renderLoBar(); };
+    sp.appendChild(x); names.appendChild(sp);
+  });
+  bar.appendChild(names);
+  const acts=document.createElement('div'); acts.className='lo-acts';
+  const msg=document.createElement('div'); msg.className='lo-msg';
+  const line=document.createElement('button'); line.type='button'; line.className='lo-line'; line.textContent='LINEで送る';
+  line.onclick=()=>{ location.href='https://line.me/R/oaMessage/'+LO_LINE_ID+'/?'+encodeURIComponent(loText()); };
+  const copy=document.createElement('button'); copy.type='button'; copy.textContent='名前をコピー';
+  copy.onclick=()=>loCopy(msg);
+  acts.appendChild(line); acts.appendChild(copy); bar.appendChild(acts);
+  msg.textContent='押すと、革の名前が入った文がトークに用意されます。送信を押すだけで届きます。';
+  bar.appendChild(msg);
+  bar.hidden=false;
+  // 文字の入力欄（.inputbar・下に貼り付き）と重ならないよう、そのすぐ上に出す
+  const ib=document.querySelector('.inputbar');
+  bar.style.bottom=(ib && getComputedStyle(ib).position==='sticky' ? ib.offsetHeight : 0)+'px';
 }
 function pickLeatherOnly(name,t){
   if(state._picked.indexOf(name)<0) state._picked.push(name);
-  addMsg('bot','『'+name+'』ですね！'+(t?('こちらは「'+TIER_BADGE[t.key]+'」です。'):'')+
-    '\n\nタップした革：'+state._picked.join('、')+
-    '\n\n使いたい色が決まったら、革の名前を、やり取り中のLINEかメールでお知らせください🙂');
+  if(state._picked.length>10) state._picked=state._picked.slice(-10);
+  loSave(); renderLoBar();
+  addMsg('bot','『'+name+'』を控えました！'+(t?('こちらは「'+TIER_BADGE[t.key]+'」です。'):'')+
+    '\n\n外側と内側など、いくつ選んでいただいても大丈夫です。決まったら、画面の下の「LINEで送る」を押してください🙂');
 }
 
 function showLeatherGallery(fam){
