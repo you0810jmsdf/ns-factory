@@ -5514,6 +5514,7 @@ function renderColors() {
   const grid = $('leatherGrid'); grid.textContent = '';
   for (const c of DATA_LEATHER_COLORS.leatherColors) { const b = document.createElement('button'); b.className = 'swatch'; b.title = c.name; b.style.background = c.hex; b.dataset.hex = c.hex; b.onclick = () => applyLeather(c.hex); grid.appendChild(b); }
   { const b = document.createElement('button'); b.className = 'swatch clear'; b.title = t('clearTip'); b.setAttribute('aria-label', t('clearName')); b.onclick = () => applyClear(); grid.appendChild(b); }   /* 透明：塗った色を、その場所だけ抜く */
+  { const b = document.createElement('button'); b.className = 'swatch film'; b.title = t('filmTip'); b.setAttribute('aria-label', t('filmName')); b.dataset.hex = FILM_HEX; b.onclick = () => applyLeather(FILM_HEX); grid.appendChild(b); }   /* クリア（フィルム）：水色＋光の筋 */
   const mg = $('metalGrid'); mg.textContent = ''; /* 金具の色（金属）：革色とは別の見本。金属らしい光沢の見た目 */
   for (const m of METAL_COLORS) { const b = document.createElement('button'); b.className = 'swatch metal'; b.title = t('metal.' + m.id); b.dataset.metal = m.id; b.style.background = `linear-gradient(135deg, ${m.light} 0%, ${m.hex} 45%, ${m.dark} 100%)`; b.onclick = () => applyMetal(m.id); mg.appendChild(b); }
   const sel = $('threadSel'), keep = sel.value; sel.textContent = '';
@@ -5530,7 +5531,7 @@ function renderColors() {
  *  事業主指示 2026-10-18「革は部品ではなく型紙。型紙で塗れるようにしたい」（取り込んだ図面には部品が無く、革色が付かなかった）。 */
 let paintBrush = null;   /* 塗りモードで持っている色：{ kind:'leather', hex } か { kind:'metal', id } */
 const currentMetalStyle = () => $('metalStyle')?.value === 'radial' ? 'radial' : 'linear';   /* 光沢の形の選択欄（帯・放射） */
-const paintName = b => b.kind === 'clear' ? t('clearName') : b.kind === 'eraseFill' ? t('eraseFillName') : b.kind === 'erase' ? t('metalEraseName') : b.kind === 'texture' ? (textureById(b.id)?.name || b.id) : b.kind === 'metal' ? t('metal.' + b.id) + (b.style === 'radial' ? '（' + t('metalStyleRadialShort') + '）' : '') : (() => { const c = DATA_LEATHER_COLORS.leatherColors.find(x => String(x.hex).toLowerCase() === b.hex.toLowerCase()); return c ? c.name + ' ' + b.hex : b.hex; })();
+const paintName = b => b.kind === 'clear' ? t('clearName') : b.kind === 'eraseFill' ? t('eraseFillName') : b.kind === 'erase' ? t('metalEraseName') : b.kind === 'texture' ? (textureById(b.id)?.name || b.id) : b.kind === 'metal' ? t('metal.' + b.id) + (b.style === 'radial' ? '（' + t('metalStyleRadialShort') + '）' : '') : isFilmHex(b.hex) ? t('filmName') : (() => { const c = DATA_LEATHER_COLORS.leatherColors.find(x => String(x.hex).toLowerCase() === b.hex.toLowerCase()); return c ? c.name + ' ' + b.hex : b.hex; })();
 /** 塗りモード（事業主の希望 2026-10-18「金具の色が塗れない・スポイトでの塗り機能は」）：色の見本を、図形を選ばずに押すと、その色を持って塗りモードになる。図形をクリックすると塗れる。Alt＋クリックで図形の色を拾う（スポイト）。Esc で終わる。 */
 let lastLeatherBrush = null, lastMetalBrush = null;   /* 直前に選んだ革色・質感・金属の色（「断面に色をつける」が使う） */
 function rememberBrush(brush) { if (brush?.kind === 'leather' || brush?.kind === 'texture') lastLeatherBrush = brush; else if (brush?.kind === 'metal') lastMetalBrush = brush; else return; saveBrush(); }
@@ -5659,7 +5660,18 @@ function clearFills() {
 const visibleFills = (d, vis, kind) => { const byId = new Map(d.shapes.map(s => [s.id, s])); return (pendingFillFollow && d === doc ? [] : (d.fills || [])).filter(fl => { const l = fillEffectiveLayer(fl, byId); return !l || d.layers?.find(x => x.id === l)?.visible !== false; }).filter(fl => (kind === 'metal' ? fl.metal : (fl.leather || fl.texture)) && fl.ids.some(id => { const sh = d.shapes.find(x => x.id === id); return sh && vis(sh); }) && (!exportFilter?.ids || fl.ids.filter(id => exportFilter.ids.has(id)).length * 2 >= fl.ids.length))   /* 選んだ図形だけ出力：境目の図形の半分以上を選んだ領域だけ */.sort((x, y) => (y.area || 0) - (x.area || 0)); };
 /** 革色の塗りの「項目」＝{ area：面積（重ねる順を決める）, draw：描く関数 }。線で囲まれた場所の塗り。 */
 /** 革色・質感の塗りの不透明度：質感は 1（不透明・2026-10-26 事業主 A「同じフラゴラなのに、下にラズベリーの塗りがあると色が違って見える」：0.92 だと、下の塗りが 8% 透けて、同じ革が場所で違う色になった）・色は 0.55（線や下の図が透ける）。白（リフィルの紙）も不透明にする（事業主 2026-10-25「リフィルも白にできない」：半透明のままだと、暗い背景の上で灰色に見えた）。 */
-const leatherAlpha = (tex, hex) => tex ? 1 : /^#?f{3}(f{3})?$/i.test(String(hex || '')) ? 1 : 0.55;
+const leatherAlpha = (tex, hex) => tex ? 1 : /^#?f{3}(f{3})?$/i.test(String(hex || '')) ? 1 : isFilmHex(hex) ? 0.8 : 0.55;
+/** クリア（フィルム）の塗り：水色に、斜めの光の筋を2本入れる（窓のビニール・フィルムの見本）。色の値 FILM_HEX が目印で、ほかは革色の塗りと同じ扱い（クリックで塗る・透明で抜く・動かすとついてくる）。立体の表示や色の名前では、ただの水色。
+ *  事業主 2026-12-13「クリア部の色付けもシミュレーションできるようにしたい。水色で光の反射を表現する」「反射は、図形ではなく色塗りで再現できないか？」 */
+const FILM_HEX = '#BFE3F2', isFilmHex = hex => String(hex || '').toUpperCase() === FILM_HEX;
+const FILM_STOPS = [[0, '#9FD0E8'], [0.3, '#C4E6F5'], [0.36, '#FFFFFF'], [0.41, '#D3EEF9'], [0.46, '#FFFFFF'], [0.485, '#CBE9F6'], [1, '#A6D4EA']];
+/** 革色の塗りの fillStyle：フィルムなら、塗る形の外接四角の対角（左上→右下）に沿ったグラデーション。光の筋は対角に直交する斜めの帯になる。pts：形の点（mm）。 */
+function leatherFillStyle(hex, pts) {
+  if (!isFilmHex(hex)) return hex;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity; for (const q of pts || []) { minX = Math.min(minX, q.x); minY = Math.min(minY, q.y); maxX = Math.max(maxX, q.x); maxY = Math.max(maxY, q.y); }
+  const g = Number.isFinite(minX) && maxX - minX + maxY - minY > 0 ? ctx.createLinearGradient?.(minX, minY, maxX, maxY) : null; if (!g) return hex;
+  for (const [o, c] of FILM_STOPS) g.addColorStop(o, c); return g;
+}
 /** 領域の塗りの層（事業主 2026-10-25「リフィルのレイヤーを最前面にしたのに、リングサポータの下に来ている」）：塗ったときの作図先の層を覚え、重なりと表示は、その層で決める。
  *  層の無い古い塗りは、今までどおり、囲んでいる図形のうちいちばん手前の層（それだと、リフィルの線がサポータの塗りを区切ると、サポータの塗りまで「手前の層」になり、同じ順位の中で小さい方が上に出た）。 */
 /** 層を覚えていない古い塗りの層：境目の線がいちばん多く乗っている図形の層（事業主 2026-10-25「まだリフィルの順番を変えられない」：前回の直しは、これから塗る塗りだけに効き、すでに塗った塗りは、囲む図形のいちばん手前の層のままだった）。
@@ -5686,7 +5698,7 @@ const fillLayerNow = () => doc.layers.some(l => l.id === activeLayer) ? { layer:
 function moveFillsWithShapes(movedIds, destId) { let n = 0; for (const f of doc.fills || []) { const k = (f.ids || []).filter(id => movedIds.has(id)).length; if (k > 0 && k * 2 >= f.ids.length && f.layer !== destId) { f.layer = destId; n++; } } return n; }
 function regionLeatherItems(d, vis) {
   const rank = layerRankMap(d), byId = new Map(d.shapes.map(s => [s.id, s]));
-  return visibleFills(d, vis, 'leather').map(fl => ({ li: fillLayerRank(fl, rank, byId), area: leatherItemArea(fl.points), alpha: leatherAlpha(fl.texture, fl.leather), tex: !!fl.texture, hit: q => fillContains(fl, q), draw: () => { ctx.beginPath(); for (const ring of [fl.points, ...(fl.holes || [])]) { ring.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); } ctx.save(); ctx.fillStyle = fl.texture ? textureFill(fl.texture) : fl.leather; ctx.fill('evenodd'); ctx.restore(); } }));
+  return visibleFills(d, vis, 'leather').map(fl => ({ li: fillLayerRank(fl, rank, byId), area: leatherItemArea(fl.points), alpha: leatherAlpha(fl.texture, fl.leather), tex: !!fl.texture, hit: q => fillContains(fl, q), draw: () => { ctx.beginPath(); for (const ring of [fl.points, ...(fl.holes || [])]) { ring.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); } ctx.save(); ctx.fillStyle = fl.texture ? textureFill(fl.texture) : leatherFillStyle(fl.leather, fl.points); ctx.fill('evenodd'); ctx.restore(); } }));
 }
 /** 多角形の面積（絶対値）。革色の塗りを大きい順に重ねるために使う。点が無い・壊れているときは 0。 */
 function leatherItemArea(ps) { if (!ps || ps.length < 3) return 0; const v = Math.abs(ps.reduce((m, q, i) => { const r = ps[(i + 1) % ps.length]; return m + (q.x * r.y - r.x * q.y); }, 0)) / 2; return Number.isFinite(v) ? v : 0; }
@@ -5809,9 +5821,9 @@ function leatherItems(d, vis, move = s => s, extra = []) {   /* extra＝いっ�
   for (const sh of d.shapes.filter(sh => vis(sh) && (sh.closed || sh.type === 'circle'))) {   /* 図形ごとの塗り */
     const tex = textureOf(sh, d), part = tex ? null : (d.parts || []).find(p => p.color && p.shapeIds.includes(sh.id)), color = part?.color || sh.leather; if (!tex && !color) continue;
     const poly = outlinePolygon([move(sh)], sh.id)?.points, bb = poly ? null : bboxOf(move(sh));
-    items.push({ li: rank.get(sh.layer) || 0, area: poly ? leatherItemArea(poly) : bb ? Math.max(0, (bb.maxX - bb.minX) * (bb.maxY - bb.minY)) || 0 : 0, alpha: leatherAlpha(tex, color), tex: !!tex, hit: q => !!poly && insideRing(q, poly), draw: () => { path(move(sh)); ctx.save(); ctx.fillStyle = tex ? textureFill(tex) : color; ctx.fill(); ctx.restore(); } });
+    items.push({ li: rank.get(sh.layer) || 0, area: poly ? leatherItemArea(poly) : bb ? Math.max(0, (bb.maxX - bb.minX) * (bb.maxY - bb.minY)) || 0 : 0, alpha: leatherAlpha(tex, color), tex: !!tex, hit: q => !!poly && insideRing(q, poly), draw: () => { path(move(sh)); ctx.save(); ctx.fillStyle = tex ? textureFill(tex) : leatherFillStyle(color, poly || (bb ? [{ x: bb.minX, y: bb.minY }, { x: bb.maxX, y: bb.maxY }] : null)); ctx.fill(); ctx.restore(); } });
   }
-  for (const r of leatherOutlineFills(d, vis, move)) items.push({ li: rank.get(r.layer) || 0, area: leatherItemArea(r.points), alpha: leatherAlpha(r.texture, r.color), tex: !!r.texture, hit: q => insideRing(q, r.points), draw: () => { ctx.beginPath(); r.points.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.save(); ctx.fillStyle = r.texture ? textureFill(r.texture) : r.color; ctx.fill(); ctx.restore(); } });   /* 一周の線（型紙の輪郭）の塗り */
+  for (const r of leatherOutlineFills(d, vis, move)) items.push({ li: rank.get(r.layer) || 0, area: leatherItemArea(r.points), alpha: leatherAlpha(r.texture, r.color), tex: !!r.texture, hit: q => insideRing(q, r.points), draw: () => { ctx.beginPath(); r.points.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.save(); ctx.fillStyle = r.texture ? textureFill(r.texture) : leatherFillStyle(r.color, r.points); ctx.fill(); ctx.restore(); } });   /* 一周の線（型紙の輪郭）の塗り */
   items.push(...extra); items.sort((x, y) => (x.li || 0) - (y.li || 0) || y.area - x.area); attachClearCuts(items, d, vis);   /* 層の並びが先（手前の層ほど上）。同じ層の中は：大きい形が下・小さい形が上（本体の内側のポケットが、本体の下に隠れない・事業主の指摘 2026-10-18）。同じ面積は、並べた順のまま（安定ソート） */
   return items;
 }
