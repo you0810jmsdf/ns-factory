@@ -6242,7 +6242,7 @@ function gotoCheck() {
   const b = bboxOfDoc({ shapes: doc.shapes.filter(s => selected.has(s.id)), holes: [] }); if (b) { scale = Math.max(0.5, Math.min(40, Math.min((width - 120) / Math.max(10, b.maxX - b.minX), (height - 120) / Math.max(10, b.maxY - b.minY)))); origin = { x: width / 2 - (b.minX + b.maxX) / 2 * scale, y: height / 2 - (b.minY + b.maxY) / 2 * scale }; }
   draw();
 }
-/* ── お財布ビルダー（2026-12-13 事業主「このリールの内容をできるようにしたい」→「B：立体の開閉まで一度に作る」）──
+/* ── 財布の型紙づくり（2026-12-13 事業主「このリールの内容をできるようにしたい」→「B：立体の開閉まで一度に作る」）──
  *  ひな形を選ぶ → 部品の札を面へ掴んで置く・縫い線を押して縫う／縫わない → 開いた姿と立体（開け閉め・ホックの蓋）で確かめる → 「型紙を描く」で新しいタブへ。
  *  計算は wallet_builder.js（純粋関数）。ここは窓の中の絵と操作だけ。設定は端末に覚える（次に開いたとき続きから）。 */
 const WB_KEY = 'nsf_wallet_builder';
