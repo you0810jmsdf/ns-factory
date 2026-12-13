@@ -11,7 +11,7 @@ import { editVertex } from './vertex.js';
 import { RULER_NOTE, rulerYNote, rulerYMmOptions, rulerBottomMm, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } from './formats.js';
 import { svgToShapes, dxfToShapesFull } from './importers.js';
 import { beamStudioSvg, leathercraftDxf, importLeathercraft, recoverArcs, attachHoles } from './interop.js';
-import { buildPanels, applyFolds, project, collisions, viewMatrix, orthoViews, viewsToSvg, defaultCamera, v3, unfold, triangulate } from './sim3d.js';
+import { buildPanels, applyFolds, project, collisions, viewMatrix, orthoViews, viewsToSvg, defaultCamera, v3, unfold, triangulate, transformPoint as simTransformPoint, faceNormal as simFaceNormal } from './sim3d.js';
 import { threeViewSolidAuto } from './threeview.js';
 import { THREE_VIEW_LAYOUT, threeViewAreaAt, THREE_VIEW_MARGIN, threeViewFitLayout, threeViewMiter, threeViewMarks, threeViewGuideLines, threeViewCursorLines, threeViewSnap, threeViewOutlines, threeViewSameRect, threeViewSolid, threeViewShapeArea, threeViewFrameValid, threeViewBaseFrom, threeViewRectOf, threeViewFrameFromRect, threeViewSnapToLines, threeViewSheetMarks, threeViewSheetTargets, threeViewSheetCursor, threeViewSolidFromSheets, threeViewFollowDelta, threeViewFollowScale } from './threeview.js';
 import { SUPPORTER_T_MM, RING_WIRE_MM, METAL_COLORS, metalHex, binderRingCompare, closedBinderViews, closedBinderViewsSvg, foldRingParts, spineSim, spinePlayFromMeasured, spineSectionSvg, hardwareFootprint, placeFootprint, hwPoseOfOutline, sameShapes, binderViewShapes, binderSection, binderBase, ringSizeOf, wireOf, spineWidth, binderPlanSvg, binderSideSvg, binderFrontSvg, binderViewDrawing, binderSampleSvgs } from './hardware.js';
@@ -21,6 +21,7 @@ import { varStep, varOutOfRange, instantiateItem, extractSelection, transformPay
 import { docToAiJson, validateActions, estimateYen, roughTokens, carvingAskPrompt } from './ai_schema.js';
 import { MCP_KEY, MCP_TOKEN_RE, makeToken, mcpUrl, planMcpCall, aiUndoTracker, createLink } from './mcp_link.js';
 import { buildDoc, check, threadEstimate, defaultRecipe } from './autodesign.js';
+import { WB_TEMPLATES, WB_MODULES, walletDefaults, normalizeWallet, walletPlan, seamTargets, walletFaces, buildWalletDoc } from './wallet_builder.js';
 import { arareBox, ARARE_LIDS } from './arare.js';
 import { rackBox, rackMaxN } from './rack.js';
 import { carvingPlan, carvingTrace, carvingTraceNodes, carvingJoinGaps, carvingFitMap, carvingFitWarp, carvingAiFrame, carvingInnerOutline, carvingInkAlpha, carvingInkBox, carvingPaperWhite, carvingParts, carvingFrameMarks, carvingFindMarks, carvingHomography, carvingWarp } from './carving.js';
@@ -6241,7 +6242,237 @@ function gotoCheck() {
   const b = bboxOfDoc({ shapes: doc.shapes.filter(s => selected.has(s.id)), holes: [] }); if (b) { scale = Math.max(0.5, Math.min(40, Math.min((width - 120) / Math.max(10, b.maxX - b.minX), (height - 120) / Math.max(10, b.maxY - b.minY)))); origin = { x: width / 2 - (b.minX + b.maxX) / 2 * scale, y: height / 2 - (b.minY + b.maxY) / 2 * scale }; }
   draw();
 }
+/* ── お財布ビルダー（2026-12-13 事業主「このリールの内容をできるようにしたい」→「B：立体の開閉まで一度に作る」）──
+ *  ひな形を選ぶ → 部品の札を面へ掴んで置く・縫い線を押して縫う／縫わない → 開いた姿と立体（開け閉め・ホックの蓋）で確かめる → 「型紙を描く」で新しいタブへ。
+ *  計算は wallet_builder.js（純粋関数）。ここは窓の中の絵と操作だけ。設定は端末に覚える（次に開いたとき続きから）。 */
+const WB_KEY = 'nsf_wallet_builder';
+let wbState = null, wbView = 'open', wbArmed = null, wbHover = null, wbXf = null, wbCam = null, wbChipDrag = null, wbPanelDrag = null, wbOrbit = null, wbPlanCache = null;
+function wbLoad() { let v = null; try { v = JSON.parse(localStorage.getItem(WB_KEY) || 'null'); } catch { v = null; } return v && typeof v === 'object' ? normalizeWallet(v) : walletDefaults(); }
+function wbSave() { try { localStorage.setItem(WB_KEY, JSON.stringify(wbState)); } catch { /* 覚えられなくても、窓はそのまま使える */ } }
+function wbPlan() { if (!wbPlanCache) wbPlanCache = walletPlan(wbState, { tools: loadTools() }); return wbPlanCache; }
+function wbChanged() { wbState = { ...normalizeWallet(wbState), colorOuter: wbState.colorOuter, colorInner: wbState.colorInner }; wbPlanCache = null; wbSave(); wbFillForm(); wbRender(); }
+const wbPanelKeys = op => op.kind === 'trifold' ? ['L', 'M', 'R'] : op.kind === 'long' ? ['T', 'B'] : ['L', 'R'];
+const wbPanelName = (op, i) => t('wbPanel.' + wbPanelKeys(op)[i]);
+const wbPartName = (part, op) => t('wbPart.' + part.role, { panel: part.panel == null ? '' : wbPanelName(op, part.panel), k: (part.index ?? 0) + 1 });
+const wbTplName = id => { const tp = WB_TEMPLATES.find(x => x.id === id); return tp ? t('wbKind.' + tp.kind) + '・' + t('wbTpl.' + id) : id; };
+const wbHex = (h, d) => /^#[0-9a-f]{6}$/i.test(String(h || '')) ? String(h).toLowerCase() : d;
+const wbColors = () => ({ outer: wbHex(wbState?.colorOuter, '#7b4a2a'), inner: wbHex(wbState?.colorInner, '#d9b98f') });
+const wbRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+/** 開いた姿を描く（ctx は絵の大きさ w×h の座標）。thumb＝ひな形の小さな絵（寸法・縫い線の当たり判定なし）。戻り値は mm→画面の変換。 */
+function wbDrawOpen(ctx, plan, w, h, { thumb = false } = {}) {
+  const col = wbColors(), polys = new Map(plan.parts.map(p => [p.id, flattenShape(p.outline, thumb ? 0.6 : 0.15)]));
+  const all = [...polys.values()].flat(), bx0 = Math.min(...all.map(p => p.x)), by0 = Math.min(...all.map(p => p.y)), bw = Math.max(...all.map(p => p.x)) - bx0, bh = Math.max(...all.map(p => p.y)) - by0;
+  const pad = thumb ? 3 : 34, s = Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh), ox = (w - bw * s) / 2 - bx0 * s, oy = (h - bh * s) / 2 - by0 * s, X = x => ox + x * s, Y = y => oy + y * s;
+  ctx.save(); ctx.fillStyle = '#101010'; ctx.fillRect(0, 0, w, h);
+  const poly = (pts, close = true) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); if (close) ctx.closePath(); };
+  const shadeHex = (hex, k) => `rgb(${wbRgb(hex).map(v => Math.round(Math.min(255, v * k))).join(',')})`;
+  for (const part of [...plan.parts].sort((a, b) => a.layer - b.layer)) {
+    const base = part.surface === 'outer' ? col.outer : col.inner, k = part.role === 'pocket' ? 0.92 + 0.04 * (part.index || 0) : part.role === 'flap' ? 1.06 : part.role === 'lining' ? 0.95 : 1;
+    poly(polys.get(part.id)); ctx.fillStyle = shadeHex(base, k); ctx.fill(); ctx.lineWidth = thumb ? 0.6 : 1; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.stroke();
+    for (const c of part.cutouts) { poly(flattenShape(c, 0.15)); ctx.fillStyle = shadeHex(col.inner, 0.7); ctx.fill(); ctx.stroke(); }
+  }
+  for (const hw of plan.hardware) {
+    if (hw.kind === 'zipper') { ctx.fillStyle = '#c9a54a'; ctx.fillRect(X(hw.x0), Y(hw.y - hw.h / 2 + 1.5), (hw.x1 - hw.x0) * s, (hw.h - 3) * s); if (!thumb) { ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1; for (let x = hw.x0 + 1.5; x < hw.x1; x += 2.4) { ctx.beginPath(); ctx.moveTo(X(x), Y(hw.y - 1.5)); ctx.lineTo(X(x), Y(hw.y + 1.5)); ctx.stroke(); } } }
+    else if (!thumb || hw.parts[0] !== 'outer') { const onOuter = hw.parts[0] === 'outer'; ctx.beginPath(); ctx.arc(X(hw.x), Y(hw.y), Math.max(1.5, (onOuter ? 4 : 5) * s), 0, Math.PI * 2); ctx.fillStyle = onOuter ? 'rgba(200,200,205,.35)' : '#c8ccd2'; ctx.fill(); ctx.strokeStyle = onOuter ? 'rgba(220,220,225,.7)' : 'rgba(0,0,0,.5)'; ctx.setLineDash(onOuter ? [3, 2] : []); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // 折り（背・ベロ）
+  ctx.strokeStyle = 'rgba(120,170,255,.75)'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+  for (const hg of plan.hinges) { const v = Math.abs(hg.a.x - hg.b.x) < 1e-9; ctx.beginPath(); if (v) { ctx.moveTo(X(hg.a.x), Y(by0)); ctx.lineTo(X(hg.a.x), Y(by0 + bh)); } else { ctx.moveTo(X(bx0), Y(hg.a.y)); ctx.lineTo(X(bx0 + bw), Y(hg.a.y)); } ctx.stroke(); }
+  ctx.setLineDash([]);
+  if (!thumb) {
+    // 縫い線：縫う線は点線と穴、縫わない線は薄い点線。押せる線は、指したときに金色
+    const targets = seamTargets(plan);
+    const hotKey = wbHover?.kind === 'seam' ? wbHover.key : null;
+    for (const tg of targets) { if (tg.on || tg.key === hotKey) continue; poly(tg.points, false); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.fillStyle = '#f4ead6';
+    for (const sm of plan.seams) for (const hl of sm.holes) { const a = hl.angleDeg * Math.PI / 180, L = Math.max(1.2, 0.9 * s); ctx.save(); ctx.translate(X(hl.x), Y(hl.y)); ctx.rotate(a); ctx.fillRect(-L / 2, -0.6, L, 1.2); ctx.restore(); }
+    for (const tg of targets) if (tg.key === hotKey) { poly(tg.points, false); ctx.strokeStyle = 'rgba(232,196,106,.9)'; ctx.lineWidth = 4; ctx.stroke(); }   /* 指している縫い線は、穴の上に金色で（押すと縫う・縫わないが替わる） */
+    // 面：部品を置くときは、指している面を金色の枠で
+    const over = wbHover?.kind === 'panel' && (wbArmed || wbChipDrag?.moving || wbPanelDrag?.moving) ? wbHover.i : -1;
+    plan.panels.forEach((P, i) => { if (i === over) { ctx.strokeStyle = '#e8c46a'; ctx.lineWidth = 3; ctx.strokeRect(X(P.x) + 2, Y(P.y) + 2, P.w * s - 4, P.h * s - 4); } if (wbArmed || wbChipDrag?.moving || wbPanelDrag) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = '12px system-ui, sans-serif'; const txt = t('wbMod.' + P.module), tw = ctx.measureText(txt).width; ctx.fillRect(X(P.x + P.w / 2) - tw / 2 - 4, Y(P.y + P.h / 2) - 10, tw + 8, 18); ctx.fillStyle = '#fff'; ctx.fillText(txt, X(P.x + P.w / 2) - tw / 2, Y(P.y + P.h / 2) + 3); } });
+    // 寸法（全体の幅と高さ）
+    ctx.fillStyle = '#ccc'; ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.font = '12px system-ui, sans-serif';
+    const yTop = Y(by0) - 14, xL = X(bx0) - 14;
+    ctx.beginPath(); ctx.moveTo(X(0), yTop); ctx.lineTo(X(plan.W), yTop); ctx.moveTo(xL, Y(0)); ctx.lineTo(xL, Y(plan.H)); ctx.stroke();
+    const wt = `${plan.W} mm`; ctx.fillText(wt, X(plan.W / 2) - ctx.measureText(wt).width / 2, yTop - 4);
+    ctx.save(); ctx.translate(xL - 4, Y(plan.H / 2)); ctx.rotate(-Math.PI / 2); const ht = `${plan.H} mm`; ctx.fillText(ht, -ctx.measureText(ht).width / 2, 0); ctx.restore();
+  }
+  ctx.restore();
+  return { s, ox, oy, toMm: (px, py) => ({ x: (px - ox) / s, y: (py - oy) / s }) };
+}
+/** 立体を描く：画素ごとに奥行きを比べて塗る（大きな面どうしでも前後を取り違えない・奥から順に塗るだけだと、内側のファスナーが表革の上に透けた）。光は面の表裏どちらからでも当てる。 */
+function wbDraw3d(ctx, plan, w, h) {
+  const tFold = Number($('wbFold').value) / 100, flapOpen = $('wbFlapOpen').checked ? 1 : 0, col = wbColors();
+  const faces = walletFaces(plan, { t: tFold, flapOpen }).map(f => ({ ...f, points: f.points.map(p => ({ x: p.x, y: -p.y, z: p.z })) }));
+  const pts = faces.flatMap(f => f.points), mn = k => Math.min(...pts.map(p => p[k])), mx = k => Math.max(...pts.map(p => p[k]));
+  const size = Math.max(mx('x') - mn('x'), mx('y') - mn('y'), mx('z') - mn('z'), 10);
+  if (!wbCam) wbCam = { yaw: 25, pitch: 40, roll: 0, k: 1 };   /* 内側（手前・+z）を上から斜めに見下ろす */
+  const dist = size * 3, zoom = Math.min(w, h) * 0.8 / size * (wbCam.k || 1), view = viewMatrix({ yaw: wbCam.yaw, pitch: wbCam.pitch, roll: 0, distance: dist, target: v3((mn('x') + mx('x')) / 2, (mn('y') + mx('y')) / 2, (mn('z') + mx('z')) / 2) });
+  const img = ctx.createImageData(w, h), buf = img.data, zb = new Float32Array(w * h).fill(Infinity);
+  for (let i = 0; i < buf.length; i += 4) { buf[i] = 16; buf[i + 1] = 16; buf[i + 2] = 16; buf[i + 3] = 255; }
+  const L = { x: 0.35, y: 0.55, z: 0.76 }, rgb = { outer: wbRgb(col.outer), inner: wbRgb(col.inner), metal: [200, 182, 120] };
+  const proj = p => { const q = simTransformPoint(view, p), d = Math.max(1, -q.z), k = zoom * dist / d; return { x: w / 2 + q.x * k, y: h / 2 - q.y * k, d, v: q }; };
+  for (const f of faces) {
+    if (f.points.length < 3) continue;
+    const vp = f.points.map(proj), n = simFaceNormal(vp.map(q => q.v)), lit = 0.42 + 0.58 * Math.abs(n.x * L.x + n.y * L.y + n.z * L.z), base = f.role === 'zipper' ? [201, 165, 74] : rgb[f.surface] || rgb.inner, k = lit * (f.kind === 'side' ? 0.8 : 1);
+    const c = base.map(v => Math.round(Math.min(255, v * k))), idx = new Map(f.points.map((p, i) => [p, i]));
+    for (const tri of triangulate(f.points)) {
+      const [A, B, C] = tri.map(p => vp[idx.get(p)]); if (!A || !B || !C) continue;
+      const area = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x); if (Math.abs(area) < 1e-9) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(A.x, B.x, C.x))), x1 = Math.min(w - 1, Math.ceil(Math.max(A.x, B.x, C.x))), y0 = Math.max(0, Math.floor(Math.min(A.y, B.y, C.y))), y1 = Math.min(h - 1, Math.ceil(Math.max(A.y, B.y, C.y)));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5, py = y + 0.5, w0 = ((B.x - px) * (C.y - py) - (B.y - py) * (C.x - px)) / area, w1 = ((C.x - px) * (A.y - py) - (C.y - py) * (A.x - px)) / area, w2 = 1 - w0 - w1;
+        if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+        const d = 1 / (w0 / A.d + w1 / B.d + w2 / C.d), j = y * w + x; if (d >= zb[j] - 0.02) continue;
+        zb[j] = d; const o = j * 4; buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2];
+      }
+    }
+  }
+  // 輪郭：奥行きが大きく変わる所（面の縁）を少し暗くして、形を読みやすくする
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const j = y * w + x, d = zb[j]; if (!Number.isFinite(d)) continue; const e = Math.max(Math.abs((zb[j + 1] ?? d) - d), Math.abs((zb[j + w] ?? d) - d)); if (e > size * 0.02 || !Number.isFinite(zb[j + 1]) || !Number.isFinite(zb[j + w])) { const o = j * 4; buf[o] *= 0.55; buf[o + 1] *= 0.55; buf[o + 2] *= 0.55; } }
+  ctx.putImageData(img, 0, 0);
+}
+function wbCanvasSize() { const cv = $('wbCanvas'), r = cv.getBoundingClientRect?.() || { width: cv.width, height: cv.height }, dpr = Math.min(2, globalThis.devicePixelRatio || 1), W = Math.max(320, Math.round((r.width || 760) * dpr)), H = Math.round(W * 500 / 760); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } return { cv, W, H, dpr }; }
+function wbRender() {
+  if (!wbState || !$('wbDialog')?.open) return;
+  const plan = wbPlan(), { cv, W, H, dpr } = wbCanvasSize(), ctx = cv.getContext?.('2d'); if (!ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (wbView === '3d') { wbDraw3d(ctx, plan, W, H); wbXf = null; }
+  else { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); wbXf = wbDrawOpen(ctx, plan, W / dpr, H / dpr); }
+  const n = plan.seams.reduce((a, s) => a + s.holes.reduce((b, hl) => b + hl.parts.length, 0), 0);
+  $('wbInfo').textContent = t('wbSize', { w: plan.W, h: plan.H, cw: plan.closed.w, ch: plan.closed.h, cd: plan.closed.d, sp: plan.spines.join(' / '), n }) + plan.warnings.map(x => ' ' + t('wbWarn.' + x.type, { n: x.n ?? '' })).join('');
+  if (!wbArmed && !wbChipDrag) $('wbHint').textContent = wbView === '3d' ? t('wbDragHint') : t('wbSewHint');
+  for (const [id, on] of [['wbViewOpen', wbView === 'open'], ['wbView3d', wbView === '3d']]) $(id).classList.toggle('on', on);
+  $('wbFoldRow').hidden = wbView !== '3d'; $('wbFlapRow').hidden = wbView !== '3d' || !plan.op.modules.includes('coinSnap');
+  for (const b of document.querySelectorAll('#wbTemplates .wb-tpl')) b.classList.toggle('on', b.dataset.id === wbState.template);
+  for (const b of document.querySelectorAll('#wbChips .wb-chip')) b.classList.toggle('armed', b.dataset.mod === wbArmed);
+}
+function wbFillForm() {
+  const op = wbState, set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = String(v); };
+  set('wbCards', op.cards); set('wbStep', op.step); set('wbMouth', op.mouth); set('wbFlap', op.flap); set('wbClosure', op.closure); set('wbBill', op.bill); set('wbRadius', op.radius); set('wbThick', op.thickness); set('wbMargin', op.margin);
+  set('wbColorOuter', wbColors().outer); set('wbColorInner', wbColors().inner);
+  const sel = $('wbTool'), list = loadTools().filter(x => x.kind === 'diamond');
+  if ((sel.options?.length ?? -1) !== list.length) { sel.textContent = ''; for (const x of list) { const o = document.createElement('option'); o.value = x.id; o.textContent = t('recipeToolOpt', { name: x.name, pitch: x.pitch, w: x.holeW }); sel.appendChild(o); } }
+  sel.value = wbPlan().tool.id;
+}
+function wbBuildTemplates() {
+  const box = $('wbTemplates'); box.textContent = '';
+  for (const kind of ['bifold', 'long', 'trifold']) {
+    const head = document.createElement('div'); head.className = 'wb-kind'; head.textContent = t('wbKind.' + kind); box.appendChild(head);
+    const row = document.createElement('div'); row.className = 'wb-tplrow'; box.appendChild(row);
+    for (const tp of WB_TEMPLATES.filter(x => x.kind === kind)) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'wb-tpl'; b.dataset.id = tp.id; b.title = wbTplName(tp.id);
+      const cv = document.createElement('canvas'); cv.width = 168; cv.height = 88; const c2 = cv.getContext?.('2d');
+      if (c2) { c2.scale(2, 2); wbDrawOpen(c2, walletPlan({ ...walletDefaults(tp.id), colorOuter: wbState.colorOuter, colorInner: wbState.colorInner }), 84, 44, { thumb: true }); }
+      const sp = document.createElement('span'); sp.textContent = t('wbTpl.' + tp.id); b.appendChild(cv); b.appendChild(sp);
+      b.onclick = () => wbPickTemplate(tp.id); row.appendChild(b);
+    }
+  }
+}
+/** ひな形を選ぶ：形と部品・段数・縫う辺はひな形に、材料（お札・厚み・縫い線・菱目・色・口や蓋の形）は今のまま。 */
+function wbPickTemplate(id) {
+  const d = walletDefaults(id), keep = ['bill', 'thickness', 'margin', 'radius', 'pitch', 'toolId', 'mouth', 'flap', 'step', 'colorOuter', 'colorInner'];
+  wbState = { ...d, ...Object.fromEntries(keep.filter(k => wbState?.[k] !== undefined).map(k => [k, wbState[k]])) }; wbArmed = null; wbCam = null; $('wbFold').value = '0'; wbChanged();
+}
+function wbPlace(i, mod) {
+  if (!(i >= 0) || !WB_MODULES.includes(mod)) return; const mods = [...wbState.modules]; mods[i] = mod; wbState = { ...wbState, modules: mods }; wbArmed = null;
+  wbChanged(); $('wbHint').textContent = t('wbPlaced', { panel: wbPanelName(wbState, i), m: t('wbMod.' + mod) });
+}
+/** 画面の点（canvas の CSS px）にある、縫い線の当たり（外周は辺ごと）か面。 */
+function wbHit(px, py) {
+  if (!wbXf) return null; const plan = wbPlan(), p = wbXf.toMm(px, py), tol = 7 / wbXf.s;
+  let best = null;
+  for (const tg of seamTargets(plan)) for (let i = 0; i + 1 < tg.points.length; i++) { const a = tg.points[i], b = tg.points[i + 1], vx = b.x - a.x, vy = b.y - a.y, L2 = vx * vx + vy * vy, u = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / L2)) : 0, d = Math.hypot(p.x - a.x - u * vx, p.y - a.y - u * vy); if (d < tol && (!best || d < best.d)) best = { kind: 'seam', key: tg.key, on: tg.on, d }; }
+  if (best) return best;
+  const i = plan.panels.findIndex(P => p.x >= P.x && p.x <= P.x + P.w && p.y >= P.y && p.y <= P.y + P.h);
+  return i >= 0 ? { kind: 'panel', i } : null;
+}
+function wbEventPos(e) { const r = $('wbCanvas').getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom }; }
+function wbChipGhost(text) { const g = $('wbGhost'); g.textContent = text; g.hidden = false; return g; }   /* 札を掴んでいる間、指の横に出る札（index.html の wbGhost） */
+function wbBuildChips() {
+  const box = $('wbChips'); box.textContent = '';
+  for (const mod of WB_MODULES) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wb-chip'; b.dataset.mod = mod; b.textContent = t('wbMod.' + mod);
+    b.addEventListener('pointerdown', e => { if (e.button !== 0) return; wbChipDrag = { mod, x: e.clientX, y: e.clientY, moving: false, id: e.pointerId }; b.setPointerCapture?.(e.pointerId); e.preventDefault(); });
+    b.addEventListener('pointermove', e => {
+      const d = wbChipDrag; if (!d || d.id !== e.pointerId) return;
+      if (!d.moving && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) { d.moving = true; if (wbView !== 'open') { wbView = 'open'; } }
+      if (!d.moving) return; const g = wbChipGhost(t('wbMod.' + mod)); g.style.left = (e.clientX + 10) + 'px'; g.style.top = (e.clientY + 6) + 'px';
+      const pos = wbEventPos(e); wbHover = pos.inside ? wbHit(pos.x, pos.y) : null; if (wbHover?.kind !== 'panel') wbHover = pos.inside ? (() => { const h = wbHit(pos.x, pos.y); return h?.kind === 'panel' ? h : (() => { if (!wbXf) return null; const q = wbXf.toMm(pos.x, pos.y), i = wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); return i >= 0 ? { kind: 'panel', i } : null; })(); })() : null; wbRender();
+    });
+    const end = e => {
+      const d = wbChipDrag; if (!d || d.id !== e.pointerId) return; wbChipDrag = null; const g = $('wbGhost'); if (g) g.hidden = true;
+      if (d.moving) { const pos = wbEventPos(e); if (pos.inside && wbXf) { const q = wbXf.toMm(pos.x, pos.y), i = wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); if (i >= 0) { wbPlace(i, mod); return; } } wbHover = null; wbRender(); return; }
+      wbArmed = wbArmed === mod ? null : mod; if (wbView !== 'open') wbView = 'open'; $('wbHint').textContent = wbArmed ? t('wbArm', { m: t('wbMod.' + mod) }) : ''; wbRender();
+    };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', e => { if (wbChipDrag?.id === e.pointerId) { wbChipDrag = null; const g = $('wbGhost'); if (g) g.hidden = true; wbRender(); } });
+    box.appendChild(b);
+  }
+}
+function wbCanvasEvents() {
+  const cv = $('wbCanvas');
+  cv.addEventListener('pointerdown', e => {
+    const pos = wbEventPos(e);
+    if (wbView === '3d') { wbOrbit = { x: e.clientX, y: e.clientY, yaw: wbCam?.yaw ?? 25, pitch: wbCam?.pitch ?? 40, id: e.pointerId }; cv.setPointerCapture?.(e.pointerId); return; }
+    const hit = wbHit(pos.x, pos.y);
+    if (wbArmed) { if (hit?.kind === 'panel') wbPlace(hit.i, wbArmed); else if (hit?.kind === 'seam') { const h2 = (() => { const q = wbXf.toMm(pos.x, pos.y); return wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); })(); if (h2 >= 0) wbPlace(h2, wbArmed); } return; }
+    if (hit?.kind === 'seam') { wbState = { ...wbState, sew: { ...wbState.sew, [hit.key]: !hit.on } }; wbChanged(); $('wbHint').textContent = t('wbSewSet', { state: t(hit.on ? 'wbSewOff' : 'wbSewOn') }); return; }
+    if (hit?.kind === 'panel') { wbPanelDrag = { from: hit.i, x: e.clientX, y: e.clientY, moving: false, id: e.pointerId }; cv.setPointerCapture?.(e.pointerId); }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (wbOrbit && wbOrbit.id === e.pointerId) { wbCam = { ...(wbCam || { k: 1 }), yaw: wbOrbit.yaw + (e.clientX - wbOrbit.x) * 0.5, pitch: Math.max(-89, Math.min(89, wbOrbit.pitch + (e.clientY - wbOrbit.y) * 0.5)) }; wbRender(); return; }
+    if (wbView !== 'open') return; const pos = wbEventPos(e);
+    if (wbPanelDrag && wbPanelDrag.id === e.pointerId && Math.hypot(e.clientX - wbPanelDrag.x, e.clientY - wbPanelDrag.y) > 5) wbPanelDrag.moving = true;
+    let hit = wbHit(pos.x, pos.y); if ((wbArmed || wbPanelDrag?.moving) && hit?.kind === 'seam' && wbXf) { const q = wbXf.toMm(pos.x, pos.y), i = wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); hit = i >= 0 ? { kind: 'panel', i } : null; }
+    const key = hit ? hit.kind + ':' + (hit.key ?? hit.i) : '', was = wbHover ? wbHover.kind + ':' + (wbHover.key ?? wbHover.i) : '';
+    cv.style.cursor = hit?.kind === 'seam' || ((wbArmed || wbPanelDrag?.moving) && hit?.kind === 'panel') ? 'pointer' : hit?.kind === 'panel' ? 'grab' : 'default';
+    if (key !== was || wbPanelDrag?.moving) { wbHover = hit; wbRender(); }
+  });
+  const up = e => {
+    if (wbOrbit && wbOrbit.id === e.pointerId) { wbOrbit = null; return; }
+    const d = wbPanelDrag; if (!d || d.id !== e.pointerId) return; wbPanelDrag = null;
+    if (d.moving && wbXf) { const pos = wbEventPos(e), q = wbXf.toMm(pos.x, pos.y), to = wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); if (to >= 0 && to !== d.from) { const mods = [...wbState.modules]; [mods[d.from], mods[to]] = [mods[to], mods[d.from]]; wbState = { ...wbState, modules: mods }; wbChanged(); $('wbHint').textContent = t('wbPlaced', { panel: wbPanelName(wbState, to), m: t('wbMod.' + mods[to]) }); return; } }
+    wbRender();
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerleave', () => { if (!wbPanelDrag && !wbChipDrag && wbHover) { wbHover = null; wbRender(); } });
+  cv.addEventListener('wheel', e => { if (wbView !== '3d') return; e.preventDefault(); wbCam = { ...(wbCam || { yaw: 25, pitch: 40 }), k: Math.max(0.3, Math.min(5, (wbCam?.k || 1) * (e.deltaY < 0 ? 1.1 : 1 / 1.1))) }; wbRender(); }, { passive: false });
+}
+/** 型紙を描く：新しいタブに、並べた部品・縫い穴・折り線・部品名と、設定の記録（doc.walletBuild）を入れる。表の色・内装の色は輪郭に塗る。 */
+function wbDrawPattern() {
+  const plan = wbPlan(), op = plan.op, col = wbColors(), name = wbTplName(op.template);
+  const built = buildWalletDoc(plan, { tools: loadTools(), nameOf: p => wbPartName(p, op), labels: { summary: t('wbSummary', { name, w: plan.W, h: plan.H, cw: plan.closed.w, ch: plan.closed.h, cd: plan.closed.d, bill: t('wbBill.' + op.bill), t: op.thickness, m: op.margin, pitch: plan.pitch }), snap: t('wbSnap'), zipper: (len, cm) => t('wbZipper', { len, cm }), inside: t('wbInside') } });
+  for (const p of built.parts) { const s = built.shapes.find(x => x.id === p.shapeIds[0]); if (s) s.leather = p.id === 'outer' ? col.outer : col.inner; }
+  built.walletBuild = { ...built.walletBuild, colorOuter: col.outer, colorInner: col.inner };
+  if (!validateDoc(built)) { $('wbHint').textContent = t('localDesignInvalid'); return; }
+  $('wbDialog').close();
+  newTab(t('wbTab', { name }));
+  cancel(); commit(() => { doc = built; selected.clear(); manualNext = null; nodeSel = null; refreshTools(); }); tabs[activeTab].doc = doc; pairLines = []; renderLayers(); renderSeams(); fit();
+  $('hint').textContent = t('wbDone', { n: built.parts.length, h: built.holes.length });
+}
+function openWallet() {
+  if (!wbState) wbState = wbLoad(); wbPlanCache = null; wbArmed = null; wbHover = null;
+  const dlg = $('wbDialog'); if (!dlg.open) dlg.showModal();
+  wbBuildTemplates(); wbBuildChips(); wbFillForm(); wbRender();
+}
+function initWallet() {
+  if (!$('wbDialog')) return;
+  $('wbOpen').onclick = openWallet; $('wbClose').onclick = () => $('wbDialog').close(); $('wbDraw').onclick = wbDrawPattern;
+  $('wbReset').onclick = () => wbPickTemplate(wbState.template);
+  $('wbViewOpen').onclick = () => { wbView = 'open'; wbRender(); }; $('wbView3d').onclick = () => { wbView = '3d'; wbArmed = null; wbRender(); };
+  $('wbFold').addEventListener('input', wbRender); $('wbFlapOpen').addEventListener('change', wbRender);
+  const numField = (id, key) => $(id).addEventListener('change', () => { const v = Number($(id).value); if (Number.isFinite(v)) { wbState = { ...wbState, [key]: v }; wbChanged(); } });
+  numField('wbCards', 'cards'); numField('wbStep', 'step'); numField('wbRadius', 'radius'); numField('wbThick', 'thickness'); numField('wbMargin', 'margin');
+  for (const [id, key] of [['wbMouth', 'mouth'], ['wbFlap', 'flap'], ['wbClosure', 'closure'], ['wbBill', 'bill']]) $(id).addEventListener('change', () => { wbState = { ...wbState, [key]: $(id).value }; wbChanged(); });
+  $('wbTool').addEventListener('change', () => { const tl = loadTools().find(x => x.id === $('wbTool').value); if (tl) { wbState = { ...wbState, toolId: tl.id, pitch: tl.pitch }; wbChanged(); } });
+  for (const [id, key] of [['wbColorOuter', 'colorOuter'], ['wbColorInner', 'colorInner']]) $(id).addEventListener('input', () => { wbState = { ...wbState, [key]: $(id).value }; wbRender(); wbSave(); });
+  for (const id of ['wbColorOuter', 'wbColorInner']) $(id).addEventListener('change', () => wbBuildTemplates());
+  $('wbDialog').addEventListener('close', () => { wbArmed = null; wbChipDrag = null; wbPanelDrag = null; wbOrbit = null; });
+  wbCanvasEvents();
+  globalThis.addEventListener?.('resize', () => wbRender());
+}
 function initRecipe() {
+  initWallet();
   $('recipeGenerate').onclick = generateRecipe; $('recipeCheck').onclick = runCheck; $('checkList').addEventListener('change', gotoCheck);
   $('recipePrint').onclick = () => { $('outputCard').open = true; revealCard($('outputCard')); printPages(); };
   const onRecipeKind = () => {

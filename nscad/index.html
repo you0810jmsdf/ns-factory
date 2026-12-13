@@ -233,6 +233,7 @@
     #presence { white-space: nowrap; color: #666; font-size: 11px; cursor: default; } #presence[hidden] { display: none; } #presence .pr-dot { color: #4f6f4f; font-size: 9px; vertical-align: 1px; }   /* people online: small and dim, bottom-right corner */
     #cmd { width: 190px; font-family: ui-monospace, Menlo, monospace; }
     dialog.fb { width: min(560px, calc(100vw - 24px)); } dialog.fb .fb-f { display: block; margin: 8px 0; } dialog.fb .fb-f > span { display: block; margin-bottom: 4px; } dialog.fb { box-sizing: border-box; overflow-x: hidden; } dialog.fb textarea, dialog.fb .fb-f input { width: 100%; box-sizing: border-box; } dialog.fb .fb-ctx { display: block; font-size: 12px; color: #aaa; margin: 2px 0 6px 22px; word-break: break-all; } dialog.fb .fb-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; } dialog.fb .fb-status { display: block; min-height: 1.4em; margin: 6px 0; } dialog.fb .fb-status.ok { color: #7fd48a; } dialog.fb .fb-status.ng { color: #ff8a80; }
+    dialog.wb { width: min(1120px, calc(100vw - 24px)); max-height: calc(100vh - 24px); box-sizing: border-box; padding: 10px 14px; } .wb-head { display: flex; align-items: center; gap: 8px; } .wb-head h3 { margin: 0; flex: 1; font-size: 16px; } .wb-lead { margin: 4px 0 8px; font-size: 12px; color: #aaa; } .wb-body { display: grid; grid-template-columns: 300px 1fr; gap: 12px; align-items: start; } .wb-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .wb-tpls { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow: auto; } .wb-kind { font-size: 12px; color: var(--accent); margin-top: 2px; } .wb-tplrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .wb-tpl { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: #222; color: inherit; font-size: 11px; cursor: pointer; } .wb-tpl canvas { width: 84px; height: 44px; } .wb-tpl.on { border-color: var(--accent); background: #2b261d; } .wb-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .wb-chip { padding: 3px 8px; border: 1px solid var(--line); border-radius: 12px; background: #262626; color: inherit; font-size: 12px; cursor: grab; touch-action: none; } .wb-chip.armed { border-color: var(--accent); color: var(--accent); } .wb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; } .wb-grid label { display: flex; flex-direction: column; font-size: 11px; gap: 2px; } .wb-grid input, .wb-grid select { width: 100%; box-sizing: border-box; } .wb-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; } .wb-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .wb-tabs > button.on { border-color: var(--accent); color: var(--accent); } .wb-fold { display: flex; align-items: center; gap: 4px; font-size: 12px; } .wb-fold input[type=range] { width: 160px; } #wbCanvas { width: 100%; height: auto; aspect-ratio: 760 / 500; background: #101010; border: 1px solid var(--line); border-radius: 6px; touch-action: none; } .wb-info { margin: 0; font-size: 12px; } .wb-note { margin: 0; font-size: 12px; color: #aaa; min-height: 1.2em; } .wb-actions { display: flex; justify-content: flex-end; gap: 8px; } .wb-primary { border-color: var(--accent); color: var(--accent); font-weight: 600; } @media (max-width: 760px) { .wb-body { grid-template-columns: 1fr; } .wb-tpls { max-height: 200px; } }
 .gThumb { display: flex; align-items: center; justify-content: center; height: 200px; margin: 8px 0 2px; background: #fff; border-radius: 6px; overflow: hidden; }
 .gThumb img { max-width: 100%; max-height: 100%; }
 .gPii { margin: 8px 0; font-size: 13px; }
@@ -348,7 +349,7 @@
 <body class="side-closed">
 <button id="hdrShow" data-i18n="hdrShow" data-i18n-title="hdrShowTip" hidden></button>
 <div id="updateBar" class="floatbox" role="status" hidden><span id="updateInfo"></span><button id="updateNow" data-i18n="updateNow"></button><button id="updateLater" data-i18n="updateLater"></button><button id="updateHistory" type="button" data-i18n="releaseBtn" data-i18n-title="releaseBtnTip"></button><div id="updateNotes" class="rel-list" hidden></div></div>
-<header data-i18n-aria="header"><img src="assets/icon.svg" class="logo" alt="" width="26" height="26"><h1 data-i18n="title"></h1><button id="supportBtn" type="button" data-i18n="supportBtn" data-i18n-title="supportBtnTip"></button><span class="proto" data-i18n="prototype"></span><span id="buildVer" class="build-ver" data-i18n-title="buildVerTip">版 2026-12-13 08:59 · 10f1bea</span><button id="releaseBtn" type="button" class="rel-btn" data-i18n="releaseBtn" data-i18n-title="releaseBtnTip"></button><button id="hdrHide" data-i18n="hdrHide" data-i18n-title="hdrHideTip"></button>
+<header data-i18n-aria="header"><img src="assets/icon.svg" class="logo" alt="" width="26" height="26"><h1 data-i18n="title"></h1><button id="supportBtn" type="button" data-i18n="supportBtn" data-i18n-title="supportBtnTip"></button><span class="proto" data-i18n="prototype"></span><span id="buildVer" class="build-ver" data-i18n-title="buildVerTip">版 2026-12-13 19:52 · 1377517</span><button id="releaseBtn" type="button" class="rel-btn" data-i18n="releaseBtn" data-i18n-title="releaseBtnTip"></button><button id="hdrHide" data-i18n="hdrHide" data-i18n-title="hdrHideTip"></button>
 <button id="new" title="" data-i18n="new"></button><span class="hmenu"><button id="open" aria-haspopup="true"><span data-i18n="openBtn"></span></button><div id="openMenu" class="hmenu-panel" hidden><button id="openPick"><span data-i18n="openPick"></span><kbd class="key" data-mod="O"></kbd></button><p class="note" data-i18n="recentFilesTitle"></p><div id="recentFiles" class="recent-files"></div><p class="note" id="recentFilesNote"></p><button id="recentFilesClear" data-i18n="recentFilesClear" hidden></button></div></span><span class="hmenu"><button id="save" aria-haspopup="true"><span data-i18n="saveBtn"></span><kbd class="key" data-mod="S"></kbd></button><div id="saveMenu" class="hmenu-panel" hidden><div id="saveSelWarn" class="outSelWarn" hidden></div><button id="saveNative"><span data-i18n="saveNativeFor"></span><kbd class="key" data-mod="S"></kbd></button><button id="saveAs"><span data-i18n="saveAsFor"></span><kbd class="key" data-mod="Shift+S"></kbd></button><button id="saveSelected" data-i18n="saveSelectedFor"></button><button data-export="exportSvg" data-i18n="exportSvgFor"></button><button data-export="exportPdf" data-i18n="exportPdfFor"></button><button data-export="exportDxf" data-i18n="exportDxfFor"></button><button data-export="exportLcc" data-i18n="exportLccFor"></button><button data-export="exportPng" data-i18n="exportPngFor"></button><button id="saveGallery" data-i18n="saveGalleryFor"></button><label class="note"><span data-i18n="saveHistory"></span> <select id="saveHistory"><option value="100" data-i18n="saveHistory100"></option><option value="30" data-i18n="saveHistory30"></option><option value="0" data-i18n="saveHistory0"></option></select></label><p class="note" data-i18n="saveMenuNote"></p></div></span><button id="undo"><span data-i18n="undo"></span><kbd class="key" data-mod="Z"></kbd></button><button id="redo"><span data-i18n="redo"></span><kbd class="key" data-mod="Redo"></kbd></button>
 <button id="ctxOpenBtn" type="button" aria-haspopup="true" data-i18n="ctxOpenBtn" data-i18n-title="ctxOpenBtnTip"></button><button id="viewHiddenBadge" type="button" class="view-hidden" hidden data-i18n-title="viewHiddenTip"></button><span class="hmenu"><button id="viewBtn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="viewMenuBtn" data-i18n-title="viewMenuTip"></button><div id="viewMenu" class="hmenu-panel hdr-panel" hidden><label><input id="grid" type="checkbox" checked><span data-i18n="grid"></span></label><input id="spacing" type="number" min="0.1" step="0.1" value="1" data-i18n-title="spacing"><label><input id="snap" type="checkbox" checked><span data-i18n="snap"></span></label><label data-i18n-title="showSolidTip"><input id="showSolid" type="checkbox" checked><span data-i18n="showSolid"></span></label><label data-i18n-title="showDashedTip"><input id="showDashed" type="checkbox" checked><span data-i18n="showDashed"></span></label><label data-i18n-title="showTextTip"><input id="showText" type="checkbox" checked><span data-i18n="showText"></span></label><label data-i18n-title="showColorsTip"><input id="showColors" type="checkbox" checked><span data-i18n="showColors"></span></label><label data-i18n-title="showSecDimsTip"><input id="showSecDims" type="checkbox" checked><span data-i18n="showSecDims"></span></label><label data-i18n-title="showZipperTip"><input id="showZipper" type="checkbox" checked><span data-i18n="showZipper"></span></label><span class="view-layers-title" data-i18n="viewLayersTitle"></span><span id="viewLayers" class="view-layers"></span><label data-i18n-title="showStitchTip"><input id="showStitch" type="checkbox"><span data-i18n="showStitch"></span></label><label data-i18n-title="showPitchOffTip"><input id="showPitchOff" type="checkbox" checked><span data-i18n="showPitchOff"></span></label><label data-i18n-title="stitchThickTip"><span data-i18n="stitchThick"></span><select id="stitchThick"><option value="0.35" data-i18n="stitchNo8"></option><option value="0.45" data-i18n="stitchNo5"></option><option value="0.6" selected data-i18n="stitchNo1"></option><option value="0.8">0.8 mm</option><option value="1">1.0 mm</option></select></label><label data-i18n-title="stitchThickRoundTip"><span data-i18n="stitchThickRound"></span><select id="stitchThickRound"><option value="same" selected data-i18n="stitchThickSame"></option><option value="0.35" data-i18n="stitchNo8"></option><option value="0.45" data-i18n="stitchNo5"></option><option value="0.6" data-i18n="stitchNo1"></option><option value="0.8">0.8 mm</option><option value="1">1.0 mm</option><option value="1.2">1.2 mm</option></select></label><label data-i18n-title="stitchFaceTip"><span data-i18n="stitchFace"></span><select id="stitchFace"><option value="front" selected data-i18n="stitchFaceFront"></option><option value="back" data-i18n="stitchFaceBack"></option></select></label><label data-i18n-title="diamondStyleTip"><span data-i18n="diamondStyle"></span><select id="diamondStyle"><option value="auto" data-i18n="diamondStyleAuto"></option><option value="fill" data-i18n="diamondStyleFill"></option><option value="line" data-i18n="diamondStyleLine"></option></select></label><label><input id="showKeys" type="checkbox" checked><span data-i18n="showKeys"></span></label><label data-i18n-title="showModHelpTip"><input id="showModHelp" type="checkbox" checked><span data-i18n="showModHelp"></span></label><label data-i18n-title="printOverlayTip"><input id="printOverlay" type="checkbox" autocomplete="off"><span data-i18n="printOverlay"></span></label><label data-i18n-title="printGuideTip"><input id="printGuide" type="checkbox" autocomplete="off"><span data-i18n="printGuide"></span></label><label data-lock="threeview"><input id="threeView" type="checkbox"><span data-i18n="threeView"></span></label><span id="threeViewTools" hidden><span data-i18n="threeViewDepthIn"></span><input id="threeViewDepthIn" type="number" min="0.5" step="0.5" value="30" data-i18n-title="threeViewDepthIn"><button id="threeViewMake" data-i18n="threeViewMake"></button><button id="threeViewFrame" data-i18n="threeViewFrame"></button><button id="threeViewFrameReset" data-i18n="threeViewFrameReset"></button></span><label data-lock="threeview"><input id="quadView" type="checkbox"><span data-i18n="quadView"></span></label><button id="zoomOut" data-i18n="zoomOut"></button><button id="zoomIn" data-i18n="zoomIn"></button><button id="zoomActual" data-i18n="zoomActual" data-i18n-title="zoomActualTip"></button><button id="zoomActualCalib" data-i18n="zoomActualCalib" data-i18n-title="zoomActualTip"></button><button id="autoSolid" data-lock="threeview" data-i18n="autoSolid" data-i18n-title="autoSolidTip"></button></div></span>
 <button id="fit" data-i18n="fit"></button><button id="view3d" aria-pressed="false">3D</button>
@@ -694,6 +695,7 @@
 <label><span data-i18n="pitch"></span><input id="recipePitch" type="number" step="0.5" value="4"></label><label id="l-recipeTool" hidden><span data-i18n="recipeTool"></span><select id="recipeTool"></select></label>
 <label><span data-i18n="paper"></span><select id="recipePaper"><option value="a4">A4</option><option value="a3">A3</option></select></label>
 <div class="row"><button id="recipeGenerate" data-i18n="recipeGenerate"></button><button id="recipeCheck" data-i18n="recipeCheck"></button><button id="recipePrint" data-i18n="recipePrint"></button></div>
+<div class="row"><button id="wbOpen" type="button" data-i18n="wbOpen" data-i18n-title="wbOpenTip"></button></div>
 <label><span data-i18n="checkList"></span><select id="checkList"></select></label>
 </div></details>
 <details class="card" data-side="out" id="voiceCard"><summary data-i18n="voice"></summary><div class="body">
@@ -1101,6 +1103,33 @@
 <p class="bd-note" data-i18n="fbBugNote"></p><p class="bd-note" data-i18n="fbNote"></p>
 <output id="fbStatus" class="fb-status" role="status"></output>
 <div class="row"><button id="fbSend" data-i18n="fbSend"></button><button id="fbClose" data-i18n="fbClose"></button></div></dialog>
+<dialog id="wbDialog" class="wb" aria-labelledby="wbTitle">
+<div class="wb-head"><h3 id="wbTitle" data-i18n="wbTitle"></h3><button id="wbClose" type="button" class="info-close" data-i18n-title="wbClose">✕</button></div>
+<p class="wb-lead" data-i18n="wbLead"></p>
+<div class="wb-body"><div class="wb-side">
+<div id="wbTemplates" class="wb-tpls"></div>
+<div class="wb-sec"><b data-i18n="wbParts"></b><div id="wbChips" class="wb-chips"></div></div>
+<div class="wb-grid">
+<label><span data-i18n="wbCards"></span><input id="wbCards" type="number" min="1" max="6" step="1"></label>
+<label><span data-i18n="wbStep"></span><input id="wbStep" type="number" min="8" max="24" step="1"></label>
+<label><span data-i18n="wbMouth"></span><select id="wbMouth"><option value="straight" data-i18n="wbMouth.straight"></option><option value="curve" data-i18n="wbMouth.curve"></option><option value="v" data-i18n="wbMouth.v"></option></select></label>
+<label><span data-i18n="wbFlap"></span><select id="wbFlap"><option value="round" data-i18n="wbFlap.round"></option><option value="square" data-i18n="wbFlap.square"></option><option value="point" data-i18n="wbFlap.point"></option></select></label>
+<label><span data-i18n="wbClosure"></span><select id="wbClosure"><option value="none" data-i18n="wbClosure.none"></option><option value="tab" data-i18n="wbClosure.tab"></option></select></label>
+<label><span data-i18n="wbBill"></span><select id="wbBill"><option value="jpy" data-i18n="wbBill.jpy"></option><option value="usd" data-i18n="wbBill.usd"></option></select></label>
+<label><span data-i18n="wbRadius"></span><input id="wbRadius" type="number" min="0" max="20" step="0.5"></label>
+<label><span data-i18n="wbThick"></span><input id="wbThick" type="number" min="0.6" max="3" step="0.1"></label>
+<label><span data-i18n="wbMargin"></span><input id="wbMargin" type="number" min="2" max="8" step="0.5"></label>
+<label><span data-i18n="wbTool"></span><select id="wbTool"></select></label>
+<label><span data-i18n="wbColorOuter"></span><input id="wbColorOuter" type="color" value="#7b4a2a"></label>
+<label><span data-i18n="wbColorInner"></span><input id="wbColorInner" type="color" value="#d9b98f"></label>
+</div></div>
+<div class="wb-main"><div class="wb-tabs"><button id="wbViewOpen" type="button" class="on" data-i18n="wbViewOpen"></button><button id="wbView3d" type="button" data-i18n="wbView3d"></button>
+<label id="wbFoldRow" class="wb-fold" hidden><span data-i18n="wbFold"></span><input id="wbFold" type="range" min="0" max="100" step="1" value="0"></label>
+<label id="wbFlapRow" class="wb-fold" hidden><input id="wbFlapOpen" type="checkbox"><span data-i18n="wbFlapOpen"></span></label></div>
+<canvas id="wbCanvas" width="760" height="500"></canvas>
+<p id="wbInfo" class="wb-info" role="status"></p><p id="wbHint" class="wb-note"></p><div id="wbGhost" class="wb-chip armed" hidden style="position:fixed;pointer-events:none;z-index:9999;background:#262626"></div>
+<div class="wb-actions"><button id="wbReset" type="button" data-i18n="wbReset"></button><button id="wbDraw" type="button" class="wb-primary" data-i18n="wbDraw"></button></div>
+</div></div></dialog>
 <dialog id="svgDialog"><h3 id="svgTitle"></h3><div id="svgBody" class="svgbody"></div><button id="closeSvg" data-i18n="closeHelp"></button></dialog>
 <dialog id="bdEditDialog"><h3 id="bdEditTitle" data-i18n-title="winDragTip"></h3>
 <div id="bdeSample"><div class="sd-grid"><figure><figcaption data-i18n="bdeSamplePlan"></figcaption><div id="bdeSamplePlan"></div></figure><figure><figcaption data-i18n="bdeSampleSide"></figcaption><div id="bdeSampleSide"></div></figure></div><p class="bd-note" id="bdeSampleNote" data-i18n="bdeSampleHint"></p></div>
@@ -1124,8 +1153,8 @@
 <dialog id="helpDialog"><div class="row"><input id="helpSearch" type="text" data-i18n-placeholder="helpSearch" autocomplete="off"><select id="helpPage"></select><button id="helpPlay" data-i18n="helpPlay"></button></div><pre id="helpBody"></pre><button id="closeHelp" data-i18n="closeHelp"></button></dialog>
 <dialog id="tourDialog"><h3 data-i18n="tourTitle"></h3><p id="tourBody" class="tour"></p><div id="tourGuides" class="row" hidden></div><div class="row"><output id="tourStep"></output><label><input id="tourSkipAlways" type="checkbox" checked><span data-i18n="tourSkipAlways"></span></label></div><div class="row"><button id="tourSkip" data-i18n="tourSkip"></button><button id="tourNext" data-i18n="tourNext"></button></div></dialog>
 <footer><span id="hint" role="status"></span><input id="cmd" type="text" data-i18n-placeholder="cmdPlaceholder" autocomplete="off"><span id="count"></span><span id="presence" data-i18n-title="presenceTip" hidden><span class="pr-dot">●</span> <span id="presenceN"></span><span class="pr-t" data-i18n="presenceSuffix"></span></span></footer>
-<script type="importmap">{"imports":{"./ai_client.js":"./ai_client.js?v=339b75fb","./ai_schema.js":"./ai_schema.js?v=8fbaaa43","./align.js":"./align.js?v=97572e49","./analytics.js":"./analytics.js?v=861e6de0","./app.js":"./app.js?v=64c6be20","./arare.js":"./arare.js?v=ebfb23f8","./array.js":"./array.js?v=0d529d14","./assets/fontkit.js":"./assets/fontkit.js?v=19ce9d03","./autodesign.js":"./autodesign.js?v=17ace445","./autodim.js":"./autodim.js?v=d2917067","./autosave.js":"./autosave.js?v=65e6aec4","./binder_edits.js":"./binder_edits.js?v=9a2f37eb","./binder_section_edit.js":"./binder_section_edit.js?v=7cebc48b","./bugdir.js":"./bugdir.js?v=d1c62702","./buy.js":"./buy.js?v=29e4df5b","./carving.js":"./carving.js?v=70b37ee9","./data/binder.js":"./data/binder.js?v=c599a385","./data/book-specs.js":"./data/book-specs.js?v=8e172c09","./data/designs.js":"./data/designs.js?v=6820e015","./data/hardware.js":"./data/hardware.js?v=97f06f03","./data/leather-colors.js":"./data/leather-colors.js?v=4cc06b2d","./data/library.js":"./data/library.js?v=afd57160","./data/release-history.js":"./data/release-history.js?v=9c7ac458","./data/release-notes.js":"./data/release-notes.js?v=72277c2c","./data/stitch-colors.js":"./data/stitch-colors.js?v=d1af49d0","./data/style.js":"./data/style.js?v=6c300dcf","./data/textures.js":"./data/textures.js?v=9306c5b7","./design.js":"./design.js?v=ac6e3e53","./designs.js":"./designs.js?v=7efdbfa0","./feedback.js":"./feedback.js?v=a786ce03","./formats.js":"./formats.js?v=77b601a7","./gallery.js":"./gallery.js?v=0018608d","./geometry.js":"./geometry.js?v=b47783ca","./grouping.js":"./grouping.js?v=82682bf5","./hardware.js":"./hardware.js?v=f09c57e2","./help/en.js":"./help/en.js?v=a20af37b","./help/ja.js":"./help/ja.js?v=4f50b5cc","./i18n.js":"./i18n.js?v=cb3fa3c7","./imgstore.js":"./imgstore.js?v=972d5023","./importers.js":"./importers.js?v=966a77e9","./interop.js":"./interop.js?v=c841058e","./laminate.js":"./laminate.js?v=ca259b1f","./lcc.js":"./lcc.js?v=a619d8f6","./library.js":"./library.js?v=6605796c","./mcp_link.js":"./mcp_link.js?v=cab872fd","./nest.js":"./nest.js?v=cb9f6ef7","./pack.js":"./pack.js?v=f8263f2a","./phrases.js":"./phrases.js?v=a81eeb34","./presence.js":"./presence.js?v=a3b28f2f","./rack.js":"./rack.js?v=48a18efa","./registration.js":"./registration.js?v=fc956eae","./scale_input.js":"./scale_input.js?v=7f1bbb67","./shortcuts.js":"./shortcuts.js?v=9a1f55f8","./sim3d.js":"./sim3d.js?v=8b3ca645","./tablock.js":"./tablock.js?v=cf342f0b","./threeview.js":"./threeview.js?v=cbfe75ad","./trace.js":"./trace.js?v=6e5c10a6","./tutorial.js":"./tutorial.js?v=dd389eed","./tutorials/ai.js":"./tutorials/ai.js?v=ea881919","./tutorials/attach.js":"./tutorials/attach.js?v=af04535b","./tutorials/autodim.js":"./tutorials/autodim.js?v=58525476","./tutorials/basics.js":"./tutorials/basics.js?v=bf00b42d","./tutorials/binder.js":"./tutorials/binder.js?v=e37461ef","./tutorials/carving.js":"./tutorials/carving.js?v=2d4da16e","./tutorials/center.js":"./tutorials/center.js?v=9aa2003f","./tutorials/ctxmenu.js":"./tutorials/ctxmenu.js?v=f8a72b30","./tutorials/cushion.js":"./tutorials/cushion.js?v=7cb2a688","./tutorials/designs.js":"./tutorials/designs.js?v=d81a7c9c","./tutorials/dimedit.js":"./tutorials/dimedit.js?v=f4f83890","./tutorials/divide.js":"./tutorials/divide.js?v=6d1123b2","./tutorials/draft.js":"./tutorials/draft.js?v=e2c02bf0","./tutorials/export.js":"./tutorials/export.js?v=2d407876","./tutorials/gaps.js":"./tutorials/gaps.js?v=d0d8f88f","./tutorials/hardware.js":"./tutorials/hardware.js?v=1779f976","./tutorials/holes.js":"./tutorials/holes.js?v=07cd05f9","./tutorials/holeshape.js":"./tutorials/holeshape.js?v=704888fe","./tutorials/keys.js":"./tutorials/keys.js?v=14a6fabc","./tutorials/koma.js":"./tutorials/koma.js?v=60b0d875","./tutorials/laser.js":"./tutorials/laser.js?v=53bcbb7a","./tutorials/layers.js":"./tutorials/layers.js?v=9ac6a591","./tutorials/layout.js":"./tutorials/layout.js?v=97b8af83","./tutorials/library.js":"./tutorials/library.js?v=2afa8bb8","./tutorials/linelen.js":"./tutorials/linelen.js?v=e8857556","./tutorials/lines.js":"./tutorials/lines.js?v=4371f786","./tutorials/linestyle.js":"./tutorials/linestyle.js?v=e007afe5","./tutorials/mark.js":"./tutorials/mark.js?v=76f3809e","./tutorials/markshape.js":"./tutorials/markshape.js?v=6e11d6ff","./tutorials/measure.js":"./tutorials/measure.js?v=ca392f48","./tutorials/mirror.js":"./tutorials/mirror.js?v=8ebec1c5","./tutorials/nest.js":"./tutorials/nest.js?v=8aef3a0e","./tutorials/numeric.js":"./tutorials/numeric.js?v=9a3e7c63","./tutorials/output.js":"./tutorials/output.js?v=9be29e93","./tutorials/paint.js":"./tutorials/paint.js?v=e2edbab0","./tutorials/pen.js":"./tutorials/pen.js?v=c4b2b077","./tutorials/phrase.js":"./tutorials/phrase.js?v=396fb372","./tutorials/rcolor.js":"./tutorials/rcolor.js?v=0ae735f2","./tutorials/recipe.js":"./tutorials/recipe.js?v=ab4c2f16","./tutorials/round.js":"./tutorials/round.js?v=4680380f","./tutorials/rpatch.js":"./tutorials/rpatch.js?v=b1afd520","./tutorials/rsplit.js":"./tutorials/rsplit.js?v=30b54c10","./tutorials/save.js":"./tutorials/save.js?v=7e2f1c76","./tutorials/select.js":"./tutorials/select.js?v=d256d105","./tutorials/shapes.js":"./tutorials/shapes.js?v=d9a33018","./tutorials/stitch.js":"./tutorials/stitch.js?v=580d6abf","./tutorials/stitchcount.js":"./tutorials/stitchcount.js?v=90082c1f","./tutorials/stitchloop.js":"./tutorials/stitchloop.js?v=c8c35606","./tutorials/stitchview.js":"./tutorials/stitchview.js?v=104a3363","./tutorials/support.js":"./tutorials/support.js?v=99da1550","./tutorials/textdim.js":"./tutorials/textdim.js?v=39e6b024","./tutorials/textfont.js":"./tutorials/textfont.js?v=1ff9e88e","./tutorials/texture.js":"./tutorials/texture.js?v=1b7ed59d","./tutorials/tidy.js":"./tutorials/tidy.js?v=bfc59a37","./tutorials/transform.js":"./tutorials/transform.js?v=78676712","./tutorials/trim.js":"./tutorials/trim.js?v=006986a5","./tutorials/underlay.js":"./tutorials/underlay.js?v=15a70d21","./tutorials/undo.js":"./tutorials/undo.js?v=94633797","./tutorials/unrollband.js":"./tutorials/unrollband.js?v=73b743c6","./tutorials/vertex.js":"./tutorials/vertex.js?v=d465a537","./tutorials/view.js":"./tutorials/view.js?v=185003a0","./tutorials/view3d.js":"./tutorials/view3d.js?v=af3522fb","./tutorials/voice.js":"./tutorials/voice.js?v=69471736","./tutorials/zipper.js":"./tutorials/zipper.js?v=7a19320e","./undostore.js":"./undostore.js?v=cff1253f","./update_check.js":"./update_check.js?v=50c4f3ce","./vertex.js":"./vertex.js?v=48e2f88a","./voice.js":"./voice.js?v=0f01fb27","./zipper.js":"./zipper.js?v=8fe441a9"}}</script>
-<script type="module" src="app.js?v=64c6be20"></script>
+<script type="importmap">{"imports":{"./ai_client.js":"./ai_client.js?v=339b75fb","./ai_schema.js":"./ai_schema.js?v=8fbaaa43","./align.js":"./align.js?v=97572e49","./analytics.js":"./analytics.js?v=861e6de0","./app.js":"./app.js?v=3dff3ae1","./arare.js":"./arare.js?v=ebfb23f8","./array.js":"./array.js?v=0d529d14","./assets/fontkit.js":"./assets/fontkit.js?v=19ce9d03","./autodesign.js":"./autodesign.js?v=17ace445","./autodim.js":"./autodim.js?v=d2917067","./autosave.js":"./autosave.js?v=65e6aec4","./binder_edits.js":"./binder_edits.js?v=9a2f37eb","./binder_section_edit.js":"./binder_section_edit.js?v=7cebc48b","./bugdir.js":"./bugdir.js?v=d1c62702","./buy.js":"./buy.js?v=29e4df5b","./carving.js":"./carving.js?v=70b37ee9","./data/binder.js":"./data/binder.js?v=c599a385","./data/book-specs.js":"./data/book-specs.js?v=8e172c09","./data/designs.js":"./data/designs.js?v=6820e015","./data/hardware.js":"./data/hardware.js?v=97f06f03","./data/leather-colors.js":"./data/leather-colors.js?v=4cc06b2d","./data/library.js":"./data/library.js?v=afd57160","./data/release-history.js":"./data/release-history.js?v=f4999363","./data/release-notes.js":"./data/release-notes.js?v=6a2eb35b","./data/stitch-colors.js":"./data/stitch-colors.js?v=d1af49d0","./data/style.js":"./data/style.js?v=6c300dcf","./data/textures.js":"./data/textures.js?v=9306c5b7","./design.js":"./design.js?v=ac6e3e53","./designs.js":"./designs.js?v=7efdbfa0","./feedback.js":"./feedback.js?v=a786ce03","./formats.js":"./formats.js?v=77b601a7","./gallery.js":"./gallery.js?v=0018608d","./geometry.js":"./geometry.js?v=b47783ca","./grouping.js":"./grouping.js?v=82682bf5","./hardware.js":"./hardware.js?v=f09c57e2","./help/en.js":"./help/en.js?v=a20af37b","./help/ja.js":"./help/ja.js?v=4f50b5cc","./i18n.js":"./i18n.js?v=200e2e93","./imgstore.js":"./imgstore.js?v=972d5023","./importers.js":"./importers.js?v=966a77e9","./interop.js":"./interop.js?v=c841058e","./laminate.js":"./laminate.js?v=ca259b1f","./lcc.js":"./lcc.js?v=a619d8f6","./library.js":"./library.js?v=6605796c","./mcp_link.js":"./mcp_link.js?v=cab872fd","./nest.js":"./nest.js?v=cb9f6ef7","./pack.js":"./pack.js?v=f8263f2a","./phrases.js":"./phrases.js?v=a81eeb34","./presence.js":"./presence.js?v=a3b28f2f","./rack.js":"./rack.js?v=48a18efa","./registration.js":"./registration.js?v=fc956eae","./scale_input.js":"./scale_input.js?v=7f1bbb67","./shortcuts.js":"./shortcuts.js?v=9a1f55f8","./sim3d.js":"./sim3d.js?v=8b3ca645","./tablock.js":"./tablock.js?v=cf342f0b","./threeview.js":"./threeview.js?v=cbfe75ad","./trace.js":"./trace.js?v=6e5c10a6","./tutorial.js":"./tutorial.js?v=dd389eed","./tutorials/ai.js":"./tutorials/ai.js?v=ea881919","./tutorials/attach.js":"./tutorials/attach.js?v=af04535b","./tutorials/autodim.js":"./tutorials/autodim.js?v=58525476","./tutorials/basics.js":"./tutorials/basics.js?v=bf00b42d","./tutorials/binder.js":"./tutorials/binder.js?v=e37461ef","./tutorials/carving.js":"./tutorials/carving.js?v=2d4da16e","./tutorials/center.js":"./tutorials/center.js?v=9aa2003f","./tutorials/ctxmenu.js":"./tutorials/ctxmenu.js?v=f8a72b30","./tutorials/cushion.js":"./tutorials/cushion.js?v=7cb2a688","./tutorials/designs.js":"./tutorials/designs.js?v=d81a7c9c","./tutorials/dimedit.js":"./tutorials/dimedit.js?v=f4f83890","./tutorials/divide.js":"./tutorials/divide.js?v=6d1123b2","./tutorials/draft.js":"./tutorials/draft.js?v=e2c02bf0","./tutorials/export.js":"./tutorials/export.js?v=2d407876","./tutorials/gaps.js":"./tutorials/gaps.js?v=d0d8f88f","./tutorials/hardware.js":"./tutorials/hardware.js?v=1779f976","./tutorials/holes.js":"./tutorials/holes.js?v=07cd05f9","./tutorials/holeshape.js":"./tutorials/holeshape.js?v=704888fe","./tutorials/keys.js":"./tutorials/keys.js?v=14a6fabc","./tutorials/koma.js":"./tutorials/koma.js?v=60b0d875","./tutorials/laser.js":"./tutorials/laser.js?v=53bcbb7a","./tutorials/layers.js":"./tutorials/layers.js?v=9ac6a591","./tutorials/layout.js":"./tutorials/layout.js?v=97b8af83","./tutorials/library.js":"./tutorials/library.js?v=2afa8bb8","./tutorials/linelen.js":"./tutorials/linelen.js?v=e8857556","./tutorials/lines.js":"./tutorials/lines.js?v=4371f786","./tutorials/linestyle.js":"./tutorials/linestyle.js?v=e007afe5","./tutorials/mark.js":"./tutorials/mark.js?v=76f3809e","./tutorials/markshape.js":"./tutorials/markshape.js?v=6e11d6ff","./tutorials/measure.js":"./tutorials/measure.js?v=ca392f48","./tutorials/mirror.js":"./tutorials/mirror.js?v=8ebec1c5","./tutorials/nest.js":"./tutorials/nest.js?v=8aef3a0e","./tutorials/numeric.js":"./tutorials/numeric.js?v=9a3e7c63","./tutorials/output.js":"./tutorials/output.js?v=9be29e93","./tutorials/paint.js":"./tutorials/paint.js?v=e2edbab0","./tutorials/pen.js":"./tutorials/pen.js?v=c4b2b077","./tutorials/phrase.js":"./tutorials/phrase.js?v=396fb372","./tutorials/rcolor.js":"./tutorials/rcolor.js?v=0ae735f2","./tutorials/recipe.js":"./tutorials/recipe.js?v=ab4c2f16","./tutorials/round.js":"./tutorials/round.js?v=4680380f","./tutorials/rpatch.js":"./tutorials/rpatch.js?v=b1afd520","./tutorials/rsplit.js":"./tutorials/rsplit.js?v=30b54c10","./tutorials/save.js":"./tutorials/save.js?v=7e2f1c76","./tutorials/select.js":"./tutorials/select.js?v=d256d105","./tutorials/shapes.js":"./tutorials/shapes.js?v=d9a33018","./tutorials/stitch.js":"./tutorials/stitch.js?v=580d6abf","./tutorials/stitchcount.js":"./tutorials/stitchcount.js?v=90082c1f","./tutorials/stitchloop.js":"./tutorials/stitchloop.js?v=c8c35606","./tutorials/stitchview.js":"./tutorials/stitchview.js?v=104a3363","./tutorials/support.js":"./tutorials/support.js?v=99da1550","./tutorials/textdim.js":"./tutorials/textdim.js?v=39e6b024","./tutorials/textfont.js":"./tutorials/textfont.js?v=1ff9e88e","./tutorials/texture.js":"./tutorials/texture.js?v=1b7ed59d","./tutorials/tidy.js":"./tutorials/tidy.js?v=bfc59a37","./tutorials/transform.js":"./tutorials/transform.js?v=78676712","./tutorials/trim.js":"./tutorials/trim.js?v=006986a5","./tutorials/underlay.js":"./tutorials/underlay.js?v=15a70d21","./tutorials/undo.js":"./tutorials/undo.js?v=94633797","./tutorials/unrollband.js":"./tutorials/unrollband.js?v=73b743c6","./tutorials/vertex.js":"./tutorials/vertex.js?v=d465a537","./tutorials/view.js":"./tutorials/view.js?v=185003a0","./tutorials/view3d.js":"./tutorials/view3d.js?v=af3522fb","./tutorials/voice.js":"./tutorials/voice.js?v=69471736","./tutorials/zipper.js":"./tutorials/zipper.js?v=7a19320e","./undostore.js":"./undostore.js?v=cff1253f","./update_check.js":"./update_check.js?v=50c4f3ce","./vertex.js":"./vertex.js?v=48e2f88a","./voice.js":"./voice.js?v=0f01fb27","./wallet_builder.js":"./wallet_builder.js?v=4b20b91a","./zipper.js":"./zipper.js?v=8fe441a9"}}</script>
+<script type="module" src="app.js?v=3dff3ae1"></script>
 <script id="file-fallback">
 if (location.protocol === 'file:') {
 const __mods = Object.create(null);
@@ -8810,6 +8839,88 @@ const MESSAGES = {
     "styleEdge": "外縫い（コバ見せ）",
     "styleTurned": "返し縫い（内縫い）",
     "recipeGenerate": "生成",
+    "wbOpen": "お財布ビルダー…",
+    "wbOpenTip": "ひな形を選ぶだけで、お財布の開いた姿・縫い穴入りの型紙・開け閉めできる立体がいっぺんにできます",
+    "wbTitle": "お財布ビルダー",
+    "wbLead": "ひな形を選び、下の部品の札を面へ掴んで置きます（札を押してから面を押しても置けます）。開いた姿で縫い線を押すと、縫う・縫わないが切り替わります。",
+    "wbTemplates": "ひな形",
+    "wbKind.bifold": "二つ折り",
+    "wbKind.long": "長財布",
+    "wbKind.trifold": "三つ折り",
+    "wbTpl.bi-cards": "カード左右",
+    "wbTpl.bi-snap": "ホックの小銭入れ",
+    "wbTpl.bi-zip": "ファスナーの小銭入れ",
+    "wbTpl.bi-tab": "ベロ留め",
+    "wbTpl.bi-slim": "薄型（札入れ）",
+    "wbTpl.long-cards": "カード＋札入れ",
+    "wbTpl.long-zip": "ファスナーの小銭入れ",
+    "wbTpl.long-snap": "ホックの小銭入れ",
+    "wbTpl.long-flap": "かぶせ",
+    "wbTpl.tri-zip": "ファスナーの小銭入れ",
+    "wbTpl.tri-snap": "ホックの小銭入れ",
+    "wbTpl.tri-cards": "カード3面",
+    "wbTpl.tri-tab": "ベロ留め",
+    "wbParts": "部品（面へ掴んで置く）",
+    "wbMod.cards": "カード段",
+    "wbMod.coinSnap": "小銭入れ（ホック）",
+    "wbMod.coinZip": "小銭入れ（ファスナー）",
+    "wbMod.plain": "札入れ",
+    "wbPanel.L": "左",
+    "wbPanel.M": "真ん中",
+    "wbPanel.R": "右",
+    "wbPanel.T": "上",
+    "wbPanel.B": "下",
+    "wbCards": "カードの段数",
+    "wbStep": "段の間隔 (mm)",
+    "wbMouth": "ポケットの口",
+    "wbMouth.straight": "まっすぐ",
+    "wbMouth.curve": "指かけ（丸）",
+    "wbMouth.v": "指かけ（V）",
+    "wbFlap": "蓋・ベロの形",
+    "wbFlap.round": "丸",
+    "wbFlap.square": "四角",
+    "wbFlap.point": "とがり",
+    "wbClosure": "留め具",
+    "wbClosure.none": "なし",
+    "wbClosure.tab": "ベロ＋ホック",
+    "wbBill": "お札",
+    "wbBill.jpy": "日本円（160×76）",
+    "wbBill.usd": "米ドル（156×66）",
+    "wbRadius": "角の丸み (mm)",
+    "wbThick": "革の厚み (mm)",
+    "wbMargin": "縫い線（縁から mm）",
+    "wbTool": "菱目",
+    "wbViewOpen": "開いた姿",
+    "wbView3d": "立体",
+    "wbFold": "開け閉め",
+    "wbFlapOpen": "蓋を開く",
+    "wbColorOuter": "表の色",
+    "wbColorInner": "内装の色",
+    "wbDraw": "型紙を描く",
+    "wbReset": "ひな形に戻す",
+    "wbClose": "閉じる",
+    "wbSize": "開いた大きさ {w}×{h} mm ／ 閉じた大きさ 約 {cw}×{ch}×{cd} mm ／ 背 {sp} mm ／ 縫い穴 {n} 個",
+    "wbWarn.holeClash": "縫い穴が近すぎる所が {n} か所あります（縫い線が重なっています）。",
+    "wbWarn.openBody": "外周の左・右・下を全部縫わない設定です。台が留まりません。",
+    "wbWarn.cardsTall": "カードが面の上からはみ出します。段数か間隔を減らしてください。",
+    "wbArm": "「{m}」を置く面を押してください。",
+    "wbPlaced": "{panel}の面を「{m}」にしました。",
+    "wbSewSet": "縫い線を「{state}」にしました。",
+    "wbSewOn": "縫う",
+    "wbSewOff": "縫わない",
+    "wbSewHint": "縫い線を押すと、縫う・縫わないが切り替わります（薄い点線＝縫わない）。",
+    "wbDragHint": "ドラッグで回す・ホイールで拡大縮小",
+    "wbDone": "お財布の型紙を新しいタブに描きました（部品 {n} 個・縫い穴 {h} 個）。表革は内側から見た向きです。",
+    "wbTab": "お財布（{name}）",
+    "wbSummary": "お財布ビルダー｜{name}｜開いた {w}×{h} mm｜閉じた 約 {cw}×{ch}×{cd} mm｜お札 {bill}｜革 {t} mm｜縫い線 縁から {m} mm｜ピッチ {pitch} mm",
+    "wbInside": "（内側から見た向き）",
+    "wbSnap": "ホック",
+    "wbZipper": "ファスナー 窓 {len}mm（市販 {cm}cm を詰めて使う）",
+    "wbPart.outer": "表革",
+    "wbPart.lining": "台（{panel}）",
+    "wbPart.pocket": "カードポケット（{panel}・{k}段目）",
+    "wbPart.coinFront": "小銭入れの前（{panel}）",
+    "wbPart.flap": "小銭入れの蓋（{panel}）",
     "recipeCheck": "検図",
     "recipePrint": "印刷へ",
     "checkList": "問題一覧",
@@ -12995,6 +13106,88 @@ const MESSAGES = {
     "styleEdge": "Edge (raw edge)",
     "styleTurned": "Turned (inside-out)",
     "recipeGenerate": "Generate",
+    "wbOpen": "Wallet builder…",
+    "wbOpenTip": "Pick a template and get the opened view, a pattern with stitch holes and a 3D model that opens and closes, all at once",
+    "wbTitle": "Wallet builder",
+    "wbLead": "Pick a template, then drag the part chips below onto a panel (or press a chip, then a panel). In the opened view, press a stitch line to switch it between sewn and not sewn.",
+    "wbTemplates": "Templates",
+    "wbKind.bifold": "Bifold",
+    "wbKind.long": "Long wallet",
+    "wbKind.trifold": "Trifold",
+    "wbTpl.bi-cards": "Cards both sides",
+    "wbTpl.bi-snap": "Snap coin pocket",
+    "wbTpl.bi-zip": "Zip coin pocket",
+    "wbTpl.bi-tab": "Strap closure",
+    "wbTpl.bi-slim": "Slim (bills)",
+    "wbTpl.long-cards": "Cards + bills",
+    "wbTpl.long-zip": "Zip coin pocket",
+    "wbTpl.long-snap": "Snap coin pocket",
+    "wbTpl.long-flap": "Flap",
+    "wbTpl.tri-zip": "Zip coin pocket",
+    "wbTpl.tri-snap": "Snap coin pocket",
+    "wbTpl.tri-cards": "Cards on 3 panels",
+    "wbTpl.tri-tab": "Strap closure",
+    "wbParts": "Parts (drag onto a panel)",
+    "wbMod.cards": "Card slots",
+    "wbMod.coinSnap": "Coin pocket (snap)",
+    "wbMod.coinZip": "Coin pocket (zip)",
+    "wbMod.plain": "Bill pocket",
+    "wbPanel.L": "left",
+    "wbPanel.M": "middle",
+    "wbPanel.R": "right",
+    "wbPanel.T": "top",
+    "wbPanel.B": "bottom",
+    "wbCards": "Card rows",
+    "wbStep": "Row step (mm)",
+    "wbMouth": "Pocket mouth",
+    "wbMouth.straight": "Straight",
+    "wbMouth.curve": "Thumb cut (round)",
+    "wbMouth.v": "Thumb cut (V)",
+    "wbFlap": "Flap / strap shape",
+    "wbFlap.round": "Round",
+    "wbFlap.square": "Square",
+    "wbFlap.point": "Pointed",
+    "wbClosure": "Closure",
+    "wbClosure.none": "None",
+    "wbClosure.tab": "Strap + snap",
+    "wbBill": "Bills",
+    "wbBill.jpy": "Japanese yen (160×76)",
+    "wbBill.usd": "US dollar (156×66)",
+    "wbRadius": "Corner radius (mm)",
+    "wbThick": "Leather thickness (mm)",
+    "wbMargin": "Stitch line (mm from edge)",
+    "wbTool": "Chisel",
+    "wbViewOpen": "Opened",
+    "wbView3d": "3D",
+    "wbFold": "Open / close",
+    "wbFlapOpen": "Open flap",
+    "wbColorOuter": "Outer color",
+    "wbColorInner": "Inner color",
+    "wbDraw": "Draw pattern",
+    "wbReset": "Back to template",
+    "wbClose": "Close",
+    "wbSize": "Opened {w}×{h} mm / closed about {cw}×{ch}×{cd} mm / spine {sp} mm / {n} stitch holes",
+    "wbWarn.holeClash": "{n} places have stitch holes too close together (stitch lines overlap).",
+    "wbWarn.openBody": "The left, right and bottom edges are all unsewn. The panels will not hold.",
+    "wbWarn.cardsTall": "Cards stick out above the panel. Use fewer rows or a smaller step.",
+    "wbArm": "Press the panel to place “{m}” on.",
+    "wbPlaced": "The {panel} panel is now “{m}”.",
+    "wbSewSet": "Stitch line set to “{state}”.",
+    "wbSewOn": "sewn",
+    "wbSewOff": "not sewn",
+    "wbSewHint": "Press a stitch line to switch between sewn and not sewn (faint dotted = not sewn).",
+    "wbDragHint": "Drag to turn, wheel to zoom",
+    "wbDone": "Drew the wallet pattern in a new tab ({n} parts, {h} stitch holes). The outer piece is shown from the inside.",
+    "wbTab": "Wallet ({name})",
+    "wbSummary": "Wallet builder | {name} | opened {w}×{h} mm | closed about {cw}×{ch}×{cd} mm | bills {bill} | leather {t} mm | stitch {m} mm from edge | pitch {pitch} mm",
+    "wbInside": "(seen from the inside)",
+    "wbSnap": "snap",
+    "wbZipper": "Zipper window {len}mm (shorten a {cm}cm zipper)",
+    "wbPart.outer": "Outer",
+    "wbPart.lining": "Lining ({panel})",
+    "wbPart.pocket": "Card pocket ({panel}, row {k})",
+    "wbPart.coinFront": "Coin pocket front ({panel})",
+    "wbPart.flap": "Coin pocket flap ({panel})",
     "recipeCheck": "Check",
     "recipePrint": "To print",
     "checkList": "Problems",
@@ -18190,6 +18383,374 @@ function threadEstimate(doc) {
 }
 
 return {CARD, REFILLS, PAPERS, defaultRecipe, fingerInnerD, fingerSizeOf, fingerDiameter, cupSideShape, edgeMargin, planParts, layoutParts, buildDoc, check, threadEstimate};
+})();
+__mods['wallet_builder'] = (function(){
+// お財布ビルダー（2026-12-13 事業主「このリールの内容をできるようにしたい」→「B：立体の開閉まで一度に作る」）。
+// ひな形（二つ折り・長財布・三つ折り）と、面ごとの部品（カード段・ホックの小銭入れ・ファスナーの小銭入れ・なし）から、
+// 組み立てて開いた姿・型紙（縫い穴入り）・立体の開け閉めを計算する。純粋関数のみ（DOM なし）。
+// 座標：組み立てて開いた姿を内側から見た向き（mm・x 右・y 下）。原点は表革（外装）の本体の左上。立体の z は内側の面（手前）が正。
+// 縫い穴は、組み立てた姿の縫い線の上で一度だけ計算し、その線が通る部品へ同じ位置で配る（重ねて縫う部品どうしで、穴が必ずそろう）。
+const { pathNode, flattenShape, pointAtLength, arcLength, equalDivide, cornerHoles, newDoc, defaultTools, resolvePath, projectOnPath, distance } = __mods['geometry'];
+const { routeBreaks } = __mods['design'];
+const { panelFaces, rotationAbout, multiply, identity, v3, splitPolygon, pointInPolygon } = __mods['sim3d'];
+const { ZIPPER_STD_CM } = __mods['zipper'];
+/** カード（ISO の ID-1）とお札の大きさ（mm）。日本円は新旧とも 160×76、米ドルは 156×66。 */
+const WB_CARD = { w: 85.6, h: 54, t: 0.76 };
+const WB_BILLS = { jpy: { w: 160, h: 76 }, usd: { w: 156, h: 66 } };
+const WB_KINDS = ['bifold', 'long', 'trifold'];
+const WB_MODULES = ['cards', 'coinSnap', 'coinZip', 'plain'];
+const WB_MOUTHS = ['straight', 'curve', 'v'];
+const WB_FLAPS = ['round', 'square', 'point'];
+/** ひな形：形（kind）・面ごとの部品（modules：二つ折りは左→右、三つ折りは左→真ん中→右、長財布は上→下）・留め具（closure）。 */
+const WB_TEMPLATES = [
+  { id: 'bi-cards', kind: 'bifold', modules: ['cards', 'cards'] },
+  { id: 'bi-snap', kind: 'bifold', modules: ['cards', 'coinSnap'] },
+  { id: 'bi-zip', kind: 'bifold', modules: ['cards', 'coinZip'] },
+  { id: 'bi-tab', kind: 'bifold', modules: ['cards', 'cards'], closure: 'tab' },
+  { id: 'bi-slim', kind: 'bifold', modules: ['cards', 'plain'], cards: 2 },
+  { id: 'long-cards', kind: 'long', modules: ['cards', 'plain'] },
+  { id: 'long-zip', kind: 'long', modules: ['cards', 'coinZip'] },
+  { id: 'long-snap', kind: 'long', modules: ['cards', 'coinSnap'] },
+  { id: 'long-flap', kind: 'long', modules: ['cards', 'plain'], closure: 'tab' },
+  { id: 'tri-zip', kind: 'trifold', modules: ['cards', 'plain', 'coinZip'] },
+  { id: 'tri-snap', kind: 'trifold', modules: ['cards', 'plain', 'coinSnap'] },
+  { id: 'tri-cards', kind: 'trifold', modules: ['cards', 'cards', 'cards'] },
+  { id: 'tri-tab', kind: 'trifold', modules: ['cards', 'plain', 'coinSnap'], closure: 'tab' },
+];
+const CARD_DEPTH = 40;   /* カードがポケットに入る深さ（口から底の縫い線まで）。カードの残り 14mm が口から出る */
+const r1 = v => Math.round(v * 10) / 10, ceilHalf = v => Math.ceil(v * 2) / 2, clamp = (v, lo, hi, d) => Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d;
+
+/** ひな形の初めの設定。 */
+function walletDefaults(id = 'bi-cards') {
+  const tp = WB_TEMPLATES.find(x => x.id === id) || WB_TEMPLATES[0];
+  return { template: tp.id, kind: tp.kind, modules: [...tp.modules], closure: tp.closure || 'none', bill: 'jpy', cards: tp.cards ?? 3, step: 14, mouth: 'straight', flap: 'round', radius: 5, thickness: 1.2, margin: 3, pitch: 4, toolId: null, sew: {} };
+}
+/** 設定を整える（欠けた値は初めの値・範囲外は範囲内へ・面の数は形に合わせる）。 */
+function normalizeWallet(o = {}) {
+  const base = walletDefaults(o.template), op = { ...base, ...o };
+  if (!WB_KINDS.includes(op.kind)) op.kind = base.kind;
+  const n = op.kind === 'trifold' ? 3 : 2, fallback = base.kind === op.kind ? base.modules : (op.kind === 'trifold' ? ['cards', 'plain', 'coinZip'] : ['cards', 'cards']);
+  op.modules = Array.from({ length: n }, (_, i) => WB_MODULES.includes(o.modules?.[i]) ? o.modules[i] : fallback[i]);
+  op.closure = op.closure === 'tab' ? 'tab' : 'none';
+  op.bill = WB_BILLS[op.bill] ? op.bill : 'jpy';
+  op.mouth = WB_MOUTHS.includes(op.mouth) ? op.mouth : 'straight';
+  op.flap = WB_FLAPS.includes(op.flap) ? op.flap : 'round';
+  op.cards = Math.round(clamp(op.cards, 1, 6, 3));
+  op.step = clamp(op.step, 8, 24, 14); op.radius = clamp(op.radius, 0, 20, 5); op.thickness = clamp(op.thickness, 0.6, 3, 1.2); op.margin = clamp(op.margin, 2, 8, 3); op.pitch = clamp(op.pitch, 2, 8, 4);
+  op.sew = op.sew && typeof op.sew === 'object' ? Object.fromEntries(Object.entries(op.sew).filter(([, v]) => typeof v === 'boolean')) : {};
+  return op;
+}
+
+/** 角を丸めた多角形・折れ線の path。pts：[{x, y, r（その角の丸み）}]。inH/outH を持つ点は、そのハンドルの滑らかな節点にする。 */
+function roundedPath(pts, closed = true) {
+  const n = pts.length, nodes = [];
+  const push = nd => { const last = nodes.at(-1); if (last && Math.hypot(last.x - nd.x, last.y - nd.y) < 1e-4) { last.outX = nd.outX; last.outY = nd.outY; last.smooth = false; return; } nodes.push(nd); };
+  for (let i = 0; i < n; i++) {
+    const P = pts[i], r = P.r || 0;
+    if (P.inH || P.outH) { push(pathNode(P.x, P.y, P.inH || null, P.outH || null, true)); continue; }
+    if ((!closed && (i === 0 || i === n - 1)) || r <= 0) { push(pathNode(P.x, P.y)); continue; }
+    const A = pts[(i - 1 + n) % n], B = pts[(i + 1) % n], la = distance(A, P), lb = distance(B, P);
+    if (la < 1e-9 || lb < 1e-9) { push(pathNode(P.x, P.y)); continue; }
+    const u = { x: (A.x - P.x) / la, y: (A.y - P.y) / la }, v = { x: (B.x - P.x) / lb, y: (B.y - P.y) / lb }, th = Math.acos(Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y)));
+    if (th < 1e-6 || Math.PI - th < 1e-6) { push(pathNode(P.x, P.y)); continue; }
+    const shareA = (A.r > 0 || A.inH || A.outH) && (closed || i - 1 > 0) ? 0.5 : 1, shareB = (B.r > 0 || B.inH || B.outH) && (closed || i + 1 < n - 1) ? 0.5 : 1;
+    const d = Math.max(0, Math.min(r / Math.tan(th / 2), la * shareA - 1e-6, lb * shareB - 1e-6)), re = d * Math.tan(th / 2), k = 4 / 3 * Math.tan((Math.PI - th) / 4) * re;
+    if (d < 1e-6) { push(pathNode(P.x, P.y)); continue; }
+    const S = { x: P.x + u.x * d, y: P.y + u.y * d }, E = { x: P.x + v.x * d, y: P.y + v.y * d };
+    push(pathNode(S.x, S.y, null, { x: S.x - u.x * k, y: S.y - u.y * k }, false));
+    push(pathNode(E.x, E.y, { x: E.x - v.x * k, y: E.y - v.y * k }, null, false));
+  }
+  if (closed && nodes.length > 1) { const a = nodes[0], z = nodes.at(-1); if (Math.hypot(a.x - z.x, a.y - z.y) < 1e-4) { a.inX = z.inX; a.inY = z.inY; nodes.pop(); } }
+  return { type: 'path', closed, nodes };
+}
+const line = (x1, y1, x2, y2) => ({ type: 'line', x1, y1, x2, y2 });
+/** 部品の縁の内側 m の縫い線（四角の辺ごとに縫う・縫わない）。続いている辺は1本の線（角は丸み rs で回る）。 */
+function insetRuns(x0, y0, x1, y1, rs, on) {
+  const order = ['T', 'R', 'B', 'L'], c = { TL: { x: x0, y: y0 }, TR: { x: x1, y: y0 }, BR: { x: x1, y: y1 }, BL: { x: x0, y: y1 } }, ends = { T: ['TL', 'TR'], R: ['TR', 'BR'], B: ['BR', 'BL'], L: ['BL', 'TL'] };
+  if (order.every(e => on[e])) return [{ shape: roundedPath(['TL', 'TR', 'BR', 'BL'].map(k => ({ ...c[k], r: rs }))), edges: order }];
+  const runs = [];
+  for (let i = 0; i < 4; i++) {
+    if (!on[order[i]] || on[order[(i + 3) % 4]]) continue;
+    const edges = []; for (let k = 0; k < 4 && on[order[(i + k) % 4]]; k++) edges.push(order[(i + k) % 4]);
+    const pts = [{ ...c[ends[edges[0]][0]], r: 0 }, ...edges.map(e => ({ ...c[ends[e][1]], r: rs }))]; pts.at(-1).r = 0;
+    const toward = (p, q, d) => { const L = distance(p, q) || 1; return { ...p, x: p.x + (q.x - p.x) / L * d, y: p.y + (q.y - p.y) / L * d }; };
+    if (rs > 0) { pts[0] = toward(pts[0], pts[1], rs); pts[pts.length - 1] = toward(pts.at(-1), pts.at(-2), rs); }
+    runs.push({ shape: roundedPath(pts, false), edges });
+  }
+  return runs;
+}
+/** 縫い線の上の穴（autodesign の buildDoc と同じ置き方：角で区切って区間ごとに等分・角には穴を1つ）。angleDeg は線の向き＋菱目の角度。 */
+function holesAlong(shape, pitch, toolAngle = 0) {
+  const route = resolvePath({ shapes: [{ id: 'q', ...shape }] }, { shapeIds: ['q'], reversed: false }); if (!route) return [];
+  const len = arcLength(route), closed = !!(shape.closed || route.closed); if (!(len > 1e-6)) return [];
+  const segEdges = [0, ...routeBreaks(route).filter(b => b > 1e-6 && b < len - 1e-6), len], positions = [];
+  for (let i = 0; i + 1 < segEdges.length; i++) for (const s0 of equalDivide(segEdges[i + 1] - segEdges[i], pitch, 0)) { const s = segEdges[i] + s0; if (!positions.some(p => Math.abs(p - s) < 1e-6)) positions.push(s); }
+  const corners = cornerHoles(route, 'place');
+  return positions.filter(s => !(closed && Math.abs(s - len) < 1e-6)).map(s => { const q = corners.find(c => Math.abs(c.s - s) < 1e-6) || pointAtLength(route, s); return { x: q.x, y: q.y, s, angleDeg: q.angleDeg + toolAngle }; });
+}
+const polyOf = (shape, tol = 0.05) => { const p = flattenShape(shape, tol); return p.length > 1 && Math.hypot(p[0].x - p.at(-1).x, p[0].y - p.at(-1).y) < 1e-9 ? p.slice(0, -1) : p; };
+/** 端（辺の上）の点も内側とみなす点の内外判定（縫い穴は縁から m 内側なので、境目の点はほぼ出ない）。 */
+const inside = (p, poly) => pointInPolygon(p, poly);
+/** 先端の形（蓋・ベロ）：根元から u 方向へ長さ len、幅 w。戻り値は根元の左→先端→根元の右の点列（u, v＝幅方向・左が負）。 */
+function tipLocal(shape, len, w, { root = 2, rr = 4, pd = null } = {}) {
+  if (shape === 'square') return [{ u: 0, v: -w / 2, r: root }, { u: len, v: -w / 2, r: rr }, { u: len, v: w / 2, r: rr }, { u: 0, v: w / 2, r: root }];
+  if (shape === 'point') { const d = pd ?? Math.min(w / 2, len * 0.45); return [{ u: 0, v: -w / 2, r: root }, { u: len - d, v: -w / 2, r: 2 }, { u: len, v: 0, r: 3 }, { u: len - d, v: w / 2, r: 2 }, { u: 0, v: w / 2, r: root }]; }
+  return [{ u: 0, v: -w / 2, r: root }, { u: len, v: -w / 2, r: w / 2 }, { u: len, v: w / 2, r: w / 2 }, { u: 0, v: w / 2, r: root }];
+}
+
+/** 設定から組み立ての計画を作る：大きさ・面・背・部品（輪郭・切り抜き）・縫い線と穴・金具・折り（立体の蝶番）。 */
+function walletPlan(input, { tools = null } = {}) {
+  const op = normalizeWallet(input), T = op.thickness, m = op.margin, R = op.radius, bill = WB_BILLS[op.bill], rows = op.cards, step = op.step, vert = op.kind === 'long', nP = op.modules.length;
+  const diamonds = (tools || defaultTools()).filter(t => t.kind === 'diamond'), tool = diamonds.find(t => t.id === op.toolId) || diamonds.find(t => Math.abs(t.pitch - op.pitch) < 1e-9) || diamonds[0] || { id: 'diamond-4-2', angleDeg: 45, pitch: 4 };
+  const pitch = op.pitch, warnings = [];
+  // 面の大きさ：カード（幅 85.6）とお札（二つ折りは半分の長さ・長財布は長いまま）が入る幅、お札とカード段が入る高さ
+  const pw = vert ? r1(Math.max(bill.w + 2 * m + 12, 2 * (WB_CARD.w + 4) + 2 * m + 4)) : r1(Math.max(WB_CARD.w + 2 * m + 6, bill.w / 2 + 2 * m + 10));
+  const cardNeed = m + CARD_DEPTH + (rows - 1) * step + (WB_CARD.h - CARD_DEPTH) + 4;
+  const ph = r1(Math.max(bill.h + 2 * m + 12, op.modules.includes('cards') ? cardNeed : 0, op.modules.some(x => x === 'coinSnap' || x === 'coinZip') ? 72 : 0));
+  // 中身の厚み（面ごと）→ 背の幅：先に閉じる面の中身どうしが、ぶつからずに重なる幅
+  const stackOf = mod => T + 2 + (mod === 'cards' ? rows * (T + WB_CARD.t) : mod === 'coinSnap' ? 2 * T + 7 : mod === 'coinZip' ? T + 6 : 0);
+  const hs = op.modules.map(stackOf);
+  const spines = op.kind === 'trifold' ? (() => { const sL = ceilHalf(hs[0] + hs[1] + 1); return [sL, ceilHalf(sL + T + hs[2] + 1)]; })() : [ceilHalf(hs[0] + hs[1] + 1)];
+  const along = vert ? ph : pw, panels = [], spineRects = []; let a = 0;   /* 面を並べる向きの長さ（長財布は縦に並ぶので高さ） */
+  for (let i = 0; i < nP; i++) {
+    panels.push(vert ? { i, x: 0, y: a, w: pw, h: ph, module: op.modules[i] } : { i, x: a, y: 0, w: pw, h: ph, module: op.modules[i] }); a = r1(a + along);
+    if (i < nP - 1) { const s = spines[i]; spineRects.push(vert ? { x: 0, y: a, w: pw, h: s } : { x: a, y: 0, w: s, h: ph }); a = r1(a + s); }
+  }
+  const W = vert ? pw : a, H = vert ? a : ph;
+  const root = op.kind === 'bifold' ? 0 : 1, last = op.kind === 'bifold' ? 1 : op.kind === 'trifold' ? 2 : 0, Ht = ceilHalf(spines.at(-1) + T + 0.5);
+  const isBodyCorner = (x, y) => (Math.abs(x) < 1e-6 || Math.abs(x - W) < 1e-6) && (Math.abs(y) < 1e-6 || Math.abs(y - H) < 1e-6);
+  const rectPts = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => ({ x, y, r: isBodyCorner(x, y) ? R : 0 }));
+  const parts = [], seams = [], hardware = [], notes = [];
+  const sewOn = (key, dflt = true) => typeof op.sew[key] === 'boolean' ? op.sew[key] : dflt;
+  // 表革（外装）：本体の四角＋留め具のベロ
+  let tab = null, outerPts = rectPts(0, 0, W, H);
+  if (op.closure === 'tab') {
+    const tw = vert ? r1(Math.min(pw - 40, 120)) : 26, tl = r1(Ht + (vert ? 34 : 30)), pd = op.flap === 'point' ? Math.min(tw / 2, Math.max(4, tl - Ht - 14)) : null;
+    const loc = tipLocal(op.flap, tl, tw, { root: 2, rr: Math.min(R || 2, tw / 2 - 0.5), pd });
+    const map = vert ? p => ({ x: pw / 2 + p.v, y: -p.u, r: p.r }) : p => ({ x: W + p.u, y: ph / 2 + p.v, r: p.r });
+    const tabPts = loc.map(map), uSnap = tl - (op.flap === 'point' ? pd * 0.5 + 6 : 10), snapTab = map({ u: uSnap, v: 0 });
+    outerPts = vert ? [outerPts[0], ...tabPts, outerPts[1], outerPts[2], outerPts[3]] : [outerPts[0], outerPts[1], ...tabPts, outerPts[2], outerPts[3]];
+    const back = uSnap - Ht, snapRoot = op.kind === 'bifold' ? { x: back, y: ph / 2 } : op.kind === 'trifold' ? { x: panels[1].x + back, y: ph / 2 } : { x: pw / 2, y: H - back };
+    tab = { tw, tl, Ht, dir: vert ? 'up' : 'right', snapTab, snapRoot };
+    hardware.push({ kind: 'snap', role: 'cap', x: snapTab.x, y: snapTab.y, parts: ['outer'] }, { kind: 'snap', role: 'stud', x: snapRoot.x, y: snapRoot.y, parts: ['outer'] });
+  }
+  parts.push({ id: 'outer', role: 'outer', layer: 0, outline: roundedPath(outerPts), cutouts: [], surface: 'outer', panel: null });
+  // 面ごとの内装（台）と部品
+  const zOf = { lining: 1 };
+  panels.forEach((P, i) => {
+    const x0 = P.x, y0 = P.y, x1 = P.x + P.w, y1 = P.y + P.h, side = { L: x0 > 1e-6, R: x1 < W - 1e-6, T: y0 > 1e-6, B: y1 < H - 1e-6 };
+    const lining = { id: `lining${i}`, role: 'lining', layer: zOf.lining, outline: roundedPath(rectPts(x0, y0, x1, y1)), cutouts: [], surface: 'inner', panel: i };
+    parts.push(lining);
+    const mod = P.module, mine = [lining.id];
+    /** 面の内側の辺（背の側）の縫い線：上端 yStart から下まで。縫う部品は台と、この面の部品。 */
+    const sideSeams = (yStart, ids) => {
+      const yEnd = y1 - m - pitch;   /* 下の縫い線（外周 or 面の下の辺）と、同じ所に穴が重ならないよう 1 ピッチ手前で止める */
+      for (const e of ['L', 'R']) if (side[e] && yEnd - yStart > pitch) { const x = e === 'L' ? x0 + m : x1 - m, key = `p${i}:${e}`; seams.push({ key, kind: 'side', panel: i, shape: line(x, yStart, x, yEnd), parts: ids, on: sewOn(key) }); }
+      if (side.B) { const key = `p${i}:B`; seams.push({ key, kind: 'side', panel: i, shape: line(x0 + m + pitch, y1 - m, x1 - m - pitch, y1 - m), parts: ids, on: sewOn(key) }); }
+      if (side.T && mod !== 'cards') { const key = `p${i}:T`; seams.push({ key, kind: 'side', panel: i, shape: line(x0 + m + pitch, y0 + m, x1 - m - pitch, y0 + m), parts: ids, on: sewOn(key, false) }); }
+    };
+    if (mod === 'cards') {
+      const cols = P.w - 2 * m >= 2 * (WB_CARD.w + 3) + 2 ? 2 : 1, xm = (x0 + x1) / 2, centers = cols === 2 ? [(x0 + m + xm) / 2, (xm + x1 - m) / 2] : [xm], colW = cols === 2 ? xm - x0 - m : P.w - 2 * m;
+      const ys = Array.from({ length: rows }, (_, k) => y1 - m - CARD_DEPTH - (rows - 1 - k) * step);
+      if (ys[0] + CARD_DEPTH - WB_CARD.h < y0 + 2) warnings.push({ type: 'cardsTall', panel: i });
+      const pocketIds = [];
+      ys.forEach((yk, k) => {
+        const bot = k === rows - 1 ? y1 : yk + CARD_DEPTH + m, mouth = [];
+        for (const xc of centers) {
+          if (op.mouth === 'curve') { const w = Math.min(36, colW * 0.45), d = 5; mouth.push({ x: xc - w / 2, y: yk, outH: { x: xc - w / 4, y: yk } }, { x: xc, y: yk + d, inH: { x: xc - w / 4, y: yk + d }, outH: { x: xc + w / 4, y: yk + d } }, { x: xc + w / 2, y: yk, inH: { x: xc + w / 4, y: yk } }); }
+          else if (op.mouth === 'v') { const w = 24, d = 6; mouth.push({ x: xc - w / 2, y: yk, r: 1 }, { x: xc, y: yk + d, r: 2 }, { x: xc + w / 2, y: yk, r: 1 }); }
+        }
+        const rp = rectPts(x0, yk, x1, bot), pts = [rp[0], ...mouth, rp[1], rp[2], rp[3]];
+        const id = `pocket${i}_${k}`; pocketIds.push(id);
+        parts.push({ id, role: 'pocket', layer: 2 + k, outline: roundedPath(pts), cutouts: [], surface: 'inner', panel: i, index: k });
+        if (k < rows - 1) {   /* 隠れるポケットの底：カードが止まる横の縫い線（1つ手前のポケットの陰）。縫うのはこのポケットと台だけ */
+          const yb = yk + CARD_DEPTH, spans = cols === 2 ? [[x0 + m + pitch, xm - pitch], [xm + pitch, x1 - m - pitch]] : [[x0 + m + pitch, x1 - m - pitch]];
+          spans.forEach(([xa, xb], c) => { const key = `p${i}:b${k}${cols === 2 ? 'c' + c : ''}`; seams.push({ key, kind: 'bottom', panel: i, shape: line(xa, yb, xb, yb), parts: [lining.id, id], on: sewOn(key) }); });
+        }
+      });
+      mine.push(...pocketIds);
+      sideSeams(ys[0] + 2, mine);
+      if (cols === 2) { const key = `p${i}:col`; seams.push({ key, kind: 'col', panel: i, shape: line(xm, ys[0] + 2, xm, y1 - m - pitch), parts: mine, on: sewOn(key) }); }
+      P.cols = cols; P.mouths = ys;
+    } else if (mod === 'plain') {   /* 中身なし：台と表革の間を、上の開いた札入れにする（背の側の辺を表革まで縫う） */
+      sideSeams(y0 + m, [lining.id, 'outer']);
+    } else if (mod === 'coinSnap') {
+      const yf = r1(y0 + P.h * 0.42), front = { id: `coin${i}`, role: 'coinFront', layer: 2, outline: roundedPath(rectPts(x0, yf, x1, y1)), cutouts: [], surface: 'inner', panel: i };
+      const yh = y0 + 12, yt = yh - m, fx0 = x0 + 8, fx1 = x1 - 8, fw = fx1 - fx0, ytip = yf + 20, flen = ytip - yt, pd = op.flap === 'point' ? Math.min(fw / 2, 16) : null;
+      const loc = tipLocal(op.flap, flen, fw, { root: 2, rr: Math.min(Math.max(R, 2), fw / 2 - 0.5), pd }).map(p => ({ x: (fx0 + fx1) / 2 - p.v, y: yt + p.u, r: p.r }));   /* 下向きの蓋：左右を入れ替えて時計回りにする */
+      const flap = { id: `flap${i}`, role: 'flap', layer: 3, outline: roundedPath(loc), cutouts: [], surface: 'inner', panel: i, hinge: { y: yh } };
+      parts.push(front, flap); mine.push(front.id);
+      const snapY = ytip - (op.flap === 'point' ? pd * 0.5 + 6 : 10), xc = (x0 + x1) / 2;
+      hardware.push({ kind: 'snap', role: 'cap', x: xc, y: snapY, parts: [flap.id] }, { kind: 'snap', role: 'stud', x: xc, y: snapY, parts: [front.id] });
+      { const key = `p${i}:hinge`; seams.push({ key, kind: 'hinge', panel: i, shape: line(fx0 + m, yh, fx1 - m, yh), parts: [flap.id, lining.id], on: sewOn(key) }); }
+      sideSeams(yf + 2, mine);
+      P.flap = { yh, ytip };
+    } else if (mod === 'coinZip') {
+      const yf = y0 + 8, front = { id: `coin${i}`, role: 'coinFront', layer: 2, outline: roundedPath(rectPts(x0, yf, x1, y1)), cutouts: [], surface: 'inner', panel: i };
+      const wy = yf + 18, wh = 8, wx0 = x0 + m + 10, wx1 = x1 - m - 10, win = roundedPath([{ x: wx0, y: wy - wh / 2, r: wh / 2 }, { x: wx1, y: wy - wh / 2, r: wh / 2 }, { x: wx1, y: wy + wh / 2, r: wh / 2 }, { x: wx0, y: wy + wh / 2, r: wh / 2 }]);
+      front.cutouts.push(win); parts.push(front); mine.push(front.id);
+      const L = r1(wx1 - wx0), cm = ZIPPER_STD_CM.find(c => c * 10 >= L) ?? ZIPPER_STD_CM.at(-1);
+      hardware.push({ kind: 'zipper', x0: wx0, x1: wx1, y: wy, h: wh, parts: [front.id], length: L, stdCm: cm });
+      notes.push({ type: 'zipper', panel: i, length: L, stdCm: cm });
+      { const key = `p${i}:zt`; seams.push({ key, kind: 'zipTop', panel: i, shape: line(x0 + m + pitch, yf + m, x1 - m - pitch, yf + m), parts: [front.id, lining.id], on: sewOn(key) }); }
+      { const key = `p${i}:zip`, o = 3; seams.push({ key, kind: 'zip', panel: i, shape: roundedPath([{ x: wx0 - o, y: wy - wh / 2 - o, r: wh / 2 + o }, { x: wx1 + o, y: wy - wh / 2 - o, r: wh / 2 + o }, { x: wx1 + o, y: wy + wh / 2 + o, r: wh / 2 + o }, { x: wx0 - o, y: wy + wh / 2 + o, r: wh / 2 + o }]), parts: [front.id], on: sewOn(key) }); }
+      sideSeams(yf + 2, mine);
+      P.zip = { wx0, wx1, wy, wh };
+    }
+  });
+  // 外周の縫い線（表革・台・外周に届く部品をまとめて縫う）。二つ折り・三つ折りの上の辺はお札の口なので、初めは縫わない
+  const perimDefault = { T: vert, R: true, B: true, L: true }, on = Object.fromEntries(['T', 'R', 'B', 'L'].map(e => [e, sewOn('o:' + e, perimDefault[e])]));
+  const allIds = parts.map(p => p.id);
+  for (const run of insetRuns(m, m, W - m, H - m, Math.max(0, R - m), on)) seams.push({ key: 'o:' + run.edges.join(''), edges: run.edges.map(e => 'o:' + e), kind: 'perimeter', shape: run.shape, parts: allIds, on: true });
+  // 穴：縫い線ごとに一度だけ計算して、線が通る部品（候補の中で穴を内側に含む部品）へ配る
+  const polys = new Map(parts.map(p => [p.id, { outline: polyOf(p.outline), cut: p.cutouts.map(c => polyOf(c)) }]));
+  const inPart = (h, id) => { const q = polys.get(id); return q && inside(h, q.outline) && !q.cut.some(c => inside(h, c)); };
+  for (const s of seams) s.holes = s.on ? holesAlong(s.shape, pitch, tool.angleDeg || 0).map(h => ({ ...h, parts: s.parts.filter(id => inPart(h, id)) })).filter(h => h.parts.length) : [];
+  // 同じ部品の中で近すぎる穴（ちがう縫い線の穴が重なる）を数える
+  let clash = 0; { const all = seams.flatMap(s => s.holes.map(h => ({ ...h, key: s.key }))); for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (all[i].key !== all[j].key && Math.hypot(all[i].x - all[j].x, all[i].y - all[j].y) < pitch * 0.6 && all[i].parts.some(p => all[j].parts.includes(p))) clash++; }
+  if (clash) warnings.push({ type: 'holeClash', n: clash });
+  if (!on.L && !on.R && !on.B) warnings.push({ type: 'openBody' });
+  // 立体の蝶番：背の両側で 90° ずつ（中身がぶつからない背の幅で箱のように曲がる）、留め具のベロは閉じた厚みを回り込む
+  const hinges = [], dirs = vert ? { fwd: { x: 0, y: 1 }, back: { x: 0, y: -1 } } : { fwd: { x: 1, y: 0 }, back: { x: -1, y: 0 } };
+  const at = (i, pos) => vert ? { a: { x: 0, y: pos }, b: { x: W, y: pos } } : { a: { x: pos, y: 0 }, b: { x: pos, y: H } };
+  const regionsAlong = [];   /* 軸に沿った区間：[始まり, 終わり, 区間の名前] */
+  panels.forEach((P, i) => { const s = vert ? P.y : P.x; regionsAlong.push([s, s + along, 'P' + i]); if (i < nP - 1) { const r = spineRects[i], s2 = vert ? r.y : r.x; regionsAlong.push([s2, s2 + spines[i], 'S' + i]); } });
+  const windows = op.kind === 'trifold' ? [[0, 0.4], [0.4, 0.8]] : [[0, 0.75]], tabWin = op.kind === 'trifold' ? [0.8, 1] : [0.75, 1];
+  const foldSpine = (i, win) => {   /* 背 i（面 i と面 i+1 の間）を、根の側から外へ */
+    const r = spineRects[i], s0 = vert ? r.y : r.x, s1 = s0 + spines[i];
+    if (i < root) { hinges.push({ id: 'S' + i, parent: 'P' + (i + 1), child: 'S' + i, ...at(i, s1), dir: dirs.back, deg: 90, win }); hinges.push({ id: 'P' + i, parent: 'S' + i, child: 'P' + i, ...at(i, s0), dir: dirs.back, deg: 90, win }); }
+    else { hinges.push({ id: 'S' + i, parent: 'P' + i, child: 'S' + i, ...at(i, s0), dir: dirs.fwd, deg: 90, win }); hinges.push({ id: 'P' + (i + 1), parent: 'S' + i, child: 'P' + (i + 1), ...at(i, s1), dir: dirs.fwd, deg: 90, win }); }
+  };
+  if (op.kind === 'bifold') foldSpine(0, windows[0]);
+  else if (op.kind === 'trifold') { foldSpine(0, windows[0]); foldSpine(1, windows[1]); }
+  else foldSpine(0, windows[0]);
+  if (tab) {
+    const d = vert ? dirs.back : dirs.fwd, p0 = vert ? 0 : W, p1 = vert ? -Ht : W + Ht;
+    regionsAlong.push(vert ? [-Ht, 0, 'TAB1'] : [W, W + Ht, 'TAB1'], vert ? [-1e9, -Ht, 'TAB2'] : [W + Ht, 1e9, 'TAB2']);
+    hinges.push({ id: 'TAB1', parent: 'P' + last, child: 'TAB1', ...at(0, p0), dir: d, deg: 90, win: tabWin }, { id: 'TAB2', parent: 'TAB1', child: 'TAB2', ...at(0, p1), dir: d, deg: 90, win: tabWin });
+  }
+  const closedT = r1(spines.at(-1) + 2 * T + (tab ? 2 * T : 0)), closed = op.kind === 'long' ? { w: r1(pw), h: r1(ph + T), d: closedT } : { w: r1(pw + T * (op.kind === 'trifold' ? 2 : 1)), h: r1(ph), d: closedT };
+  return { op, tool, pitch, W, H, pw, ph, spines, panels, spineRects, parts, seams, hardware, notes, warnings, tab, hinges, regionsAlong, root: 'P' + root, vert, closed, T, m };
+}
+
+/** 縫い線の、辺ごとの当たり判定用の線（外周は辺ごと・それ以外は線そのもの）。開いた姿で、クリックして縫う・縫わないを切り替えるのに使う。 */
+function seamTargets(plan) {
+  const { W, H, m } = plan, out = [], perim = { T: line(m, m, W - m, m), R: line(W - m, m, W - m, H - m), B: line(W - m, H - m, m, H - m), L: line(m, H - m, m, m) };
+  const isOn = e => typeof plan.op.sew['o:' + e] === 'boolean' ? plan.op.sew['o:' + e] : (e === 'T' ? plan.vert : true);
+  for (const e of ['T', 'R', 'B', 'L']) out.push({ key: 'o:' + e, on: isOn(e), points: polyOf(perim[e], 0.2) });
+  for (const s of plan.seams) if (s.kind !== 'perimeter') out.push({ key: s.key, on: s.on, points: polyOf(s.shape, 0.2) });
+  return out;
+}
+
+/** 立体：開け具合 t（0＝開いた・1＝閉じた）と蓋の開き flapOpen（0＝閉じた・1＝開いた）の面（3D）。色は face.surface（'outer'|'inner'|'metal'）。 */
+function walletFaces(plan, { t = 0, flapOpen = 0, tol = 0.6 } = {}) {
+  const T = plan.T, eased = (win) => { const k = Math.min(1, Math.max(0, (t - win[0]) / (win[1] - win[0]))); return k * k * (3 - 2 * k); };
+  const regionAt = p => { const s = plan.vert ? p.y : p.x; for (const [a, b, name] of plan.regionsAlong) if (s >= a - 1e-6 && s <= b + 1e-6) return name; return plan.root; };
+  const mats = new Map([[plan.root, identity()]]), byChild = new Map(plan.hinges.map(h => [h.child, h]));
+  const matOf = name => {
+    if (mats.has(name)) return mats.get(name);
+    const h = byChild.get(name); if (!h) { mats.set(name, identity()); return identity(); }
+    const axis = v3(h.dir.y, -h.dir.x, 0);   /* 子の向き d を手前（+z）へ起こす回転軸＝ d × z */
+    const m = multiply(matOf(h.parent), rotationAbout(v3(h.a.x, h.a.y, 0), axis, h.deg * eased(h.win)));
+    mats.set(name, m); return m;
+  };
+  const cutLines = plan.hinges.map(h => [h.a, h.b]), faces = [];
+  const zTop = layer => layer === 0 ? 0 : T * layer + 0.05 * layer;
+  for (const part of plan.parts) {
+    let pieces = [polyOf(part.outline, tol)];
+    if (part.id === 'outer') for (const [a, b] of cutLines) pieces = pieces.flatMap(pc => splitPolygon(pc, a, b).filter(x => x.length >= 3));
+    for (const poly of pieces) {
+      const c = poly.reduce((s, p) => ({ x: s.x + p.x / poly.length, y: s.y + p.y / poly.length }), { x: 0, y: 0 });
+      let M = matOf(part.panel == null ? regionAt(c) : 'P' + part.panel);
+      let polys = [poly];
+      if (part.role === 'flap' && part.hinge) {   /* ホックの蓋：縫い線の少し下で開く */
+        const hy = part.hinge.y + 1.5, [upper, lower] = splitPolygon(poly, { x: 1e5, y: hy }, { x: -1e5, y: hy });
+        const z0 = zTop(part.layer) - T, Mopen = multiply(M, rotationAbout(v3(0, hy, z0), v3(1, 0, 0), 115 * flapOpen));
+        for (const [pp, mm] of [[upper, M], [lower, Mopen]]) if (pp.length >= 3) faces.push(...panelFaces({ id: part.id + (mm === M ? '#u' : '#l'), partId: part.id, polygon: pp, thickness: T, z0: zTop(part.layer), color: null }, mm).map(f => ({ ...f, surface: part.surface, role: part.role })));
+        continue;
+      }
+      for (const pp of polys) faces.push(...panelFaces({ id: part.id, partId: part.id, polygon: pp, thickness: T, z0: zTop(part.layer), color: null }, M).map(f => ({ ...f, surface: part.surface, role: part.role })));
+    }
+  }
+  // 金具：ホックは小さな八角の柱、ファスナーは窓の上の金色の帯
+  for (const hw of plan.hardware) {
+    const host = plan.parts.find(p => p.id === hw.parts[0]); if (!host) continue;
+    let M = matOf(host.panel == null ? regionAt(hw.kind === 'zipper' ? { x: (hw.x0 + hw.x1) / 2, y: hw.y } : hw) : 'P' + host.panel);
+    if (host.role === 'flap' && host.hinge && hw.y > host.hinge.y + 1.5) M = multiply(M, rotationAbout(v3(0, host.hinge.y + 1.5, zTop(host.layer) - T), v3(1, 0, 0), 115 * flapOpen));
+    const poly = hw.kind === 'zipper' ? [{ x: hw.x0, y: hw.y - hw.h / 2 + 1 }, { x: hw.x1, y: hw.y - hw.h / 2 + 1 }, { x: hw.x1, y: hw.y + hw.h / 2 - 1 }, { x: hw.x0, y: hw.y + hw.h / 2 - 1 }] : Array.from({ length: 8 }, (_, k) => ({ x: hw.x + 5 * Math.cos(k * Math.PI / 4), y: hw.y + 5 * Math.sin(k * Math.PI / 4) }));
+    const onOuter = host.id === 'outer', th = hw.kind === 'zipper' ? 0.8 : 1.6, z0 = onOuter ? -T : zTop(host.layer) + th;   /* 表革のホックは外側の面の下（外）に、内装の金具は面の上に */
+    faces.push(...panelFaces({ id: 'hw', partId: host.id, polygon: poly, thickness: th, z0, color: null }, M).map(f => ({ ...f, surface: 'metal', role: hw.kind })));
+  }
+  return faces;
+}
+
+/** 点列（折れ線）を多角形で切り、内側の部分だけの折れ線の配列を返す。 */
+function clipToPolygon(points, poly) {
+  const runs = []; let cur = null;
+  const cross2 = (a, b, c, d) => { const r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y }, den = r.x * s.y - r.y * s.x; if (Math.abs(den) < 1e-12) return null; const t = ((c.x - a.x) * s.y - (c.y - a.y) * s.x) / den, u = ((c.x - a.x) * r.y - (c.y - a.y) * r.x) / den; return t > 1e-9 && t < 1 - 1e-9 && u >= -1e-9 && u <= 1 + 1e-9 ? t : null; };
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i], b = points[i + 1], ts = [0, 1];
+    for (let j = 0; j < poly.length; j++) { const t = cross2(a, b, poly[j], poly[(j + 1) % poly.length]); if (t !== null) ts.push(t); }
+    ts.sort((x, y) => x - y);
+    for (let k = 0; k + 1 < ts.length; k++) {
+      const t0 = ts[k], t1 = ts[k + 1]; if (t1 - t0 < 1e-9) continue;
+      const P = t => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }), mid = P((t0 + t1) / 2);
+      if (inside(mid, poly)) { const p0 = P(t0), p1 = P(t1); if (!cur) { cur = [p0]; runs.push(cur); } else if (Math.hypot(cur.at(-1).x - p0.x, cur.at(-1).y - p0.y) > 1e-6) { cur = [p0]; runs.push(cur); } cur.push(p1); }
+      else cur = null;
+    }
+  }
+  return runs.filter(r => r.length >= 2);
+}
+const movePath = (p, dx, dy) => ({ ...p, nodes: p.nodes.map(n => ({ ...n, x: n.x + dx, y: n.y + dy, inX: n.inX + dx, inY: n.inY + dy, outX: n.outX + dx, outY: n.outY + dy })) });
+
+/** 型紙の図面：部品を並べ、輪郭（型紙の層）・切り抜き・折り線・縫い線と穴（ガイドの層）・金具の印・部品名を入れた新しい文書を返す。
+ *  nameOf(part)：部品名（画面の言葉）。labels：{ summary, snap, zipper(len, cm), inside }。 */
+function buildWalletDoc(plan, { tools = defaultTools(), nameOf = p => p.id, labels = {}, gap = 10, maxRow = null } = {}) {
+  const doc = newDoc(); doc.tools = tools; const tool = tools.find(t => t.id === plan.tool.id) || tools.find(t => t.kind === 'diamond') || tools[0];
+  let sn = 1, pn = 1, hn = 1; const sid = () => 's' + sn++;
+  const ordered = [...plan.parts].sort((a, b) => a.layer - b.layer || String(a.id).localeCompare(String(b.id)));
+  const limit = maxRow ?? Math.max(300, plan.W + (plan.tab && !plan.vert ? plan.tab.tl : 0) + 10);
+  let x = 0, y = (labels.summary ? 12 : 0), rowH = 0;
+  for (const part of ordered) {
+    const poly = polyOf(part.outline, 0.05), bx0 = Math.min(...poly.map(p => p.x)), by0 = Math.min(...poly.map(p => p.y)), bw = Math.max(...poly.map(p => p.x)) - bx0, bh = Math.max(...poly.map(p => p.y)) - by0;
+    if (x > 0 && x + bw > limit) { x = 0; y += rowH + gap; rowH = 0; }
+    const dx = x - bx0, dy = y - by0, ids = [];
+    const outline = { id: sid(), layer: 'pattern', ...movePath(part.outline, dx, dy) }; doc.shapes.push(outline); ids.push(outline.id);
+    for (const c of part.cutouts) { const s = { id: sid(), layer: 'pattern', ...movePath(c, dx, dy) }; doc.shapes.push(s); ids.push(s.id); }
+    const name = nameOf(part);
+    doc.parts.push({ id: part.id, name, thickness: plan.T, shapeIds: ids, color: null, order: part.layer, role: 'wallet-' + part.role });
+    doc.shapes.push({ id: sid(), layer: 'guide', type: 'text', x: x + 3, y: y + Math.min(bh - 2, 7), text: `${name} ${r1(bw)}×${r1(bh)}${part.id === 'outer' && labels.inside ? ' ' + labels.inside : ''}`, sizeMm: 3, angleDeg: 0 });
+    if (part.id === 'outer') for (const h of plan.hinges) {   /* 折り線（背・ベロ）：部品の幅より 2mm 長く */
+      const vertLine = Math.abs(h.a.x - h.b.x) < 1e-9, fold = vertLine ? { x1: h.a.x + dx, y1: by0 - 2 + dy, x2: h.a.x + dx, y2: by0 + bh + 2 + dy } : { x1: bx0 - 2 + dx, y1: h.a.y + dy, x2: bx0 + bw + 2 + dx, y2: h.a.y + dy };
+      doc.shapes.push({ id: sid(), layer: 'pattern', type: 'fold', ...fold, angleDeg: h.deg, partId: part.id, inner: true });
+    }
+    // 縫い線と穴：この部品を通る縫い線ごとに、部品の中の部分を線にして、穴をその線に付ける
+    for (const s of plan.seams) {
+      const mineHoles = s.holes.filter(h => h.parts.includes(part.id)); if (!mineHoles.length) continue;
+      const pts = polyOf(s.shape, 0.05), closedAll = !!s.shape.closed && pts.every(p => inside(p, poly));
+      const runs = closedAll ? [pts] : clipToPolygon(s.shape.closed ? [...pts, pts[0]] : pts, poly);
+      const made = runs.map(run => { const sh = { id: sid(), layer: 'guide', type: 'polyline', closed: closedAll, points: run.map(p => ({ x: p.x + dx, y: p.y + dy })) }; doc.shapes.push(sh); const path = { id: 'p' + pn++, shapeIds: [sh.id], reversed: false, closed: closedAll, segments: [], mark: 'tool' }; doc.paths.push(path); return { sh, path, len: arcLength(sh) }; });
+      for (const h of mineHoles) {
+        const q = { x: h.x + dx, y: h.y + dy }; let best = null;
+        for (const r of made) { const pr = projectOnPath(r.sh, q), d = Math.hypot(pr.x - q.x, pr.y - q.y); if (!best || d < best.d) best = { r, s: pr.s, d }; }
+        if (!best) continue;
+        doc.holes.push({ id: 'h' + hn++, pathId: best.r.path.id, s: best.s, x: q.x, y: q.y, angleDeg: h.angleDeg, toolId: tool.id, mark: 'tool' });
+      }
+      for (const r of made) r.path.segments = [{ from: 0, to: r.len, toolId: tool.id, pitch: plan.pitch, mode: 'variable' }];
+    }
+    for (const hw of plan.hardware) {
+      if (!hw.parts.includes(part.id)) continue;
+      if (hw.kind === 'snap') { doc.shapes.push({ id: sid(), layer: 'guide', type: 'circle', cx: hw.x + dx, cy: hw.y + dy, r: 1.5 }); if (labels.snap) doc.shapes.push({ id: sid(), layer: 'guide', type: 'text', x: hw.x + dx + 3, y: hw.y + dy + 1, text: labels.snap, sizeMm: 2.5, angleDeg: 0 }); }
+      if (hw.kind === 'zipper' && labels.zipper) doc.shapes.push({ id: sid(), layer: 'guide', type: 'text', x: hw.x0 + dx, y: hw.y + dy + hw.h / 2 + 5, text: labels.zipper(hw.length, hw.stdCm), sizeMm: 2.5, angleDeg: 0 });
+    }
+    x += bw + gap; rowH = Math.max(rowH, bh);
+  }
+  if (labels.summary) doc.shapes.push({ id: sid(), layer: 'guide', type: 'text', x: 0, y: 5, text: labels.summary, sizeMm: 3.5, angleDeg: 0 });
+  doc.walletBuild = { ...plan.op, modules: [...plan.op.modules], sew: { ...plan.op.sew } };   /* AI・次に開いたときのための記録：どのひな形と設定から作ったか */
+  return doc;
+}
+
+return {WB_CARD, WB_BILLS, WB_KINDS, WB_MODULES, WB_MOUTHS, WB_FLAPS, WB_TEMPLATES, walletDefaults, normalizeWallet, roundedPath, holesAlong, walletPlan, seamTargets, walletFaces, buildWalletDoc};
 })();
 __mods['arare'] = (function(){
 /* あられ組木箱（ボックスジョイント）の展開図（事業主 2026-12-05「縦横高さ・凹凸の幅・板厚を指定するだけで」・項目は事業主決定A）。
@@ -110724,6 +111285,12 @@ __mods['data/release-notes'] = (function(){
 const DATA_RELEASE_NOTES = {
   "releases": [
     {
+      "date": "2026-12-13 19:52",
+      "items": [
+        "「お財布ビルダー」を足しました（右のメニュー「出力ほか」→「レシピ（自動設計）」の中のボタン）。二つ折り・長財布・三つ折りの13のひな形から選び、カード段・小銭入れ（ホック／ファスナー）・お札入れの札を面へ掴んで置くと、開いた姿と寸法がすぐ変わります。縫い線は押すたびに「縫う／縫わない」が替わり、穴は重なる部品すべてで同じ位置にそろいます。「立体」では開け閉めのつまみとホックの蓋で、閉じた厚みまで確かめられます。カードの段数・ずらし幅・口の形・ベロの形・角の丸み・革の厚み・縫い代・菱目・表と内装の色も変えられます。「型紙を描く」で、部品を並べた型紙（縫い穴・折り線・部品名・寸法のまとめ付き）が新しいタブに開きます。"
+      ]
+    },
+    {
       "date": "2026-12-13 08:59",
       "items": [
         "色塗り（カラーシミュレーション）の革色の見本に「クリア（フィルム）」を足しました（「透明」の隣）。カードケースの窓のビニールやフィルムを、水色と斜めの光の筋で表します。線で囲まれた所をクリックして塗り、「透明」で抜けます。"
@@ -114038,6 +114605,8 @@ const DATA_RELEASE_HISTORY = {
     {
       "date": "2026-12-13",
       "items": [
+        "お財布ビルダー：ひな形13種・部品の札を面へ置く・辺ごとに縫う／縫わない・開いた姿と立体の開け閉め・型紙を新しいタブへ",
+        "公開後の生成ファイル更新（更新履歴の日付・2026-12-13 08:59 版）",
         "テスト：革色の見本の数に「クリア（フィルム）」の見本を数えない（見本は透明の後ろに1つ）",
         "色塗り：革色の見本に「クリア（フィルム）」を追加（水色＋斜めの光の筋のグラデーション・透明の隣）",
         "公開後の生成ファイル更新（更新履歴の日付・2026-12-13 08:20 版）",
@@ -117189,7 +117758,7 @@ const { editVertex } = __mods['vertex'];
 const { RULER_NOTE, rulerYNote, rulerYMmOptions, rulerBottomMm, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } = __mods['formats'];
 const { svgToShapes, dxfToShapesFull } = __mods['importers'];
 const { beamStudioSvg, leathercraftDxf, importLeathercraft, recoverArcs, attachHoles } = __mods['interop'];
-const { buildPanels, applyFolds, project, collisions, viewMatrix, orthoViews, viewsToSvg, defaultCamera, v3, unfold, triangulate } = __mods['sim3d'];
+const { buildPanels, applyFolds, project, collisions, viewMatrix, orthoViews, viewsToSvg, defaultCamera, v3, unfold, triangulate, transformPoint : simTransformPoint, faceNormal : simFaceNormal } = __mods['sim3d'];
 const { threeViewSolidAuto } = __mods['threeview'];
 const { THREE_VIEW_LAYOUT, threeViewAreaAt, THREE_VIEW_MARGIN, threeViewFitLayout, threeViewMiter, threeViewMarks, threeViewGuideLines, threeViewCursorLines, threeViewSnap, threeViewOutlines, threeViewSameRect, threeViewSolid, threeViewShapeArea, threeViewFrameValid, threeViewBaseFrom, threeViewRectOf, threeViewFrameFromRect, threeViewSnapToLines, threeViewSheetMarks, threeViewSheetTargets, threeViewSheetCursor, threeViewSolidFromSheets, threeViewFollowDelta, threeViewFollowScale } = __mods['threeview'];
 const { SUPPORTER_T_MM, RING_WIRE_MM, METAL_COLORS, metalHex, binderRingCompare, closedBinderViews, closedBinderViewsSvg, foldRingParts, spineSim, spinePlayFromMeasured, spineSectionSvg, hardwareFootprint, placeFootprint, hwPoseOfOutline, sameShapes, binderViewShapes, binderSection, binderBase, ringSizeOf, wireOf, spineWidth, binderPlanSvg, binderSideSvg, binderFrontSvg, binderViewDrawing, binderSampleSvgs } = __mods['hardware'];
@@ -117199,6 +117768,7 @@ const { varStep, varOutOfRange, instantiateItem, extractSelection, transformPayl
 const { docToAiJson, validateActions, estimateYen, roughTokens, carvingAskPrompt } = __mods['ai_schema'];
 const { MCP_KEY, MCP_TOKEN_RE, makeToken, mcpUrl, planMcpCall, aiUndoTracker, createLink } = __mods['mcp_link'];
 const { buildDoc, check, threadEstimate, defaultRecipe } = __mods['autodesign'];
+const { WB_TEMPLATES, WB_MODULES, walletDefaults, normalizeWallet, walletPlan, seamTargets, walletFaces, buildWalletDoc } = __mods['wallet_builder'];
 const { arareBox, ARARE_LIDS } = __mods['arare'];
 const { rackBox, rackMaxN } = __mods['rack'];
 const { carvingPlan, carvingTrace, carvingTraceNodes, carvingJoinGaps, carvingFitMap, carvingFitWarp, carvingAiFrame, carvingInnerOutline, carvingInkAlpha, carvingInkBox, carvingPaperWhite, carvingParts, carvingFrameMarks, carvingFindMarks, carvingHomography, carvingWarp } = __mods['carving'];
@@ -123418,7 +123988,237 @@ function gotoCheck() {
   const b = bboxOfDoc({ shapes: doc.shapes.filter(s => selected.has(s.id)), holes: [] }); if (b) { scale = Math.max(0.5, Math.min(40, Math.min((width - 120) / Math.max(10, b.maxX - b.minX), (height - 120) / Math.max(10, b.maxY - b.minY)))); origin = { x: width / 2 - (b.minX + b.maxX) / 2 * scale, y: height / 2 - (b.minY + b.maxY) / 2 * scale }; }
   draw();
 }
+/* ── お財布ビルダー（2026-12-13 事業主「このリールの内容をできるようにしたい」→「B：立体の開閉まで一度に作る」）──
+ *  ひな形を選ぶ → 部品の札を面へ掴んで置く・縫い線を押して縫う／縫わない → 開いた姿と立体（開け閉め・ホックの蓋）で確かめる → 「型紙を描く」で新しいタブへ。
+ *  計算は wallet_builder.js（純粋関数）。ここは窓の中の絵と操作だけ。設定は端末に覚える（次に開いたとき続きから）。 */
+const WB_KEY = 'nsf_wallet_builder';
+let wbState = null, wbView = 'open', wbArmed = null, wbHover = null, wbXf = null, wbCam = null, wbChipDrag = null, wbPanelDrag = null, wbOrbit = null, wbPlanCache = null;
+function wbLoad() { let v = null; try { v = JSON.parse(localStorage.getItem(WB_KEY) || 'null'); } catch { v = null; } return v && typeof v === 'object' ? normalizeWallet(v) : walletDefaults(); }
+function wbSave() { try { localStorage.setItem(WB_KEY, JSON.stringify(wbState)); } catch { /* 覚えられなくても、窓はそのまま使える */ } }
+function wbPlan() { if (!wbPlanCache) wbPlanCache = walletPlan(wbState, { tools: loadTools() }); return wbPlanCache; }
+function wbChanged() { wbState = { ...normalizeWallet(wbState), colorOuter: wbState.colorOuter, colorInner: wbState.colorInner }; wbPlanCache = null; wbSave(); wbFillForm(); wbRender(); }
+const wbPanelKeys = op => op.kind === 'trifold' ? ['L', 'M', 'R'] : op.kind === 'long' ? ['T', 'B'] : ['L', 'R'];
+const wbPanelName = (op, i) => t('wbPanel.' + wbPanelKeys(op)[i]);
+const wbPartName = (part, op) => t('wbPart.' + part.role, { panel: part.panel == null ? '' : wbPanelName(op, part.panel), k: (part.index ?? 0) + 1 });
+const wbTplName = id => { const tp = WB_TEMPLATES.find(x => x.id === id); return tp ? t('wbKind.' + tp.kind) + '・' + t('wbTpl.' + id) : id; };
+const wbHex = (h, d) => /^#[0-9a-f]{6}$/i.test(String(h || '')) ? String(h).toLowerCase() : d;
+const wbColors = () => ({ outer: wbHex(wbState?.colorOuter, '#7b4a2a'), inner: wbHex(wbState?.colorInner, '#d9b98f') });
+const wbRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+/** 開いた姿を描く（ctx は絵の大きさ w×h の座標）。thumb＝ひな形の小さな絵（寸法・縫い線の当たり判定なし）。戻り値は mm→画面の変換。 */
+function wbDrawOpen(ctx, plan, w, h, { thumb = false } = {}) {
+  const col = wbColors(), polys = new Map(plan.parts.map(p => [p.id, flattenShape(p.outline, thumb ? 0.6 : 0.15)]));
+  const all = [...polys.values()].flat(), bx0 = Math.min(...all.map(p => p.x)), by0 = Math.min(...all.map(p => p.y)), bw = Math.max(...all.map(p => p.x)) - bx0, bh = Math.max(...all.map(p => p.y)) - by0;
+  const pad = thumb ? 3 : 34, s = Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh), ox = (w - bw * s) / 2 - bx0 * s, oy = (h - bh * s) / 2 - by0 * s, X = x => ox + x * s, Y = y => oy + y * s;
+  ctx.save(); ctx.fillStyle = '#101010'; ctx.fillRect(0, 0, w, h);
+  const poly = (pts, close = true) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); if (close) ctx.closePath(); };
+  const shadeHex = (hex, k) => `rgb(${wbRgb(hex).map(v => Math.round(Math.min(255, v * k))).join(',')})`;
+  for (const part of [...plan.parts].sort((a, b) => a.layer - b.layer)) {
+    const base = part.surface === 'outer' ? col.outer : col.inner, k = part.role === 'pocket' ? 0.92 + 0.04 * (part.index || 0) : part.role === 'flap' ? 1.06 : part.role === 'lining' ? 0.95 : 1;
+    poly(polys.get(part.id)); ctx.fillStyle = shadeHex(base, k); ctx.fill(); ctx.lineWidth = thumb ? 0.6 : 1; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.stroke();
+    for (const c of part.cutouts) { poly(flattenShape(c, 0.15)); ctx.fillStyle = shadeHex(col.inner, 0.7); ctx.fill(); ctx.stroke(); }
+  }
+  for (const hw of plan.hardware) {
+    if (hw.kind === 'zipper') { ctx.fillStyle = '#c9a54a'; ctx.fillRect(X(hw.x0), Y(hw.y - hw.h / 2 + 1.5), (hw.x1 - hw.x0) * s, (hw.h - 3) * s); if (!thumb) { ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1; for (let x = hw.x0 + 1.5; x < hw.x1; x += 2.4) { ctx.beginPath(); ctx.moveTo(X(x), Y(hw.y - 1.5)); ctx.lineTo(X(x), Y(hw.y + 1.5)); ctx.stroke(); } } }
+    else if (!thumb || hw.parts[0] !== 'outer') { const onOuter = hw.parts[0] === 'outer'; ctx.beginPath(); ctx.arc(X(hw.x), Y(hw.y), Math.max(1.5, (onOuter ? 4 : 5) * s), 0, Math.PI * 2); ctx.fillStyle = onOuter ? 'rgba(200,200,205,.35)' : '#c8ccd2'; ctx.fill(); ctx.strokeStyle = onOuter ? 'rgba(220,220,225,.7)' : 'rgba(0,0,0,.5)'; ctx.setLineDash(onOuter ? [3, 2] : []); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // 折り（背・ベロ）
+  ctx.strokeStyle = 'rgba(120,170,255,.75)'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+  for (const hg of plan.hinges) { const v = Math.abs(hg.a.x - hg.b.x) < 1e-9; ctx.beginPath(); if (v) { ctx.moveTo(X(hg.a.x), Y(by0)); ctx.lineTo(X(hg.a.x), Y(by0 + bh)); } else { ctx.moveTo(X(bx0), Y(hg.a.y)); ctx.lineTo(X(bx0 + bw), Y(hg.a.y)); } ctx.stroke(); }
+  ctx.setLineDash([]);
+  if (!thumb) {
+    // 縫い線：縫う線は点線と穴、縫わない線は薄い点線。押せる線は、指したときに金色
+    const targets = seamTargets(plan);
+    const hotKey = wbHover?.kind === 'seam' ? wbHover.key : null;
+    for (const tg of targets) { if (tg.on || tg.key === hotKey) continue; poly(tg.points, false); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.fillStyle = '#f4ead6';
+    for (const sm of plan.seams) for (const hl of sm.holes) { const a = hl.angleDeg * Math.PI / 180, L = Math.max(1.2, 0.9 * s); ctx.save(); ctx.translate(X(hl.x), Y(hl.y)); ctx.rotate(a); ctx.fillRect(-L / 2, -0.6, L, 1.2); ctx.restore(); }
+    for (const tg of targets) if (tg.key === hotKey) { poly(tg.points, false); ctx.strokeStyle = 'rgba(232,196,106,.9)'; ctx.lineWidth = 4; ctx.stroke(); }   /* 指している縫い線は、穴の上に金色で（押すと縫う・縫わないが替わる） */
+    // 面：部品を置くときは、指している面を金色の枠で
+    const over = wbHover?.kind === 'panel' && (wbArmed || wbChipDrag?.moving || wbPanelDrag?.moving) ? wbHover.i : -1;
+    plan.panels.forEach((P, i) => { if (i === over) { ctx.strokeStyle = '#e8c46a'; ctx.lineWidth = 3; ctx.strokeRect(X(P.x) + 2, Y(P.y) + 2, P.w * s - 4, P.h * s - 4); } if (wbArmed || wbChipDrag?.moving || wbPanelDrag) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = '12px system-ui, sans-serif'; const txt = t('wbMod.' + P.module), tw = ctx.measureText(txt).width; ctx.fillRect(X(P.x + P.w / 2) - tw / 2 - 4, Y(P.y + P.h / 2) - 10, tw + 8, 18); ctx.fillStyle = '#fff'; ctx.fillText(txt, X(P.x + P.w / 2) - tw / 2, Y(P.y + P.h / 2) + 3); } });
+    // 寸法（全体の幅と高さ）
+    ctx.fillStyle = '#ccc'; ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.font = '12px system-ui, sans-serif';
+    const yTop = Y(by0) - 14, xL = X(bx0) - 14;
+    ctx.beginPath(); ctx.moveTo(X(0), yTop); ctx.lineTo(X(plan.W), yTop); ctx.moveTo(xL, Y(0)); ctx.lineTo(xL, Y(plan.H)); ctx.stroke();
+    const wt = `${plan.W} mm`; ctx.fillText(wt, X(plan.W / 2) - ctx.measureText(wt).width / 2, yTop - 4);
+    ctx.save(); ctx.translate(xL - 4, Y(plan.H / 2)); ctx.rotate(-Math.PI / 2); const ht = `${plan.H} mm`; ctx.fillText(ht, -ctx.measureText(ht).width / 2, 0); ctx.restore();
+  }
+  ctx.restore();
+  return { s, ox, oy, toMm: (px, py) => ({ x: (px - ox) / s, y: (py - oy) / s }) };
+}
+/** 立体を描く：画素ごとに奥行きを比べて塗る（大きな面どうしでも前後を取り違えない・奥から順に塗るだけだと、内側のファスナーが表革の上に透けた）。光は面の表裏どちらからでも当てる。 */
+function wbDraw3d(ctx, plan, w, h) {
+  const tFold = Number($('wbFold').value) / 100, flapOpen = $('wbFlapOpen').checked ? 1 : 0, col = wbColors();
+  const faces = walletFaces(plan, { t: tFold, flapOpen }).map(f => ({ ...f, points: f.points.map(p => ({ x: p.x, y: -p.y, z: p.z })) }));
+  const pts = faces.flatMap(f => f.points), mn = k => Math.min(...pts.map(p => p[k])), mx = k => Math.max(...pts.map(p => p[k]));
+  const size = Math.max(mx('x') - mn('x'), mx('y') - mn('y'), mx('z') - mn('z'), 10);
+  if (!wbCam) wbCam = { yaw: 25, pitch: 40, roll: 0, k: 1 };   /* 内側（手前・+z）を上から斜めに見下ろす */
+  const dist = size * 3, zoom = Math.min(w, h) * 0.8 / size * (wbCam.k || 1), view = viewMatrix({ yaw: wbCam.yaw, pitch: wbCam.pitch, roll: 0, distance: dist, target: v3((mn('x') + mx('x')) / 2, (mn('y') + mx('y')) / 2, (mn('z') + mx('z')) / 2) });
+  const img = ctx.createImageData(w, h), buf = img.data, zb = new Float32Array(w * h).fill(Infinity);
+  for (let i = 0; i < buf.length; i += 4) { buf[i] = 16; buf[i + 1] = 16; buf[i + 2] = 16; buf[i + 3] = 255; }
+  const L = { x: 0.35, y: 0.55, z: 0.76 }, rgb = { outer: wbRgb(col.outer), inner: wbRgb(col.inner), metal: [200, 182, 120] };
+  const proj = p => { const q = simTransformPoint(view, p), d = Math.max(1, -q.z), k = zoom * dist / d; return { x: w / 2 + q.x * k, y: h / 2 - q.y * k, d, v: q }; };
+  for (const f of faces) {
+    if (f.points.length < 3) continue;
+    const vp = f.points.map(proj), n = simFaceNormal(vp.map(q => q.v)), lit = 0.42 + 0.58 * Math.abs(n.x * L.x + n.y * L.y + n.z * L.z), base = f.role === 'zipper' ? [201, 165, 74] : rgb[f.surface] || rgb.inner, k = lit * (f.kind === 'side' ? 0.8 : 1);
+    const c = base.map(v => Math.round(Math.min(255, v * k))), idx = new Map(f.points.map((p, i) => [p, i]));
+    for (const tri of triangulate(f.points)) {
+      const [A, B, C] = tri.map(p => vp[idx.get(p)]); if (!A || !B || !C) continue;
+      const area = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x); if (Math.abs(area) < 1e-9) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(A.x, B.x, C.x))), x1 = Math.min(w - 1, Math.ceil(Math.max(A.x, B.x, C.x))), y0 = Math.max(0, Math.floor(Math.min(A.y, B.y, C.y))), y1 = Math.min(h - 1, Math.ceil(Math.max(A.y, B.y, C.y)));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5, py = y + 0.5, w0 = ((B.x - px) * (C.y - py) - (B.y - py) * (C.x - px)) / area, w1 = ((C.x - px) * (A.y - py) - (C.y - py) * (A.x - px)) / area, w2 = 1 - w0 - w1;
+        if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+        const d = 1 / (w0 / A.d + w1 / B.d + w2 / C.d), j = y * w + x; if (d >= zb[j] - 0.02) continue;
+        zb[j] = d; const o = j * 4; buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2];
+      }
+    }
+  }
+  // 輪郭：奥行きが大きく変わる所（面の縁）を少し暗くして、形を読みやすくする
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const j = y * w + x, d = zb[j]; if (!Number.isFinite(d)) continue; const e = Math.max(Math.abs((zb[j + 1] ?? d) - d), Math.abs((zb[j + w] ?? d) - d)); if (e > size * 0.02 || !Number.isFinite(zb[j + 1]) || !Number.isFinite(zb[j + w])) { const o = j * 4; buf[o] *= 0.55; buf[o + 1] *= 0.55; buf[o + 2] *= 0.55; } }
+  ctx.putImageData(img, 0, 0);
+}
+function wbCanvasSize() { const cv = $('wbCanvas'), r = cv.getBoundingClientRect?.() || { width: cv.width, height: cv.height }, dpr = Math.min(2, globalThis.devicePixelRatio || 1), W = Math.max(320, Math.round((r.width || 760) * dpr)), H = Math.round(W * 500 / 760); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } return { cv, W, H, dpr }; }
+function wbRender() {
+  if (!wbState || !$('wbDialog')?.open) return;
+  const plan = wbPlan(), { cv, W, H, dpr } = wbCanvasSize(), ctx = cv.getContext?.('2d'); if (!ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (wbView === '3d') { wbDraw3d(ctx, plan, W, H); wbXf = null; }
+  else { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); wbXf = wbDrawOpen(ctx, plan, W / dpr, H / dpr); }
+  const n = plan.seams.reduce((a, s) => a + s.holes.reduce((b, hl) => b + hl.parts.length, 0), 0);
+  $('wbInfo').textContent = t('wbSize', { w: plan.W, h: plan.H, cw: plan.closed.w, ch: plan.closed.h, cd: plan.closed.d, sp: plan.spines.join(' / '), n }) + plan.warnings.map(x => ' ' + t('wbWarn.' + x.type, { n: x.n ?? '' })).join('');
+  if (!wbArmed && !wbChipDrag) $('wbHint').textContent = wbView === '3d' ? t('wbDragHint') : t('wbSewHint');
+  for (const [id, on] of [['wbViewOpen', wbView === 'open'], ['wbView3d', wbView === '3d']]) $(id).classList.toggle('on', on);
+  $('wbFoldRow').hidden = wbView !== '3d'; $('wbFlapRow').hidden = wbView !== '3d' || !plan.op.modules.includes('coinSnap');
+  for (const b of document.querySelectorAll('#wbTemplates .wb-tpl')) b.classList.toggle('on', b.dataset.id === wbState.template);
+  for (const b of document.querySelectorAll('#wbChips .wb-chip')) b.classList.toggle('armed', b.dataset.mod === wbArmed);
+}
+function wbFillForm() {
+  const op = wbState, set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = String(v); };
+  set('wbCards', op.cards); set('wbStep', op.step); set('wbMouth', op.mouth); set('wbFlap', op.flap); set('wbClosure', op.closure); set('wbBill', op.bill); set('wbRadius', op.radius); set('wbThick', op.thickness); set('wbMargin', op.margin);
+  set('wbColorOuter', wbColors().outer); set('wbColorInner', wbColors().inner);
+  const sel = $('wbTool'), list = loadTools().filter(x => x.kind === 'diamond');
+  if ((sel.options?.length ?? -1) !== list.length) { sel.textContent = ''; for (const x of list) { const o = document.createElement('option'); o.value = x.id; o.textContent = t('recipeToolOpt', { name: x.name, pitch: x.pitch, w: x.holeW }); sel.appendChild(o); } }
+  sel.value = wbPlan().tool.id;
+}
+function wbBuildTemplates() {
+  const box = $('wbTemplates'); box.textContent = '';
+  for (const kind of ['bifold', 'long', 'trifold']) {
+    const head = document.createElement('div'); head.className = 'wb-kind'; head.textContent = t('wbKind.' + kind); box.appendChild(head);
+    const row = document.createElement('div'); row.className = 'wb-tplrow'; box.appendChild(row);
+    for (const tp of WB_TEMPLATES.filter(x => x.kind === kind)) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'wb-tpl'; b.dataset.id = tp.id; b.title = wbTplName(tp.id);
+      const cv = document.createElement('canvas'); cv.width = 168; cv.height = 88; const c2 = cv.getContext?.('2d');
+      if (c2) { c2.scale(2, 2); wbDrawOpen(c2, walletPlan({ ...walletDefaults(tp.id), colorOuter: wbState.colorOuter, colorInner: wbState.colorInner }), 84, 44, { thumb: true }); }
+      const sp = document.createElement('span'); sp.textContent = t('wbTpl.' + tp.id); b.appendChild(cv); b.appendChild(sp);
+      b.onclick = () => wbPickTemplate(tp.id); row.appendChild(b);
+    }
+  }
+}
+/** ひな形を選ぶ：形と部品・段数・縫う辺はひな形に、材料（お札・厚み・縫い線・菱目・色・口や蓋の形）は今のまま。 */
+function wbPickTemplate(id) {
+  const d = walletDefaults(id), keep = ['bill', 'thickness', 'margin', 'radius', 'pitch', 'toolId', 'mouth', 'flap', 'step', 'colorOuter', 'colorInner'];
+  wbState = { ...d, ...Object.fromEntries(keep.filter(k => wbState?.[k] !== undefined).map(k => [k, wbState[k]])) }; wbArmed = null; wbCam = null; $('wbFold').value = '0'; wbChanged();
+}
+function wbPlace(i, mod) {
+  if (!(i >= 0) || !WB_MODULES.includes(mod)) return; const mods = [...wbState.modules]; mods[i] = mod; wbState = { ...wbState, modules: mods }; wbArmed = null;
+  wbChanged(); $('wbHint').textContent = t('wbPlaced', { panel: wbPanelName(wbState, i), m: t('wbMod.' + mod) });
+}
+/** 画面の点（canvas の CSS px）にある、縫い線の当たり（外周は辺ごと）か面。 */
+function wbHit(px, py) {
+  if (!wbXf) return null; const plan = wbPlan(), p = wbXf.toMm(px, py), tol = 7 / wbXf.s;
+  let best = null;
+  for (const tg of seamTargets(plan)) for (let i = 0; i + 1 < tg.points.length; i++) { const a = tg.points[i], b = tg.points[i + 1], vx = b.x - a.x, vy = b.y - a.y, L2 = vx * vx + vy * vy, u = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / L2)) : 0, d = Math.hypot(p.x - a.x - u * vx, p.y - a.y - u * vy); if (d < tol && (!best || d < best.d)) best = { kind: 'seam', key: tg.key, on: tg.on, d }; }
+  if (best) return best;
+  const i = plan.panels.findIndex(P => p.x >= P.x && p.x <= P.x + P.w && p.y >= P.y && p.y <= P.y + P.h);
+  return i >= 0 ? { kind: 'panel', i } : null;
+}
+function wbEventPos(e) { const r = $('wbCanvas').getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom }; }
+function wbChipGhost(text) { const g = $('wbGhost'); g.textContent = text; g.hidden = false; return g; }   /* 札を掴んでいる間、指の横に出る札（index.html の wbGhost） */
+function wbBuildChips() {
+  const box = $('wbChips'); box.textContent = '';
+  for (const mod of WB_MODULES) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wb-chip'; b.dataset.mod = mod; b.textContent = t('wbMod.' + mod);
+    b.addEventListener('pointerdown', e => { if (e.button !== 0) return; wbChipDrag = { mod, x: e.clientX, y: e.clientY, moving: false, id: e.pointerId }; b.setPointerCapture?.(e.pointerId); e.preventDefault(); });
+    b.addEventListener('pointermove', e => {
+      const d = wbChipDrag; if (!d || d.id !== e.pointerId) return;
+      if (!d.moving && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) { d.moving = true; if (wbView !== 'open') { wbView = 'open'; } }
+      if (!d.moving) return; const g = wbChipGhost(t('wbMod.' + mod)); g.style.left = (e.clientX + 10) + 'px'; g.style.top = (e.clientY + 6) + 'px';
+      const pos = wbEventPos(e); wbHover = pos.inside ? wbHit(pos.x, pos.y) : null; if (wbHover?.kind !== 'panel') wbHover = pos.inside ? (() => { const h = wbHit(pos.x, pos.y); return h?.kind === 'panel' ? h : (() => { if (!wbXf) return null; const q = wbXf.toMm(pos.x, pos.y), i = wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); return i >= 0 ? { kind: 'panel', i } : null; })(); })() : null; wbRender();
+    });
+    const end = e => {
+      const d = wbChipDrag; if (!d || d.id !== e.pointerId) return; wbChipDrag = null; const g = $('wbGhost'); if (g) g.hidden = true;
+      if (d.moving) { const pos = wbEventPos(e); if (pos.inside && wbXf) { const q = wbXf.toMm(pos.x, pos.y), i = wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); if (i >= 0) { wbPlace(i, mod); return; } } wbHover = null; wbRender(); return; }
+      wbArmed = wbArmed === mod ? null : mod; if (wbView !== 'open') wbView = 'open'; $('wbHint').textContent = wbArmed ? t('wbArm', { m: t('wbMod.' + mod) }) : ''; wbRender();
+    };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', e => { if (wbChipDrag?.id === e.pointerId) { wbChipDrag = null; const g = $('wbGhost'); if (g) g.hidden = true; wbRender(); } });
+    box.appendChild(b);
+  }
+}
+function wbCanvasEvents() {
+  const cv = $('wbCanvas');
+  cv.addEventListener('pointerdown', e => {
+    const pos = wbEventPos(e);
+    if (wbView === '3d') { wbOrbit = { x: e.clientX, y: e.clientY, yaw: wbCam?.yaw ?? 25, pitch: wbCam?.pitch ?? 40, id: e.pointerId }; cv.setPointerCapture?.(e.pointerId); return; }
+    const hit = wbHit(pos.x, pos.y);
+    if (wbArmed) { if (hit?.kind === 'panel') wbPlace(hit.i, wbArmed); else if (hit?.kind === 'seam') { const h2 = (() => { const q = wbXf.toMm(pos.x, pos.y); return wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); })(); if (h2 >= 0) wbPlace(h2, wbArmed); } return; }
+    if (hit?.kind === 'seam') { wbState = { ...wbState, sew: { ...wbState.sew, [hit.key]: !hit.on } }; wbChanged(); $('wbHint').textContent = t('wbSewSet', { state: t(hit.on ? 'wbSewOff' : 'wbSewOn') }); return; }
+    if (hit?.kind === 'panel') { wbPanelDrag = { from: hit.i, x: e.clientX, y: e.clientY, moving: false, id: e.pointerId }; cv.setPointerCapture?.(e.pointerId); }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (wbOrbit && wbOrbit.id === e.pointerId) { wbCam = { ...(wbCam || { k: 1 }), yaw: wbOrbit.yaw + (e.clientX - wbOrbit.x) * 0.5, pitch: Math.max(-89, Math.min(89, wbOrbit.pitch + (e.clientY - wbOrbit.y) * 0.5)) }; wbRender(); return; }
+    if (wbView !== 'open') return; const pos = wbEventPos(e);
+    if (wbPanelDrag && wbPanelDrag.id === e.pointerId && Math.hypot(e.clientX - wbPanelDrag.x, e.clientY - wbPanelDrag.y) > 5) wbPanelDrag.moving = true;
+    let hit = wbHit(pos.x, pos.y); if ((wbArmed || wbPanelDrag?.moving) && hit?.kind === 'seam' && wbXf) { const q = wbXf.toMm(pos.x, pos.y), i = wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); hit = i >= 0 ? { kind: 'panel', i } : null; }
+    const key = hit ? hit.kind + ':' + (hit.key ?? hit.i) : '', was = wbHover ? wbHover.kind + ':' + (wbHover.key ?? wbHover.i) : '';
+    cv.style.cursor = hit?.kind === 'seam' || ((wbArmed || wbPanelDrag?.moving) && hit?.kind === 'panel') ? 'pointer' : hit?.kind === 'panel' ? 'grab' : 'default';
+    if (key !== was || wbPanelDrag?.moving) { wbHover = hit; wbRender(); }
+  });
+  const up = e => {
+    if (wbOrbit && wbOrbit.id === e.pointerId) { wbOrbit = null; return; }
+    const d = wbPanelDrag; if (!d || d.id !== e.pointerId) return; wbPanelDrag = null;
+    if (d.moving && wbXf) { const pos = wbEventPos(e), q = wbXf.toMm(pos.x, pos.y), to = wbPlan().panels.findIndex(P => q.x >= P.x && q.x <= P.x + P.w && q.y >= P.y && q.y <= P.y + P.h); if (to >= 0 && to !== d.from) { const mods = [...wbState.modules]; [mods[d.from], mods[to]] = [mods[to], mods[d.from]]; wbState = { ...wbState, modules: mods }; wbChanged(); $('wbHint').textContent = t('wbPlaced', { panel: wbPanelName(wbState, to), m: t('wbMod.' + mods[to]) }); return; } }
+    wbRender();
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerleave', () => { if (!wbPanelDrag && !wbChipDrag && wbHover) { wbHover = null; wbRender(); } });
+  cv.addEventListener('wheel', e => { if (wbView !== '3d') return; e.preventDefault(); wbCam = { ...(wbCam || { yaw: 25, pitch: 40 }), k: Math.max(0.3, Math.min(5, (wbCam?.k || 1) * (e.deltaY < 0 ? 1.1 : 1 / 1.1))) }; wbRender(); }, { passive: false });
+}
+/** 型紙を描く：新しいタブに、並べた部品・縫い穴・折り線・部品名と、設定の記録（doc.walletBuild）を入れる。表の色・内装の色は輪郭に塗る。 */
+function wbDrawPattern() {
+  const plan = wbPlan(), op = plan.op, col = wbColors(), name = wbTplName(op.template);
+  const built = buildWalletDoc(plan, { tools: loadTools(), nameOf: p => wbPartName(p, op), labels: { summary: t('wbSummary', { name, w: plan.W, h: plan.H, cw: plan.closed.w, ch: plan.closed.h, cd: plan.closed.d, bill: t('wbBill.' + op.bill), t: op.thickness, m: op.margin, pitch: plan.pitch }), snap: t('wbSnap'), zipper: (len, cm) => t('wbZipper', { len, cm }), inside: t('wbInside') } });
+  for (const p of built.parts) { const s = built.shapes.find(x => x.id === p.shapeIds[0]); if (s) s.leather = p.id === 'outer' ? col.outer : col.inner; }
+  built.walletBuild = { ...built.walletBuild, colorOuter: col.outer, colorInner: col.inner };
+  if (!validateDoc(built)) { $('wbHint').textContent = t('localDesignInvalid'); return; }
+  $('wbDialog').close();
+  newTab(t('wbTab', { name }));
+  cancel(); commit(() => { doc = built; selected.clear(); manualNext = null; nodeSel = null; refreshTools(); }); tabs[activeTab].doc = doc; pairLines = []; renderLayers(); renderSeams(); fit();
+  $('hint').textContent = t('wbDone', { n: built.parts.length, h: built.holes.length });
+}
+function openWallet() {
+  if (!wbState) wbState = wbLoad(); wbPlanCache = null; wbArmed = null; wbHover = null;
+  const dlg = $('wbDialog'); if (!dlg.open) dlg.showModal();
+  wbBuildTemplates(); wbBuildChips(); wbFillForm(); wbRender();
+}
+function initWallet() {
+  if (!$('wbDialog')) return;
+  $('wbOpen').onclick = openWallet; $('wbClose').onclick = () => $('wbDialog').close(); $('wbDraw').onclick = wbDrawPattern;
+  $('wbReset').onclick = () => wbPickTemplate(wbState.template);
+  $('wbViewOpen').onclick = () => { wbView = 'open'; wbRender(); }; $('wbView3d').onclick = () => { wbView = '3d'; wbArmed = null; wbRender(); };
+  $('wbFold').addEventListener('input', wbRender); $('wbFlapOpen').addEventListener('change', wbRender);
+  const numField = (id, key) => $(id).addEventListener('change', () => { const v = Number($(id).value); if (Number.isFinite(v)) { wbState = { ...wbState, [key]: v }; wbChanged(); } });
+  numField('wbCards', 'cards'); numField('wbStep', 'step'); numField('wbRadius', 'radius'); numField('wbThick', 'thickness'); numField('wbMargin', 'margin');
+  for (const [id, key] of [['wbMouth', 'mouth'], ['wbFlap', 'flap'], ['wbClosure', 'closure'], ['wbBill', 'bill']]) $(id).addEventListener('change', () => { wbState = { ...wbState, [key]: $(id).value }; wbChanged(); });
+  $('wbTool').addEventListener('change', () => { const tl = loadTools().find(x => x.id === $('wbTool').value); if (tl) { wbState = { ...wbState, toolId: tl.id, pitch: tl.pitch }; wbChanged(); } });
+  for (const [id, key] of [['wbColorOuter', 'colorOuter'], ['wbColorInner', 'colorInner']]) $(id).addEventListener('input', () => { wbState = { ...wbState, [key]: $(id).value }; wbRender(); wbSave(); });
+  for (const id of ['wbColorOuter', 'wbColorInner']) $(id).addEventListener('change', () => wbBuildTemplates());
+  $('wbDialog').addEventListener('close', () => { wbArmed = null; wbChipDrag = null; wbPanelDrag = null; wbOrbit = null; });
+  wbCanvasEvents();
+  globalThis.addEventListener?.('resize', () => wbRender());
+}
 function initRecipe() {
+  initWallet();
   $('recipeGenerate').onclick = generateRecipe; $('recipeCheck').onclick = runCheck; $('checkList').addEventListener('change', gotoCheck);
   $('recipePrint').onclick = () => { $('outputCard').open = true; revealCard($('outputCard')); printPages(); };
   const onRecipeKind = () => {
