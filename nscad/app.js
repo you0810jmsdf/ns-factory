@@ -22,6 +22,7 @@ import { docToAiJson, validateActions, estimateYen, roughTokens, carvingAskPromp
 import { MCP_KEY, MCP_TOKEN_RE, makeToken, mcpUrl, planMcpCall, aiUndoTracker, createLink } from './mcp_link.js';
 import { buildDoc, check, threadEstimate, defaultRecipe } from './autodesign.js';
 import { WB_TEMPLATES, WB_MODULES, walletDefaults, normalizeWallet, walletPlan, seamTargets, walletFaces, buildWalletDoc } from './wallet_builder.js';
+import { createWalletStudio } from './wallet_studio.js';
 import { arareBox, ARARE_LIDS } from './arare.js';
 import { rackBox, rackMaxN } from './rack.js';
 import { carvingPlan, carvingTrace, carvingTraceNodes, carvingJoinGaps, carvingFitMap, carvingFitWarp, carvingAiFrame, carvingInnerOutline, carvingInkAlpha, carvingInkBox, carvingPaperWhite, carvingParts, carvingFrameMarks, carvingFindMarks, carvingHomography, carvingWarp } from './carving.js';
@@ -4718,7 +4719,7 @@ function lockGate(feature) {
 }
 /** 応援者の機能（事業主 2026-12-07）：OFUSE で応援した人（最後の応援から1年）とオーナーだけが使える。見分けは利用登録のメール（応援のメッセージに書いてもらう）。
  *  PC の毎日の自動作業（後方部\automation\ofuse_supporters）が通知メールを読んで名簿の『応援者』へ書き、登録サーバーが期限を返す。本人確認はしない（事業主決定B）。 */
-const SUPPORT_NAMES = { gallery: 'supGallery', arare: 'supArare', rack: 'supRack', cup: 'supCup' };
+const SUPPORT_NAMES = { gallery: 'supGallery', arare: 'supArare', rack: 'supRack', cup: 'supCup', wallet: 'supWallet' };   /* 二つ折り財布は応援者の機能（2026-12-14 事業主A） */
 function supportLocked() { const s = registration.state(); return registration.enabled() && !regIsOwner(s) && !regIsSupporter(s); }
 /** 応援者の機能を使おうとしたとき：使ってよければ true。まだなら、応援の案内の窓を出して false。 */
 function supportGate(feature) {
@@ -6471,8 +6472,26 @@ function initWallet() {
   wbCanvasEvents();
   globalThis.addEventListener?.('resize', () => wbRender());
 }
+/** 二つ折り財布（2026-12-14 事業主「ライブラリに二つ折り財布として入れては？」）：右クリック →「ライブラリ」→「二つ折り財布」で、作り直した画面（①ひな形〜⑦型紙・wallet_studio.js）を大きな窓で開く。
+ *  ⑦の「N's CAD の新しいタブで開く」で、型紙（縫い穴・折り線つき）を新しいタブに描く。画面は最初に開いたときに1回だけ作る（窓を閉じても設定は残る）。 */
+let walletStudio = null;
+function openWalletStudio() {
+  const dlg = $('wsDialog'); if (!dlg || !supportGate('wallet')) return;
+  if (!dlg.open) dlg.showModal();   /* 先に開く（窓が見えてから立体の大きさを測る） */
+  if (walletStudio) { walletStudio.redraw?.(false); return; }
+  walletStudio = createWalletStudio($('wsRoot'), { textures: TEXTURES, base: './', stitchColors: DATA_STITCH_COLORS.stitchColors, tools: loadTools(), onPattern: r => {
+    const built = r && r.doc; if (!built || !validateDoc(built)) { $('hint').textContent = t('localDesignInvalid'); return; }
+    dlg.close(); newTab(t('walletCard'));
+    cancel(); commit(() => { doc = built; selected.clear(); manualNext = null; nodeSel = null; refreshTools(); }); tabs[activeTab].doc = doc; pairLines = []; renderLayers(); renderSeams(); fit();
+    $('hint').textContent = t('walletDone', { n: built.parts.length, h: built.holes.length }); countUse('wallet_pattern');
+  } });
+}
+function initWalletStudio() {
+  if (!$('wsDialog')) return;
+  $('walletOpen').onclick = () => { countUse('wallet_open'); openWalletStudio(); }; $('wsClose').onclick = () => $('wsDialog').close();
+}
 function initRecipe() {
-  initWallet();
+  initWallet(); initWalletStudio();
   $('recipeGenerate').onclick = generateRecipe; $('recipeCheck').onclick = runCheck; $('checkList').addEventListener('change', gotoCheck);
   $('recipePrint').onclick = () => { $('outputCard').open = true; revealCard($('outputCard')); printPages(); };
   const onRecipeKind = () => {
@@ -13848,7 +13867,7 @@ canvas.addEventListener('pointermove', e => {
 const SIDE_TABS = ['shape', 'stitch', 'color', 'fold', 'parts', 'out'], SIDE_TAB_KEY = 'leather-cad.sideTab';
 let sideTab = 'shape';
 /** 右メニューのカードの並び（分類ごと・使う順）：三つ折りは「設計→断面図→設計（厚み）→3D」・出力は先頭。HTML の並びは変えず、起動時に DOM を並べ替える（カードの中身・イベントはそのまま）。 */
-const SIDE_ORDER = ['infoCard', 'hwEditCard', 'moveCard', 'scaleCard', 'vertexCard', 'arrayCard', 'alignCard', 'layerCard', 'textFontCard', 'drawCard', 'autoDimCard', 'markCard', 'stitchCard', 'holeShapeCard', 'nestCard', 'presetCard', 'patchCard', 'colorCard', 'foldDesignCard', 'foldSecCard', 'designCard', 'card3d', 'libCard', 'arareCard', 'rackCard', 'binderCard', 'hwCard', 'outputCard', 'imgCard', 'recipeCard', 'voiceCard', 'mcpCard', 'aiCard', 'calcCard', 'phraseCard'];
+const SIDE_ORDER = ['infoCard', 'hwEditCard', 'moveCard', 'scaleCard', 'vertexCard', 'arrayCard', 'alignCard', 'layerCard', 'textFontCard', 'drawCard', 'autoDimCard', 'markCard', 'stitchCard', 'holeShapeCard', 'nestCard', 'presetCard', 'patchCard', 'colorCard', 'foldDesignCard', 'foldSecCard', 'designCard', 'card3d', 'libCard', 'arareCard', 'rackCard', 'walletCard', 'binderCard', 'hwCard', 'outputCard', 'imgCard', 'recipeCard', 'voiceCard', 'mcpCard', 'aiCard', 'calcCard', 'phraseCard'];
 function orderSideCards() { const side = $('side'); if (!side?.appendChild) return; for (const id of SIDE_ORDER) { const el = $(id); if (el && el.parentElement === side) side.appendChild(el); } }
 const sideGroupOf = c => c?.dataset?.side || null;
 function showSideTab(name, { save = true } = {}) {
@@ -14016,7 +14035,7 @@ function fillCtxCards() {
   for (const c of cards) { const g = sideGroupOf(c); if (g && g !== lastGroup) { const h = document.createElement('div'); h.className = 'ctx-group'; h.textContent = t('sideTabTip_' + g).split('（')[0].split(' (')[0];   /* 見出しは、説明の前の部分だけ（「図形・寸法」など） */ box.appendChild(h); lastGroup = g; }
     if (c === $('binderCard')) { const h = document.createElement('div'); h.className = 'ctx-title ctx-catalog'; if (h.dataset) h.dataset.cat = 'parts'; h.textContent = t('ctxCatalog'); box.appendChild(h); }   /* 「市販金具カタログ」の見出し。リングバインダーと「ボタン等」は、その下にぶら下げる（事業主 2026-11-17「リングバインダーは市販金具カタログにぶら下がる形で」「下にリングバインダーとボタン等」） */
     if (g === 'fold') { if (!foldSim) { foldSim = true; for (const [mode, key] of [['bifold', 'ctxSimBifold'], ['trifold', 'ctxSimTrifold']]) { const s = document.createElement('button'); if (s.dataset) s.dataset.cat = 'sim'; s.textContent = t(key); s.title = t('foldFlowInfoTip'); s.onclick = () => { countUse('ctx_foldsim_' + mode); hideCtxMenu(); openFoldSim(mode); }; box.appendChild(s); } } continue; }   /* 折りの分類は、カードを並べず「2つ折り」「3つ折り」の2項目（どちらも折りシミュレーションの小窓を、その折り方で開く） */
-    const b = document.createElement('button'); if (b.dataset) b.dataset.cat = ctxCatOfCard(c); b.textContent = c === $('colorCard') ? t('ctxSimColor') : c === $('libCard') ? t('ctxLibOpen') : c === $('hwCard') ? t('ctxHwChild') : c.querySelector('summary').textContent; if (c === $('binderCard') || c === $('hwCard')) b.className = 'ctx-child';   /* 「部品ライブラリに登録…」（選んだ図形を登録する操作）と、並んで区別できるように「…を開く」 */ if (c === $('layerCard')) b.title = t('layerCtxTip'); b.onclick = () => { countUse('ctx_' + (c.id || 'card')); if (c === $('layerCard')) { hideCtxMenu(); openLayerWin(); return; }   /* レイヤーは右列でなく窓（事業主 2026-10-25「レイヤーのインターフェースが見にくい。窓にしたらどう？」） */ if (c === $('patchCard')) { hideCtxMenu(); setMode('patchfill'); return; }   /* 柄は右列でなく窓（2026-10-21）：柄のツールにして窓を出す（有料版のロックは setMode の中） */ for (const o of ctxCardList()) if (o.dataset?.win !== '1') o.open = o === c;   /* 窓になっている柄のカードは閉じない */ revealCard(c); hideCtxMenu(); c.scrollIntoView?.({ block: 'start' }); if (c === $('layerCard')) $('hint').textContent = t('layerCtxOpened'); }; box.appendChild(b); }   /* 押した項目だけを開く（ほかは閉じる）→ 長い列でも目的の項目が先頭に来る */
+    const b = document.createElement('button'); if (b.dataset) b.dataset.cat = ctxCatOfCard(c); b.textContent = c === $('colorCard') ? t('ctxSimColor') : c === $('libCard') ? t('ctxLibOpen') : c === $('hwCard') ? t('ctxHwChild') : c.querySelector('summary').textContent; if (c === $('binderCard') || c === $('hwCard')) b.className = 'ctx-child';   /* 「部品ライブラリに登録…」（選んだ図形を登録する操作）と、並んで区別できるように「…を開く」 */ if (c === $('layerCard')) b.title = t('layerCtxTip'); b.onclick = () => { countUse('ctx_' + (c.id || 'card')); if (c === $('layerCard')) { hideCtxMenu(); openLayerWin(); return; }   /* レイヤーは右列でなく窓（事業主 2026-10-25「レイヤーのインターフェースが見にくい。窓にしたらどう？」） */ if (c === $('patchCard')) { hideCtxMenu(); setMode('patchfill'); return; } if (c === $('walletCard')) { hideCtxMenu(); openWalletStudio(); return; }   /* 二つ折り財布は右列でなく大きな窓（2026-12-14） */   /* 柄は右列でなく窓（2026-10-21）：柄のツールにして窓を出す（有料版のロックは setMode の中） */ for (const o of ctxCardList()) if (o.dataset?.win !== '1') o.open = o === c;   /* 窓になっている柄のカードは閉じない */ revealCard(c); hideCtxMenu(); c.scrollIntoView?.({ block: 'start' }); if (c === $('layerCard')) $('hint').textContent = t('layerCtxOpened'); }; box.appendChild(b); }   /* 押した項目だけを開く（ほかは閉じる）→ 長い列でも目的の項目が先頭に来る */
   $('ctxCardsTitle').hidden = true; return cards.length;   /* 旧い見出しは使わない（カードは、カテゴリごとの入れ物へ配る＝distributeCtxCards） */
 }
 /** 右クリックメニューの階層化（事業主 2026-10-26「右クリックメニューはこれから膨れ上がるので、…単語ベースのカテゴリとし」「カテゴリをクリックするとどんどん詳細なメニューが出るイメージ」「いっそのこと全部右クリックでもいい」）。

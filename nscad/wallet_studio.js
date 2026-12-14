@@ -1,0 +1,291 @@
+// 財布の型紙づくりの画面：① ひな形 → ② 大きさ → ③ パーツ → ④ パーツごとの革と色 → ⑤ パーツごとの厚み → ⑥ 立体で開け閉め → ⑦ 型紙。
+// 形の計算は wallet_bifold.js、描くのは wallet_gl.js。この画面は入れ物（root）の中だけに作る。
+import { bifoldParams, bifoldParts, bifoldChecks, bifoldMesh, fitSpine, bifoldSection } from './wallet_bifold.js';
+import { createWalletRenderer, WALLET_MATERIALS } from './wallet_gl.js';
+import { buildBifoldPatternDoc } from './wallet_pattern.js';
+
+export const WS_TEMPLATES = [
+  { id: 'card4-coin', name: '二つ折り：カード4段＋小銭入れ', note: '手本：N\'s factory のハーフウォレット', set: { slots: 4, coin: true, coinType: 'flap' } },
+  { id: 'card3-coin', name: '二つ折り：カード3段＋小銭入れ', note: 'カードを減らして薄く', set: { slots: 3, coin: true, coinType: 'flap' } },
+  { id: 'card4-box', name: '二つ折り：カード4段＋箱型の小銭入れ', note: 'コインボックスリフィルと同じ作り。縦・横を選べる', set: { slots: 4, coin: true, coinType: 'box' } },
+  { id: 'card4', name: '二つ折り：カード4段（小銭入れなし）', note: '右の面は札入れだけ', set: { slots: 4, coin: false } },
+];
+const CSS = `
+.ws{display:flex;height:100%;min-height:560px;background:#16171a;color:#e8e4dc;font:13px/1.5 system-ui,'Yu Gothic UI',sans-serif}
+.ws *{box-sizing:border-box}
+.ws-steps{width:400px;flex:none;overflow-y:auto;overflow-x:hidden;padding:10px 12px;border-right:1px solid #2c2d31;background:#1c1d21}
+.ws-step{margin:0 0 12px;padding:10px;border:1px solid #2f3035;border-radius:10px;background:#212226}
+.ws-step h3{margin:0 0 8px;font-size:14px;color:#e2c48e;font-weight:700}
+.ws-step h3 small{color:#9a958c;font-weight:400;margin-left:6px}
+.ws-tpl{display:block;width:100%;text-align:left;margin:0 0 6px;padding:7px 9px;border:1px solid #3a3b40;border-radius:8px;background:#26272c;color:#e8e4dc;cursor:pointer;height:auto}
+.ws-tpl b{display:block;font-size:13px}.ws-tpl span{color:#9a958c;font-size:12px}
+.ws-tpl.on{border-color:#c9a96e;background:#2f2a20}
+.ws-row{display:flex;align-items:center;gap:8px;margin:4px 0}
+.ws-row label{flex:1;color:#cfc9bf;min-width:0}.ws-row select{max-width:62%}
+.ws-row input[type=number]{width:74px;padding:3px 5px;background:#111;color:#eee;border:1px solid #444;border-radius:5px}
+.ws-row select{padding:3px;background:#111;color:#eee;border:1px solid #444;border-radius:5px}
+.ws-note{color:#9a958c;font-size:12px;margin:2px 0 0}
+.ws-parts{width:100%;border-collapse:collapse;table-layout:fixed}.ws-parts td:first-child{width:38px}.ws-parts td:last-child{width:96px}
+.ws-parts td{padding:4px 3px;border-bottom:1px solid #2c2d31;vertical-align:middle}
+.ws-parts tr{cursor:pointer}.ws-parts tr.on td{background:#2f2a20}
+.ws-parts tr:hover td{background:#2a2b30}
+.ws-sw{width:30px;height:22px;border-radius:4px;background:#555 center/cover;border:1px solid #000}
+.ws-parts input{width:56px;padding:2px 4px;background:#111;color:#eee;border:1px solid #444;border-radius:5px}
+.ws-pick{margin-top:8px;padding:8px;border:1px solid #c9a96e;border-radius:8px;background:#1a1914}
+.ws-pick input[type=search]{width:100%;padding:4px 6px;margin:0 0 6px;background:#111;color:#eee;border:1px solid #444;border-radius:5px}
+.ws-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-height:220px;overflow:auto}
+.ws-grid button{aspect-ratio:1;padding:0;border:2px solid transparent;border-radius:5px;background:#333 center/cover;cursor:pointer;height:auto;min-height:0}
+.ws-grid button.on{border-color:#e2c48e}
+.ws-btn{padding:5px 10px;border:1px solid #555;border-radius:6px;background:#2a2b30;color:#eee;cursor:pointer;height:auto}
+.ws-btn.main{background:#c9a96e;color:#1a1a1a;border-color:#c9a96e;font-weight:700}
+.ws-btn:disabled{opacity:.45;cursor:default}
+.ws-view{flex:1;display:flex;flex-direction:column;min-width:0}
+.ws-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid #2c2d31}
+.ws-bar input[type=range]{width:180px}
+.ws-cv{flex:1;position:relative;min-height:300px}
+.ws-cv canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.ws-tip{position:absolute;left:10px;bottom:8px;color:#9a958c;font-size:12px;pointer-events:none}
+.ws-info{padding:8px 12px;border-top:1px solid #2c2d31;display:flex;flex-wrap:wrap;gap:6px 16px}
+.ws-info span b{color:#e2c48e}
+.ws-sec{position:absolute;inset:0;overflow:auto;background:#f7f4ee;color:#222;padding:14px 18px;z-index:2}
+.ws-sec h4{margin:0 0 4px;font-size:15px}.ws-sec p{margin:2px 0 8px;color:#555;font-size:12.5px}
+.ws-sec table{border-collapse:collapse;margin-top:8px;font-size:12.5px}.ws-sec td,.ws-sec th{border:1px solid #ccc;padding:3px 8px;text-align:right}.ws-sec th{background:#eee}
+.ws-sec tr.cur td{background:#fff3cf;font-weight:700}
+.ws-ok{color:#8fd19e}.ws-ng{color:#ff8a7a}
+`;
+
+/**
+ * root：入れ物の要素。opts.textures：革の質感の一覧（data/textures.json の textures）。opts.base：画像のある所（'./' など）。
+ * opts.stitchColors：糸の色の一覧（{ jp, label, hex }）。opts.onPattern(state)：⑦ を押したとき（無ければボタンは準備中）。
+ */
+export function createWalletStudio(root, opts = {}) {
+  const doc = root.ownerDocument, el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); } for (const c of kids) e.append(c); return e; };
+  const textures = opts.textures || [], base = opts.base || './', stitchColors = (opts.stitchColors || []).filter(c => c.hex);
+  const defTex = textures.find(t => t.id === 'kw163434683') ? 'kw163434683' : (textures[0] && textures[0].id);
+  const state = { tpl: WS_TEMPLATES[0].id, params: { panelW: 93.5, height: 100, spineOut: 28, corner: 5, bulgeTop: 0, bulgeBottom: 0, bulgeSide: 0, spineBlend: 40, coinType: 'flap', boxDir: 'v', boxDepth: 12, slots: 4, coin: true, cards: true }, thick: {}, leather: {}, thread: '#F0EADE', theta: 45, selected: null, cam: { yaw: 0.2, pitch: 0.75, fit: 0.8, fov: 0.5 } };
+  if (!doc.getElementById('ws-css')) doc.head.append(el('style', { id: 'ws-css' }, CSS));
+
+  /* ---- 左：手順 ---- */
+  const tplBox = el('div'), sizeBox = el('div'), partsBox = el('div'), listBox = el('div'), pickBox = el('div'), patBox = el('div');
+  const step = (n, title, sub, body) => el('section', { class: 'ws-step' }, el('h3', {}, `${n} ${title}`, el('small', {}, sub)), body);
+  const steps = el('aside', { class: 'ws-steps' },
+    step('①', 'ひな形を選ぶ', '作りの土台', tplBox),
+    step('②', '大きさを決める', 'mm', sizeBox),
+    step('③', 'パーツを決める', 'カードの段数・小銭入れ', partsBox),
+    step('④⑤', 'パーツごとの革・色と厚み', '行か立体のパーツを押す', el('div', {}, listBox, pickBox)),
+    step('⑦', '型紙を描く', '縫い穴つき', patBox));
+  /* ---- 右：立体 ---- */
+  const cv = el('canvas'), range = el('input', { type: 'range', min: '0', max: '180', value: String(state.theta) }), info = el('div', { class: 'ws-info' });
+  const view = (label, th, cam) => el('button', { class: 'ws-btn', onclick: () => { state.theta = th; range.value = String(th); state.cam = { ...state.cam, ...cam, fit: cam.fit }; redraw(); } }, label);
+  const bar = el('div', { class: 'ws-bar' }, el('b', { style: 'color:#e2c48e' }, '⑥ 立体で開け閉め'), ' 開き', range,
+    view('開いた', 45, { yaw: 0.2, pitch: 0.75, fit: 0.8 }), view('平ら', 0, { yaw: 0, pitch: 1.0, fit: 0.74 }), view('閉じた', 180, { yaw: -0.65, pitch: 0.5, fit: 0.95 }), view('背の側', 180, { yaw: -2.35, pitch: 0.42, fit: 0.95 }));
+  const secBox = el('div', { class: 'ws-sec', style: 'display:none' }), ovBox = secBox;
+  const secBtn = el('button', { class: 'ws-btn', onclick: () => showOverlay(state.overlay === 'section' ? null : 'section') }, '断面図');
+  bar.append(secBtn);
+  function showOverlay(kind) { state.overlay = kind; state.section = kind === 'section'; secBtn.classList.toggle('main', kind === 'section'); secBox.style.display = kind ? 'block' : 'none'; if (kind === 'section') renderSection(); if (kind === 'pattern') renderPattern(); }
+  const cvBox = el('div', { class: 'ws-cv' }, cv, secBox, el('div', { class: 'ws-tip' }, 'ドラッグで回す・ホイールで寄る・パーツを押すと革と厚みを選べる'));
+  root.innerHTML = ''; root.append(el('div', { class: 'ws' }, steps, el('div', { class: 'ws-view' }, bar, cvBox, info)));
+  const R = createWalletRenderer(cv);
+  if (!R) { cvBox.append(el('p', { style: 'padding:20px' }, 'この端末では立体を表示できません（WebGL2 が使えません）')); }
+
+  /* ---- 画像 ---- */
+  const imgs = new Map();
+  const texOf = id => textures.find(t => t.id === id);
+  const loadImg = id => { if (imgs.has(id)) return imgs.get(id); const t = texOf(id); const pr = new Promise(res => { if (!t) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = base + t.file; }); imgs.set(id, pr); return pr; };
+  const texUrl = id => { const t = texOf(id); return t ? base + t.file : ''; };
+  const leatherOf = key => state.leather[key] || defTex;
+
+  /* ---- ① ひな形 ---- */
+  function buildTemplates() {
+    tplBox.innerHTML = '';
+    for (const t of WS_TEMPLATES) tplBox.append(el('button', { class: 'ws-tpl' + (state.tpl === t.id ? ' on' : ''), onclick: () => { state.tpl = t.id; Object.assign(state.params, t.set); state.selected = null; buildAll(); } }, el('b', {}, t.name), el('span', {}, t.note)));
+  }
+  /* ---- ② 大きさ ---- */
+  const num = (label, key, min, max, stepv, obj = state.params, note) => {
+    const inp = el('input', { type: 'number', min: String(min), max: String(max), step: String(stepv), value: String(obj[key]) });
+    inp.onchange = () => { const v = Number(inp.value); if (!(v >= min && v <= max)) { inp.value = String(obj[key]); return; } obj[key] = v; buildAll(); };
+    return el('div', {}, el('div', { class: 'ws-row' }, el('label', {}, label), inp), note ? el('p', { class: 'ws-note' }, note) : '');
+  };
+  function buildSize() {
+    const p = bifoldParams(state.params);
+    sizeBox.innerHTML = '';
+    sizeBox.append(num('片面の幅（外装の折り線から端）', 'panelW', 90, 130, 0.5), num('高さ', 'height', 85, 130, 0.5),
+      num('角の丸み（半径）', 'corner', 2, 15, 0.5, state.params, '手本の型紙は 5 mm。内側のパーツ・小銭入れのかぶせの角も一緒に変わる'),
+      el('p', { class: 'ws-note', style: 'margin-top:8px;font-weight:700' }, '外形のふくらみ（辺の真ん中で外へ出す量・片面ごと）'),
+      num('上の辺', 'bulgeTop', 0, 10, 0.5), num('下の辺', 'bulgeBottom', 0, 10, 0.5), num('外の端', 'bulgeSide', 0, 10, 0.5, state.params, '0＝手本どおりのまっすぐな辺。背の折り線はまっすぐのまま。角の丸みは、ふくらんだ辺どうしに接する円で付く。内装・ポケットと縫い線も一緒に'),
+      num('背の所のつなぎ（半径）', 'spineBlend', 5, 150, 5, state.params, '面のふくらみと背のまっすぐな所をつなぐ円の半径。大きいほどゆるやか（既定 40 mm）'),
+      num('背の長さ（外装）', 'spineOut', 15, 90, 0.5, state.params, `内装の背は 5 mm 短い ${p.spineIn} mm。外装の全長 ${(2 * p.panelW + p.spineOut).toFixed(1)} mm／内装 ${(2 * p.panelW + p.spineIn).toFixed(1)} mm`));
+  }
+  /* ---- ③ パーツ ---- */
+  function buildParts() {
+    partsBox.innerHTML = '';
+    const sel = el('select'); for (let n = 1; n <= 5; n++) sel.add(new Option(n + ' 段', String(n), false, n === state.params.slots));
+    sel.onchange = () => { state.params.slots = Number(sel.value); buildAll(); };
+    const chk = (label, key) => { const c = el('input', { type: 'checkbox' }); c.checked = !!state.params[key]; c.onchange = () => { state.params[key] = c.checked; buildAll(); }; return el('div', { class: 'ws-row' }, el('label', {}, label), c); };
+    partsBox.append(el('div', { class: 'ws-row' }, el('label', {}, 'カードポケット（左の面）'), sel), chk('小銭入れ（右の面）', 'coin'));
+    if (state.params.coin) {
+      const ty = el('select'), cur = state.params.coinType === 'box' ? 'box-' + state.params.boxDir : 'flap';
+      for (const [v, t] of [['flap', 'かぶせ型（マチは三角・閉じると薄くなる）'], ['box-v', '箱型・縦（ふたは上から下へ・ホック 2 つ）'], ['box-h', '箱型・横（ふたは外の端から背の側へ）']]) ty.add(new Option(t, v, false, v === cur));
+      ty.onchange = () => { if (ty.value === 'flap') state.params.coinType = 'flap'; else { state.params.coinType = 'box'; state.params.boxDir = ty.value.slice(4); } buildAll(); };
+      partsBox.append(el('div', { class: 'ws-row' }, el('label', {}, '小銭入れの形'), ty));
+      if (state.params.coinType === 'box') partsBox.append(num('箱の高さ（ふたを閉じたとき）', 'boxDepth', 8, 22, 0.5, state.params, 'コインボックスリフィルと同じ作り（底〜背〜ふたが一続き・前板・左右のマチ）。マチの高さはリフィルと同じ（前 29.1・背 25.6 mm）で、開けると深い器になり小銭がこぼれにくい。閉じた高さを上げると閉じた厚みが増え、背も長くなる。底の奥行き・ふたの長さはこれに合わせて変わる'));
+    }
+    const cc = el('select'); for (let n = 0; n <= 5; n++) cc.add(new Option(n ? n + ' 枚' : '入れない', String(n), false, n === (state.params.cards ? (state.params.cardsPerSlot ?? 1) : 0)));
+    cc.onchange = () => { const n = Number(cc.value); state.params.cards = n > 0; state.params.cardsPerSlot = Math.max(1, n); buildAll(); };
+    partsBox.append(el('div', { class: 'ws-row' }, el('label', {}, '1 段に入れるカード'), cc), el('p', { class: 'ws-note' }, '枚数で閉じた厚みが変わる。上の「断面図」で層ごとに見られる'));
+  }
+  /* ---- ④⑤ パーツごと ---- */
+  const thickVal = (part, p) => { if (part.thick.startsWith('tPockets.')) { const k = Number(part.thick.split('.')[1]); return (state.thick.tPockets && state.thick.tPockets[k]) || p.tPocket; } return state.thick[part.thick] ?? p[part.thick] ?? (part.thick === 'tCoinFront' ? p.tCoin : part.thick === 'tGusset' ? 0.6 : 1); };
+  const setThick = (part, v) => { if (part.thick.startsWith('tPockets.')) { const k = Number(part.thick.split('.')[1]); state.thick.tPockets = state.thick.tPockets || []; state.thick.tPockets[k] = v; } else state.thick[part.thick] = v; };
+  function buildList() {
+    const p = bifoldParams({ ...state.params, ...state.thick }), parts = bifoldParts(state.params);
+    listBox.innerHTML = '';
+    const tb = el('table', { class: 'ws-parts' });
+    for (const part of parts) {
+      const t = texOf(leatherOf(part.key)), inp = el('input', { type: 'number', min: '0.3', max: '4', step: '0.1', value: thickVal(part, p).toFixed(1) });
+      inp.onclick = e => e.stopPropagation(); inp.onchange = () => { const v = Number(inp.value); if (v >= 0.3 && v <= 4) { setThick(part, v); redraw(); } else inp.value = thickVal(part, p).toFixed(1); };
+      const tr = el('tr', { class: state.selected === part.key ? 'on' : '', onclick: () => selectPart(part.key) },
+        el('td', {}, el('div', { class: 'ws-sw', style: `background-image:url('${texUrl(leatherOf(part.key))}')` })),
+        el('td', {}, el('div', {}, part.name), el('div', { class: 'ws-note' }, t ? t.name : '')),
+        el('td', { style: 'white-space:nowrap' }, inp, ' mm'));
+      tb.append(tr);
+    }
+    const thread = el('select'); for (const c of stitchColors) thread.add(new Option(`${c.label} ${c.jp}`, c.hex, false, c.hex.toLowerCase() === state.thread.toLowerCase()));
+    thread.onchange = () => { state.thread = thread.value; redraw(); };
+    listBox.append(tb, el('div', { class: 'ws-row', style: 'margin-top:8px' }, el('label', {}, '糸の色'), thread));
+    buildPicker();
+  }
+  function selectPart(key) { state.selected = state.selected === key ? null : key; buildList(); R && R.setHighlight(state.selected); redraw(false); }
+  function buildPicker() {
+    pickBox.innerHTML = ''; const key = state.selected; if (!key) return;
+    const part = bifoldParts(state.params).find(x => x.key === key); if (!part) return;
+    const q = el('input', { type: 'search', placeholder: '革の名前・色で探す（例：ブラウン、ヌメ）', value: state.query || '' }), grid = el('div', { class: 'ws-grid' });
+    const fill = () => { grid.innerHTML = ''; const w = q.value.trim(); for (const t of textures.filter(t => !w || (t.name + ' ' + (t.sub || '') + ' ' + (t.tags || []).join(' ')).includes(w))) grid.append(el('button', { class: leatherOf(key) === t.id ? 'on' : '', title: t.name + (t.sub ? '（' + t.sub + '）' : ''), style: `background-image:url('${base + t.file}')`, onclick: () => { state.leather[key] = t.id; buildList(); redraw(); } })); };
+    q.oninput = () => { state.query = q.value; fill(); }; fill();
+    const all = el('button', { class: 'ws-btn', onclick: () => { const id = leatherOf(key); for (const x of bifoldParts(state.params)) state.leather[x.key] = id; buildList(); redraw(); } }, 'この革を全部のパーツに');
+    pickBox.append(el('div', { class: 'ws-pick' }, el('div', { style: 'margin:0 0 6px;color:#e2c48e' }, `「${part.name}」の革`), q, grid, el('div', { class: 'ws-row', style: 'margin-top:6px' }, all)));
+  }
+  /* ---- ⑦ 型紙 ---- */
+  function buildPattern() {
+    patBox.innerHTML = '';
+    const view = el('button', { class: 'ws-btn main', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
+    patBox.append(el('div', { class: 'ws-row' }, view));
+    if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
+    patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + bifoldParams(state.params).stitchPitch + ' mm・縁から 2.5 mm）。重ねて縫う部品どうしで穴の位置がそろう'));
+  }
+  const patternDoc = () => buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });
+  /* 型紙の下見（SVG）：輪郭＝黒、折り線＝黄の破線、縫い線＝灰、穴＝赤の短い線（菱目の向き）、ホック＝丸 */
+  function renderPattern() {
+    const r = patternDoc(), d = r.doc, ns = 'http://www.w3.org/2000/svg';
+    const all = d.shapes.flatMap(sh => sh.type === 'path' ? sh.nodes.map(n => [n.x, n.y]) : sh.type === 'polyline' ? sh.points.map(q => [q.x, q.y]) : sh.type === 'fold' ? [[sh.x1, sh.y1], [sh.x2, sh.y2]] : []);
+    const minX = Math.min(...all.map(q => q[0])) - 4, minY = Math.min(0, ...all.map(q => q[1])) - 4, maxX = Math.max(...all.map(q => q[0])) + 4, maxY = Math.max(...all.map(q => q[1])) + 4;
+    const svg = doc.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', `${minX} ${minY} ${maxX - minX} ${maxY - minY}`); svg.setAttribute('width', '100%'); svg.style.background = '#fff'; svg.style.maxWidth = ((maxX - minX) * 3.6) + 'px';
+    const E = (tag, a, txt) => { const e = doc.createElementNS(ns, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (txt != null) e.textContent = txt; svg.append(e); return e; };
+    for (const sh of d.shapes) {
+      if (sh.type === 'path') { const n = sh.nodes; let dd = `M${n[0].x} ${n[0].y}`; for (let i = 1; i <= n.length - (sh.closed ? 0 : 1); i++) { const a = n[i - 1], b = n[i % n.length]; dd += ` C${a.outX} ${a.outY} ${b.inX} ${b.inY} ${b.x} ${b.y}`; } if (sh.closed) dd += 'Z'; E('path', { d: dd, fill: '#fbf7f0', stroke: '#222', 'stroke-width': 0.35 }); }
+      else if (sh.type === 'polyline') E('polyline', { points: sh.points.map(q => q.x + ',' + q.y).join(' '), fill: 'none', stroke: '#aaa', 'stroke-width': 0.2 });
+      else if (sh.type === 'fold') E('line', { x1: sh.x1, y1: sh.y1, x2: sh.x2, y2: sh.y2, stroke: '#d4a017', 'stroke-width': 0.35, 'stroke-dasharray': '2 1.2' });
+      else if (sh.type === 'circle') E('circle', { cx: sh.cx, cy: sh.cy, r: sh.r, fill: 'none', stroke: '#2a6', 'stroke-width': 0.35 });
+      else if (sh.type === 'text') E('text', { x: sh.x, y: sh.y, 'font-size': sh.sizeMm, fill: '#333', transform: `rotate(${sh.angleDeg || 0} ${sh.x} ${sh.y})` }, sh.text);
+    }
+    for (const h of d.holes) { const a = (h.angleDeg || 0) * Math.PI / 180, c = Math.cos(a) * 0.9, s2 = Math.sin(a) * 0.9; E('line', { x1: h.x - c, y1: h.y - s2, x2: h.x + c, y2: h.y + s2, stroke: '#d22', 'stroke-width': 0.45 }); }
+    ovBox.innerHTML = '';
+    ovBox.append(el('h4', {}, `型紙（${r.summary.length} 部品・穴 ${r.holes} 個）`), el('p', {}, '黒＝裁つ線、黄の破線＝折り線、赤＝菱目の穴（向きつき）、灰＝縫い線、緑の丸＝ホック。寸法は実寸（mm）。'), svg);
+    const tb = el('table'); tb.append(el('tr', {}, ...['部品', '大きさ（mm）', '厚み', '穴'].map(h => el('th', {}, h))));
+    for (const q of r.summary) tb.append(el('tr', {}, el('td', { style: 'text-align:left' }, q.name), el('td', {}, `${q.w} × ${q.h}`), el('td', {}, q.t + ' mm'), el('td', {}, q.holes + ' 個')));
+    ovBox.append(tb); for (const n of r.notes) ovBox.append(el('p', {}, '・' + n));
+  }
+
+
+  /* ---- 断面図：閉じた財布を高さの真ん中で、背に直角に切った所。層の厚みは数字のとおり、横は縮めて描く ---- */
+  const COL = { outer: '#b8642f', inner: '#efdcc0', coin: '#d9a679', pocket: '#e8d2b0', card: '#4a78c2', space: '#fff', gap: '#fff' };
+  function renderSection() {
+    const input = { ...state.params, ...state.thick }, S = bifoldSection(input), ns = 'http://www.w3.org/2000/svg';
+    /* 全体図：縦と横を同じ縮尺（k mm→px）で描く＝実際の形。層の名前と厚みは、口の側を同じ倍率で拡大した図に付ける */
+    const PW = S.layers.length ? Math.max(...S.layers.map(l => l.x1)) : 93.5, total = S.layers.reduce((a, b) => a + b.t, 0);
+    const k = 7, W = PW * k, H = total * k, x0 = 130 + H / 2, top = 46;
+    const kz = Math.max(10, Math.min(16, 360 / Math.max(total, 10))), zw = 14, zx0 = PW - zw + 1, Hz = total * kz, zLeft = 70, zTop = top + H + 70;
+    const svgW = Math.max(x0 + W + 150, zLeft + zw * kz + 380), svgH = zTop + Math.max(Hz, S.layers.length * 14) + 30;
+    const svg = doc.createElementNS(ns, 'svg'); svg.setAttribute('width', svgW); svg.setAttribute('height', svgH); svg.setAttribute('viewBox', `0 0 ${svgW} ${svgH}`);
+    const E = (tag, a, txt) => { const e = doc.createElementNS(ns, tag); for (const [kk, v] of Object.entries(a)) e.setAttribute(kk, v); if (txt != null) e.textContent = txt; svg.append(e); return e; };
+    const isSp = l => l.kind === 'space' || l.kind === 'gap';
+    /* 層を描く：ox,oy＝左上、kk＝縮尺、xa..xb＝描く範囲（mm） */
+    const stack = (ox, oy, kk, xa, xb, thin) => {
+      let y = oy + total * kk; const mids = [];
+      for (const l of S.layers) {
+        const h = l.t * kk, yy = y - h, a = Math.max(l.x0, xa), b = Math.min(l.x1, xb);
+        if (b > a) E('rect', { x: ox + (a - xa) * kk, y: yy, width: (b - a) * kk, height: h, fill: COL[l.kind] || '#ddd', stroke: isSp(l) ? '#bbb' : '#5b4636', 'stroke-width': thin ? 0.35 : 0.8, 'stroke-dasharray': isSp(l) ? (thin ? '' : '3 2') : '', 'fill-opacity': isSp(l) && thin ? 0 : 1, 'stroke-opacity': isSp(l) && thin ? 0 : 1 });
+        mids.push({ y: yy + h / 2, l }); y = yy;
+      }
+      return mids;
+    };
+    E('text', { x: 10, y: 20, 'font-size': 13, 'font-weight': 700 }, '全体（縦横とも同じ縮尺＝実際の形）');
+    stack(x0, top, k, 0, PW, true);
+    const r = H / 2; E('path', { d: `M ${x0} ${top} A ${r} ${r} 0 0 0 ${x0} ${top + H}`, fill: 'none', stroke: COL.outer, 'stroke-width': Math.max(1.5, S.layers[0].t * k) });
+    E('text', { x: x0 - r - 6, y: top + H / 2 + 4, 'text-anchor': 'end', 'font-size': 12 }, '背');
+    /* 幅と厚みの寸法 */
+    E('line', { x1: x0, y1: top - 10, x2: x0 + W, y2: top - 10, stroke: '#333', 'stroke-width': 0.8 }); E('text', { x: x0 + W / 2, y: top - 14, 'text-anchor': 'middle', 'font-size': 11.5 }, `片面の幅 ${PW} mm`);
+    E('line', { x1: x0 + W + 14, y1: top, x2: x0 + W + 14, y2: top + H, stroke: '#333', 'stroke-width': 0.8 }); E('text', { x: x0 + W + 20, y: top + H / 2 + 4, 'font-size': 12, 'font-weight': 700 }, `口の側 ${S.mouth} mm`);
+    if (S.spine) E('text', { x: x0 - r - 6, y: top + H / 2 + 20, 'text-anchor': 'end', 'font-size': 11 }, `背の側 ${S.spine} mm`);
+    /* 拡大する所の枠と引き出し */
+    const fx = x0 + (zx0 - 0) * k;
+    E('rect', { x: fx, y: top - 3, width: zw * k, height: H + 6, fill: 'none', stroke: '#c0392b', 'stroke-width': 1, 'stroke-dasharray': '4 2' });
+    E('line', { x1: fx + zw * k / 2, y1: top + H + 3, x2: zLeft + zw * kz / 2, y2: zTop - 8, stroke: '#c0392b', 'stroke-width': 0.8, 'stroke-dasharray': '4 2' });
+    E('text', { x: 10, y: zTop - 14, 'font-size': 13, 'font-weight': 700 }, `口の側の拡大（縦横とも同じ ${(kz / k).toFixed(1)} 倍）`);
+    const mids = stack(zLeft, zTop, kz, zx0, zx0 + zw, false);
+    E('rect', { x: zLeft, y: zTop, width: zw * kz, height: Hz, fill: 'none', stroke: '#c0392b', 'stroke-width': 1, 'stroke-dasharray': '4 2' });
+    let last = -Infinity; const lx = zLeft + zw * kz + 40;
+    for (const m of [...mids].sort((a, b) => a.y - b.y)) { const ty = Math.max(m.y + 4, last + 14); last = ty; E('line', { x1: zLeft + zw * kz + 2, y1: m.y, x2: lx - 2, y2: ty - 4, stroke: '#999', 'stroke-width': 0.6 }); E('text', { x: lx, y: ty, 'font-size': 11.5 }, `${m.l.name}  ${m.l.t} mm`); }
+    E('line', { x1: zLeft + zw * kz + 20, y1: zTop, x2: zLeft + zw * kz + 20, y2: zTop + Hz, stroke: '#333', 'stroke-width': 0.8 });
+    secBox.innerHTML = '';
+    const closes = S.rows.find(r => r.cards === S.cardsPerSlot)?.closes;
+    secBox.append(el('h4', {}, `断面図：閉じた財布を高さの真ん中で切った所（1 段に ${S.cardsPerSlot} 枚・全部で ${S.cardsPerSlot * S.slots} 枚）`),
+      el('p', {}, `上は実際の形（縦横同じ縮尺）、下は口の側の赤い枠の中を縦横とも同じ倍率で拡大した図。口の側の厚み＝層の合計。背の側の厚み＝背の長さ ${S.spineOut} mm で決まる（半径 ${S.spineR} mm の半円）。` + (closes ? '層の合計が背の内側に収まるので、閉じきれる。' : '層の合計が背の内側に収まらないので、閉じきれず口の側が開く。')));
+    secBox.append(svg);
+    const tb = el('table'); tb.append(el('tr', {}, ...['1 段の枚数', '合計の枚数', '口の側の厚み', '閉じきれるか', '閉じるのに要る背の長さ'].map(h => el('th', {}, h))));
+    for (const r of S.rows) tb.append(el('tr', { class: r.cards === S.cardsPerSlot ? 'cur' : '' }, el('td', {}, r.cards + ' 枚'), el('td', {}, r.total + ' 枚'), el('td', {}, r.mouth + ' mm'), el('td', {}, r.closes ? '○' : `× 口が ${r.openDeg}° 開く`), el('td', {}, r.closes ? `いまの ${S.spineOut} mm で足りる` : (r.needSpine ? r.needSpine + ' mm' : '—'))));
+    secBox.append(el('p', { style: 'margin-top:10px' }, `カードを 1 段に 1 枚足すごとに、口の側は ${(0.78 * S.slots).toFixed(1)} mm（カード 0.76 mm＋すき間 × ${S.slots} 段）厚くなる。`), tb);
+  }
+  /* ---- 立体 ---- */
+  const hexLin = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.pow(v / 255, 2.2)); };
+  let busy = false, again = false;
+  async function redraw(rebuild = true) {
+    if (!R) return; if (busy) { again = true; return; } busy = true;
+    const r = cvBox.getBoundingClientRect(), dpr = Math.min(2, (doc.defaultView && doc.defaultView.devicePixelRatio) || 1);
+    cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+    const input = { ...state.params, ...state.thick }, mesh = bifoldMesh(input, state.theta * Math.PI / 180);
+    const parts = bifoldParts(state.params), looks = { thread: { ...WALLET_MATERIALS.thread, tint: hexLin(state.thread) }, metal: WALLET_MATERIALS.metal };
+    const p = bifoldParams(input); p.cardColors.forEach((h, i) => { looks['card' + i] = { tint: hexLin(h), spec: 0.6, gloss: 50 }; });
+    for (const part of parts) {
+      const im = await loadImg(leatherOf(part.key));
+      looks[part.key] = { img: im, tint: [1, 1, 1], mm: 40, bump: 0.12, spec: 0.4, gloss: 24 };
+      looks['edge:' + part.key] = { img: im, tint: [0.55, 0.5, 0.46], mm: 40, bump: 0, spec: 0.6, gloss: 26 };
+    }
+    looks.default = looks.inner;
+    if (state.cam.fit) { const b = mesh.bounds, c = [0, 1, 2].map(k => (b.min[k] + b.max[k]) / 2), span = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]), asp = cv.width / cv.height; state.cam = { ...state.cam, target: c, dist: span / 2 / Math.tan(state.cam.fov / 2) / Math.min(1, asp) * state.cam.fit }; }
+    if (rebuild || !lastMesh) { R.setScene(mesh, looks); lastMesh = mesh; } else R.setScene(lastMesh, looks);
+    range.value = String(state.theta); R.setHighlight(state.selected); R.render(state.cam);
+    const closed = bifoldMesh(input, Math.PI).info, checks = bifoldChecks(input);
+    info.innerHTML = '';
+    info.append(el('span', {}, '閉じた厚み ', el('b', {}, closed.closeDeg >= 179 ? closed.closedThickness + ' mm' : '—（閉じきれない）')), el('span', {}, '背の丸み 半径 ', el('b', {}, closed.spineR + ' mm')),
+      el('span', { class: closed.closeDeg >= 179 ? 'ws-ok' : 'ws-ng' }, closed.closeDeg >= 179 ? '閉じきれる' : `中身が厚く閉じきれない（口の側が ${(180 - closed.closeDeg).toFixed(0)}° 開く）`));
+    for (const c of checks) info.append(el('span', { class: c.ok ? 'ws-ok' : 'ws-ng' }, `${c.ok ? '✓' : '✗'} ${c.label} ${c.value}`));
+    if (closed.closeDeg < 179) {
+      const need = fitSpine(input);
+      if (need) info.append(el('button', { class: 'ws-btn main', onclick: () => { state.params.spineOut = need; buildAll(); } }, `背を ${need} mm にして閉じられるようにする（内装の背は ${need - 5} mm）`));
+    }
+    if (state.overlay === 'section') renderSection(); else if (state.overlay === 'pattern') renderPattern();
+    busy = false; if (again) { again = false; redraw(); }
+  }
+  let lastMesh = null;
+  range.oninput = () => { state.theta = Number(range.value); redraw(); };
+  let drag = null;
+  cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, c: { ...state.cam }, moved: false }; cv.setPointerCapture && cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (!drag.moved) return; state.cam = { ...drag.c, fit: 0, yaw: drag.c.yaw - dx * 0.01, pitch: Math.max(-1.5, Math.min(1.5, drag.c.pitch + dy * 0.01)) }; R && R.render(state.cam); };
+  cv.onpointerup = e => { const d = drag; drag = null; if (!d || d.moved || !R) return; const r = cv.getBoundingClientRect(), k = cv.width / r.width; const m = R.pick((e.clientX - r.left) * k, (e.clientY - r.top) * k); const key = m && m.replace(/^edge:/, ''); if (key && bifoldParts(state.params).some(x => x.key === key)) selectPart(key); };
+  cv.onwheel = e => { e.preventDefault(); state.cam = { ...state.cam, fit: 0, dist: state.cam.dist * (e.deltaY > 0 ? 1.1 : 0.9) }; R && R.render(state.cam); };
+  const snapshot = () => ({ template: state.tpl, params: bifoldParams({ ...state.params, ...state.thick }), leather: Object.fromEntries(bifoldParts(state.params).map(x => [x.key, leatherOf(x.key)])), thread: state.thread });
+  function buildAll() { buildTemplates(); buildSize(); buildParts(); buildList(); buildPattern(); redraw(); }
+  buildAll();
+  return { state, redraw, renderSection, showOverlay, patternDoc, rebuild: buildAll, selectPart, snapshot, renderer: R };
+}
