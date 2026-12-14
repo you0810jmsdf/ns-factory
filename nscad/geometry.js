@@ -1528,6 +1528,7 @@ export function allIntersections(shapes, tol = 0.01) {
 /** 図形・クリック点・他図形群から、交点と端点で区切った区間のうち点を含む区間を除いた図形配列を返す（トリム）。keep=true は点を含む区間だけ残す。 */
 /** ペンの線（path）の「角になっている節点」の位置（線に沿った長さ）。入ってくる向きと出ていく向きが 1 度より大きく折れている節点。開いた線の両端は数えない（事業主 2026-11-30「トリムで直線と曲線両方が消える」→ A：角の節点でも区切る）。 */
 export function pathCornerLengths(s) {
+  if (s?.type === 'polyline') return polylineCornerLengths(s);   /* 折れ線も、角（向きが変わる点）で区切る（事業主 2026-12-14「１辺だけトリムしたいのにできない」：コの字の3辺が1本の折れ線で、下の辺を押すと3辺まとめて消えた） */
   const N = s?.type === 'path' ? s.nodes : null, out = []; if (!N || N.length < 2) return out; const n = N.length, len = arcLength(s);
   const dir = (ax, ay, bx, by) => { const L = Math.hypot(bx - ax, by - ay); return L > 1e-9 ? { x: (bx - ax) / L, y: (by - ay) / L } : null; };
   for (let i = s.closed ? 0 : 1; i < (s.closed ? n : n - 1); i++) {
@@ -1538,10 +1539,21 @@ export function pathCornerLengths(s) {
   }
   return out;
 }
+/** 折れ線の角（向きが 1° より大きく変わる点）の、始点からの長さ。開いた線の両端は数えない。閉じた線は始点の角も数える（0）。長さ0の辺は飛ばす。 */
+function polylineCornerLengths(s) {
+  const P = (s.points || []).filter((q, i, a) => i === 0 || Math.hypot(q.x - a[i - 1].x, q.y - a[i - 1].y) > 1e-9), out = []; if (s.closed && P.length > 1 && Math.hypot(P[0].x - P[P.length - 1].x, P[0].y - P[P.length - 1].y) <= 1e-9) P.pop();
+  const n = P.length; if (n < 3) return out; const len = arcLength(s), cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y));
+  for (let i = s.closed ? 0 : 1; i < (s.closed ? n : n - 1); i++) {
+    const a = P[(i - 1 + n) % n], c = P[i], b = P[(i + 1) % n], la = Math.hypot(c.x - a.x, c.y - a.y), lb = Math.hypot(b.x - c.x, b.y - c.y); if (la < 1e-9 || lb < 1e-9) continue;
+    if (((c.x - a.x) * (b.x - c.x) + (c.y - a.y) * (b.y - c.y)) / (la * lb) > Math.cos(Math.PI / 180)) continue;
+    if (s.closed || (cum[i] > 1e-6 && cum[i] < len - 1e-6)) out.push(cum[i]);
+  }
+  return out;
+}
 export function trimAt(s, p, others, { keep = false, tol = 0.01, corners = false } = {}) {
   const len = arcLength(s); if (len < EPS || s.type === 'text' || s.type === 'dimension') return null;
   const cuts = allIntersections([s, ...others.filter(o => o.id !== s.id)], tol).filter(q => q.ids.includes(s.id)).map(q => projectOnPath(s, q).s);
-  if (corners) cuts.push(...pathCornerLengths(s));   /* トリム：ペンの線は、角の節点でも区切る */
+  if (corners) cuts.push(...pathCornerLengths(s));   /* トリム：ペンの線・角のある線（矩形など）は、角でも区切る。残った辺は1本ずつの直線になる（つながった線はダブルクリックで全部選べる・事業主 2026-12-14） */
   const parts = splitShapeAt(s, cuts);
   if (parts.length < 2 && s.type !== 'circle') { /* 端だけが他の図形に接している線（飛び出した線）：交点の外側は線全体なので、切り取ると線ごと消える */
     const open = !s.closed, atEnd = cuts.some(c => c < 1e-6 + tol || c > len - tol - 1e-6);
