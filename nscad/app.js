@@ -96,7 +96,7 @@ import { TUTORIALS_SUPPORT } from './tutorials/support.js';
 import { createPlayer } from './tutorial.js';
 import { parseVoice, labelOf, voiceIsDraw } from './voice.js';
 import { lccToDoc, docToLcc, styleSummary } from './lcc.js';
-import { galleryPost, GALLERY_LICENSES, galleryPayloadDoc, galleryTitleFrom, galleryCopyright, galleryStats, galleryPiiScan, galleryDocTexts, galleryCheck, galleryEntry } from './gallery.js';
+import { shareDesign, designShareUrl, galleryPost, GALLERY_LICENSES, galleryPayloadDoc, galleryTitleFrom, galleryCopyright, galleryStats, galleryPiiScan, galleryDocTexts, galleryCheck, galleryEntry } from './gallery.js';
 import { loadDesign, filterDesigns, rankLocalDesigns, localDesignRequest, designTerms, learnLocalFiles, localReferenceDoc, localDesignStore } from './designs.js';
 import { DATA_DESIGNS } from './data/designs.js';
 import { DATA_STYLE } from './data/style.js';
@@ -14386,7 +14386,7 @@ async function save(asNew = false) {
   if (typeof globalThis.showSaveFilePicker !== 'function') {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    clean(); $('hint').textContent = t('savedDownload', { name: fileName }); warnUnpainted(fileName); return;
+    clean(); $('hint').textContent = t('savedDownload', { name: fileName }); warnUnpainted(fileName); shareSaved(payload, fileName); return;
   }
   const write = handle => writeFileRetry(handle, text);
   let handle = asNew ? null : tab?.fileHandle, overwrote = false;
@@ -14400,7 +14400,26 @@ async function save(asNew = false) {
   noteRecentFile(handle).catch(() => {});   /* 保存したファイルも「開く ▾」の最近のファイルへ */
   if (tab) { tab.fileHandle = handle; const base = (handle.name || '').replace(/\.json$/i, '').trim().slice(0, 60); if (base) tab.name = base; scheduleAutosave(); /* 行き先を保管に入れる */ saveFilesRecord({ savedAt: lastAutosaveAt, handles: tabs.map(tb => tb.fileHandle || null) }).catch(() => {}); /* 自動保存の保管を待たず、いまのうちにも覚える（すぐ閉じても残るように） */ }
   clean(); $('hint').textContent = t(overwrote ? 'savedOverwrite' : 'savedNew', { name: handle.name || fileName }) + (!overwrote && why ? ' ' + why : '');
-  warnUnpainted(handle.name || fileName);
+  warnUnpainted(handle.name || fileName); shareSaved(payload, handle.name || fileName);
+}
+/** 保存した図面を、運営者の保管庫へ送る（事業主 2026-12-15「利用者がどんな設計をしたのか、今後の機能改善のために保存時に見れるようにしたい」・同意は不要と決定）。
+ *  公開版だけ・作家本人の端末と登録は送らない・同じ画面で同じ図面を続けて保存したら送らない。待たない（保存の速さは変わらない）・失敗しても知らせない。写真・下絵の絵・元に戻す履歴は外す（gallery.js の shareDesign）。 */
+const designShareLast = { text: null };
+/** 保存した図面を送ることの知らせ（事業主 2026-12-15「これを機会に読んで同意しない方は利用しないでほしい」→ 決定C：画面の下に帯で知らせるだけ・閉じれば消え、同意のボタンは置かない）。
+ *  出すのは、図面を送る公開版だけ。× で閉じたら、この端末に覚えて次からは出さない。「詳しく」は、ヘルプの「個人情報の扱いと計測について」を開く。 */
+const DESIGN_NOTICE_KEY = 'ncad_design_notice_closed';
+function initDesignNotice(loc = globalThis.location) {
+  const bar = $('designBar'); if (!bar) return false;
+  let closed = false; try { closed = globalThis.localStorage?.getItem(DESIGN_NOTICE_KEY) === '1'; } catch { /* 読めないブラウザは毎回出す */ }
+  bar.hidden = closed || !designShareUrl(loc); return !bar.hidden;
+}
+$('designClose').onclick = () => { $('designBar').hidden = true; try { globalThis.localStorage?.setItem(DESIGN_NOTICE_KEY, '1'); } catch { /* 覚えられなくても閉じる */ } };
+$('designMore').onclick = () => showHelp(false, 'privacy');
+initDesignNotice();
+function shareSaved(payload, name) {
+  let stats = null; try { stats = galleryStats(payload.shapes || [], payload.holes || [], bboxOfDoc(payload)); } catch { /* 数えられなくても送る */ }
+  let storage = null; try { storage = globalThis.localStorage; } catch { /* 使えないブラウザ */ }
+  return shareDesign({ doc: payload, name: String(name || '').replace(/\.json$/i, ''), ver: document.getElementById('buildVer')?.textContent ?? '', reg: regPresenceInfo(), owner: regIsOwner(registration.state()), stats, storage, last: designShareLast }).catch(() => 'error');
 }
 /** 保存したあと、「（型紙）」の図面で革を塗っていない線があれば知らせる（事業主 2026-12-07「色の塗り忘れ警告も必要」）。保存は止めない。
  *  オーダー進捗は型紙の塗りから革の使用量を出すので、塗り忘れた型紙は使用量に入らない。塗っていない線を選んだ状態にして、そのまま塗れるようにする。 */

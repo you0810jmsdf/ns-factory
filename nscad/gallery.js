@@ -97,3 +97,39 @@ export function galleryCheck({ title, author, license, url, description, stats }
 export function galleryEntry({ title, author, license, url, description, stats, year }) {
   return { title: String(title).trim(), author: String(author).trim(), copyright: galleryCopyright(author, year), license, authorUrl: String(url ?? '').trim(), description: String(description ?? '').trim(), stats };
 }
+
+/* ── 利用者の設計（事業主 2026-12-15「利用者がどんな設計をしたのか、今後の機能改善のために、保存時に私も見れるようにしたい」・同意は不要と決定）。
+   保存のたびに、図面（JSON）を運営者の保管庫（leather-cad-gallery の /design・D1・公開しない）へ送る。送るのは公開版（https://you0810jmsdf.github.io）だけ。
+   作家の端末（nsf_ga_optout=1）・作家本人の登録では送らない。送れなくても保存は止めない（待たない・知らせない）。写真・下絵の絵・元に戻す履歴は外して送る。 */
+export const DESIGN_HOST = 'you0810jmsdf.github.io', DESIGN_DEVICE_KEY = 'ncad_design_device', DESIGN_MAX_CHARS = 900_000;
+/** 送り先。公開版でなければ null（手元の file://・localhost からは送らない） */
+export const designShareUrl = loc => loc && loc.protocol === 'https:' && loc.hostname === DESIGN_HOST ? GALLERY_ENDPOINT + '/design' : null;
+/** 送る図面：写真・下絵の絵（data: で始まる長い文字）・元に戻す履歴・下絵の絵の束を外した複製。元の図面は変えない */
+export function designShareDoc(doc) {
+  const { undoHistory, carveImages, ...rest } = doc || {};
+  return JSON.parse(JSON.stringify(rest, (k, v) => typeof v === 'string' && v.length > 200 && v.startsWith('data:') ? '' : v));
+}
+/** 端末の印（端末ごとのランダム文字24字）。はじめて送るときに作り、ブラウザに覚える。覚えられなければ毎回作る */
+export function designDevice(storage, rand = globalThis.crypto) {
+  try { const v = storage?.getItem(DESIGN_DEVICE_KEY); if (/^[A-Za-z0-9_-]{24,64}$/.test(v || '')) return v; } catch { /* 読めないブラウザ */ }
+  const a = new Uint8Array(24); if (rand?.getRandomValues) rand.getRandomValues(a); else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+  const v = [...a].map(b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'[b % 64]).join('');
+  try { storage?.setItem(DESIGN_DEVICE_KEY, v); } catch { /* 覚えられない */ }
+  return v;
+}
+/** 保存した図面を送る。戻りは送ったかどうかの理由（'sent' / 'off'（公開版でない）/ 'owner' / 'empty' / 'big' / 'dup'（この画面で前に送ったものと同じ）/ 'error'）。例外は投げない */
+export async function shareDesign({ doc, name = '', ver = '', reg = null, owner = false, stats = null, loc = globalThis.location, storage = null, fetchFn = globalThis.fetch, last = null } = {}) {
+  try {
+    const url = designShareUrl(loc); if (!url || typeof fetchFn !== 'function') return 'off';
+    if (owner) return 'owner';
+    try { if (storage?.getItem('nsf_ga_optout') === '1') return 'owner'; } catch { /* 読めない */ }
+    if (!doc?.shapes?.length) return 'empty';
+    const d = designShareDoc(doc), text = JSON.stringify(d); if (text.length > DESIGN_MAX_CHARS) return 'big';
+    if (last && last.text === text) return 'dup';
+    const body = { token: designDevice(storage), doc: d, name: String(name || '').slice(0, 120), ver: String(ver || '').slice(0, 40), ...(reg?.pid ? { pid: reg.pid, kind: reg.kind || '' } : {}), ...(stats ? { stats } : {}) };
+    const res = await fetchFn(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), credentials: 'omit', keepalive: JSON.stringify(body).length < 60_000 });
+    if (!res || res.status !== 200) return 'error';
+    if (last) last.text = text;   /* 届いたものだけ覚える（届かなければ、次の保存でもう一度送る） */
+    return 'sent';
+  } catch { return 'error'; }
+}
