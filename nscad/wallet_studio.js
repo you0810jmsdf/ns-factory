@@ -76,11 +76,11 @@ export function createWalletStudio(root, opts = {}) {
     step('⑦', '型紙を描く', '縫い穴つき', patBox));
   /* ---- 右：立体 ---- */
   const cv = el('canvas'), range = el('input', { type: 'range', min: '0', max: '180', value: String(state.theta) }), info = el('div', { class: 'ws-info' });
-  const view = (label, th, cam) => el('button', { class: 'ws-btn', onclick: () => { state.theta = th; range.value = String(th); state.cam = { ...state.cam, ...cam, fit: cam.fit }; redraw(); } }, label);
+  const view = (label, th, cam, key) => el('button', { class: 'ws-btn', 'data-ws': 'view-' + key, onclick: () => { state.theta = th; range.value = String(th); state.cam = { ...state.cam, ...cam, fit: cam.fit }; redraw(); } }, label);
   const bar = el('div', { class: 'ws-bar' }, el('b', { style: 'color:#e2c48e' }, '⑥ 立体で開け閉め'), ' 開き', range,
-    view('開いた', 45, { yaw: 0.2, pitch: 0.75, fit: 0.8 }), view('平ら', 0, { yaw: 0, pitch: 1.0, fit: 0.74 }), view('閉じた', 180, { yaw: -0.65, pitch: 0.5, fit: 0.95 }), view('背の側', 180, { yaw: -2.35, pitch: 0.42, fit: 0.95 }));
+    view('開いた', 45, { yaw: 0.2, pitch: 0.75, fit: 0.8 }, 'open'), view('平ら', 0, { yaw: 0, pitch: 1.0, fit: 0.74 }, 'flat'), view('閉じた', 180, { yaw: -0.65, pitch: 0.5, fit: 0.95 }, 'closed'), view('背の側', 180, { yaw: -2.35, pitch: 0.42, fit: 0.95 }, 'back'));   /* data-ws＝画面内チュートリアル（やってみせる）の台本が押す目印 */
   const secBox = el('div', { class: 'ws-sec', style: 'display:none' }), ovBox = secBox;
-  const secBtn = el('button', { class: 'ws-btn', onclick: () => showOverlay(state.overlay === 'section' ? null : 'section') }, '断面図');
+  const secBtn = el('button', { class: 'ws-btn', 'data-ws': 'section', onclick: () => showOverlay(state.overlay === 'section' ? null : 'section') }, '断面図');
   bar.append(secBtn);
   function showOverlay(kind) { state.overlay = kind; state.section = kind === 'section'; secBtn.classList.toggle('main', kind === 'section'); secBox.style.display = kind ? 'block' : 'none'; if (kind === 'section') renderSection(); if (kind === 'pattern') renderPattern(); }
   const cvBox = el('div', { class: 'ws-cv' }, cv, secBox, el('div', { class: 'ws-tip' }, 'ドラッグで回す・ホイールで寄る・パーツを押すと革と厚みを選べる'));
@@ -98,11 +98,11 @@ export function createWalletStudio(root, opts = {}) {
   /* ---- ① ひな形 ---- */
   function buildTemplates() {
     tplBox.innerHTML = '';
-    for (const t of WS_TEMPLATES) tplBox.append(el('button', { class: 'ws-tpl' + (state.tpl === t.id ? ' on' : ''), onclick: () => { state.tpl = t.id; Object.assign(state.params, t.set); state.selected = null; buildAll(); } }, el('b', {}, t.name), el('span', {}, t.note)));
+    for (const t of WS_TEMPLATES) tplBox.append(el('button', { class: 'ws-tpl' + (state.tpl === t.id ? ' on' : ''), 'data-ws': 'tpl-' + t.id, onclick: () => { state.tpl = t.id; Object.assign(state.params, t.set); state.selected = null; buildAll(); } }, el('b', {}, t.name), el('span', {}, t.note)));
   }
   /* ---- ② 大きさ ---- */
   const num = (label, key, min, max, stepv, obj = state.params, note) => {
-    const inp = el('input', { type: 'number', min: String(min), max: String(max), step: String(stepv), value: String(obj[key]) });
+    const inp = el('input', { type: 'number', 'data-ws': key, min: String(min), max: String(max), step: String(stepv), value: String(obj[key]) });
     inp.onchange = () => { const v = Number(inp.value); if (!(v >= min && v <= max)) { inp.value = String(obj[key]); return; } obj[key] = v; buildAll(); };
     return el('div', {}, el('div', { class: 'ws-row' }, el('label', {}, label), inp), note ? el('p', { class: 'ws-note' }, note) : '');
   };
@@ -119,12 +119,12 @@ export function createWalletStudio(root, opts = {}) {
   /* ---- ③ パーツ ---- */
   function buildParts() {
     partsBox.innerHTML = '';
-    const sel = el('select'); for (let n = 1; n <= 5; n++) sel.add(new Option(n + ' 段', String(n), false, n === state.params.slots));
+    const sel = el('select', { 'data-ws': 'slots' }); for (let n = 1; n <= 5; n++) sel.add(new Option(n + ' 段', String(n), false, n === state.params.slots));
     sel.onchange = () => { state.params.slots = Number(sel.value); buildAll(); };
     const chk = (label, key) => { const c = el('input', { type: 'checkbox' }); c.checked = !!state.params[key]; c.onchange = () => { state.params[key] = c.checked; buildAll(); }; return el('div', { class: 'ws-row' }, el('label', {}, label), c); };
     partsBox.append(el('div', { class: 'ws-row' }, el('label', {}, 'カードポケット（左の面）'), sel), chk('小銭入れ（右の面）', 'coin'));
     if (state.params.coin) {
-      const ty = el('select'), cur = state.params.coinType === 'box' ? 'box-' + state.params.boxDir : 'flap';
+      const ty = el('select', { 'data-ws': 'coinType' }), cur = state.params.coinType === 'box' ? 'box-' + state.params.boxDir : 'flap';
       for (const [v, t] of [['flap', 'かぶせ型（マチは三角・閉じると薄くなる）'], ['box-v', '箱型・縦（ふたは上から下へ・ホック 2 つ）'], ['box-h', '箱型・横（ふたは外の端から背の側へ）']]) ty.add(new Option(t, v, false, v === cur));
       ty.onchange = () => { if (ty.value === 'flap') state.params.coinType = 'flap'; else { state.params.coinType = 'box'; state.params.boxDir = ty.value.slice(4); } buildAll(); };
       partsBox.append(el('div', { class: 'ws-row' }, el('label', {}, '小銭入れの形'), ty));
@@ -168,9 +168,9 @@ export function createWalletStudio(root, opts = {}) {
   /* ---- ⑦ 型紙 ---- */
   function buildPattern() {
     patBox.innerHTML = '';
-    const view = el('button', { class: 'ws-btn main', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
+    const view = el('button', { class: 'ws-btn main', 'data-ws': 'patView', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
     patBox.append(el('div', { class: 'ws-row' }, view));
-    if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
+    if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'patOpen', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
     patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + bifoldParams(state.params).stitchPitch + ' mm・縁から 2.5 mm）。重ねて縫う部品どうしで穴の位置がそろう'));
   }
   const patternDoc = () => buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });
@@ -272,7 +272,7 @@ export function createWalletStudio(root, opts = {}) {
     for (const c of checks) info.append(el('span', { class: c.ok ? 'ws-ok' : 'ws-ng' }, `${c.ok ? '✓' : '✗'} ${c.label} ${c.value}`));
     if (closed.closeDeg < 179) {
       const need = fitSpine(input);
-      if (need) info.append(el('button', { class: 'ws-btn main', onclick: () => { state.params.spineOut = need; buildAll(); } }, `背を ${need} mm にして閉じられるようにする（内装の背は ${need - 5} mm）`));
+      if (need) info.append(el('button', { class: 'ws-btn main', 'data-ws': 'fixSpine', onclick: () => { state.params.spineOut = need; buildAll(); } }, `背を ${need} mm にして閉じられるようにする（内装の背は ${need - 5} mm）`));
     }
     if (state.overlay === 'section') renderSection(); else if (state.overlay === 'pattern') renderPattern();
     busy = false; if (again) { again = false; redraw(); }

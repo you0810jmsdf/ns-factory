@@ -1,0 +1,84 @@
+{
+  "id": "wallet",
+  "page": "library",
+  "title": "tut.wallet.title",
+  "steps": [
+    {
+      "say": "tut.wallet.1",
+      "mouse": [
+        60,
+        60
+      ],
+      "ctx": true,
+      "wait": 1500
+    },
+    {
+      "click": "#ctxCatBtn-parts",
+      "wait": 1200
+    },
+    {
+      "say": "tut.wallet.2",
+      "card": "walletCard",
+      "click": "#walletOpen",
+      "wait": 1500
+    },
+    {
+      "say": "tut.wallet.3",
+      "click": "#wsRoot [data-ws=\"tpl-card4-box\"]",
+      "wait": 1500
+    },
+    {
+      "say": "tut.wallet.4",
+      "show": "#wsRoot [data-ws=\"height\"]",
+      "wait": 1200
+    },
+    {
+      "say": "tut.wallet.5",
+      "show": "#wsRoot [data-ws=\"coinType\"]",
+      "wait": 1200
+    },
+    {
+      "say": "tut.wallet.6",
+      "click": "#wsRoot [data-ws=\"view-closed\"]",
+      "wait": 1500
+    },
+    {
+      "say": "tut.wallet.7",
+      "click": "#wsRoot [data-ws=\"fixSpine\"]",
+      "wait": 1500
+    },
+    {
+      "say": "tut.wallet.8",
+      "click": "#wsRoot [data-ws=\"view-back\"]",
+      "wait": 1500
+    },
+    {
+      "say": "tut.wallet.9",
+      "click": "#wsRoot [data-ws=\"section\"]",
+      "wait": 2500
+    },
+    {
+      "click": "#wsRoot [data-ws=\"section\"]",
+      "wait": 300
+    },
+    {
+      "say": "tut.wallet.10",
+      "click": "#wsRoot [data-ws=\"patView\"]",
+      "wait": 2500
+    },
+    {
+      "say": "tut.wallet.11",
+      "show": "#wsRoot [data-ws=\"patOpen\"]",
+      "wait": 1500
+    },
+    {
+      "click": "#wsRoot [data-ws=\"patView\"]",
+      "wait": 300
+    },
+    {
+      "say": "tut.wallet.12",
+      "click": "#wsClose",
+      "wait": 800
+    }
+  ]
+}

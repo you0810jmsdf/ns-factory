@@ -77,6 +77,7 @@ import { TUTORIALS_ZIPPER } from './tutorials/zipper.js';
 import { TUTORIALS_HARDWARE } from './tutorials/hardware.js';
 import { TUTORIALS_BINDER } from './tutorials/binder.js';
 import { TUTORIALS_LIBRARY } from './tutorials/library.js';
+import { TUTORIALS_WALLET } from './tutorials/wallet.js';
 import { TUTORIALS_DESIGNS } from './tutorials/designs.js';
 import { TUTORIALS_PAINT } from './tutorials/paint.js';
 import { TUTORIALS_TEXTURE } from './tutorials/texture.js';
@@ -5244,7 +5245,7 @@ function init3d() {
 }
 
 // ---- 画面内チュートリアル（やってみせる）----
-const TUTORIALS = [TUTORIALS_BASICS, TUTORIALS_SELECT, TUTORIALS_CTXMENU, TUTORIALS_VIEW, TUTORIALS_UNDO, TUTORIALS_KEYS, TUTORIALS_SAVE, TUTORIALS_SHAPES, TUTORIALS_CUSHION, TUTORIALS_TEXTDIM, TUTORIALS_TEXTFONT, TUTORIALS_PHRASE, TUTORIALS_MEASURE, TUTORIALS_LINELEN, TUTORIALS_NUMERIC, TUTORIALS_TRIM, TUTORIALS_ROUND, TUTORIALS_AUTODIM, TUTORIALS_DIMEDIT, TUTORIALS_DIVIDE, TUTORIALS_MARK, TUTORIALS_MARKSHAPE, TUTORIALS_STITCH, TUTORIALS_STITCHCOUNT, TUTORIALS_STITCHLOOP, TUTORIALS_HOLES, TUTORIALS_HOLESHAPE, TUTORIALS_KOMA, TUTORIALS_TRANSFORM, TUTORIALS_VERTEX, TUTORIALS_LAYOUT, TUTORIALS_CENTER, TUTORIALS_ATTACH, TUTORIALS_MIRROR, TUTORIALS_LINES, TUTORIALS_UNROLLBAND, TUTORIALS_GAPS, TUTORIALS_TIDY, TUTORIALS_LINESTYLE, TUTORIALS_LAYERS, TUTORIALS_CARVING, TUTORIALS_RPATCH, TUTORIALS_RCOLOR, TUTORIALS_RSPLIT, TUTORIALS_ZIPPER, TUTORIALS_HARDWARE, TUTORIALS_BINDER, TUTORIALS_LIBRARY, TUTORIALS_DESIGNS, TUTORIALS_PAINT, TUTORIALS_TEXTURE, TUTORIALS_STITCHVIEW, TUTORIALS_VIEW3D, TUTORIALS_RECIPE, TUTORIALS_VOICE, TUTORIALS_UNDERLAY, TUTORIALS_DRAFT, TUTORIALS_AI, TUTORIALS_PEN, TUTORIALS_NEST, TUTORIALS_OUTPUT, TUTORIALS_EXPORT, TUTORIALS_LASER, TUTORIALS_SUPPORT];   /* 並び＝選ぶ一覧の順：左のツール列「作図」の上から → 縫い穴 → 「選択中」 → ペン・出力（2026-11-12 左の列の基本機能のチュートリアルを追加） */
+const TUTORIALS = [TUTORIALS_BASICS, TUTORIALS_SELECT, TUTORIALS_CTXMENU, TUTORIALS_VIEW, TUTORIALS_UNDO, TUTORIALS_KEYS, TUTORIALS_SAVE, TUTORIALS_SHAPES, TUTORIALS_CUSHION, TUTORIALS_TEXTDIM, TUTORIALS_TEXTFONT, TUTORIALS_PHRASE, TUTORIALS_MEASURE, TUTORIALS_LINELEN, TUTORIALS_NUMERIC, TUTORIALS_TRIM, TUTORIALS_ROUND, TUTORIALS_AUTODIM, TUTORIALS_DIMEDIT, TUTORIALS_DIVIDE, TUTORIALS_MARK, TUTORIALS_MARKSHAPE, TUTORIALS_STITCH, TUTORIALS_STITCHCOUNT, TUTORIALS_STITCHLOOP, TUTORIALS_HOLES, TUTORIALS_HOLESHAPE, TUTORIALS_KOMA, TUTORIALS_TRANSFORM, TUTORIALS_VERTEX, TUTORIALS_LAYOUT, TUTORIALS_CENTER, TUTORIALS_ATTACH, TUTORIALS_MIRROR, TUTORIALS_LINES, TUTORIALS_UNROLLBAND, TUTORIALS_GAPS, TUTORIALS_TIDY, TUTORIALS_LINESTYLE, TUTORIALS_LAYERS, TUTORIALS_CARVING, TUTORIALS_RPATCH, TUTORIALS_RCOLOR, TUTORIALS_RSPLIT, TUTORIALS_ZIPPER, TUTORIALS_HARDWARE, TUTORIALS_BINDER, TUTORIALS_LIBRARY, TUTORIALS_WALLET, TUTORIALS_DESIGNS, TUTORIALS_PAINT, TUTORIALS_TEXTURE, TUTORIALS_STITCHVIEW, TUTORIALS_VIEW3D, TUTORIALS_RECIPE, TUTORIALS_VOICE, TUTORIALS_UNDERLAY, TUTORIALS_DRAFT, TUTORIALS_AI, TUTORIALS_PEN, TUTORIALS_NEST, TUTORIALS_OUTPUT, TUTORIALS_EXPORT, TUTORIALS_LASER, TUTORIALS_SUPPORT];   /* 並び＝選ぶ一覧の順：左のツール列「作図」の上から → 縫い穴 → 「選択中」 → ペン・出力（2026-11-12 左の列の基本機能のチュートリアルを追加） */
 let tutPlayer = null;
 const screenOf = (x, y) => ({ x: origin.x + x * scale, y: origin.y + y * scale });
 /** 右クリックのメニューが開いているあいだは、左のボタン（#id）の代わりに、メニューの中の同じ項目（data-ctx-for）を指す。左のボタンは隠してあるので光っても見えず、直接押すとメニューが開いたまま残るため（項目を押せば、本物の操作と同じにメニューも閉じる） */
@@ -5278,7 +5279,7 @@ async function playTutorial(id, { instant = false } = {}) {
   if (tutPlayer?.running) tutPlayer.stop();
   $('helpDialog').close?.(); if (!tutDropDemoTabs()) tutReturn = activeTab; tutTabBase = tabs.length; newTab(t('tutorialTab'));   /* 続けて別のチュートリアルを流すときは、前のチュートリアルのタブ（と、その中で作ったタブ）を片付けてから、新しく作る */ if (!$('tutSelf').checked) canvas.style.pointerEvents = 'none'; // 専用タブで再生（作業中の図面は触らない）
   tutPlayer = createPlayer(script, tutHost({ instant })); tutCount(tutPlayer, script); tutPlayer.setSpeed(Number($('tutSpeed').value) || 1); tutPlayer.setSelfMode(!!$('tutSelf').checked);
-  $('tutBar').hidden = false; $('tutTitle').textContent = t(script.title); tutRunning = true; refreshModHelp(); const askKeep = tutKeepAsk(), fieldKeep = tutKeepFields(script), sideWasOpen = sidePanelOpen(); try { await tutPlayer.play(); } finally { tutRunning = false; refreshModHelp(); askKeep(); fieldKeep(); if (!sideWasOpen && sidePanelOpen()) closeSidePanel(); for (let i = Math.max(0, tutTabBase); i < tabs.length; i++) if (tabs[i]) tabs[i].tutDemo = true; }   /* 再生中にできたタブ（チュートリアルのタブ・自動設計などで作ったタブ）に印。終了のとき、印のあるタブだけ片付ける（終わったあとに自分で作ったタブは残す） */ canvas.style.pointerEvents = '';
+  $('tutBar').hidden = false; $('tutTitle').textContent = t(script.title); tutRunning = true; refreshModHelp(); const askKeep = tutKeepAsk(), fieldKeep = tutKeepFields(script), sideWasOpen = sidePanelOpen(); try { await tutPlayer.play(); } finally { tutRunning = false; refreshModHelp(); askKeep(); fieldKeep(); if (!sideWasOpen && sidePanelOpen()) closeSidePanel(); wsTutEnd(); for (let i = Math.max(0, tutTabBase); i < tabs.length; i++) if (tabs[i]) tabs[i].tutDemo = true; }   /* 再生中にできたタブ（チュートリアルのタブ・自動設計などで作ったタブ）に印。終了のとき、印のあるタブだけ片付ける（終わったあとに自分で作ったタブは残す） */ canvas.style.pointerEvents = '';
 }
 /** 台本が値を入れる欄（value の欄）の、再生前の値を覚えて、再生のあとで戻す（目印の距離・配置方法・定型句の下書きなど、利用者のいつもの値をチュートリアルで書き換えない）。値が変わった欄だけ、change を出して元の値を行き渡らせる */
 function tutKeepFields(script) {
@@ -6475,20 +6476,39 @@ function initWallet() {
 /** 二つ折り財布（2026-12-14 事業主「ライブラリに二つ折り財布として入れては？」）：右クリック →「ライブラリ」→「二つ折り財布」で、作り直した画面（①ひな形〜⑦型紙・wallet_studio.js）を大きな窓で開く。
  *  ⑦の「N's CAD の新しいタブで開く」で、型紙（縫い穴・折り線つき）を新しいタブに描く。画面は最初に開いたときに1回だけ作る（窓を閉じても設定は残る）。 */
 let walletStudio = null;
+let wsTutKeep = null;   /* やってみせるの再生中に開いた財布の画面：終わったら閉じて、開く前の状態へ戻す（'fresh'＝再生中に初めて作った） */
 function openWalletStudio() {
-  const dlg = $('wsDialog'); if (!dlg || !supportGate('wallet')) return;
+  const dlg = $('wsDialog'); if (!dlg || (!tutRunning && !supportGate('wallet'))) return;   /* やってみせるの再生中は、応援者でなくても見せる（型紙を描くボタンには、もう一度鍵がかかる・2026-12-15 事業主決定B） */
+  if (tutRunning && !wsTutKeep) wsTutKeep = walletStudio ? JSON.stringify(walletStudio.state) : 'fresh';
+  hideCtxMenu();   /* 右クリックのメニューを開いたまま窓の下に残さない（やってみせるは右の列のカードから開くため） */
   if (!dlg.open) dlg.showModal();   /* 先に開く（窓が見えてから立体の大きさを測る） */
+  tutBarPlace();
   if (walletStudio) { walletStudio.redraw?.(false); return; }
   walletStudio = createWalletStudio($('wsRoot'), { textures: TEXTURES, base: './', stitchColors: DATA_STITCH_COLORS.stitchColors, tools: loadTools(), onPattern: r => {
+    if (!supportGate('wallet')) return;
     const built = r && r.doc; if (!built || !validateDoc(built)) { $('hint').textContent = t('localDesignInvalid'); return; }
     dlg.close(); newTab(t('walletCard'));
     cancel(); commit(() => { doc = built; selected.clear(); manualNext = null; nodeSel = null; refreshTools(); }); tabs[activeTab].doc = doc; pairLines = []; renderLayers(); renderSeams(); fit();
     $('hint').textContent = t('walletDone', { n: built.parts.length, h: built.holes.length }); countUse('wallet_pattern');
   } });
 }
+/* 字幕の帯：財布の画面（showModal＝いちばん上の層）が開いている間の再生は、帯を窓の中へ移す（窓の下に隠れて見えないため）。閉じたら元の場所（図面のタブの下）へ */
+function tutBarPlace() {
+  const b = $('tutBar'), d = $('wsDialog'); if (!b || !d) return;
+  if (tutRunning && d.open) { if (b.parentElement !== d) d.append?.(b); }
+  else if (b.parentElement === d) $('tabBar')?.after?.(b);
+}
+function wsTutEnd() {
+  const keep = wsTutKeep; wsTutKeep = null; if (!keep) return;
+  const d = $('wsDialog'); if (d?.open) d.close();
+  if (keep === 'fresh') { walletStudio = null; if ($('wsRoot')) $('wsRoot').innerHTML = ''; }
+  else if (walletStudio) { Object.assign(walletStudio.state, JSON.parse(keep)); walletStudio.rebuild?.(); }
+  tutBarPlace();
+}
 function initWalletStudio() {
   if (!$('wsDialog')) return;
-  $('walletOpen').onclick = () => { countUse('wallet_open'); openWalletStudio(); }; $('wsClose').onclick = () => $('wsDialog').close();
+  $('walletOpen').onclick = () => { countUse('wallet_open'); openWalletStudio(); }; $('wsClose').onclick = () => { $('wsDialog').close(); tutBarPlace(); };
+  $('wsDialog').onclose = () => tutBarPlace();   /* Esc で閉じたときも、字幕の帯を元へ */
 }
 function initRecipe() {
   initWallet(); initWalletStudio();
