@@ -224,7 +224,7 @@ export function bifoldChecks(input = {}) {
     out.push({ label: 'いちばん下のポケットの底（下の辺から）', value: lowBottom.toFixed(1) + ' mm', ok: lowBottom >= 3 });
   }
   const hit = snapOverCards(p);
-  if (hit.length) out.push({ label: '閉じるとホックの頭がカードに当たる', value: hit.map(h => h.name).join('・') + '（カードやポケットに丸い跡がつくおそれ）', ok: false, kind: 'snap' });
+  if (hit.length) out.push({ label: '閉じるとホックの頭がカードに当たる', value: hit.map(h => h.name).join('・') + '（カードやポケットに丸い跡がつくおそれ）', ok: false, warn: true, kind: 'snap' });   /* 手本の作りでも当たるので、赤い ✗ でなく黄色の「注意」にする（事業主の決定 2026-12-15） */
   return out;
 }
 

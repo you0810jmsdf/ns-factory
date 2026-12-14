@@ -51,7 +51,7 @@ const CSS = `
 .ws-sec h4{margin:0 0 4px;font-size:15px}.ws-sec p{margin:2px 0 8px;color:#555;font-size:12.5px}
 .ws-sec table{border-collapse:collapse;margin-top:8px;font-size:12.5px}.ws-sec td,.ws-sec th{border:1px solid #ccc;padding:3px 8px;text-align:right}.ws-sec th{background:#eee}
 .ws-sec tr.cur td{background:#fff3cf;font-weight:700}
-.ws-ok{color:#8fd19e}.ws-ng{color:#ff8a7a}
+.ws-ok{color:#8fd19e}.ws-ng{color:#ff8a7a}.ws-warn{color:#f0c674}
 `;
 
 /**
@@ -269,7 +269,7 @@ export function createWalletStudio(root, opts = {}) {
     info.innerHTML = '';
     info.append(el('span', {}, '閉じた厚み ', el('b', {}, closed.closeDeg >= 179 ? closed.closedThickness + ' mm' : '—（閉じきれない）')), el('span', {}, '背の丸み 半径 ', el('b', {}, closed.spineR + ' mm')),
       el('span', { class: closed.closeDeg >= 179 ? 'ws-ok' : 'ws-ng' }, closed.closeDeg >= 179 ? '閉じきれる' : `中身が厚く閉じきれない（口の側が ${(180 - closed.closeDeg).toFixed(0)}° 開く）`));
-    for (const c of checks) info.append(el('span', { class: c.ok ? 'ws-ok' : 'ws-ng' }, `${c.ok ? '✓' : '✗'} ${c.label} ${c.value}`));
+    for (const c of checks) info.append(el('span', { class: c.ok ? 'ws-ok' : c.warn ? 'ws-warn' : 'ws-ng' }, `${c.ok ? '✓' : c.warn ? '⚠ 注意：' : '✗'} ${c.label} ${c.value}`));
     if (closed.closeDeg < 179) {
       const need = fitSpine(input);
       if (need) info.append(el('button', { class: 'ws-btn main', 'data-ws': 'fixSpine', onclick: () => { state.params.spineOut = need; buildAll(); } }, `背を ${need} mm にして閉じられるようにする（内装の背は ${need - 5} mm）`));
