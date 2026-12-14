@@ -2146,7 +2146,7 @@ tr.row-out-stock td{
       </div>
     </div><!-- /toolstatsPanel -->
     <!-- 📡 N's CAD 利用モニタ（2026-10-28）：表示と読み取りは ncad-live.js。中継は leather-cad-presence（Cloudflare Worker）の /monitor -->
-    <div class="panel ncad-live-section admin-section-hidden" id="ncadLivePanel"><div id="ncadLiveMount"></div></div><!-- /ncadLivePanel -->
+    <div class="panel ncad-live-section admin-section-hidden" id="ncadLivePanel"><div id="ncadLiveMount"></div><div id="ncadDesignsMount"></div></div><!-- /ncadLivePanel 利用者が保存した図面（2026-12-15）は ncad-designs.js -->
     <!-- 🧾 リフィル機能の利用（2026-11-13）：表示と集計は refill-usage.js。記録は assets/refill-extras.js → アクセスカウンター（event/f/…） -->
     <div class="panel refill-usage-section admin-section-hidden" id="refillUsagePanel"><div id="refillUsageMount"></div></div><!-- /refillUsagePanel -->
 
@@ -2505,6 +2505,7 @@ tr.row-out-stock td{
 <script src="./labor-curve-model.js?v=20260905"></script>
 <script src="./labor-curve-editor.js?v=20261027.1"></script>
 <script src="./ncad-live.js?v=20261126.1"></script>
+<script src="./ncad-designs.js?v=20261215.1"></script>
 <script src="./refill-usage.js?v=20261127.2"></script>
 <script src="./ncad-gallery.js?v=20261102.1"></script>
 <script>
@@ -7938,6 +7939,7 @@ function setAdminTab(tab) {
   if (isToolstats && !toolstatsLoaded) toolstatsLoad();
   if (window.NCADGallery && isNcadGallery) window.NCADGallery.start();   /* 型紙ギャラリーの承認（ncad-gallery.js）：開いたときだけ読む */
   if (window.NCADLive) { if (isNcadLive) window.NCADLive.start(); else window.NCADLive.stop(); }
+  if (window.NCADDesigns && isNcadLive) window.NCADDesigns.start();   /* 利用者が保存した図面（ncad-designs.js）：開いたときに読む（2026-12-15） */
   if (window.RefillUsage && isRefillUsage) window.RefillUsage.start();   /* リフィル機能の利用（refill-usage.js）：開いたときに読む */   /* 利用モニタ（ncad-live.js）：開いている間だけ5秒ごとに読む */
   if (isMerge && !mergeLoaded) mergeLoad();
   if (isHearing && !hearingKbLoaded) loadHearingKb();
