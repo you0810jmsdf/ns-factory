@@ -2,13 +2,15 @@
 // 形の計算は wallet_bifold.js、描くのは wallet_gl.js。この画面は入れ物（root）の中だけに作る。
 import { bifoldParams, bifoldParts, bifoldChecks, bifoldMesh, fitSpine, bifoldSection } from './wallet_bifold.js';
 import { createWalletRenderer, WALLET_MATERIALS } from './wallet_gl.js';
-import { buildBifoldPatternDoc } from './wallet_pattern.js';
+import { buildBifoldPatternDoc, buildGatePatternDoc } from './wallet_pattern.js';
+import { gateParams, gateParts, gateMesh } from './cardcase_gate.js';
 
 export const WS_TEMPLATES = [
   { id: 'card4-coin', name: '二つ折り：カード4段＋小銭入れ', note: '手本：N\'s factory のハーフウォレット', set: { slots: 4, coin: true, coinType: 'flap' } },
   { id: 'card3-coin', name: '二つ折り：カード3段＋小銭入れ', note: 'カードを減らして薄く', set: { slots: 3, coin: true, coinType: 'flap' } },
   { id: 'card4-box', name: '二つ折り：カード4段＋箱型の小銭入れ', note: 'コインボックスリフィルと同じ作り。縦・横を選べる', set: { slots: 4, coin: true, coinType: 'box' } },
   { id: 'card4', name: '二つ折り：カード4段（小銭入れなし）', note: '右の面は札入れだけ', set: { slots: 4, coin: false } },
+  { id: 'gate-card6', kind: 'gate', name: '観音開きのカード入れ（4面）', note: '名刺の窓6つ・紙の窓1つ・パスポート2冊。立体・革の色・型紙まで（大きさは手本のまま・変えるのはこれから）', set: {} },
 ];
 const CSS = `
 .ws{display:flex;height:100%;min-height:560px;background:#16171a;color:#e8e4dc;font:13px/1.5 system-ui,'Yu Gothic UI',sans-serif}
@@ -76,12 +78,13 @@ export function createWalletStudio(root, opts = {}) {
     step('⑦', '型紙を描く', '縫い穴つき', patBox));
   /* ---- 右：立体 ---- */
   const cv = el('canvas'), range = el('input', { type: 'range', min: '0', max: '180', value: String(state.theta) }), info = el('div', { class: 'ws-info' });
-  const view = (label, th, cam, key) => el('button', { class: 'ws-btn', 'data-ws': 'view-' + key, onclick: () => { state.theta = th; range.value = String(th); state.cam = { ...state.cam, ...cam, fit: cam.fit }; redraw(); } }, label);
+  const view = (label, th, cam, key) => el('button', { class: 'ws-btn', 'data-ws': 'view-' + key, onclick: () => { state.theta = th; range.value = String(th); state.cam = { ...state.cam, ...cam, fit: isGate() && th === 0 ? 1.05 : cam.fit }; redraw(); } }, label);   /* 観音開きは見開きが横に長いので、平らのときは引いて映す */
   const bar = el('div', { class: 'ws-bar' }, el('b', { style: 'color:#e2c48e' }, '⑥ 立体で開け閉め'), ' 開き', range,
     view('開いた', 45, { yaw: 0.2, pitch: 0.75, fit: 0.8 }, 'open'), view('平ら', 0, { yaw: 0, pitch: 1.0, fit: 0.74 }, 'flat'), view('閉じた', 180, { yaw: -0.65, pitch: 0.5, fit: 0.95 }, 'closed'), view('背の側', 180, { yaw: -2.35, pitch: 0.42, fit: 0.95 }, 'back'));   /* data-ws＝画面内チュートリアル（やってみせる）の台本が押す目印 */
   const secBox = el('div', { class: 'ws-sec', style: 'display:none' }), ovBox = secBox;
   const secBtn = el('button', { class: 'ws-btn', 'data-ws': 'section', onclick: () => showOverlay(state.overlay === 'section' ? null : 'section') }, '断面図');
-  bar.append(secBtn);
+  const pngBtn = el('button', { class: 'ws-btn', 'data-ws': 'png', title: '今の立体を PNG で保存します（下に寸法と革の名前を書き込みます）', onclick: () => savePng() }, 'PNG で保存');
+  bar.append(secBtn, pngBtn);
   function showOverlay(kind) { state.overlay = kind; state.section = kind === 'section'; secBtn.classList.toggle('main', kind === 'section'); secBox.style.display = kind ? 'block' : 'none'; if (kind === 'section') renderSection(); if (kind === 'pattern') renderPattern(); }
   const cvBox = el('div', { class: 'ws-cv' }, cv, secBox, el('div', { class: 'ws-tip' }, 'ドラッグで回す・ホイールで寄る・パーツを押すと革と厚みを選べる'));
   root.innerHTML = ''; root.append(el('div', { class: 'ws' }, steps, el('div', { class: 'ws-view' }, bar, cvBox, info)));
@@ -94,6 +97,11 @@ export function createWalletStudio(root, opts = {}) {
   const loadImg = id => { if (imgs.has(id)) return imgs.get(id); const t = texOf(id); const pr = new Promise(res => { if (!t) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = base + t.file; }); imgs.set(id, pr); return pr; };
   const texUrl = id => { const t = texOf(id); return t ? base + t.file : ''; };
   const leatherOf = key => state.leather[key] || defTex;
+  /* ひな形の作り：gate＝観音開きのカード入れ（cardcase_gate.js）、それ以外は二つ折り財布（wallet_bifold.js） */
+  const isGate = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'gate';
+  const partsOf = () => isGate() ? gateParts() : bifoldParts(state.params);
+  const paramsOf = input => isGate() ? gateParams({ ...state.thick }) : bifoldParams(input);   /* 観音開きは手本の寸法のまま（財布の大きさを混ぜない）。厚みだけ渡す */
+  const meshOf = (input, th) => isGate() ? gateMesh({ ...state.thick }, th) : bifoldMesh(input, th);
 
   /* ---- ① ひな形 ---- */
   function buildTemplates() {
@@ -107,8 +115,9 @@ export function createWalletStudio(root, opts = {}) {
     return el('div', {}, el('div', { class: 'ws-row' }, el('label', {}, label), inp), note ? el('p', { class: 'ws-note' }, note) : '');
   };
   function buildSize() {
-    const p = bifoldParams(state.params);
     sizeBox.innerHTML = '';
+    if (isGate()) { const g = gateParams(); sizeBox.append(el('p', { class: 'ws-note' }, `手本の型紙の寸法：見開き ${g.s.end.toFixed(1)} × ${g.height} mm（面 ${g.panelW} mm × 4・背 ${g.spineSide}／${g.spineCenter}／${g.spineSide} mm・角 R${g.corner}）。大きさを変えるのはこれから`)); return; }
+    const p = bifoldParams(state.params);
     sizeBox.append(num('片面の幅（外装の折り線から端）', 'panelW', 90, 130, 0.5), num('高さ', 'height', 85, 130, 0.5),
       num('角の丸み（半径）', 'corner', 2, 15, 0.5, state.params, '手本の型紙は 5 mm。内側のパーツ・小銭入れのかぶせの角も一緒に変わる'),
       el('p', { class: 'ws-note', style: 'margin-top:8px;font-weight:700' }, '外形のふくらみ（辺の真ん中で外へ出す量・片面ごと）'),
@@ -119,6 +128,7 @@ export function createWalletStudio(root, opts = {}) {
   /* ---- ③ パーツ ---- */
   function buildParts() {
     partsBox.innerHTML = '';
+    if (isGate()) { const g = gateParams(); partsBox.append(el('p', { class: 'ws-note' }, `P1・P4 を内へ折ってから、中央の背で閉じる。重なり（下から）P3・P4・P1・P2。名刺の窓 6 つ（P1〜P3）・紙の窓 1 つ（P4）・パスポートのポケット 2 つ（P1・P4 のしきりの下）。入口は全部背の側。窓のフィルム（${g.tFilm} mm）は厚みに入れてあるが、立体には描いていない`)); return; }
     const sel = el('select', { 'data-ws': 'slots' }); for (let n = 1; n <= 5; n++) sel.add(new Option(n + ' 段', String(n), false, n === state.params.slots));
     sel.onchange = () => { state.params.slots = Number(sel.value); buildAll(); };
     const chk = (label, key) => { const c = el('input', { type: 'checkbox' }); c.checked = !!state.params[key]; c.onchange = () => { state.params[key] = c.checked; buildAll(); }; return el('div', { class: 'ws-row' }, el('label', {}, label), c); };
@@ -138,7 +148,7 @@ export function createWalletStudio(root, opts = {}) {
   const thickVal = (part, p) => { if (part.thick.startsWith('tPockets.')) { const k = Number(part.thick.split('.')[1]); return (state.thick.tPockets && state.thick.tPockets[k]) || p.tPocket; } return state.thick[part.thick] ?? p[part.thick] ?? (part.thick === 'tCoinFront' ? p.tCoin : part.thick === 'tGusset' ? 0.6 : 1); };
   const setThick = (part, v) => { if (part.thick.startsWith('tPockets.')) { const k = Number(part.thick.split('.')[1]); state.thick.tPockets = state.thick.tPockets || []; state.thick.tPockets[k] = v; } else state.thick[part.thick] = v; };
   function buildList() {
-    const p = bifoldParams({ ...state.params, ...state.thick }), parts = bifoldParts(state.params);
+    const p = paramsOf({ ...state.params, ...state.thick }), parts = partsOf();
     listBox.innerHTML = '';
     const tb = el('table', { class: 'ws-parts' });
     for (const part of parts) {
@@ -158,22 +168,23 @@ export function createWalletStudio(root, opts = {}) {
   function selectPart(key) { state.selected = state.selected === key ? null : key; buildList(); R && R.setHighlight(state.selected); redraw(false); }
   function buildPicker() {
     pickBox.innerHTML = ''; const key = state.selected; if (!key) return;
-    const part = bifoldParts(state.params).find(x => x.key === key); if (!part) return;
+    const part = partsOf().find(x => x.key === key); if (!part) return;
     const q = el('input', { type: 'search', placeholder: '革の名前・色で探す（例：ブラウン、ヌメ）', value: state.query || '' }), grid = el('div', { class: 'ws-grid' });
     const fill = () => { grid.innerHTML = ''; const w = q.value.trim(); for (const t of textures.filter(t => !w || (t.name + ' ' + (t.sub || '') + ' ' + (t.tags || []).join(' ')).includes(w))) grid.append(el('button', { class: leatherOf(key) === t.id ? 'on' : '', title: t.name + (t.sub ? '（' + t.sub + '）' : ''), style: `background-image:url('${base + t.file}')`, onclick: () => { state.leather[key] = t.id; buildList(); redraw(); } })); };
     q.oninput = () => { state.query = q.value; fill(); }; fill();
-    const all = el('button', { class: 'ws-btn', onclick: () => { const id = leatherOf(key); for (const x of bifoldParts(state.params)) state.leather[x.key] = id; buildList(); redraw(); } }, 'この革を全部のパーツに');
+    const all = el('button', { class: 'ws-btn', onclick: () => { const id = leatherOf(key); for (const x of partsOf()) state.leather[x.key] = id; buildList(); redraw(); } }, 'この革を全部のパーツに');
     pickBox.append(el('div', { class: 'ws-pick' }, el('div', { style: 'margin:0 0 6px;color:#e2c48e' }, `「${part.name}」の革`), q, grid, el('div', { class: 'ws-row', style: 'margin-top:6px' }, all)));
   }
   /* ---- ⑦ 型紙 ---- */
   function buildPattern() {
     patBox.innerHTML = '';
+    secBtn.style.display = isGate() ? 'none' : ''; if (isGate() && state.overlay === 'section') showOverlay(null);   /* 観音開きは断面図がまだ無い（型紙の下見は出せる） */
     const view = el('button', { class: 'ws-btn main', 'data-ws': 'patView', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
     patBox.append(el('div', { class: 'ws-row' }, view));
     if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'patOpen', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
-    patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + bifoldParams(state.params).stitchPitch + ' mm・縁から 2.5 mm）。重ねて縫う部品どうしで穴の位置がそろう'));
+    patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + paramsOf(state.params).stitchPitch + ' mm・縁から 2.5 mm）。重ねて縫う部品どうしで穴の位置がそろう' + (isGate() ? '。内装の窓は、内装の中の線（一緒に抜く）' : '')));
   }
-  const patternDoc = () => buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });
+  const patternDoc = () => isGate() ? buildGatePatternDoc({ ...state.thick }, { tools: opts.tools }) : buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });   /* 観音開きは手本の寸法のまま・厚みだけ渡す（立体と同じ） */
   /* 型紙の下見（SVG）：輪郭＝黒、折り線＝黄の破線、縫い線＝灰、穴＝赤の短い線（菱目の向き）、ホック＝丸 */
   function renderPattern() {
     const r = patternDoc(), d = r.doc, ns = 'http://www.w3.org/2000/svg';
@@ -253,9 +264,9 @@ export function createWalletStudio(root, opts = {}) {
     if (!R) return; if (busy) { again = true; return; } busy = true;
     const r = cvBox.getBoundingClientRect(), dpr = Math.min(2, (doc.defaultView && doc.defaultView.devicePixelRatio) || 1);
     cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
-    const input = { ...state.params, ...state.thick }, mesh = bifoldMesh(input, state.theta * Math.PI / 180);
-    const parts = bifoldParts(state.params), looks = { thread: { ...WALLET_MATERIALS.thread, tint: hexLin(state.thread) }, metal: WALLET_MATERIALS.metal };
-    const p = bifoldParams(input); p.cardColors.forEach((h, i) => { looks['card' + i] = { tint: hexLin(h), spec: 0.6, gloss: 50 }; });
+    const input = { ...state.params, ...state.thick }, mesh = meshOf(input, state.theta * Math.PI / 180);
+    const parts = partsOf(), looks = { thread: { ...WALLET_MATERIALS.thread, tint: hexLin(state.thread) }, metal: WALLET_MATERIALS.metal, paper: { tint: hexLin('#f7f5ef'), spec: 0.2, gloss: 10 }, passport: { tint: hexLin('#22304f'), spec: 0.3, gloss: 20 } };
+    const p = paramsOf(input); p.cardColors.forEach((h, i) => { looks['card' + i] = { tint: hexLin(h), spec: 0.6, gloss: 50 }; });
     for (const part of parts) {
       const im = await loadImg(leatherOf(part.key));
       looks[part.key] = { img: im, tint: [1, 1, 1], mm: 40, bump: 0.12, spec: 0.4, gloss: 24 };
@@ -265,8 +276,13 @@ export function createWalletStudio(root, opts = {}) {
     if (state.cam.fit) { const b = mesh.bounds, c = [0, 1, 2].map(k => (b.min[k] + b.max[k]) / 2), span = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]), asp = cv.width / cv.height; state.cam = { ...state.cam, target: c, dist: span / 2 / Math.tan(state.cam.fov / 2) / Math.min(1, asp) * state.cam.fit }; }
     if (rebuild || !lastMesh) { R.setScene(mesh, looks); lastMesh = mesh; } else R.setScene(lastMesh, looks);
     range.value = String(state.theta); R.setHighlight(state.selected); R.render(state.cam);
-    const closed = bifoldMesh(input, Math.PI).info, checks = bifoldChecks(input);
     info.innerHTML = '';
+    if (isGate()) {
+      const g = gateMesh({ ...state.thick }, Math.PI).info;
+      info.append(el('span', {}, '閉じた厚み ', el('b', {}, g.closedThickness + ' mm')), el('span', {}, '背の角の丸み 半径 ', el('b', {}, g.rSide + '／' + g.rCenter + ' mm')), el('span', { class: 'ws-note' }, '開け閉め：つまみの前半で P1・P4 を折り、後半で中央の背を閉じる'));
+      busy = false; if (again) { again = false; redraw(); } return;
+    }
+    const closed = bifoldMesh(input, Math.PI).info, checks = bifoldChecks(input);
     info.append(el('span', {}, '閉じた厚み ', el('b', {}, closed.closeDeg >= 179 ? closed.closedThickness + ' mm' : '—（閉じきれない）')), el('span', {}, '背の丸み 半径 ', el('b', {}, closed.spineR + ' mm')),
       el('span', { class: closed.closeDeg >= 179 ? 'ws-ok' : 'ws-ng' }, closed.closeDeg >= 179 ? '閉じきれる' : `中身が厚く閉じきれない（口の側が ${(180 - closed.closeDeg).toFixed(0)}° 開く）`));
     for (const c of checks) info.append(el('span', { class: c.ok ? 'ws-ok' : c.warn ? 'ws-warn' : 'ws-ng' }, `${c.ok ? '✓' : c.warn ? '⚠ 注意：' : '✗'} ${c.label} ${c.value}`));
@@ -278,14 +294,39 @@ export function createWalletStudio(root, opts = {}) {
     busy = false; if (again) { again = false; redraw(); }
   }
   let lastMesh = null;
+  /* ---- PNG で保存：今の立体の下に、寸法・革・糸を書いた帯を付ける（事業主 2026-12-15「イメージ図を PNG で保存」「寸法情報も伝えたい」） ---- */
+  function pngLines() {
+    const tpl = WS_TEMPLATES.find(t => t.id === state.tpl) || WS_TEMPLATES[0], input = { ...state.params, ...state.thick }, lines = [];
+    if (isGate()) { const g = gateParams({ ...state.thick }), c = gateMesh({ ...state.thick }, Math.PI).info; lines.push(`寸法：見開き ${g.s.end.toFixed(1)} × ${g.height} mm ／ 面 ${g.panelW} × ${g.height} mm × 4 ／ 背 ${g.spineSide}・${g.spineCenter}・${g.spineSide} mm ／ 閉じた厚み ${c.closedThickness} mm`); }
+    else { const p = bifoldParams(input), c = bifoldMesh(input, Math.PI).info; lines.push(`寸法：開いた外装 ${(2 * p.panelW + p.spineOut).toFixed(1)} × ${p.height} mm ／ 片面 ${p.panelW} × ${p.height} mm ／ 閉じた厚み ${c.closeDeg >= 179 ? c.closedThickness + ' mm' : '—（閉じきれない）'}`); }
+    const p = paramsOf(input), thick = part => { const v = Number(thickVal(part, p)); return Number.isFinite(v) ? `（${v.toFixed(1)} mm）` : ''; };   /* 厚みは一覧表と同じ求め方 */
+    lines.push('革：' + partsOf().map(x => `${x.name} ${(texOf(leatherOf(x.key)) || {}).name || ''}${thick(x)}`).join(' ／ '));
+    const th = stitchColors.find(c => c.hex.toLowerCase() === state.thread.toLowerCase());
+    lines.push(`糸：${th ? th.label + ' ' + th.jp : state.thread} ／ 開き ${state.theta}° ／ 色と質感は画面の見え方です（実物の革とは違うことがあります）`);
+    return { title: tpl.name + "（N's CAD）", lines };
+  }
+  async function savePng() {
+    if (!R) return; await redraw(false);
+    const W = cv.width, H = cv.height, k = Math.max(1, W / 1100), { title, lines } = pngLines(), off = doc.createElement('canvas'), g = off.getContext('2d');
+    const font = (px, b) => `${b ? '700 ' : ''}${Math.round(px * k)}px system-ui,'Yu Gothic UI','Meiryo',sans-serif`, pad = 16 * k, maxW = W - pad * 2;
+    g.font = font(14); const rows = []; for (const t of lines) { let cur = ''; for (const piece of t.split(' ／ ')) { const next = cur ? cur + ' ／ ' + piece : piece; if (cur && g.measureText(next).width > maxW) { rows.push(cur); cur = '　' + piece; } else cur = next; } rows.push(cur); }
+    const band = Math.round((40 + 22 * rows.length) * k); off.width = W; off.height = H + band;
+    g.drawImage(cv, 0, 0); g.fillStyle = '#16171a'; g.fillRect(0, H, W, band);
+    g.fillStyle = '#e2c48e'; g.font = font(17, true); g.fillText(title, pad, H + 28 * k);
+    g.fillStyle = '#e8e4dc'; g.font = font(14); rows.forEach((t, i) => g.fillText(t, pad, H + (28 + 22 * (i + 1)) * k));
+    const blob = await new Promise(r => off.toBlob(r, 'image/png')); if (!blob) return;
+    const name = `${(WS_TEMPLATES.find(t => t.id === state.tpl) || {}).name || 'wallet'}_開き${state.theta}度.png`.replace(/[\\/:*?"<>|（）\s]+/g, '_');
+    if (opts.onSavePng) return opts.onSavePng(blob, name);
+    const url = URL.createObjectURL(blob), a = doc.createElement('a'); a.href = url; a.download = name; doc.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
   range.oninput = () => { state.theta = Number(range.value); redraw(); };
   let drag = null;
   cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, c: { ...state.cam }, moved: false }; cv.setPointerCapture && cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (!drag.moved) return; state.cam = { ...drag.c, fit: 0, yaw: drag.c.yaw - dx * 0.01, pitch: Math.max(-1.5, Math.min(1.5, drag.c.pitch + dy * 0.01)) }; R && R.render(state.cam); };
-  cv.onpointerup = e => { const d = drag; drag = null; if (!d || d.moved || !R) return; const r = cv.getBoundingClientRect(), k = cv.width / r.width; const m = R.pick((e.clientX - r.left) * k, (e.clientY - r.top) * k); const key = m && m.replace(/^edge:/, ''); if (key && bifoldParts(state.params).some(x => x.key === key)) selectPart(key); };
+  cv.onpointerup = e => { const d = drag; drag = null; if (!d || d.moved || !R) return; const r = cv.getBoundingClientRect(), k = cv.width / r.width; const m = R.pick((e.clientX - r.left) * k, (e.clientY - r.top) * k); const key = m && m.replace(/^edge:/, ''); if (key && partsOf().some(x => x.key === key)) selectPart(key); };
   cv.onwheel = e => { e.preventDefault(); state.cam = { ...state.cam, fit: 0, dist: state.cam.dist * (e.deltaY > 0 ? 1.1 : 0.9) }; R && R.render(state.cam); };
-  const snapshot = () => ({ template: state.tpl, params: bifoldParams({ ...state.params, ...state.thick }), leather: Object.fromEntries(bifoldParts(state.params).map(x => [x.key, leatherOf(x.key)])), thread: state.thread });
+  const snapshot = () => ({ template: state.tpl, params: paramsOf({ ...state.params, ...state.thick }), leather: Object.fromEntries(partsOf().map(x => [x.key, leatherOf(x.key)])), thread: state.thread });
   function buildAll() { buildTemplates(); buildSize(); buildParts(); buildList(); buildPattern(); redraw(); }
   buildAll();
-  return { state, redraw, renderSection, showOverlay, patternDoc, rebuild: buildAll, selectPart, snapshot, renderer: R };
+  return { state, redraw, renderSection, showOverlay, patternDoc, rebuild: buildAll, selectPart, snapshot, renderer: R, savePng, pngLines };
 }

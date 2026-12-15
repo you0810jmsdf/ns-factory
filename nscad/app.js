@@ -6487,9 +6487,10 @@ function openWalletStudio() {
   walletStudio = createWalletStudio($('wsRoot'), { textures: TEXTURES, base: './', stitchColors: DATA_STITCH_COLORS.stitchColors, tools: loadTools(), onPattern: r => {
     if (!supportGate('wallet')) return;
     const built = r && r.doc; if (!built || !validateDoc(built)) { $('hint').textContent = t('localDesignInvalid'); return; }
-    dlg.close(); newTab(t('walletCard'));
+    const gate = built.walletStudio?.tpl === 'gate';   /* 観音開きのカード入れ（2026-12-15 事業主A：型紙まで作って公開） */
+    dlg.close(); newTab(t(gate ? 'gateTab' : 'walletCard'));
     cancel(); commit(() => { doc = built; selected.clear(); manualNext = null; nodeSel = null; refreshTools(); }); tabs[activeTab].doc = doc; pairLines = []; renderLayers(); renderSeams(); fit();
-    $('hint').textContent = t('walletDone', { n: built.parts.length, h: built.holes.length }); countUse('wallet_pattern');
+    $('hint').textContent = t(gate ? 'gateDone' : 'walletDone', { n: built.parts.length, h: built.holes.length }); countUse(gate ? 'gate_pattern' : 'wallet_pattern');
   } });
 }
 /* 字幕の帯：財布の画面（showModal＝いちばん上の層）が開いている間の再生は、帯を窓の中へ移す（窓の下に隠れて見えないため）。閉じたら元の場所（図面のタブの下）へ */

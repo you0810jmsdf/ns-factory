@@ -7,6 +7,7 @@ import { newDoc, defaultTools, arcLength, projectOnPath, pointAtLength, flattenS
 import { pointInPolygon } from './sim3d.js';
 import { roundedPath, holesAlong } from './wallet_builder.js';
 import { bifoldParams, snapPoint, bifoldOutlines, boxGeom, boxUV } from './wallet_bifold.js';
+import { gateParams, gateWindows } from './cardcase_gate.js';
 
 const wpR1 = v => Math.round(v * 10) / 10;
 const wpSmooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -105,13 +106,69 @@ export function bifoldPatternPlan(input = {}) {
 
 /** 型紙の文書（N's CAD の新しいタブに入れるもの）。tools：N's CAD の道具の一覧（無ければ既定）。 */
 export function buildBifoldPatternDoc(input = {}, { tools = defaultTools(), gap = 10 } = {}) {
-  const plan = bifoldPatternPlan(input), { p } = plan, doc = newDoc(); doc.tools = tools;
+  const plan = bifoldPatternPlan(input), { p } = plan;
+  const rows = [['outer'], ['inner'], plan.parts.filter(q => q.id.startsWith('pocket')).map(q => q.id), plan.parts.filter(q => /^coin|^gusset/.test(q.id)).map(q => q.id)].filter(r => r.length);
+  const head = `二つ折り財布の型紙：片面 ${p.panelW}×${p.height} mm・背 ${p.spineOut} mm（内装 ${p.spineIn} mm）・菱目 ${p.stitchPitch} mm・縁から ${p.stitchInset} mm` + ((p.bulgeTop || p.bulgeBottom || p.bulgeSide) ? `・外形のふくらみ 上 ${p.bulgeTop || 0}／下 ${p.bulgeBottom || 0}／外の端 ${p.bulgeSide || 0} mm（背のつなぎ 半径 ${p.spineBlend} mm）` : '');
+  return planToDoc(plan, { tools, gap, rows, head, role: 'wallet-' });
+}
+
+/* ---------- 観音開きのカード入れ（cardcase_gate.js と同じ寸法・同じ縫い線） ----------
+ * 座標 S＝表革の内側から見た見開き（x＝左端から・y＝上の辺から下へ）。面 P1〜P4 の左端は gateParams の s.P1〜s.P4。
+ * 縫い：①外周 1 本（表革と、その下に重なる内装・しきり・ポケットの裏をすべて通す）②P2・P3 の背の側の縦と真ん中の横（内装＋ポケットの裏だけ。表には出さない）
+ *       ③窓のまわり（窓の縁から 2 mm・内装＋フィルム）。 */
+const gpFILM = 5;   /* フィルムは窓より各辺 5 mm 大きく（窓の縫いの 3 mm 外まで）。仮の数字 */
+export function gatePatternPlan(input = {}) {
+  const p = gateParams(input), W = p.panelW, H = p.height, S = p.s, ins = p.stitchInset, cr = p.corner;
+  const rect = (x0, x1, y0, y1, rad = {}) => poly([P(x0, y0, rad.tl || 0), P(x1, y0, rad.tr || 0), P(x1, y1, rad.br || 0), P(x0, y1, rad.bl || 0)]);
+  const all = r => ({ tl: r, tr: r, br: r, bl: r });
+  const parts = [], seams = [], part = o => { parts.push({ folds: [], marks: [], cut: [], ...o }); return o.id; };
+  part({ id: 'outer', name: '表革（外装）', t: p.tOut, outline: rect(0, S.end, 0, H, all(cr)), order: 1,
+    folds: [S.A, S.P2, S.C, S.P3, S.B, S.P4].map(x => ({ x1: x, y1: -2, x2: x, y2: H + 2, deg: 90 })), maps: { S: (x, y) => [x, y] } });
+  const inners = [], dividers = [], linings = [], films = [];
+  for (const k of [1, 2, 3, 4]) {
+    const s0 = S['P' + k], rad = k === 1 ? { tl: cr, bl: cr } : k === 4 ? { tr: cr, br: cr } : {}, maps = { S: (x, y) => [x - s0, y] }, wins = gateWindows(p, k);
+    inners.push(part({ id: 'inner' + k, name: `内装 P${k}`, t: p.tIn, outline: rect(0, W, 0, H, rad), cuts: wins.map(w => rect(w.u0, w.u1, H - w.v1, H - w.v0, all(w.r))), maps, order: 2 }));
+    if (k === 1 || k === 4) dividers.push(part({ id: 'divider' + k, name: `しきり P${k}`, t: p.tDiv, outline: rect(0, W, 0, H, rad), maps, order: 3 }));
+    if (k === 2 || k === 3) linings.push(part({ id: 'lining' + k, name: `ポケットの裏 P${k}`, t: p.tLining, outline: rect(0, W, 0, H, rad), maps, order: 3 }));
+    wins.forEach((w, j) => {
+      const fx = s0 + w.u0 - gpFILM, fy = H - w.v1 - gpFILM, id = 'film' + k + (wins.length > 1 ? 'ab'[j] : '');
+      films.push(part({ id, name: `フィルム P${k}${wins.length > 1 ? (j === 0 ? '下' : '上') : ''}`, t: p.tFilm, outline: rect(0, w.u1 - w.u0 + 2 * gpFILM, 0, w.v1 - w.v0 + 2 * gpFILM, all(w.r + gpFILM)), maps: { S: (x, y) => [x - fx, y - fy] }, order: 4 }));
+      /* 窓の縫い：窓の縁から 2 mm 外・内装とフィルム */
+      seams.push({ key: 'W' + k + j, src: 'S', split: true, shape: rect(s0 + w.u0 - 2, s0 + w.u1 + 2, H - w.v1 - 2, H - w.v0 + 2, all(w.r + 2)), parts: ['inner' + k, id] });
+    });
+    if (k === 2 || k === 3) {   /* 背の側の縦（入口でない辺）と真ん中の横：内装とポケットの裏だけ。端の穴は外周の縫い・縦の縫いの穴と重なるので落とす */
+      seams.push({ key: 'U' + k, src: 'S', split: true, trim: 'both', shape: poly([P(s0 + ins, ins), P(s0 + ins, H - ins)], false), parts: ['inner' + k, 'lining' + k] });
+      seams.push({ key: 'M' + k, src: 'S', split: true, trim: 'start', shape: poly([P(s0 + ins, H / 2), P(s0 + W - ins, H / 2)], false), parts: ['inner' + k, 'lining' + k] });
+    }
+  }
+  const r0 = Math.max(0.5, cr - ins);
+  seams.unshift({ key: 'LOOP', src: 'S', split: true, shape: rect(ins, S.end - ins, ins, H - ins, all(r0)), parts: ['outer', ...inners, ...dividers, ...linings] });
+  const notes = [
+    `閉じ方：P1 を P2 へ、P4 を P3 へ内へ折ってから、中央の背で閉じる。入口は背の側（P1〜P3 は右の辺・P4 は左の辺）`,
+    `表に出る縫い目は外周の 1 本だけ。P2・P3 の背の側の縦と真ん中の横は、内装とポケットの裏だけを縫ってから表革に貼る`,
+    `フィルムは窓より各辺 ${gpFILM} mm 大きい仮の大きさ。ポケットの裏の厚み ${p.tLining} mm も仮の数字`,
+  ];
+  return { p, parts, seams, notes, rows: [['outer'], inners, [dividers[0], ...linings, dividers[1]], films], sizes: { W, H, end: S.end } };
+}
+
+/** 観音開きのカード入れの型紙の文書 */
+export function buildGatePatternDoc(input = {}, { tools = defaultTools(), gap = 10 } = {}) {
+  const plan = gatePatternPlan(input), { p } = plan;
+  const head = `観音開きのカード入れの型紙：見開き ${wpR1(p.s.end)}×${p.height} mm・面 ${p.panelW} mm × 4・背 ${p.spineSide}／${p.spineCenter}／${p.spineSide} mm・菱目 ${p.stitchPitch} mm・縁から ${p.stitchInset} mm`;
+  const r = planToDoc(plan, { tools, gap, rows: plan.rows, head, role: 'gate-' });
+  r.doc.walletStudio = { tpl: 'gate', params: p };
+  return r;
+}
+
+/** 型紙の計画（部品と縫い線）から N's CAD の文書を作る（二つ折り財布・観音開きのカード入れで共用）。rows：部品の id の並び（1 行ずつ）。
+ *  部品の cuts（窓など、部品の中を抜く閉じた線）は、輪郭と一緒にその部品の線に入れる。 */
+function planToDoc(plan, { tools, gap, rows, head, role }) {
+  const { p } = plan, doc = newDoc(); doc.tools = tools;
   const tool = tools.find(t => t.kind === 'diamond' && Math.abs(t.pitch - p.stitchPitch) < 0.2) || tools.find(t => t.kind === 'diamond') || tools[0];
   let sn = 1, pn = 1, hn = 1; const sid = () => 's' + sn++;
-  /* 1) 縫い線ごとに穴を一度だけ並べる */
-  const seamHoles = plan.seams.map(sm => ({ sm, holes: holesAlong(sm.shape, p.stitchPitch, 0), pts: flat(sm.shape), len: arcLength(sm.shape) }));
+  /* 1) 縫い線ごとに穴を一度だけ並べる（trim：'start' は始めの穴、'both' は両端の穴を落とす＝別の縫い線の穴と重ならないように） */
+  const seamHoles = plan.seams.map(sm => { const len = arcLength(sm.shape), hs = holesAlong(sm.shape, p.stitchPitch, 0).filter(h => !(sm.trim && h.s < 1e-6) && !(sm.trim === 'both' && h.s > len - 1e-6)); return { sm, holes: hs, pts: flat(sm.shape), len }; });
   /* 2) 部品ごとに：輪郭・折り・印・その部品を通る縫い線の穴 */
-  const rows = [['outer'], ['inner'], plan.parts.filter(q => q.id.startsWith('pocket')).map(q => q.id), plan.parts.filter(q => /^coin|^gusset/.test(q.id)).map(q => q.id)].filter(r => r.length);
   let y = 14; const summary = [];
   for (const row of rows) {
     let x = 0, rowH = 0;
@@ -119,7 +176,8 @@ export function buildBifoldPatternDoc(input = {}, { tools = defaultTools(), gap 
       const pt = plan.parts.find(q => q.id === id), ol = flat(pt.outline), bx0 = Math.min(...ol.map(q => q.x)), by0 = Math.min(...ol.map(q => q.y)), bw = Math.max(...ol.map(q => q.x)) - bx0, bh = Math.max(...ol.map(q => q.y)) - by0;
       const dx = x - bx0, dy = y - by0, mv = (px, py) => ({ x: px + dx, y: py + dy });
       const outline = { id: sid(), layer: 'pattern', ...wpMovePath(pt.outline, dx, dy) }; doc.shapes.push(outline);
-      doc.parts.push({ id: pt.id, name: pt.name, thickness: pt.t, shapeIds: [outline.id], color: null, order: pt.order || (pt.id === 'outer' ? 1 : 2), role: 'wallet-' + pt.id });
+      const cuts = (pt.cuts || []).map(c => { const s = { id: sid(), layer: 'pattern', ...wpMovePath(c, dx, dy) }; doc.shapes.push(s); return s.id; });
+      doc.parts.push({ id: pt.id, name: pt.name, thickness: pt.t, shapeIds: [outline.id, ...cuts], color: null, order: pt.order || (pt.id === 'outer' ? 1 : 2), role: role + pt.id });
       doc.shapes.push(bw < 40 ? { id: sid(), layer: 'guide', type: 'text', x: x + bw / 2 + 1, y: y + 4, text: `${pt.name} ${wpR1(bw)}×${wpR1(bh)}`, sizeMm: 2.5, angleDeg: 90 } : { id: sid(), layer: 'guide', type: 'text', x: x + 3, y: y + Math.min(bh - 2, 7), text: `${pt.name} ${wpR1(bw)}×${wpR1(bh)}`, sizeMm: 3, angleDeg: 0 });
       for (const f of pt.folds) { const a = mv(f.x1, f.y1), b = mv(f.x2, f.y2); doc.shapes.push({ id: sid(), layer: 'pattern', type: 'fold', x1: a.x, y1: a.y, x2: b.x, y2: b.y, angleDeg: f.deg || 180, partId: pt.id, inner: true }); }
       for (const m of pt.marks) if (m.kind === 'snap') { const c = mv(m.x, m.y); doc.shapes.push({ id: sid(), layer: 'guide', type: 'circle', cx: c.x, cy: c.y, r: 1.5 }); doc.shapes.push({ id: sid(), layer: 'guide', type: 'text', x: c.x + 3, y: c.y + 1, text: 'ホック', sizeMm: 2.5, angleDeg: 0 }); }
@@ -138,7 +196,6 @@ export function buildBifoldPatternDoc(input = {}, { tools = defaultTools(), gap 
     }
     y += rowH + gap + 4;
   }
-  const head = `二つ折り財布の型紙：片面 ${p.panelW}×${p.height} mm・背 ${p.spineOut} mm（内装 ${p.spineIn} mm）・菱目 ${p.stitchPitch} mm・縁から ${p.stitchInset} mm` + ((p.bulgeTop || p.bulgeBottom || p.bulgeSide) ? `・外形のふくらみ 上 ${p.bulgeTop || 0}／下 ${p.bulgeBottom || 0}／外の端 ${p.bulgeSide || 0} mm（背のつなぎ 半径 ${p.spineBlend} mm）` : '');
   doc.shapes.push({ id: sid(), layer: 'guide', type: 'text', x: 0, y: 5, text: head, sizeMm: 3.5, angleDeg: 0 });
   doc.walletStudio = { params: p };
   return { doc, summary, notes: plan.notes, holes: doc.holes.length };
@@ -164,6 +221,19 @@ function holeLinesFor(pt, sm, holes, pts, len, plan, ol) {
     const srt = keep.sort((u, v) => u.s - v.s), runs = [[srt[0]]];
     for (let i = 1; i < srt.length; i++) { const q = srt[i], r = runs[runs.length - 1], z = r[r.length - 1]; if (Math.hypot(q.x - z.x, q.y - z.y) < p.stitchPitch * 1.8) r.push(q); else runs.push([q]); }
     return runs.map(r => ({ pts: r.length > 1 ? r.map(({ x, y }) => ({ x, y })) : [{ x: r[0].x, y: r[0].y - 0.5 }, { x: r[0].x, y: r[0].y + 0.5 }], holes: r }));
+  }
+  if (sm.split) { /* 1 本の縫い線が部品を何度も出入りする（観音開きの外周）：穴の続いている所ごとに分け、その区間の縫い線をなぞる。閉じた線は、終わりと始めをつなぐ */
+    const srt = hs.slice().sort((u, v) => u.s - v.s), gapMax = p.stitchPitch * 1.8, runs = [[srt[0]]];
+    for (let i = 1; i < srt.length; i++) { const z = runs.at(-1).at(-1); if (srt[i].s - z.s < gapMax) runs.at(-1).push(srt[i]); else runs.push([srt[i]]); }
+    if (sm.shape.closed && runs.length > 1 && srt[0].s + len - srt.at(-1).s < gapMax) runs[0] = [...runs.pop().map(h => ({ ...h, s: h.s - len })), ...runs[0]];
+    /* 平らにした点の列（pts）の上の長さ → 点。閉じた線は 1 周を足して、始めの点に戻す */
+    const ring = sm.shape.closed ? [...pts, pts[0]] : pts, cum = [0]; for (let i = 1; i < ring.length; i++) cum.push(cum[i - 1] + Math.hypot(ring[i].x - ring[i - 1].x, ring[i].y - ring[i - 1].y));
+    const tot = cum.at(-1), at = s => { const u = sm.shape.closed ? ((s % tot) + tot) % tot : Math.max(0, Math.min(tot, s)); let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= u) lo = m; else hi = m; } const f = cum[hi] > cum[lo] ? (u - cum[lo]) / (cum[hi] - cum[lo]) : 0; return to(ring[lo].x + (ring[hi].x - ring[lo].x) * f, ring[lo].y + (ring[hi].y - ring[lo].y) * f); };
+    /* 線は区間の両端と、そのあいだの折れ点だけ（点を細かくすると、穴を線に乗せる計算がとても遅くなる） */
+    const offs = sm.shape.closed ? [-tot, 0, tot] : [0];
+    return runs.map(r => { const a = Math.max(r[0].s - 1, sm.shape.closed ? -Infinity : 0), b = Math.min(r.at(-1).s + 1, sm.shape.closed ? Infinity : tot);
+      const mid = offs.flatMap(o => cum.map((c, i) => ({ c: c + o, i }))).filter(q => q.c > a + 1e-6 && q.c < b - 1e-6).sort((u, v) => u.c - v.c).map(q => to(ring[q.i].x, ring[q.i].y));
+      return { pts: [at(a), ...mid, at(b)], holes: r }; });
   }
   /* 線は穴のある区間だけ（最初の穴〜最後の穴を少し越えて） */
   const s0 = Math.max(0, Math.min(...hs.map(h => h.s)) - 1), s1 = Math.min(len, Math.max(...hs.map(h => h.s)) + 1);

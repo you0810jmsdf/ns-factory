@@ -239,7 +239,7 @@ const bfClamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const bfSmooth = (a, b, x) => { const t = bfClamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 /* ---------- 三角形のたまり場（材料ごと） ---------- */
-class MeshBuilder {
+export class MeshBuilder {
   constructor() { this.groups = new Map(); }
   group(mat) { let g = this.groups.get(mat); if (!g) { g = { mat, P: [], N: [], U: [] }; this.groups.set(mat, g); } return g; }
   tri(mat, a, b, c) { const g = this.group(mat); for (const v of [a, b, c]) { g.P.push(v.p[0], v.p[1], v.p[2]); g.N.push(v.n[0], v.n[1], v.n[2]); g.U.push(v.u[0], v.u[1]); } }
@@ -248,14 +248,14 @@ class MeshBuilder {
 }
 
 /** 列の位置：a0〜a1 を step ごと。dense の範囲（[x0, x1, step]）は細かく。 */
-function columns(a0, a1, step, dense = []) {
+export function columns(a0, a1, step, dense = []) {
   const set = new Set([a0, a1]);
   for (let a = a0; a < a1; a += step) set.add(+a.toFixed(4));
   for (const [x0, x1, st] of dense) for (let a = Math.max(a0, x0); a <= Math.min(a1, x1) + 1e-9; a += st) set.add(+a.toFixed(4));
   return [...set].filter(a => a >= a0 - 1e-9 && a <= a1 + 1e-9).sort((x, y) => x - y);
 }
 /** 角のある折れ線の、内側の角を半径 r で丸める（縫い線を角の丸みに沿わせる） */
-function filletPath(pts, r) {
+export function filletPath(pts, r) {
   if (!(r > 0.3)) return pts; const out = [pts[0]];
   for (let i = 1; i < pts.length - 1; i++) {
     const P = pts[i], A = pts[i - 1], B = pts[i + 1];
@@ -275,7 +275,7 @@ function filletPath(pts, r) {
 }
 
 /** 角の丸い長方形の、列 a での [下, 上]。corners：{bl, br, tl, tr} の半径 */
-function roundRange(a, a0, a1, b0, b1, r) {
+export function roundRange(a, a0, a1, b0, b1, r) {
   const R = typeof r === 'number' ? { bl: r, br: r, tl: r, tr: r } : r;
   const cut = (rad, d) => (rad > 0 && d < rad) ? rad - Math.sqrt(Math.max(0, rad * rad - (rad - d) * (rad - d))) : 0;
   const dl = a - a0, dr = a1 - a;
@@ -286,7 +286,7 @@ function roundRange(a, a0, a1, b0, b1, r) {
  * 革 1 枚の板（厚みつき）。列 a ごとに b の範囲 [lo(a), hi(a)]、厚み方向 w は w0〜w0+t。
  * map(a, b, w) → [x, y, z]。表・裏・ふち（コバ）を作る。ふちの法線は表裏へ少し寄せて、丸く磨いたコバに見せる。
  */
-function slab(mb, { cols, lo, hi, rows = 8, t, w0 = 0, map, mat, edgeMat = mat, round = 0.85 }) {
+export function slab(mb, { cols, lo, hi, rows = 8, t, w0 = 0, map, mat, edgeMat = mat, round = 0.85 }) {
   const n = cols.length, R = rows;
   const B = (i, j) => { const a = cols[i], l = lo(a), h = hi(a); return l + (h - l) * j / R; };
   const faceN = (a, b, w) => {
@@ -324,7 +324,7 @@ function slab(mb, { cols, lo, hi, rows = 8, t, w0 = 0, map, mat, edgeMat = mat, 
 }
 
 /** 縫い目：点の列（[a,b]）に沿って、斜めの糸の粒を表面 w に置く。map は板と同じ。outSign：+1＝w の増える側へ盛る、-1＝反対側 */
-function stitches(mb, { pts, pitch, map, w, outSign = 1, mat = 'thread', slant = 0.45 }) {
+export function stitches(mb, { pts, pitch, map, w, outSign = 1, mat = 'thread', slant = 0.45 }) {
   const path = []; let acc = 0;
   for (let i = 0; i < pts.length; i++) { if (i) acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); path.push(acc); }
   const total = acc; if (total < pitch) return;
