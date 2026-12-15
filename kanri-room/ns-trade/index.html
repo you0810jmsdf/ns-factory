@@ -104,6 +104,33 @@
   .sh-style .btn[aria-pressed="true"] { border-color: #c08cff; background: #2a2140; color: var(--fg); font-weight: 700; }
   #sh-body { white-space: pre-wrap; max-height: 40vh; overflow: auto; margin: 8px 0 0; }
   #sh-go { width: 100%; margin-top: 10px; padding: 10px; }
+  /* モデル（手法）の過去検証（2026-12-15） */
+  .models h2 { font-size: 14px; margin: 0; }
+  .mdl-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .mdl-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mdl-list .btn { min-height: 40px; text-align: left; }
+  .mdl-list .btn[aria-pressed="true"] { border-color: #c08cff; background: #2a2140; font-weight: 700; }
+  .mdl-info { font-size: 13px; }
+  .mdl-info a { color: var(--accent); }
+  .mdl-info ul { margin: 4px 0; padding-left: 1.2em; }
+  .mdl-info details { padding: 0; color: var(--fg); font-size: 13px; }
+  .mdl-info summary { cursor: pointer; color: var(--muted); }
+  #mdl-run { min-height: 44px; align-self: flex-start; padding: 0 24px; }
+  .mdl-card { border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 8px; padding: 8px 10px; background: var(--panel2); }
+  .mdl-card.pass { border-left-color: var(--k-support); }
+  .mdl-card.fail { border-left-color: var(--k-invalidate); }
+  .mdl-card h3 { font-size: 14px; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .mdl-card .verdict { font-size: 12px; font-weight: 700; }
+  .mdl-card.pass .verdict { color: var(--k-support); }
+  .mdl-card.fail .verdict { color: var(--k-invalidate); }
+  .mdl-card .scroll { overflow-x: auto; }
+  .mdl-card table { border-collapse: collapse; font-size: 12px; min-width: 100%; font-variant-numeric: tabular-nums; }
+  .mdl-card th, .mdl-card td { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: right; white-space: nowrap; }
+  .mdl-card th:first-child, .mdl-card td:first-child { text-align: left; white-space: normal; }
+  .mdl-card .why { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  .mdl-card svg { width: 100%; height: 90px; display: block; margin-top: 6px; }
+  .mdl-card details { padding: 4px 0 0; }
+  .pos { color: var(--k-support); } .neg { color: var(--k-invalidate); }
 </style>
 </head>
 <body>
@@ -178,6 +205,16 @@
       <div id="ai-note" aria-live="polite"></div>
     </details>
   </section>
+  <section class="panel models" id="models">
+    <div class="bar"><h2>モデル（手法）の過去検証</h2><span class="sub">過去の値動きに当てはめた成績を出すだけです。注文はしません。</span></div>
+    <div class="mdl-body">
+      <div class="mdl-list" id="mdl-list" role="group" aria-label="モデルを選ぶ"></div>
+      <div class="mdl-info" id="mdl-info"></div>
+      <button class="send" id="mdl-run" type="button">検証する</button>
+      <div class="hint" id="mdl-note" aria-live="polite"></div>
+      <div id="mdl-out" class="mdl-body" style="padding:0"></div>
+    </div>
+  </section>
 </div>
 
 <div class="sheet" id="sheet" hidden>
@@ -193,6 +230,7 @@
 
 <!-- integrity＝中身の指紋。配布元で書き換えられたら読み込まない（版を上げるときは指紋も取り直す・2026-12-01） -->
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-stKllnUqA9AD0gsKCuUtf5XlqAW7PwIgDagoNsTWkjkBmJ/GZ/uHTgEBxdLV2VSK" crossorigin="anonymous"></script>
+<script src="./models.js"></script>
 <script>
 (() => {
   const JST = 9 * 3600;
@@ -765,6 +803,104 @@
   setInterval(refreshAuto, 30000);
   document.addEventListener("visibilitychange", refreshAuto);
   autoShow();
+
+  // ---------- モデル（手法）の過去検証（2026-12-15 事業主決定A：サイトの画面でボタン1つ） ----------
+  // 足は表示と同じ取り先（合言葉の端末は GMO の BTC_JPY、ほかは bitbank）の4時間足を、年ごとに取る（2021年〜今年・数回の通信）。
+  const NM = window.NST_MODELS;
+  let mdlSel = store.get("nst-model") || (NM && NM.MODELS[0].id), mdlBusy = false;
+  const pct = (v, d = 2) => (v > 0 ? "+" : "") + v.toFixed(d) + "%";
+  const ymd = (t) => new Date((t + JST) * 1000).toISOString().slice(0, 10);
+  function mdlModel() { return NM.MODELS.find((m) => m.id === mdlSel) || NM.MODELS[0]; }
+  function mdlRenderList() {
+    const box = $("mdl-list"); box.textContent = "";
+    for (const m of NM.MODELS) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = m.name;
+      b.setAttribute("aria-pressed", String(m.id === mdlModel().id));
+      b.onclick = () => { mdlSel = m.id; store.set("nst-model", m.id); $("mdl-out").textContent = ""; $("mdl-note").textContent = ""; mdlRenderList(); };
+      box.append(b);
+    }
+    const m = mdlModel(), info = $("mdl-info"); info.textContent = "";
+    const src = document.createElement("div"); src.append("出典：");
+    const a = document.createElement("a"); a.href = m.source.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = m.source.label; src.append(a, `（登録 ${m.added}）`);
+    const note = document.createElement("div"); note.className = "sub"; note.textContent = m.source.note || "";
+    const det = document.createElement("details"); const sm = document.createElement("summary"); sm.textContent = "ルール（この画面での判定のしかた）"; det.append(sm);
+    const ul = document.createElement("ul"); for (const r of [...m.rules, "共通：確定した足で判定し、次の足の始値で入る。同じ足で損切りと利確の両方に届いたら損切りとみなす。建玉は1つずつ。費用は売買の差 往復0.03%＋保有費 1日0.04%。"]) { const li = document.createElement("li"); li.textContent = r; ul.append(li); } det.append(ul);
+    info.append(src, note, det);
+  }
+  async function mdlBars(iv) {
+    const y1 = new Date(Date.now() + JST * 1000).getUTCFullYear(), years = []; for (let y = 2021; y <= y1; y++) years.push(String(y));
+    const gmo = gmoOn(), seen = new Set(), bars = [];
+    const chunks = await Promise.all(years.map((y) => gmo
+      ? relay(`/trade/gmo/klines?interval=${iv}&date=${y}`).then((x) => (x.data || []).map((k) => [+k.openTime, +k.open, +k.high, +k.low, +k.close])).catch(() => [])
+      : bb(`/candlestick/${iv}/${y}`).then((x) => x.candlestick[0].ohlcv.map((k) => [+k[5], +k[0], +k[1], +k[2], +k[3]])).catch(() => [])));
+    const now = Date.now() / 1000, sec = IV_SEC[iv];
+    for (const k of chunks.flat()) { const t = Math.floor(k[0] / 1000); if (seen.has(t) || t + sec > now) continue; seen.add(t); bars.push({ t, o: k[1], h: k[2], l: k[3], c: k[4] }); }
+    bars.sort((a, b) => a.t - b.t);
+    return { bars, src: gmo ? "GMOコイン BTC_JPY" : "bitbank 現物 BTC/JPY" };
+  }
+  function mdlCurve(trades) {
+    const W = 600, H = 90, ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "損益の積み上げ（％）");
+    if (!trades.length) return svg;
+    let cum = 0; const pts = [0, ...trades.map((t) => (cum += t.net))];
+    const lo = Math.min(0, ...pts), hi = Math.max(0, ...pts), y = (v) => H - 4 - ((v - lo) / ((hi - lo) || 1)) * (H - 8), x = (i) => (i / (pts.length - 1)) * W;
+    const line = (x1, y1, x2, y2, color, dash) => { const l = document.createElementNS(ns, "line"); Object.entries({ x1, y1, x2, y2, stroke: color, "stroke-width": 1, "vector-effect": "non-scaling-stroke" }).forEach(([k, v]) => l.setAttribute(k, v)); if (dash) l.setAttribute("stroke-dasharray", "4 3"); svg.append(l); };
+    line(0, y(0), W, y(0), "#8a99a8", true);
+    const ci = trades.findIndex((t) => t.inT >= NM.CONFIRM_FROM); if (ci > 0) line(x(ci), 0, x(ci), H, "#c08cff", true);
+    const pl = document.createElementNS(ns, "polyline"); pl.setAttribute("points", pts.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" "));
+    pl.setAttribute("fill", "none"); pl.setAttribute("stroke", cum >= 0 ? "#35c48d" : "#ff5c8a"); pl.setAttribute("stroke-width", "2"); pl.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(pl);
+    return svg;
+  }
+  function mdlTable(head, rows) {
+    const wrap = document.createElement("div"); wrap.className = "scroll"; const t = document.createElement("table");
+    const tr0 = document.createElement("tr"); for (const h of head) { const th = document.createElement("th"); th.textContent = h; tr0.append(th); } t.append(tr0);
+    for (const r of rows) { const tr = document.createElement("tr"); for (const c of r) { const td = document.createElement("td"); if (c && typeof c === "object") { td.textContent = c.v; td.className = c.cls || ""; } else td.textContent = c; tr.append(td); } t.append(tr); }
+    wrap.append(t); return wrap;
+  }
+  function mdlRender(res, meta) {
+    const out = $("mdl-out"); out.textContent = "";
+    const head = document.createElement("div"); head.className = "sub";
+    head.textContent = `データ：${meta.src}・4時間足 ${meta.n.toLocaleString("ja-JP")}本（${ymd(meta.from)}〜${ymd(meta.to)}）。学習＝2022〜2024年、確認＝2025年〜。損益は費用込み。合格の条件（結果を見る前に決めたもの）：両方の期間で取引30件以上・1取引の平均+0.05%以上、確認のt値${NM.T_BAR}以上（4つの形を試すため厳しめ）。合格しても「候補」で、これからの成績の保証ではありません。`;
+    out.append(head);
+    const cell = (s, k) => {
+      if (!s.n) return "—";
+      if (k === "winRate") return s.winRate.toFixed(0) + "%";
+      if (k === "avg" || k === "sum" || k === "maxDD") return { v: pct(s[k], k === "avg" ? 3 : 1), cls: s[k] > 0 ? "pos" : s[k] < 0 ? "neg" : "" };
+      if (k === "t") return s.t.toFixed(2);
+      if (k === "ls") return `${s.longs} / ${s.shorts}`;
+      if (k === "holdH") return Math.round(s.holdH) + "時間";
+      return String(s[k]);
+    };
+    const ROWS = [["取引の数", "n"], ["勝率", "winRate"], ["1取引の平均", "avg"], ["合計", "sum"], ["t値", "t"], ["最大の連敗", "maxLossStreak"], ["最大の落ち込み", "maxDD"], ["買い / 売り", "ls"], ["平均の保有", "holdH"]];
+    for (const r of res) {
+      const card = document.createElement("div"); card.className = "mdl-card " + (r.judge.pass ? "pass" : "fail");
+      const h3 = document.createElement("h3"); const nm = document.createElement("span"); nm.textContent = r.variant.label;
+      const vd = document.createElement("span"); vd.className = "verdict"; vd.textContent = r.judge.pass ? "合格（候補）" : "不合格"; h3.append(nm, vd); card.append(h3);
+      card.append(mdlTable(["", "学習 22〜24年", "確認 25年〜"], ROWS.map(([lab, k]) => [lab, cell(r.learn, k), cell(r.confirm, k)])));
+      if (!r.judge.pass) { const w = document.createElement("p"); w.className = "why"; w.textContent = "届かなかった所：" + r.judge.reasons.join("・"); card.append(w); }
+      card.append(mdlCurve(r.trades));
+      const cap = document.createElement("div"); cap.className = "sub"; cap.textContent = "線＝損益の積み上げ（％・取引の順）。紫の点線から右が確認の期間。"; card.append(cap);
+      const det = document.createElement("details"); const sm = document.createElement("summary"); sm.textContent = "直近10件の取引"; det.append(sm);
+      det.append(mdlTable(["入った日", "売買", "建値→決済", "理由", "損益"], r.trades.slice(-10).reverse().map((t) => [ymd(t.inT), t.side > 0 ? "買い" : "売り", `${yen(t.entry)}→${yen(t.exit)}`, t.why, { v: pct(t.net), cls: t.net > 0 ? "pos" : "neg" }])));
+      card.append(det); out.append(card);
+    }
+  }
+  async function mdlRun() {
+    if (mdlBusy) return; mdlBusy = true; $("mdl-run").disabled = true; $("mdl-out").textContent = "";
+    const m = mdlModel(); $("mdl-note").textContent = "過去の足を読み込んでいます…";
+    try {
+      const { bars, src } = await mdlBars(m.interval);
+      if (bars.length < 400) throw new Error("過去の足が足りません（" + bars.length + "本）");
+      $("mdl-note").textContent = "計算しています…";
+      await new Promise((r) => setTimeout(r, 30));
+      const res = NM.backtest(m, bars);
+      mdlRender(res, { src, n: bars.length, from: bars[0].t, to: bars.at(-1).t });
+      const tm = new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+      $("mdl-note").textContent = `${tm} に検証しました（${res.filter((r) => r.judge.pass).length} / ${res.length} の形が合格）。`;
+    } catch (e) { $("mdl-note").textContent = "検証できませんでした（" + e.message + "）。しばらくしてからもう一度押してください。"; }
+    finally { mdlBusy = false; $("mdl-run").disabled = false; }
+  }
+  if (NM) { mdlRenderList(); $("mdl-run").onclick = mdlRun; } else { $("models").hidden = true; }
 
   switchIv(state.interval);
 })();
