@@ -23,8 +23,11 @@ export function gateDefaults() {
   };
 }
 /** 寸法と厚み（input で上書きできる）。面と背の位置（sheet：見開きの左端からの長さ）も返す */
+/** 面の大きさの範囲：最小は手本の型紙（名刺 2 枚を縦に入れる 85 × 49 の窓・上下 12 mm・あいだ 19 mm で高さ 141。幅は窓のフィルムが縫いにかからない 105） */
+export const GATE_SIZE = { panelW: [105, 200], height: [141, 260] };
 export function gateParams(input = {}) {
   const p = { ...gateDefaults(), ...input };
+  for (const [k, [lo, hi]] of Object.entries(GATE_SIZE)) p[k] = gateClamp(Number(p[k]) || lo, lo, hi);
   const W = p.panelW, a = p.spineSide, c = p.spineCenter;
   p.s = { P1: 0, A: W, P2: W + a, C: 2 * W + a, P3: 2 * W + a + c, B: 3 * W + a + c, P4: 3 * W + 2 * a + c, end: 4 * W + 2 * a + c };
   /* 面の中身の厚み（表革の内側の面から上）：名刺＋フィルム＋内装。P1・P4 はパスポートとしきりが足される */
@@ -49,9 +52,11 @@ export function gateParts() {
 }
 /** 窓（各面の左端からの u・下からの v）：P1〜P3 は名刺の窓 2 つ、P4 は紙の窓 1 つ。中身（名刺・紙）の大きさと、窓を縫う線（縁から 2 mm） */
 export function gateWindows(p, k) {
-  const H = p.height;
-  if (k === 4) return [{ u0: 11.5, u1: 93.5, v0: 11, v1: 130, r: 3, item: { w: 88, h: 125, mat: 'paper' } }];
-  return [{ u0: 10, u1: 95, v0: H - 61, v1: H - 12, r: 3, item: { w: 91, h: 55 } }, { u0: 10, u1: 95, v0: H - 129, v1: H - 80, r: 3, item: { w: 91, h: 55 } }]
+  const W = p.panelW, H = p.height;
+  /* 面を大きくしたとき（事業主 2026-12-15 A）：紙の窓は周りの余白（左右 11.5・上下 11 mm）を保って広がる。名刺の窓は 85 × 49 のまま、左右は真ん中、上下は端から 12 mm */
+  if (k === 4) return [{ u0: 11.5, u1: W - 11.5, v0: 11, v1: H - 11, r: 3, item: { w: W - 17, h: H - 16, mat: 'paper' } }];
+  const u0 = (W - 85) / 2, u1 = u0 + 85;
+  return [{ u0, u1, v0: H - 61, v1: H - 12, r: 3, item: { w: 91, h: 55 } }, { u0, u1, v0: 12, v1: 61, r: 3, item: { w: 91, h: 55 } }]
     .sort((x, y) => x.v0 - y.v0);
 }
 
