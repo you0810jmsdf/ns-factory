@@ -79,7 +79,7 @@ def city_of(addr, pref):
     return m.group(1) if m else ''
 
 keep = [s for s in data['shrines'] if s.get('area') not in KUNI_AREAS]
-sources = [x for x in data['sources'] if not str(x['id']).startswith(('kuni-', 'den-', 'shi-', 'mei-', 'mn-', 'si-', 'tn-', 'kr-', 'tr-', 'mz-', 'rz-'))]
+sources = [x for x in data['sources'] if not str(x['id']).startswith(('kuni-', 'den-', 'shi-', 'mei-', 'mn-', 'si-', 'tn-', 'kr-', 'tr-', 'mz-', 'rz-', 'mk-'))]
 items, missing, outside, seen = [], [], [], set()
 for (pref, name, iid, shubetsu, cls, jidai, jd, kd, addr, lat, lon, bld) in rows:
     if iid in seen:
@@ -151,9 +151,9 @@ if len(sys.argv) > 6:
             'checked': ACCESSED,
         })
 
-# 特別史跡（7・8番目の引数）・特別名勝（9・10番目）・名勝（11・12番目）・史跡（13・14番目）・天然記念物（15・16番目、特別天然記念物をふくむ）・重要文化的景観と登録記念物（17・18番目）・登録有形文化財（建造物）（19・20番目）・重要有形／無形民俗文化財（21・22番目）・登録有形民俗文化財（23・24番目）：一覧と書き直した文。区分は「国指定」、種別は「特別史跡」「特別名勝」
+# 特別史跡（7・8番目の引数）・特別名勝（9・10番目）・名勝（11・12番目）・史跡（13・14番目）・天然記念物（15・16番目、特別天然記念物をふくむ）・重要文化的景観と登録記念物（17・18番目）・登録有形文化財（建造物）（19・20番目）・重要有形／無形民俗文化財（21・22番目）・登録有形民俗文化財（23・24番目）・無形の文化財を伝わる土地に置いたもの（25・26番目）：一覧と書き直した文。区分は「国指定」、種別は「特別史跡」「特別名勝」
 SHI_DETAIL = 'https://kunishitei.bunka.go.jp/heritage/detail/401/'
-for ai, prefix, kname, base in [(7, 'shi-', '特別史跡', '史跡'), (9, 'mei-', '特別名勝', '名勝'), (11, 'mn-', '名勝', '名勝'), (13, 'si-', '史跡', '史跡'), (15, 'tn-', '特別天然記念物', '天然記念物'), (17, 'kr-', '', ''), (19, 'tr-', '', ''), (21, 'mz-', '', ''), (23, 'rz-', '', '')]:
+for ai, prefix, kname, base in [(7, 'shi-', '特別史跡', '史跡'), (9, 'mei-', '特別名勝', '名勝'), (11, 'mn-', '名勝', '名勝'), (13, 'si-', '史跡', '史跡'), (15, 'tn-', '特別天然記念物', '天然記念物'), (17, 'kr-', '', ''), (19, 'tr-', '', ''), (21, 'mz-', '', ''), (23, 'rz-', '', ''), (25, 'mk-', '', '')]:
     if len(sys.argv) <= ai + 1:
         continue
     shi_texts = load(sys.argv[ai + 1])
@@ -176,7 +176,7 @@ for ai, prefix, kname, base in [(7, 'shi-', '特別史跡', '史跡'), (9, 'mei-
             'facility': t.get('facility', ''), 'deity_ids': [],
             'summary': {'text': t['summary'], 'status': 'verified', 'src': [sid]},
             'history': hist, 'highlights': [], 'quiz': t['quiz'],
-            'address': {'text': r['addr'], 'src': [sid]},
+            'address': {'text': r['addr'] + r.get('addr_note', ''), 'src': [sid]},
             'photo': ({'kind': 'ai', 'src': '../assets/generated/%s.jpg' % sid, 'note': 'AIが描いたイメージ図です。実物を写した写真ではありません。'}
                       if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(out_path)), 'assets', 'generated', '%s.jpg' % sid)) else {'kind': 'placeholder'}),
             'checked': ACCESSED,
@@ -194,7 +194,7 @@ for aid, short, aname, view, _ in AREAS:
 data['shrines'] = keep + items
 data['areas'] = areas
 data['sources'] = sources
-data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）・重要伝統的建造物群保存地区・史跡（特別史跡をふくむ）・名勝（特別名勝をふくむ）・天然記念物（特別天然記念物をふくむ）・重要文化的景観・登録記念物・登録有形文化財（建造物）・重要有形民俗文化財・重要無形民俗文化財・登録有形民俗文化財、全国の国宝（建造物）。'
+data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）・重要伝統的建造物群保存地区・史跡（特別史跡をふくむ）・名勝（特別名勝をふくむ）・天然記念物（特別天然記念物をふくむ）・重要文化的景観・登録記念物・登録有形文化財（建造物）・重要有形民俗文化財・重要無形民俗文化財・登録有形民俗文化財、全国の国宝（建造物）、記録作成等の措置を講ずべき無形の文化財（国選択・伝わる土地に置く）。'
                 '印西市の分は印西市の公式ページ、国の分は文化庁「国指定文化財等データベース」をもとに要約したもの（各件の出典を参照）。位置は目安。')
 io.open(out_path, 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
 print(len(keep), 'kept +', len(items), 'added;', 'missing texts:', len(missing), missing[:5], '; outside map:', outside)
