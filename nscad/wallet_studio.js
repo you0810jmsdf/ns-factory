@@ -112,7 +112,9 @@ export function createWalletStudio(root, opts = {}) {
   /* ---- ② 大きさ ---- */
   const num = (label, key, min, max, stepv, obj = state.params, note) => {
     const inp = el('input', { type: 'number', 'data-ws': key, min: String(min), max: String(max), step: String(stepv), value: String(obj[key]) });
-    inp.onchange = () => { const v = Number(inp.value); if (!(v >= min && v <= max)) { inp.value = String(obj[key]); return; } obj[key] = v; buildAll(); };
+    inp.onchange = () => { const v = Number(inp.value); if (!(v >= min && v <= max)) { inp.value = String(obj[key]); return; } obj[key] = v;
+      if (obj === state.gate) { state.cam = { ...state.cam, fit: 0 }; recenter = true; }   /* 観音開き：大きさを変えたら自動で引かない（引くと大きくしても同じ大きさに見える・事業主 2026-12-16「最初だけ図が変化して、それ以降変わらない」）。距離はそのまま・中心だけ合わせる */
+      buildAll(); const again = sizeBox.querySelector(`[data-ws="${key}"]`); if (again) again.focus();   /* 欄は作り直されるので、入力の場所を戻す（矢印・↑↓を続けて使える） */ };
     return el('div', {}, el('div', { class: 'ws-row' }, el('label', {}, label), inp), note ? el('p', { class: 'ws-note' }, note) : '');
   };
   function buildSize() {
@@ -265,7 +267,7 @@ export function createWalletStudio(root, opts = {}) {
   }
   /* ---- 立体 ---- */
   const hexLin = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.pow(v / 255, 2.2)); };
-  let busy = false, again = false;
+  let busy = false, again = false, recenter = false;
   async function redraw(rebuild = true) {
     if (!R) return; if (busy) { again = true; return; } busy = true;
     const r = cvBox.getBoundingClientRect(), dpr = Math.min(2, (doc.defaultView && doc.defaultView.devicePixelRatio) || 1);
@@ -279,6 +281,8 @@ export function createWalletStudio(root, opts = {}) {
       looks['edge:' + part.key] = { img: im, tint: [0.55, 0.5, 0.46], mm: 40, bump: 0, spec: 0.6, gloss: 26 };
     }
     looks.default = looks.inner;
+    if (recenter && !state.cam.fit) { const b = mesh.bounds; state.cam = { ...state.cam, target: [0, 1, 2].map(k => (b.min[k] + b.max[k]) / 2) }; }
+    recenter = false;
     if (state.cam.fit) { const b = mesh.bounds, c = [0, 1, 2].map(k => (b.min[k] + b.max[k]) / 2), span = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]), asp = cv.width / cv.height; state.cam = { ...state.cam, target: c, dist: span / 2 / Math.tan(state.cam.fov / 2) / Math.min(1, asp) * state.cam.fit }; }
     if (rebuild || !lastMesh) { R.setScene(mesh, looks); lastMesh = mesh; } else R.setScene(lastMesh, looks);
     range.value = String(state.theta); R.setHighlight(state.selected); R.render(state.cam);
