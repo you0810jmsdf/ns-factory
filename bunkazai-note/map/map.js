@@ -968,8 +968,103 @@ function updateRoads(now) {
   }
 }
 
+// ---------- うんと近づくと、建物が立体で並ぶ（街並み） ----------
+// 同じ「最適化ベクトルタイル」の building 層（z16 が細かい）を、寄ったときだけ近くのタイルを読み込む。高さのデータは無いので、広さに応じた低い箱にする
+const BLD_Z = 16;
+function parseMVTBuildings(buf) {
+  const u8 = new Uint8Array(buf); let i = 0;
+  const vi = () => { let v = 0, m = 1, c; do { c = u8[i++]; v += (c & 127) * m; m *= 128; } while (c & 128); return v; };
+  const each = (s, e, fn) => { const sv = i; i = s; while (i < e) { const k = vi(), f = k >> 3, w = k & 7; if (w === 2) { const l = vi(), st = i; i += l; fn(f, st, i, 2, 0); } else if (w === 0) fn(f, 0, 0, 0, vi()); else if (w === 5) i += 4; else if (w === 1) i += 8; else break; } i = sv; };
+  const out = [];
+  each(0, u8.length, (f, st, en, w) => {
+    if (f !== 3 || w !== 2) return;
+    let name = '', extent = 4096; const feats = [];
+    each(st, en, (f2, s2, e2, w2, v2) => { if (f2 === 1) name = new TextDecoder().decode(u8.subarray(s2, e2)); else if (f2 === 5) extent = v2; else if (f2 === 2) feats.push([s2, e2]); });
+    if (name !== 'building') return;
+    for (const [fs, fe] of feats) {
+      let type = 0; const geo = [];
+      each(fs, fe, (f4, s4, e4, w4, v4) => { if (f4 === 3) type = v4; else if (f4 === 4 && w4 === 2) { const sv = i; i = s4; while (i < e4) geo.push(vi()); i = sv; } });
+      if (type !== 3) continue;                          // 面のみ
+      const rings = []; let cur = null, x = 0, y = 0;
+      for (let j = 0; j < geo.length;) {
+        const ci = geo[j++], id = ci & 7, cnt = ci >> 3;
+        if (id === 7) continue;
+        for (let c = 0; c < cnt; c++) {
+          const dx = geo[j++], dy = geo[j++];
+          x += (dx >> 1) ^ -(dx & 1); y += (dy >> 1) ^ -(dy & 1);
+          if (id === 1) { cur = [[x, y]]; rings.push(cur); } else if (cur) cur.push([x, y]);
+        }
+      }
+      out.push({ rings, extent });
+    }
+  });
+  return out;
+}
+const bldWallMat = new THREE.MeshBasicMaterial({ color: 0x1c2a44, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+const bldRoofMat = new THREE.MeshBasicMaterial({ color: 0x2a3b5c, transparent: true, opacity: 0, depthWrite: false });
+const bldEdgeMat = new THREE.LineBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+const bldTiles = new Map();          // "x,y" → { group } か 読み込み中(null)
+let bldBusy = 0, bldCheckAt = 0;
+function buildBldTile(x, y, blds) {
+  const n2 = 2 ** BLD_Z, wall = [], roof = [], edge = [];
+  for (const b of blds) {
+    const ext = b.rings[0]; if (!ext || ext.length < 4) continue;
+    const ll = ext.map(([px, py]) => { const lon = ((x + px / b.extent) / n2) * 360 - 180, my = Math.PI * (1 - (2 * (y + py / b.extent)) / n2); return [(lon - LON0) / (LON1 - LON0), (MY1 - my) / (MY1 - MY0)]; });
+    let cu = 0, cv = 0; ll.forEach(([u, v]) => { cu += u; cv += v; }); cu /= ll.length; cv /= ll.length;
+    const pts = ll.map(([u, v]) => [(u - 0.5) * W, (v - 0.5) * H]);
+    let area = 0; for (let k = 0; k + 1 < pts.length; k++) area += pts[k][0] * pts[k + 1][1] - pts[k + 1][0] * pts[k][1];
+    area = Math.abs(area) / 2;                           // 世界単位の広さ（1単位 ≒ 90km）
+    const base = heightLin(cu, cv) + 0.0115;             // 道路の線（+0.012）とほぼ同じ高さに置く
+    const h = Math.min(0.00022, Math.max(0.00004, Math.sqrt(area) * 0.45));   // 大きい建物ほど少し高く（見た目用・幅の半分ほど）
+    const top = base + h;
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const [ax, az] = pts[k], [bx, bz] = pts[k + 1];
+      wall.push(ax, base, az, bx, base, bz, bx, top, bz, ax, base, az, bx, top, bz, ax, top, az);
+      edge.push(ax, top, az, bx, top, bz);
+    }
+    const ring = pts.slice(0, -1).map(([px, pz]) => new THREE.Vector2(px, pz));
+    if (ring.length >= 3) for (const [a, b2, c] of THREE.ShapeUtils.triangulateShape(ring, [])) roof.push(ring[a].x, top, ring[a].y, ring[b2].x, top, ring[b2].y, ring[c].x, top, ring[c].y);
+  }
+  if (!wall.length) return null;
+  const gp = new THREE.Group();
+  const mk = (arr, Cls, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); const m = new Cls(g, mat); m.frustumCulled = false; m.renderOrder = 4; gp.add(m); };
+  mk(wall, THREE.Mesh, bldWallMat); if (roof.length) mk(roof, THREE.Mesh, bldRoofMat); mk(edge, THREE.LineSegments, bldEdgeMat);
+  scene.add(gp);
+  return gp;
+}
+async function loadBldTile(x, y) {
+  const key = x + ',' + y;
+  if (bldTiles.has(key)) return;
+  bldTiles.set(key, null);
+  bldBusy++;
+  try {
+    const r = await fetch(`https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/${BLD_Z}/${x}/${y}.pbf`);
+    if (!r.ok) throw new Error('http ' + r.status);
+    bldTiles.set(key, { group: buildBldTile(x, y, parseMVTBuildings(await r.arrayBuffer())) });
+  } catch (_) { bldTiles.set(key, { group: null }); }
+  finally { bldBusy--; }
+}
+function updateBuildings(now) {
+  const op = Math.min(1, Math.max(0, (0.15 - cam.dist) / 0.07));   // dist 0.15 から見え始め、0.08 でくっきり（読み込む範囲より遠くでは見せない）
+  bldWallMat.opacity = op * 0.55; bldRoofMat.opacity = op * 0.75; bldEdgeMat.opacity = op * 0.5;
+  if (op <= 0 || run || now - bldCheckAt < 250 || bldBusy >= 6) return;
+  bldCheckAt = now;
+  const lon = LON0 + (cam.tx / W + 0.5) * (LON1 - LON0), my = MY1 - (cam.tz / H + 0.5) * (MY1 - MY0), n2 = 2 ** BLD_Z;
+  const cx = Math.floor(((lon + 180) / 360) * n2), cy = Math.floor(((1 - my / Math.PI) / 2) * n2);
+  const R = 3;
+  for (let d = 0; d <= R; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {   // 近い順に読む
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === d && bldBusy < 6) loadBldTile(cx + dx, cy + dy);
+  }
+  if (bldTiles.size > 90) {
+    for (const [key, v] of bldTiles) {
+      const [kx, ky] = key.split(',').map(Number);
+      if (v && Math.max(Math.abs(kx - cx), Math.abs(ky - cy)) > 6) { if (v.group) { scene.remove(v.group); v.group.children.forEach((m) => m.geometry.dispose()); } bldTiles.delete(key); }
+    }
+  }
+}
+
 // ---------- カメラ ----------
-const cam = { tx: 0, ty: 0, tz: 0, dist: 24, az: 0, el: 0.66 };
+const cam ={ tx: 0, ty: 0, tz: 0, dist: 24, az: 0, el: 0.66 };
 const deg = Math.PI / 180;
 function homeState() {
   const aspect = innerWidth / innerHeight;
@@ -2388,6 +2483,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   watchFrame(now);
   updateRoads(now);
+  updateBuildings(now);
   const t = (now - clock0) / 1000;
   stepFlight(now);
   // 待機中は、全景をゆっくり漂わせる
