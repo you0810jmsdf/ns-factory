@@ -2,10 +2,10 @@
 // 形の計算は wallet_bifold.js、描くのは wallet_gl.js。この画面は入れ物（root）の中だけに作る。
 import { bifoldParams, bifoldParts, bifoldChecks, bifoldMesh, fitSpine, bifoldSection } from './wallet_bifold.js';
 import { createWalletRenderer, WALLET_MATERIALS } from './wallet_gl.js';
-import { buildBifoldPatternDoc, buildGatePatternDoc, buildTriPatternDoc } from './wallet_pattern.js';
+import { buildBifoldPatternDoc, buildGatePatternDoc, buildTriPatternDoc, buildNpadPatternDoc } from './wallet_pattern.js';
 import { gateParams, gateParts, gateMesh, GATE_SIZE } from './cardcase_gate.js';
 import { triParams, triParts, triMesh } from './cardcase_tri.js';
-import { npadParams, npadParts, npadMesh, NPAD_SIZE } from './npad.js';
+import { npadParams, npadParts, npadMesh, NPAD_SIZE, npadDefaults } from './npad.js';
 
 export const WS_TEMPLATES = [
   { id: 'card4-coin', name: '二つ折り：カード4段＋小銭入れ', note: '手本：N\'s factory のハーフウォレット', set: { slots: 4, coin: true, coinType: 'flap' } },
@@ -14,7 +14,7 @@ export const WS_TEMPLATES = [
   { id: 'card4', name: '二つ折り：カード4段（小銭入れなし）', note: '右の面は札入れだけ', set: { slots: 4, coin: false } },
   { id: 'gate-card6', kind: 'gate', name: '観音開きのカード入れ（4面）', note: '名刺の窓6つ・紙の窓1つ・パスポート2冊。立体・革の色・型紙まで（大きさは手本のまま・変えるのはこれから）', set: {} },
   { id: 'tri-card3', kind: 'tri', name: '三つ折りのカード入れ（3 面）', note: 'カード 3 枚（左右は窓付き・真ん中は IC）・ベルトとホック。立体・革の色・型紙まで（大きさは手本のまま）', set: {} },
-  { id: 'npad-micro5', kind: 'npad', name: 'N-Pad（Micro5 のシステム手帳）', note: 'フラップ・リング・ペン差し（外側／内側／なし）。立体と PNG まで（型紙はこれから）', set: {} },
+  { id: 'npad-micro5', kind: 'npad', name: 'N-Pad（Micro5 のシステム手帳）', note: 'フラップ・リング・ペン差し（外側／内側／なし）。立体・PNG・型紙まで（型紙は手本の N-Pad W の 11 枚・ペン差しの部品はまだ）', set: {} },
 ];
 const CSS = `
 .ws{display:flex;height:100%;min-height:560px;background:#16171a;color:#e8e4dc;font:13px/1.5 system-ui,'Yu Gothic UI',sans-serif}
@@ -68,7 +68,7 @@ export function createWalletStudio(root, opts = {}) {
   const doc = root.ownerDocument, el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); } for (const c of kids) e.append(c); return e; };
   const textures = opts.textures || [], base = opts.base || './', stitchColors = (opts.stitchColors || []).filter(c => c.hex);
   const defTex = textures.find(t => t.id === 'kw163434683') ? 'kw163434683' : (textures[0] && textures[0].id);
-  const state = { tpl: WS_TEMPLATES[0].id, params: { panelW: 93.5, height: 100, spineOut: 28, corner: 5, bulgeTop: 0, bulgeBottom: 0, bulgeSide: 0, spineBlend: 40, coinType: 'flap', boxDir: 'v', boxDepth: 12, slots: 4, coin: true, cards: true }, gate: { panelW: 105, height: 141 }, npad: { penHolder: 'out' }, thick: {}, leather: {}, thread: '#F0EADE', theta: 45, selected: null, cam: { yaw: 0.2, pitch: 0.75, fit: 0.8, fov: 0.5 } };
+  const state = { tpl: WS_TEMPLATES[0].id, params: { panelW: 93.5, height: 100, spineOut: 28, corner: 5, bulgeTop: 0, bulgeBottom: 0, bulgeSide: 0, spineBlend: 40, coinType: 'flap', boxDir: 'v', boxDepth: 12, slots: 4, coin: true, cards: true }, gate: { panelW: 105, height: 141 }, npad: { penHolder: 'out', ...Object.fromEntries(Object.keys(NPAD_SIZE).map(k => [k, npadDefaults()[k]])) }   /* 大きさの欄に初めから手本の数字を出す（無いと欄が空になる） */, thick: {}, leather: {}, thread: '#F0EADE', theta: 45, selected: null, cam: { yaw: 0.2, pitch: 0.75, fit: 0.8, fov: 0.5 } };
   if (!doc.getElementById('ws-css')) doc.head.append(el('style', { id: 'ws-css' }, CSS));
 
   /* ---- 左：手順 ---- */
@@ -106,7 +106,7 @@ export function createWalletStudio(root, opts = {}) {
   const isGate = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'gate';
   const isTri = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'tri';   /* 三つ折りのカード入れ（cardcase_tri.js）・大きさは手本のまま・厚みだけ */
   const triIn = () => ({ ...state.thick });
-  const isNpad = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'npad';   /* N-Pad（npad.js）。財布の型紙は無く、立体と PNG だけ */
+  const isNpad = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'npad';   /* N-Pad（npad.js）。型紙は wallet_pattern.js の buildNpadPatternDoc（手本：N-Pad W の 11 枚） */
   const npadIn = () => ({ ...state.npad, ...state.thick });
   const partsOf = () => isNpad() ? npadParts(npadIn()) : isTri() ? triParts() : isGate() ? gateParts() : bifoldParts(state.params);
   const gateIn = () => ({ ...state.gate, ...state.thick });   /* 観音開きは自分の大きさ（state.gate）と厚みだけ（財布の大きさを混ぜない） */
@@ -128,7 +128,7 @@ export function createWalletStudio(root, opts = {}) {
   };
   function buildSize() {
     sizeBox.innerHTML = '';
-    if (isNpad()) {   /* N-Pad：手本は Micro5 N-Pad W の型紙（高さ 125・表表紙 78・背 40・裏表紙 82・フラップ 67.1） */
+    if (isNpad()) {   /* N-Pad：手本は Micro5 N-Pad W の型紙（高さ 125・表表紙 78・背 40・裏表紙 82・フラップ 67） */
       const q = npadParams(npadIn()), o = state.npad, R = k => NPAD_SIZE[k];
       sizeBox.append(num('高さ', 'height', ...R('height'), 0.5, o, '手本の型紙は 125 mm。ペンが上に出る長さは、ペンの長さ − 高さ'),
         num('表表紙の幅', 'frontW', ...R('frontW'), 0.5, o), num('裏表紙の幅', 'backW', ...R('backW'), 0.5, o, '手本は 78／82 mm（閉じると裏表紙の小口がフラップの付け根になる）'),
@@ -218,13 +218,13 @@ export function createWalletStudio(root, opts = {}) {
   function buildPattern() {
     patBox.innerHTML = '';
     secBtn.style.display = isGate() || isTri() ? 'none' : ''; if (isNpad()) secBtn.style.display = 'none'; penView.style.display = isNpad() ? '' : 'none'; if ((isGate() || isTri() || isNpad()) && state.overlay === 'section') showOverlay(null);
-    if (isNpad()) { if (state.overlay) showOverlay(null); patBox.append(el('p', { class: 'ws-note' }, 'N-Pad の型紙はこれから（今は立体と PNG だけ）。型紙は手本の図面（Micro5 N-Pad W）を使う')); return; }   /* 観音開き・三つ折りは断面図がまだ無い（型紙の下見は出せる） */
+    /* 観音開き・三つ折り・N-Pad は断面図がまだ無い（型紙の下見は出せる） */
     const view = el('button', { class: 'ws-btn main', 'data-ws': 'patView', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
     patBox.append(el('div', { class: 'ws-row' }, view));
     if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'patOpen', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
-    patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + paramsOf(state.params).stitchPitch + ' mm・縁から 2.5 mm）。重ねて縫う部品どうしで穴の位置がそろう' + (isGate() ? '。内装の窓は、内装の中の線（一緒に抜く）' : isTri() ? '。三つ折りの縫いは縁から 3 mm。取り出し用の窓は、窓の面の中の線（一緒に抜く）' : '')));
+    patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + paramsOf(state.params).stitchPitch + ' mm・縁から ' + (isNpad() ? 2 : 2.5) + ' mm）。重ねて縫う部品どうしで穴の位置がそろう' + (isNpad() ? '。手本は N-Pad W の型紙。格子（N-Patch）は緑の線。ペン差しの部品はまだ入っていない' : isGate() ? '。内装の窓は、内装の中の線（一緒に抜く）' : isTri() ? '。三つ折りの縫いは縁から 3 mm。取り出し用の窓は、窓の面の中の線（一緒に抜く）' : '')));
   }
-  const patternDoc = () => isTri() ? buildTriPatternDoc(triIn(), { tools: opts.tools }) : isGate() ? buildGatePatternDoc(gateIn(), { tools: opts.tools }) : buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });   /* 観音開きは手本の寸法のまま・厚みだけ渡す（立体と同じ） */
+  const patternDoc = () => isNpad() ? buildNpadPatternDoc(npadIn(), { tools: opts.tools }) : isTri() ? buildTriPatternDoc(triIn(), { tools: opts.tools }) : isGate() ? buildGatePatternDoc(gateIn(), { tools: opts.tools }) : buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });   /* 観音開きは手本の寸法のまま・厚みだけ渡す（立体と同じ） */
   /* 型紙の下見（SVG）：輪郭＝黒、折り線＝黄の破線、縫い線＝灰、穴＝赤の短い線（菱目の向き）、ホック＝丸 */
   function renderPattern() {
     const r = patternDoc(), d = r.doc, ns = 'http://www.w3.org/2000/svg';
@@ -233,7 +233,7 @@ export function createWalletStudio(root, opts = {}) {
     const svg = doc.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', `${minX} ${minY} ${maxX - minX} ${maxY - minY}`); svg.setAttribute('width', '100%'); svg.style.background = '#fff'; svg.style.maxWidth = ((maxX - minX) * 3.6) + 'px';
     const E = (tag, a, txt) => { const e = doc.createElementNS(ns, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (txt != null) e.textContent = txt; svg.append(e); return e; };
     for (const sh of d.shapes) {
-      if (sh.type === 'path') { const n = sh.nodes; let dd = `M${n[0].x} ${n[0].y}`; for (let i = 1; i <= n.length - (sh.closed ? 0 : 1); i++) { const a = n[i - 1], b = n[i % n.length]; dd += ` C${a.outX} ${a.outY} ${b.inX} ${b.inY} ${b.x} ${b.y}`; } if (sh.closed) dd += 'Z'; E('path', { d: dd, fill: '#fbf7f0', stroke: '#222', 'stroke-width': 0.35 }); }
+      if (sh.type === 'path') { const n = sh.nodes; let dd = `M${n[0].x} ${n[0].y}`; for (let i = 1; i <= n.length - (sh.closed ? 0 : 1); i++) { const a = n[i - 1], b = n[i % n.length]; dd += ` C${a.outX} ${a.outY} ${b.inX} ${b.inY} ${b.x} ${b.y}`; } if (sh.closed) dd += 'Z'; E('path', sh.layer === 'guide' ? { d: dd, fill: 'none', stroke: '#2a6', 'stroke-width': 0.2 } : { d: dd, fill: '#fbf7f0', stroke: '#222', 'stroke-width': 0.35 }); }   /* guide＝目印・格子（裁たない線） */
       else if (sh.type === 'polyline') E('polyline', { points: sh.points.map(q => q.x + ',' + q.y).join(' '), fill: 'none', stroke: '#aaa', 'stroke-width': 0.2 });
       else if (sh.type === 'fold') E('line', { x1: sh.x1, y1: sh.y1, x2: sh.x2, y2: sh.y2, stroke: '#d4a017', 'stroke-width': 0.35, 'stroke-dasharray': '2 1.2' });
       else if (sh.type === 'circle') E('circle', { cx: sh.cx, cy: sh.cy, r: sh.r, fill: 'none', stroke: '#2a6', 'stroke-width': 0.35 });
@@ -335,6 +335,7 @@ export function createWalletStudio(root, opts = {}) {
         if (c.fit) info.append(el('span', { class: c.fit.ok ? 'ws-ok' : 'ws-ng' }, c.fit.ok ? `✓ ノートとペンのすき間 ${c.fit.gap} mm` : `✗ ペンがノートと当たる（${-c.fit.gap} mm 重なる・ノートの幅 ${q.refillW} mm）`));
       }
       if (c.refillOver > 0) info.append(el('span', { class: 'ws-ng' }, `✗ ノートが裏表紙の小口から ${c.refillOver} mm はみ出す`));
+      if (state.overlay === 'pattern') renderPattern();   /* 大きさを変えたら型紙の下見も作り直す */
       busy = false; if (again) { again = false; redraw(); } return;
     }
     if (isTri()) {

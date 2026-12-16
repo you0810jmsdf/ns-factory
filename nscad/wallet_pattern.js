@@ -3,12 +3,13 @@
 // 座標：型紙は内側（ポケットの見える側）から見た向き。mm・x 右・y 下。
 //   L＝左の面（x＝外の端から・y＝上の辺から）、R＝右の面（x＝背の折り線から）、C＝箱型の小銭入れの中（x＝口の幅の向き・y＝底→口）。
 // 純粋関数のみ（DOM なし）。
-import { newDoc, defaultTools, arcLength, projectOnPath, pointAtLength, flattenShape } from './geometry.js';
+import { newDoc, defaultTools, arcLength, projectOnPath, pointAtLength, flattenShape, pathNode } from './geometry.js';
 import { pointInPolygon } from './sim3d.js';
 import { roundedPath, holesAlong } from './wallet_builder.js';
 import { bifoldParams, snapPoint, bifoldOutlines, boxGeom, boxUV } from './wallet_bifold.js';
 import { gateParams, gateWindows } from './cardcase_gate.js';
 import { triParams, triLayout } from './cardcase_tri.js';
+import { npadParams } from './npad.js';
 
 const wpR1 = v => Math.round(v * 10) / 10;
 const wpSmooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -214,6 +215,7 @@ function planToDoc(plan, { tools, gap, rows, head, role }) {
   let sn = 1, pn = 1, hn = 1; const sid = () => 's' + sn++;
   /* 1) 縫い線ごとに穴を一度だけ並べる（trim：'start' は始めの穴、'both' は両端の穴を落とす＝別の縫い線の穴と重ならないように） */
   const seamHoles = plan.seams.map(sm => { const len = arcLength(sm.shape), hs = holesAlong(sm.shape, p.stitchPitch, 0).filter(h => !(sm.trim && h.s < 1e-6) && !(sm.trim === 'both' && h.s > len - 1e-6)); return { sm, holes: hs, pts: flat(sm.shape), len }; });
+  if (plan.dedupe) { const kept = []; for (const q of seamHoles) { q.holes = q.holes.filter(h => !kept.some(k => Math.hypot(k.x - h.x, k.y - h.y) < plan.dedupe)); kept.push(...q.holes); } }   /* 縫い線どうしが同じ点で出会う所（N-Pad の格子のひし形の角）：先の線の穴だけ残す */
   /* 2) 部品ごとに：輪郭・折り・印・その部品を通る縫い線の穴 */
   let y = 14; const summary = [];
   for (const row of rows) {
@@ -223,6 +225,7 @@ function planToDoc(plan, { tools, gap, rows, head, role }) {
       const dx = x - bx0, dy = y - by0, mv = (px, py) => ({ x: px + dx, y: py + dy });
       const outline = { id: sid(), layer: 'pattern', ...wpMovePath(pt.outline, dx, dy) }; doc.shapes.push(outline);
       const cuts = (pt.cuts || []).map(c => { const s = { id: sid(), layer: 'pattern', ...wpMovePath(c, dx, dy) }; doc.shapes.push(s); return s.id; });
+      for (const g of pt.guides || []) doc.shapes.push({ id: sid(), layer: 'guide', ...wpMovePath(g, dx, dy) });   /* 目印・格子（裁たない線）。N-Pad で使う */
       doc.parts.push({ id: pt.id, name: pt.name, thickness: pt.t, shapeIds: [outline.id, ...cuts], color: null, order: pt.order || (pt.id === 'outer' ? 1 : 2), role: role + pt.id });
       doc.shapes.push(bw < 40 ? { id: sid(), layer: 'guide', type: 'text', x: x + bw / 2 + 1, y: y + 4, text: `${pt.name} ${wpR1(bw)}×${wpR1(bh)}`, sizeMm: 2.5, angleDeg: 90 } : { id: sid(), layer: 'guide', type: 'text', x: x + 3, y: y + Math.min(bh - 2, 7), text: `${pt.name} ${wpR1(bw)}×${wpR1(bh)}`, sizeMm: 3, angleDeg: 0 });
       for (const f of pt.folds) { const a = mv(f.x1, f.y1), b = mv(f.x2, f.y2); doc.shapes.push({ id: sid(), layer: 'pattern', type: 'fold', x1: a.x, y1: a.y, x2: b.x, y2: b.y, angleDeg: f.deg || 180, partId: pt.id, inner: true }); }
@@ -287,4 +290,117 @@ function holeLinesFor(pt, sm, holes, pts, len, plan, ol) {
   for (let i = 0; i < pts.length; i++) { if (i) acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); if (acc >= s0 - 1e-6 && acc <= s1 + 1e-6) seg.push(to(pts[i].x, pts[i].y)); }
   const a = pointAtLength(sm.shape, s0), b = pointAtLength(sm.shape, s1);
   return [{ pts: [to(a.x, a.y), ...seg, to(b.x, b.y)].filter(q => Math.abs(q.x) < 1e5), holes: hs }]; /* 部品の外（FAR）に写る端の点は線に入れない */
+}
+
+/* ---------- N-Pad（Micro5 のシステム手帳・N-Pad W）（npad.js と同じ寸法） ----------
+ * 手本：N-Pad W の型紙（部品の SVG 11 枚：外裏・外ZIP・中央・フラップ・内裏・内ポケット・内ZIP・内裏表・D・パッチ 2 枚）。
+ * 座標 S＝表革を内側から見た見開き：x＝フラップの先（0）から右へ（フラップ｜裏表紙｜背｜表表紙）、y＝上の辺から下へ。部品は手本と同じ向き。
+ * 寸法の決まり（手本の型紙から読んだ）：
+ *   裏表紙の部品の幅 backW・表表紙の部品の幅 frontW・高さ height・角の丸み R（17.5）。
+ *   中央＝背 ＋ R × 2、フラップ＝フラップの長さ ＋ R。どちらも表紙に R だけ重なり、端は上下に幅 4 mm の帯と、
+ *   重なる表紙の角と同じ中心の凹んだ丸み（R − 4）。だから表紙の外周の縫い（縁から 2 mm）が、そのまま中央・フラップの縫いになる。
+ *   表表紙（ZIP の側）の小口の角は、上下 4 mm を R − 2 の幅だけ欠く（欠きの角 r2・その先の丸み R − 4）。
+ *   格子（N-Patch）：斜め 45° の線を 22 mm おき。裏表紙の真ん中（backW / 2, height / 2）を通る（表表紙も背の側の端から同じ所）。外裏・外ZIP は線の両側 2 mm を縫う。 */
+const nppBand = 4, nppFil = 2;
+/** 直線と円弧（中心・終点）の列から N's CAD のパス。円弧は短いほうへ回る（90° ごとに分けてベジェにする） */
+function nppPath(cmds, closed = true) {
+  const nodes = []; let cur = null;
+  const add = (x, y) => { const n = pathNode(x, y); nodes.push(n); cur = n; return n; };
+  for (const c of cmds) {
+    if (c[0] === 'C') { cur.outX = c[1]; cur.outY = c[2]; const nd = add(c[5], c[6]); nd.inX = c[3]; nd.inY = c[4]; continue; }   /* ['C', 制御点 1, 制御点 2, 終点] */
+    if (c[0] !== 'A') { if (!cur || Math.hypot(cur.x - c[1], cur.y - c[2]) > 1e-9) add(c[1], c[2]); continue; }
+    const [, cx, cy, x, y] = c, r = Math.hypot(cur.x - cx, cur.y - cy), a0 = Math.atan2(cur.y - cy, cur.x - cx);
+    let d = Math.atan2(y - cy, x - cx) - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    if (r < 1e-9 || Math.abs(d) < 1e-9) { add(x, y); continue; }
+    const n = Math.max(1, Math.ceil(Math.abs(d) / (Math.PI / 2) - 1e-9)), st = d / n, k = 4 / 3 * Math.tan(st / 4) * r;
+    for (let i = 1; i <= n; i++) {
+      const b0 = a0 + st * (i - 1), b1 = a0 + st * i; cur.outX = cur.x - Math.sin(b0) * k; cur.outY = cur.y + Math.cos(b0) * k;
+      const nd = i === n ? add(x, y) : add(cx + r * Math.cos(b1), cy + r * Math.sin(b1)); nd.inX = nd.x + Math.sin(b1) * k; nd.inY = nd.y - Math.cos(b1) * k;
+    }
+  }
+  if (closed && nodes.length > 1 && Math.hypot(nodes[0].x - cur.x, nodes[0].y - cur.y) < 1e-6) { nodes[0].inX = cur.inX; nodes[0].inY = cur.inY; nodes.pop(); }
+  return { type: 'path', closed, nodes };
+}
+const nppCircle = (cx, cy, r) => nppPath([['M', cx + r, cy], ['A', cx, cy, cx, cy + r], ['A', cx, cy, cx - r, cy], ['A', cx, cy, cx, cy - r], ['A', cx, cy, cx + r, cy]]);
+const nppLine = (x1, y1, x2, y2) => nppPath([['M', x1, y1], ['L', x2, y2]], false);
+/** 角の丸い四角（縁から d 内側の線も同じ式） */
+const nppRect = (W, H, R, d = 0) => { const a = d, b = d, c = W - d, e = H - d, r = R - d;
+  return nppPath([['M', a + r, b], ['L', c - r, b], ['A', c - r, b + r, c, b + r], ['L', c, e - r], ['A', c - r, e - r, c - r, e], ['L', a + r, e], ['A', a + r, e - r, a, e - r], ['L', a, b + r], ['A', a + r, b + r, a + r, b]]); };
+/** 表表紙（ZIP の側）：左（背の側）は丸み R、右（小口）は上下を欠く。d＝縁から内側の線 */
+const nppNotch = (W, H, R, d = 0) => { const N = R - nppFil, Rc = R - nppBand, fx = W - N + nppFil, fy = nppBand - nppFil, r = R - d;
+  return nppPath([['M', d + r, d], ['L', W - N - d, d], ['L', W - N - d, fy], ['A', fx, fy, fx, nppBand + d], ['L', W - Rc, nppBand + d], ['A', W - Rc, nppBand + Rc, W - d, nppBand + Rc],
+    ['L', W - d, H - nppBand - Rc], ['A', W - Rc, H - nppBand - Rc, W - Rc, H - nppBand - d], ['L', fx, H - nppBand - d], ['A', fx, H - fy, W - N - d, H - fy], ['L', W - N - d, H - d],
+    ['L', d + r, H - d], ['A', d + r, H - d - r, d, H - d - r], ['L', d, d + r], ['A', d + r, d + r, d + r, d]]); };
+/** 中央（両端が凹む）とフラップ（右の端だけ凹む・左は丸み R） */
+const nppCenter = (W, H, R) => { const Rc = R - nppBand, b = nppBand;
+  return nppPath([['M', 0, 0], ['L', W, 0], ['L', W, b], ['A', W, R, W - Rc, R], ['L', W - Rc, H - R], ['A', W, H - R, W, H - b], ['L', W, H], ['L', 0, H], ['L', 0, H - b], ['A', 0, H - R, Rc, H - R], ['L', Rc, R], ['A', 0, R, 0, b]]); };
+const nppFlap = (W, H, R) => { const Rc = R - nppBand, b = nppBand;
+  return nppPath([['M', R, 0], ['L', W, 0], ['L', W, b], ['A', W, R, W - Rc, R], ['L', W - Rc, H - R], ['A', W, H - R, W, H - b], ['L', W, H], ['L', R, H], ['A', R, H - R, 0, H - R], ['L', 0, R], ['A', R, R, R, 0]]); };
+/** 内ポケットの切り抜き（小口の側・幅 13.5・上下 7 mm あける。小口の側の角 r10.5・奥の角 r3） */
+const nppSlot = H => nppPath([['M', 7, 17.5], ['L', 7, H - 17.5], ['A', 17.5, H - 17.5, 17.5, H - 7], ['A', 17.5, H - 10, 20.5, H - 10], ['L', 20.5, 10], ['A', 17.5, 10, 17.5, 7], ['A', 17.5, 17.5, 7, 17.5]]);
+/** D の帯（D カンを通す・手本の形のまま 20 × 59.5） */
+const nppD = () => ({ outline: nppPath([['M', 2.5, 52], ['A', 10, 52, 10, 59.5], ['A', 10, 52, 17.5, 52], ['L', 17.5, 25.4], ['C', 19.1, 24.3, 20, 22.5, 20, 20.5], ['L', 20, 10], ['A', 10, 10, 10, 0], ['A', 10, 10, 0, 10], ['L', 0, 20.5], ['C', 0, 22.5, 0.9, 24.3, 2.5, 25.4], ['L', 2.5, 52]]),
+  cuts: [nppPath([['M', 6, 19.5], ['L', 14, 19.5], ['A', 14, 20.5, 14, 21.5], ['L', 6, 21.5], ['A', 6, 20.5, 6, 19.5]]), nppCircle(10, 52, 2.5), nppCircle(10, 10, 4.5)] });
+/** 格子の線（部品の座標・線の並び）：x + y と y − x が一定の線を 22√2 おきに。ol（平らにした輪郭）の中の区間だけ */
+function nppGrid(ol, ax, ay, W, H, off = 0) {
+  const st = 22 * Math.SQRT2, out = [], cOf = (sg, k, o) => (sg > 0 ? ax + ay : ay - ax) + k * st + o * Math.SQRT2;
+  for (const sg of [1, -1]) {   /* sg 1：y = −x + c（右上がり）、−1：y = x + c */
+    for (let k = -12; k <= 12; k++) for (const o of off ? [-off, off] : [0]) {
+      const c = cOf(sg, k, o), f = x => sg > 0 ? c - x : c + x, pts = [];
+      for (let x = -1; x <= W + 1; x += 0.05) { const y = f(x); if (y >= -1 && y <= H + 1) pts.push({ x, y, in: pointInPolygon({ x, y }, ol) }); }
+      const runs = []; let run = null; for (const q of pts) { if (q.in) { if (!run) run = [q.x, q.x]; else run[1] = q.x; } else if (run) { runs.push(run); run = null; } } if (run) runs.push(run);
+      /* 縫う列（off あり）：直角に交わる格子の線の両側の列ではさまれた所（ひし形の角どうしのすき間）は縫わない＝ひし形ごとに縁から off の線 */
+      const zones = off ? Array.from({ length: 25 }, (_, j) => j - 12).map(j => [-off, off].map(oo => { const c2 = cOf(-sg, j, oo); return sg > 0 ? (c - c2) / 2 : (c2 - c) / 2; }).sort((u, v) => u - v)) : [];
+      for (const [xa, xb] of runs) {
+        let segs = [[xa, xb]];
+        for (const [z0, z1] of zones) segs = segs.flatMap(([u, v]) => z1 <= u || z0 >= v ? [[u, v]] : [[u, Math.min(v, z0)], [Math.max(u, z1), v]].filter(([p, q]) => q - p > 1e-6));
+        for (const [u, v] of segs) out.push({ a: { x: u, y: f(u) }, b: { x: v, y: f(v) } });
+      }
+    }
+  }
+  return out.filter(({ a, b }) => Math.hypot(b.x - a.x, b.y - a.y) > 1);
+}
+export function npadPatternPlan(input = {}) {
+  const p = { ...npadParams(input), stitchInset: 2 }, H = p.height, R = p.corner, BW = p.backW, FW = p.frontW, ins = p.stitchInset;
+  const XB = p.flapLen, XC = XB + BW - R, XF = XB + BW + p.spineW, CW = p.spineW + 2 * R, LW = p.flapLen + R;
+  const parts = [], seams = [], part = o => { parts.push({ folds: [], marks: [], cut: [], ...o }); return o.id; };
+  const at = x0 => ({ S: (x, y) => [x - x0, y] });
+  const shapeOf = (W, d = 0) => W === BW ? nppRect(W, H, R, d) : nppNotch(W, H, R, d);   /* 裏表紙＝角の丸い四角、表表紙＝小口を欠いた形 */
+  const grid = W => nppGrid(flat(shapeOf(W)), BW / 2, H / 2, W, H).map(({ a, b }) => nppLine(a.x, a.y, b.x, b.y));
+  const tick = (x1, y1, x2, y2) => nppLine(x1, y1, x2, y2);
+  const studs = r => p.snapV.map(v => nppCircle(FW - p.studFromEdge, v, r));
+  part({ id: 'flap', name: 'フラップ', t: p.tOut, outline: nppFlap(LW, H, R), cuts: p.snapV.map(v => nppCircle(p.snapFromTip, v, 2.5)), maps: at(0), order: 1 });
+  part({ id: 'ob', name: '外裏（裏表紙の外・格子を縫う）', t: p.tOut, outline: nppRect(BW, H, R), guides: grid(BW), maps: at(XB), order: 1 });
+  part({ id: 'center', name: '中央（背・リングの鋲）', t: p.tOut, outline: nppCenter(CW, H, R), cuts: [nppCircle(CW / 2, R, 2.5), nppCircle(CW / 2, H - R, 2.5)], maps: at(XC), order: 1 });
+  part({ id: 'of', name: '外ZIP（表表紙の外・格子を縫う）', t: p.tOut, outline: nppNotch(FW, H, R), cuts: studs(1.5), guides: grid(FW), maps: at(XF), order: 1 });
+  part({ id: 'pb', name: 'パッチ（裏表紙・格子で切り分ける）', t: p.tPatch, outline: nppRect(BW, H, R), guides: grid(BW), maps: at(XB), order: 2 });
+  part({ id: 'pf', name: 'パッチ（表表紙・格子で切り分ける）', t: p.tPatch, outline: nppNotch(FW, H, R), cuts: studs(1.5), guides: grid(FW), maps: at(XF), order: 2 });
+  part({ id: 'ib', name: '内裏（裏表紙の内）', t: p.tIn, outline: nppRect(BW, H, R), guides: grid(BW), maps: at(XB), order: 3 });
+  part({ id: 'pocket', name: '内ポケット', t: p.tIn, outline: nppRect(BW, H, R), cuts: [nppSlot(H)], guides: [tick(BW / 2, 0, BW / 2, 2), tick(BW - 2, H / 2, BW, H / 2), tick(BW / 2, H - 2, BW / 2, H)], maps: at(XB), order: 3 });
+  part({ id: 'if', name: '内ZIP（表表紙の内）', t: p.tIn, outline: nppNotch(FW, H, R), guides: [tick(BW / 2, 0, BW / 2, 2), tick(2, H / 2, 0, H / 2), ...studs(1.5)], maps: at(XF), order: 3 });
+  part({ id: 'jb', name: '内裏表（裏表紙）', t: p.tIn, outline: nppRect(BW, H, R), guides: [tick(BW / 2, 0, BW / 2, 2)], maps: at(XB), order: 3 });
+  part({ id: 'jf', name: '内裏表（表表紙）', t: p.tIn, outline: nppNotch(FW, H, R), cuts: studs(1.5), guides: [tick(BW / 2, 0, BW / 2, 2), tick(2, H / 2, 0, H / 2)], maps: at(XF), order: 3 });
+  { const d = nppD(); part({ id: 'dtab', name: 'D の帯（D カン 2 個・各 1 枚）', t: p.tOut, outline: d.outline, cuts: d.cuts, order: 4 }); }
+  /* 縫い：表紙ごとに外周を 1 周（縁から 2 mm）。重なる部品（パッチ・内装・フラップ・中央）へ同じ穴を配る。格子は外裏・外ZIP だけ */
+  const mvS = (sh, x0) => wpMovePath(sh, x0, 0);
+  seams.push({ key: 'LB', src: 'S', split: true, shape: mvS(nppRect(BW, H, R, ins), XB), parts: ['ob', 'pb', 'ib', 'pocket', 'jb', 'flap', 'center'] });
+  seams.push({ key: 'LF', src: 'S', split: true, shape: mvS(nppNotch(FW, H, R, ins), XF), parts: ['of', 'pf', 'if', 'jf', 'center'] });
+  const rows = (W, x0, id) => nppGrid(flat(shapeOf(W, ins + ins)), BW / 2, H / 2, W, H, ins)
+    .forEach(({ a, b }, i) => seams.push({ key: id + 'G' + i, src: 'S', split: true, shape: mvS(nppLine(a.x, a.y, b.x, b.y), x0), parts: [id] }));
+  rows(BW, XB, 'ob'); rows(FW, XF, 'of');
+  const notes = [
+    `組み方：表紙は裏表紙（外裏・${BW} mm）と表表紙（外ZIP・${FW} mm）。中央（${wpR1(CW)} mm）を背に、フラップ（${wpR1(LW)} mm）を裏表紙の小口に、それぞれ角の丸み ${R} mm の分だけ重ね、表紙の外周の縫いで一緒に縫う`,
+    `N-Patch：パッチを格子（22 mm おき・斜め 45°）で切り分け、外裏・外ZIP の上で、格子の線の両側 ${ins} mm を縫う`,
+    `ホック：フラップの先から ${p.snapFromTip} mm、表表紙の小口から ${p.studFromEdge} mm（上下 ${p.snapV.join('・')} mm）。中央の丸い穴（上下 ${R} mm）はリングの鋲`,
+    `D の帯は手本の形のまま（大きさは変わらない）。ペン差しの部品は、この型紙にはまだ入っていない`,
+  ];
+  return { p, parts, seams, notes, dedupe: 1, rows: [['flap', 'ob', 'center', 'of'], ['pb', 'pf', 'ib', 'pocket'], ['if', 'jb', 'jf', 'dtab']], sizes: { W: BW, H, end: XF + FW } };
+}
+/** N-Pad の型紙の文書 */
+export function buildNpadPatternDoc(input = {}, { tools = defaultTools(), gap = 10 } = {}) {
+  const plan = npadPatternPlan(input), { p } = plan;
+  const head = `N-Pad（Micro5）の型紙：高さ ${p.height} mm・裏表紙 ${p.backW}・背 ${p.spineW}・表表紙 ${p.frontW}・フラップ ${p.flapLen} mm・角 R${p.corner}・菱目 ${p.stitchPitch} mm・縁から ${p.stitchInset} mm`;
+  const r = planToDoc(plan, { tools, gap, rows: plan.rows, head, role: 'npad-' });
+  r.doc.walletStudio = { tpl: 'npad', params: p };
+  return r;
 }
