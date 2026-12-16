@@ -310,17 +310,32 @@ function paneOff() { return quadOn() ? quadPane(quadRole()) : { x: 0, y: 0 }; }
 const SCREEN_MM_KEY = 'leather-cad.screenMm';
 let screenMm100 = (() => { try { const v = Number(localStorage.getItem(SCREEN_MM_KEY)); return v >= 50 && v <= 200 ? v : 100; } catch { return 100; } })();
 const actualScale = () => (100 * 96 / 25.4) / screenMm100;
+/** ブラウザの拡大の見当（事業主 2026-12-16「実寸表示よりかなり大きく表示されている」→ Edge の拡大が110%だった → 案A：100%以外なら下の帯で知らせる）。
+   Edge・Chrome は外枠の幅（outerWidth）が拡大に左右されず、中の幅（innerWidth）だけが縮むので、比がほぼ拡大率になる。ブラウザが選べる段階に近いときだけ拡大とみなす（横のパネルを開いていても、たまたま段階に重なると知らせることがある）。分からないときは 1。 */
+const BROWSER_ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+function browserZoom() {
+  const o = Number(window.outerWidth), i = Number(window.innerWidth); if (!(o > 0 && i > 0)) return 1;
+  const r = o / i; if (Math.abs(r - 1) < 0.05) return 1;
+  const near = BROWSER_ZOOM_STEPS.find(z => Math.abs(r - z) <= 0.015 * z); return near || 1;
+}
+/** 実寸を合わせたときの画面の倍率（devicePixelRatio）。拡大・画面の設定を変えると、1画素の実際の大きさが変わるので、合わせたときと違えば知らせる。 */
+const SCREEN_DPR_KEY = 'leather-cad.screenDpr';
+function actualZoomWarning() {
+  let d0 = NaN; try { d0 = Number(localStorage.getItem(SCREEN_DPR_KEY)); } catch { /* 省略 */ }
+  if (screenMm100 !== 100 && d0 > 0) return Math.abs((Number(window.devicePixelRatio) || 1) / d0 - 1) > 0.02 ? t('actualDprWarn') : '';   /* 合わせたときと同じ倍率なら、拡大していても合わせた値で実寸になっている */
+  const z = browserZoom(); return z !== 1 ? t('actualZoomWarn', { p: Math.round(z * 100) }) : '';
+}
 function setActualSize() {
   const cx = (viewW() / 2 - origin.x) / scale, cy = (viewH() / 2 - origin.y) / scale;   /* いま見ている真ん中は動かさない */
   scale = actualScale(); origin = { x: viewW() / 2 - cx * scale, y: viewH() / 2 - cy * scale };
-  $('hint').textContent = t('actualSizeDone', { s: screenMm100 === 100 ? t('actualNominal') : t('actualCalibrated', { m: +screenMm100.toFixed(1) }) }); draw();
+  $('hint').textContent = t('actualSizeDone', { s: screenMm100 === 100 ? t('actualNominal') : t('actualCalibrated', { m: +screenMm100.toFixed(1) }) }) + actualZoomWarning(); draw();
 }
 function openActualCalib() { $('actualCalibMm').value = String(+screenMm100.toFixed(1)); $('actualCalibBar').hidden = false; }
 function applyActualCalib() {
   const v = Number($('actualCalibMm').value); if (!(v >= 50 && v <= 200)) { $('hint').textContent = t('actualCalibBad'); return; }
-  screenMm100 = v; try { localStorage.setItem(SCREEN_MM_KEY, String(v)); } catch { /* 保存できなくても、この画面では効く */ } $('actualCalibBar').hidden = true; setActualSize();
+  screenMm100 = v; try { localStorage.setItem(SCREEN_MM_KEY, String(v)); localStorage.setItem(SCREEN_DPR_KEY, String(Number(window.devicePixelRatio) || 1)); } catch { /* 保存できなくても、この画面では効く */ } $('actualCalibBar').hidden = true; setActualSize();
 }
-function resetActualCalib() { screenMm100 = 100; try { localStorage.removeItem(SCREEN_MM_KEY); } catch { /* 省略 */ } $('actualCalibMm').value = '100'; setActualSize(); }
+function resetActualCalib() { screenMm100 = 100; try { localStorage.removeItem(SCREEN_MM_KEY); localStorage.removeItem(SCREEN_DPR_KEY); } catch { /* 省略 */ } $('actualCalibMm').value = '100'; setActualSize(); }
 function viewW() { return quadOn() ? width / 2 : width; }
 function viewH() { return quadOn() ? height / 2 : height; }
 /** 同じ組（id）の紙のタブ：{ front, top, side } */
