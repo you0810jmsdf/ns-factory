@@ -1269,7 +1269,23 @@ export const textFontStack = key => TEXT_FONTS[key] || TEXT_FONTS.gothic;
 /** 新しい既定工具配列を返す。名前は翻訳キーとして UI 側で表示する。 */
 export function defaultTools() {
   const make=(id,kind,pitch,teeth)=>({id,name:id,kind,pitch,teeth,holeW:kind==='round'?1:2,holeH:kind==='round'?1:0.8,holeD:1,angleDeg:kind==='round'?0:45,mark:'tool'});
-  return [...[3,4].flatMap(p=>[2,4,6].map(n=>make(`diamond-${p}-${n}`,'diamond',p,n))),make('diamond-3.95-2','diamond',3.95,2),make('european-3.38-2','european',3.38,2),make('round-3-2','round',3,2)]; /* 3.95mm は2本刃だけ（固定ピッチの作図では本数は結果に影響しない。手動配置の1回の穴数だけが変わる） */
+  return [make('diamond-3-2','diamond',3,2),make('diamond-4-2','diamond',4,2),make('diamond-3.95-2','diamond',3.95,2),make('european-3.38-2','european',3.38,2),make('round-3-2','round',3,2)]; /* 工具はピッチと穴の大きさで分ける（刃の数では分けない・2026-12-16 事業主「ピッチと寸法情報だけあればよい」）。teeth は古い図面との互換のために持つだけで、穴の位置には使わない */
+}
+/** 既定の工具のうち、刃の数だけが違う古い工具（diamond-3-4・diamond-4-6 など。名前を変えていないもの）の id → まとめ先の id。 */
+export const TEETH_VARIANT_IDS = Object.freeze({'diamond-3-4':'diamond-3-2','diamond-3-6':'diamond-3-2','diamond-4-4':'diamond-4-2','diamond-4-6':'diamond-4-2'});
+/** 図面 d の工具から、刃の数だけが違う古い既定の工具を、同じピッチの2本刃の工具にまとめる（穴・区間の toolId も付け替える）。
+ *  名前を変えた工具・穴の大きさや角度を変えた工具は、別の工具として残す。戻り値はまとめた工具の数。 */
+export function mergeTeethVariants(d) {
+  if (!Array.isArray(d?.tools)) return 0;
+  const same = (a, b) => a.kind === b.kind && a.pitch === b.pitch && a.holeW === b.holeW && a.holeH === b.holeH && a.holeD === b.holeD && a.angleDeg === b.angleDeg && (a.mark ?? 'tool') === (b.mark ?? 'tool');
+  const defs = defaultTools(), map = new Map();
+  for (const tl of d.tools) { const to = TEETH_VARIANT_IDS[tl.id]; if (!to || tl.name !== tl.id) continue; const target = d.tools.find(x => x.id === to) || defs.find(x => x.id === to); if (target && same(tl, target)) map.set(tl.id, to); }
+  if (!map.size) return 0;
+  const need = [...new Set(map.values())].filter(id => !d.tools.some(x => x.id === id));
+  d.tools = [...d.tools.filter(x => !map.has(x.id)), ...need.map(id => ({ ...defs.find(x => x.id === id) }))];
+  for (const h of d.holes || []) if (map.has(h.toolId)) h.toolId = map.get(h.toolId);
+  for (const p of d.paths || []) for (const seg of p.segments || []) if (map.has(seg.toolId)) seg.toolId = map.get(seg.toolId);
+  return map.size;
 }
 /** 図形／点／穴を、2 点 a・b を通る任意の軸線で折り返した新データを返す（線対称コピー用）。 */
 export function reflectAcross(s, a, b) {

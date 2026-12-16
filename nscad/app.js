@@ -5,7 +5,7 @@ import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadius
 import { nestPieces, nestPiecesByGroup, nestHull } from './nest.js';
 import { packSets } from './pack.js';
 import { DIM_LAYER, ensureDimLayer, DECOR_LAYER, ensureDecorLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, outerLoopFrom, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
-import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
+import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, mergeTeethVariants, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
 import { RULER_NOTE, rulerYNote, rulerYMmOptions, rulerBottomMm, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } from './formats.js';
@@ -616,7 +616,7 @@ function holeVisible(h) { if (holeIsOwn(h, ownPaths())) return true; const p=doc
 const layerEditableAnyView = s => { const l = doc.layers.find(l => l.id === s.layer); return !!(l?.visible && !l.locked && !hwHidden(s)); };
 function holeEditable(h) { if (holeIsOwn(h, ownPaths())) return true; const p=doc.paths.find(p=>p.id===h.pathId);return p && p.shapeIds.every(id=>{const s=doc.shapes.find(s=>s.id===id);return s&&(layerEditableAnyView(s)||s.layer==='guide');}); }
 function loadTools() {
-  try { const list=JSON.parse(localStorage.getItem('leather-cad.tools')); if(Array.isArray(list)&&list.length){const d=newDoc();d.tools=list;if(validateDoc(d)){const have=new Set(list.map(x=>x.id)),added=defaultTools().filter(x=>!have.has(x.id));return added.length?[...list,...added]:list;}} } catch { /* 保存制限・旧設定は既定値で継続。 */ } /* 保存済みの工具一覧に、あとから増えた既定の工具（3.95mm など）が無いときは、足して返す */
+  try { let list=JSON.parse(localStorage.getItem('leather-cad.tools')); if(Array.isArray(list)&&list.length){const d=newDoc();d.tools=list;if(validateDoc(d)){mergeTeethVariants(d);list=d.tools;const have=new Set(list.map(x=>x.id)),added=defaultTools().filter(x=>!have.has(x.id));return added.length?[...list,...added]:list;}} } catch { /* 保存制限・旧設定は既定値で継続。 */ } /* 保存済みの工具一覧に、あとから増えた既定の工具（3.95mm など）が無いときは、足して返す */
   return defaultTools();
 }
 /** 登録した工具の一覧（ブラウザに保存したもの）。読めない・検査に通らないときは空。 */
@@ -629,15 +629,19 @@ function withSavedTools(d) { if (Array.isArray(d.tools)) { const have=new Set(d.
 /** 既定の工具の id：「既定にする」で決めたもの。無ければ 3.95mm の2本刃（2026-10-16 事業主指示）。いまの図面に無ければ空。 */
 function defaultToolId() { let id = 'diamond-3.95-2'; try { id = localStorage.getItem('leather-cad.defaultTool') || id; } catch { /* 保存できなくても既定は 3.95mm */ } return doc.tools.some(t => t.id === id) ? id : (doc.tools.some(t => t.id === 'diamond-3.95-2') ? 'diamond-3.95-2' : ''); }
 /** 3.95mm（2本刃）の工具が無い古い図面には足す（元の工具は変えない）。開いた図面でも、新しく打つ穴の既定が 3.95mm になるように。 */
-function withDefaultTool(d) { if (Array.isArray(d.tools) && !d.tools.some(t => t.id === 'diamond-3.95-2')) { const add = defaultTools().find(t => t.id === 'diamond-3.95-2'); if (add) d.tools = [...d.tools, add]; } return d; }
+function withDefaultTool(d) { mergeTeethVariants(d); if (Array.isArray(d.tools) && !d.tools.some(t => t.id === 'diamond-3.95-2')) { const add = defaultTools().find(t => t.id === 'diamond-3.95-2'); if (add) d.tools = [...d.tools, add]; } return d; }
 /** 順目・逆目：押した側を選ぶ（いま選んでいる側を押しても反対にはならない）。 */
 function slantPick(rev) { const el = $('reverseSlant'); if (el.checked === rev) return; el.checked = rev; try { localStorage.setItem('leather-cad.reverseSlant', rev ? '1' : '0'); } catch { /* 保存できなくても続ける */ } el.dispatchEvent?.(new Event('change', { bubbles: true })); }
+/** 工具の表示名：既定の工具は「菱目 4mm（穴 2×0.8mm）」「丸目 3mm（穴 φ1mm）」（ピッチと穴の大きさ。刃の数は出さない・2026-12-16 事業主）。名前を付けた工具はその名前。 */
+const toolSizeText = tool => { const f = v => +(+v).toFixed(2); return tool.kind === 'round' ? 'φ' + f(tool.holeW) : f(tool.holeW) + '×' + f(tool.holeH); };
+const toolLabel = tool => tool.name === tool.id ? t('toolSummary', { kind: t(tool.kind), pitch: +(+tool.pitch).toFixed(2), size: toolSizeText(tool) }) : tool.name;
+const toolNameFor = (kind, pitch, size) => t('toolSummary', { kind: t(kind), pitch: +(+pitch).toFixed(2), size });
 function refreshTools() {
   $('defaultMark').value=doc.mark; $('dotD').value=doc.dotD;
   const current=$('stitchTool').value; $('stitchTool').textContent='';
-  for(const tool of doc.tools){const option=document.createElement('option');option.value=tool.id;option.textContent=tool.name===tool.id?t('toolSummary',{kind:t(tool.kind),pitch:tool.pitch,teeth:tool.teeth}):tool.name;$('stitchTool').appendChild(option);}
+  for(const tool of doc.tools){const option=document.createElement('option');option.value=tool.id;option.textContent=toolLabel(tool);$('stitchTool').appendChild(option);}
   $('stitchTool').value=doc.tools.some(t=>t.id===current)?current:defaultToolId()||doc.tools[0]?.id||'';   /* 選んでいた工具が無い図面でも、図面の先頭（4mm など）ではなく既定の工具（3.95mm か、「既定にする」で決めた工具）にする */
-  const to=$('toolReassignTo'), keepTo=to.value; to.textContent=''; for(const tool of doc.tools){const o=document.createElement('option');o.value=tool.id;o.textContent=tool.name===tool.id?t('toolSummary',{kind:t(tool.kind),pitch:tool.pitch,teeth:tool.teeth}):tool.name;to.appendChild(o);} if(doc.tools.some(t=>t.id===keepTo))to.value=keepTo;
+  const to=$('toolReassignTo'), keepTo=to.value; to.textContent=''; for(const tool of doc.tools){const o=document.createElement('option');o.value=tool.id;o.textContent=toolLabel(tool);to.appendChild(o);} if(doc.tools.some(t=>t.id===keepTo))to.value=keepTo;
   fillTool();
   if (stitchToolCurrent()?.id !== patchPitchToolId) syncPatchPitch();   /* 工具が替わったときだけ（欄に打った値を、工具が同じままのときは消さない） */
 }
@@ -736,7 +740,7 @@ function stampAt(p,single=false,markKind='tool',span=false) {
       start=Math.max(from,start);
       if(start>to+1e-7){$('hint').textContent=t('pathEnd');return;}
       if(single&&!isMark){const near=nearestHoleTo(pointAtLength(route,start),tool);if(near){$('hint').textContent=near.d<0.05?t('singleExists'):t('singleNear',{d:near.d.toFixed(2),r:near.r.toFixed(1)});return;}}
-      const result=toothPositions({...tool,teeth:single?1:tool.teeth},start,route);points=result.points.filter(p=>p.s<=to+1e-7);next=result.nextS;
+      const result=toothPositions({...tool,teeth:1},start,route);points=result.points.filter(p=>p.s<=to+1e-7);next=start+tool.pitch;   /* 1回のクリックで1個（刃の数では打たない・2026-12-16 事業主「目の数を決めて打つことはない」）。続けて押すと1ピッチ先に打つ */
     }else{
       points=pointsAlongShape(route,tool.pitch,{offsetStart:from,offsetEnd:len-to,variable:opts.variable});
       const corners=cornerHoles(route,opts.corner).filter(p=>p.s>=from-1e-7&&p.s<=to+1e-7);
@@ -2691,7 +2695,7 @@ function holeCountOn(list) {
 function holeSpecText(hs) {
   const by = new Map(); for (const h of hs) { const k = h.toolId || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(h); }
   const num = v => Number.isFinite(+v) && v !== undefined && v !== null ? +(+v).toFixed(2) : '—';
-  return [...by.entries()].map(([id, list]) => { const tool = doc.tools.find(x => x.id === id), a = holeAppearance(list[0], doc); return t('holeSpecLine', { n: list.length, tool: tool ? tool.name : (id || '—'), kind: tool ? t(tool.kind) : '', pitch: tool ? num(tool.pitch) : '—', teeth: tool ? num(tool.teeth) : '—', w: a ? num(a.width) : '—', h: a ? num(a.height) : '—', angle: tool ? num(tool.angleDeg) : '—' }); }).join('\n');
+  return [...by.entries()].map(([id, list]) => { const tool = doc.tools.find(x => x.id === id), a = holeAppearance(list[0], doc); return t('holeSpecLine', { n: list.length, tool: tool ? toolLabel(tool) : (id || '—'), kind: tool ? t(tool.kind) : '', pitch: tool ? num(tool.pitch) : '—', w: a ? num(a.width) : '—', h: a ? num(a.height) : '—', angle: tool ? num(tool.angleDeg) : '—' }); }).join('\n');
 }
 /** 選んだ菱の線（4つの頂点の小さな線）の大きさ：幅（長い対角線）×高さ（短い対角線）。大きさが違えば範囲で出す。 */
 function diamondLineSpecText(sz) {
@@ -2759,9 +2763,9 @@ const holeShapeScope = () => { const v = $('holeShapeScope')?.value; return v ==
 /** 形と大きさに合う工具：同じ規格（種類・ピッチ・刃数・傾き・大きさ）の工具があればそれ、無ければ新しい工具（pending に入れる・図面へ入れるのは呼び出し側）。ピッチ・刃数は元の工具のまま。 */
 function holeShapeTool(src, shape, { w, h, d }, pending) {
   const round = shape === 'round', kind = round ? 'round' : 'diamond', angleDeg = round ? 0 : (src.kind === 'diamond' ? src.angleDeg : 45), holeW = round ? d : w, holeH = round ? d : h, holeD = round ? d : src.holeD;
-  const same = [...doc.tools, ...pending].find(x => x.kind === kind && x.pitch === src.pitch && x.teeth === src.teeth && x.angleDeg === angleDeg && x.holeW === holeW && x.holeH === holeH && (!round || x.holeD === holeD));
+  const same = [...doc.tools, ...pending].find(x => x.kind === kind && x.pitch === src.pitch && x.angleDeg === angleDeg && x.holeW === holeW && x.holeH === holeH && (!round || x.holeD === holeD));
   if (same) return same;
-  const f = v => +(+v).toFixed(2), tool = { id: freshId([...doc.tools, ...pending], 'tool'), name: `${t(kind)} ${f(src.pitch)}mm ${round ? 'φ' + f(d) : f(w) + '×' + f(h)}`, kind, pitch: src.pitch, teeth: src.teeth, holeW, holeH, holeD, angleDeg, mark: 'tool' };
+  const f = v => +(+v).toFixed(2), tool = { id: freshId([...doc.tools, ...pending], 'tool'), name: toolNameFor(kind, src.pitch, round ? 'φ' + f(d) : f(w) + '×' + f(h)), kind, pitch: src.pitch, teeth: src.teeth, holeW, holeH, holeD, angleDeg, mark: 'tool' };
   pending.push(tool); return tool;
 }
 /** 菱目の向き（事業主 2026-11-12「順目と逆目をボタンで切り替えたい」「進行方向に対する角度も指定されたもの以外は認めない」）：線の進行方向に対して、順目（／）か逆目（＼）のどちらかだけを認める。すでにどちらかの向きなら残し、それ以外（丸目だった穴・ずれた穴）は、スイッチ（順目⇔逆目）の向きにする。force＝全部を、スイッチの向きにそろえる。 */
@@ -2852,7 +2856,7 @@ function applyHoleToolExisting({ toolId, scope } = {}) {
     for (const path of doc.paths) if (touched.has(path.id)) { const ids = new Set(doc.holes.filter(x => x.pathId === path.id).map(x => x.toolId)); if (ids.size === 1) for (const seg of path.segments || []) seg.toolId = [...ids][0]; }   /* 経路の穴が全部同じ工具になったら、経路の記録も合わせる */
   });
   const keep = $('stitchTool').value; refreshTools(); $('stitchTool').value = keep;   /* 工具設定で選んでいる工具は、そのまま */
-  $('hint').textContent = t('holeToolExistingDone', { n: plan.length, name: tool.name === tool.id ? t('toolSummary', { kind: t(tool.kind), pitch: tool.pitch, teeth: tool.teeth }) : tool.name });
+  $('hint').textContent = t('holeToolExistingDone', { n: plan.length, name: toolLabel(tool) });
   return plan.length;
 }
 /** 選んだ範囲の菱目・丸目の穴を消す（線は残す）。onlyDiamond／onlyRound＝消す相手。戻り値は消した数。元に戻すは1回。事業主指示 2026-10-26「選択範囲の目打ちをすべて消す機能もつけて」。点の目印・切れ目は消さない（範囲に入らない）。 */
@@ -2915,7 +2919,7 @@ function refreshHoleShapeCard(force = false, fill = false) {
 /** 窓の「登録済みの工具」の一覧を、図面の工具（doc.tools）で作り直す。選んでいた工具は残す。 */
 function fillHoleToolExisting() {
   const sel = $('holeToolExisting'); if (!sel) return; const keep = sel.value; sel.textContent = '';
-  for (const tool of doc.tools) { const o = document.createElement('option'); o.value = tool.id; o.textContent = tool.name === tool.id ? t('toolSummary', { kind: t(tool.kind), pitch: tool.pitch, teeth: tool.teeth }) : tool.name; sel.appendChild(o); }
+  for (const tool of doc.tools) { const o = document.createElement('option'); o.value = tool.id; o.textContent = toolLabel(tool); sel.appendChild(o); }
   if (doc.tools.some(x => x.id === keep)) sel.value = keep;
 }
 function runHoleToolExisting() { applyHoleToolExisting({ toolId: $('holeToolExisting').value, scope: undefined }); refreshHoleShapeCard(true); }
@@ -2933,8 +2937,8 @@ function registerHoleToolAndApply() {
   const pitch = num('holeToolNewPitch'), teeth = num('holeToolNewTeeth'), w = num('holeToolNewW'), h = num('holeToolNewH'), d = num('holeToolNewD'), ok = v => v >= 0.1 && v <= 50;
   if (!(pitch >= 0.5 && pitch <= 20) || !(Number.isInteger(teeth) && teeth >= 1 && teeth <= 20) || (round ? !ok(d) : !(ok(w) && ok(h)))) { $('hint').textContent = t('holeToolNewInvalid'); return 0; }
   const f = v => +(+v).toFixed(2), holeW = round ? d : w, holeH = round ? d : h, angleDeg = round ? 0 : 45;
-  let tool = doc.tools.find(x => x.kind === kind && x.pitch === pitch && x.teeth === teeth && f(x.holeW) === f(holeW) && f(x.holeH) === f(holeH) && (round || x.angleDeg === angleDeg));
-  const fresh = !tool; if (fresh) tool = { id: freshId(doc.tools, 'tool'), name: `${t(kind)} ${f(pitch)}mm ${round ? 'φ' + f(d) : f(w) + '×' + f(h)}`, kind, pitch, teeth, holeW, holeH, holeD: round ? d : 1, angleDeg, mark: 'tool' };
+  let tool = doc.tools.find(x => x.kind === kind && x.pitch === pitch && f(x.holeW) === f(holeW) && f(x.holeH) === f(holeH) && (round || x.angleDeg === angleDeg));
+  const fresh = !tool; if (fresh) tool = { id: freshId(doc.tools, 'tool'), name: toolNameFor(kind, pitch, round ? 'φ' + f(d) : f(w) + '×' + f(h)), kind, pitch, teeth, holeW, holeH, holeD: round ? d : 1, angleDeg, mark: 'tool' };
   const sample = newDoc(); sample.tools = [tool]; if (!validateDoc(sample)) { $('hint').textContent = t('holeToolNewInvalid'); return 0; }
   let n = 0;
   commit(() => { commitBatch = true; try { if (fresh) doc.tools.push(tool); n = applyHoleToolExisting({ toolId: tool.id }); } finally { commitBatch = false; } });   /* 登録と付け替えを1回にまとめる（元に戻すは1回） */
@@ -9851,7 +9855,7 @@ function cushApply(tg, p) {
   });
   return { ...res, ...q };
 }
-const cushDoneHint = (q, wantR) => t('cushDone', { by: circleNum(q.by), bx: circleNum(q.bx), r: circleNum(q.r) }) + (wantR !== undefined && q.r < wantR - 1e-6 ? ' ' + t('cushRClamped', { r: circleNum(q.r) }) : '');
+const cushDoneHint = (q, wantR) => t(q.bx || q.by ? 'cushDoneBulge' : 'cushDone', { by: circleNum(q.by), bx: circleNum(q.bx), r: circleNum(q.r) }) + (wantR !== undefined && q.r < wantR - 1e-6 ? ' ' + t('cushRClamped', { r: circleNum(q.r) }) : '');
 function setFdDimKey(key) { if (fdDimKey === key) return; fdDimKey = key; const items = fdDimItems(key); if (items) revealFdDims(items); draw(); }
 function highlightFoldDiagram(id) {
   const key = FD_DIAGRAM[id]; if (!key) return false; setFdDimKey(key);
