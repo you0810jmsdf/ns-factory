@@ -781,7 +781,8 @@ function stitchPointCandidates(w) {
     const state = routeForHit(hit); if (!state?.route) continue; const { saved, route } = state, key = saved.shapeIds.join(',');
     if (seen.has(key) || !saved.shapeIds.every(id => editable(doc.shapes.find(x => x.id === id)))) continue; seen.add(key);
     const ids = saved.shapeIds, len = arcLength(route), mine = doc.shapes.filter(x => ids.includes(x.id)), others = doc.shapes.filter(x => !ids.includes(x.id) && visible(x) && stitchable(x)), cands = [0, len];
-    for (const q of allIntersections([...mine, ...others])) { if (!(q.ids.some(id => ids.includes(id)) && q.ids.some(id => !ids.includes(id)))) continue; const pr = projectOnPath(route, q); if (distance(pr, q) < 0.05) cands.push(pr.s); }
+    const crossCands = [];   /* ほかの線との本物の交点（中心線との交点に上書きさせない） */
+    for (const q of allIntersections([...mine, ...others])) { if (!(q.ids.some(id => ids.includes(id)) && q.ids.some(id => !ids.includes(id)))) continue; const pr = projectOnPath(route, q); if (distance(pr, q) < 0.05) { cands.push(pr.s); crossCands.push(pr.s); } }
     const axisCands = [];
     { const cb = bboxOfDoc({ shapes: mine, holes: [] }); if (cb) {   /* この経路の図形の中心線（外接の四角の中心の縦線・横線）が、線と交わる所にも吸い付く：左右・上下対称に打ち始められる（対称チェックの軸と同じ線・事業主 2026-11-17「菱目の中心が図形の中心に重ならない」：頂点のある辺の中央では、クリックの位置のまま 0.2mm ずれた所から始まっていた） */
       const cx = (cb.minX + cb.maxX) / 2, cy = (cb.minY + cb.maxY) / 2, axes = [{ id: '__axisV', layer: 'pattern', type: 'line', x1: cx, y1: cb.minY - 1, x2: cx, y2: cb.maxY + 1 }, { id: '__axisH', layer: 'pattern', type: 'line', x1: cb.minX - 1, y1: cy, x2: cb.maxX + 1, y2: cy }];
@@ -792,7 +793,7 @@ function stitchPointCandidates(w) {
     if (!state.fresh) for (const sg of saved.segments) cands.push(sg.from, sg.to); /* 前に打った区間の始まり・終わり（つなぎ目）も吸着の点：隣のピッチの位置より、ちょうどそこをクリックしたときは、そこが優先される */
     if (!state.fresh) { const cur = doc.tools.find(x => x.id === $('stitchTool').value); for (const h of doc.holes) if (h.pathId === saved.id) { cands.push(h.s); /* 隣のピッチの位置（穴の位置 ± ピッチ）にも吸い付く：前の続きを、同じ固定幅でぴったり続けられる（事業主指摘 2026-10-17：均等化した場所だけで、隣のピッチからだとずれる） */ for (const pt of new Set([cur?.pitch, doc.tools.find(x => x.id === h.toolId)?.pitch].filter(v => Number.isFinite(v) && v > 0))) for (const q of [h.s - pt, h.s + pt]) if (q > 1e-6 && q < len - 1e-6) cands.push(q); } }
     let best = null, bd = Infinity; for (const c of cands) { const d = distance(pointAtLength(route, c), w); if (d < bd) { bd = d; best = c; } }
-    if (best !== null && bd <= 14 / scale) { const near = axisCands.find(c => c !== best && Math.abs(c - best) <= 0.5); if (near !== undefined) best = near; }   /* 中心線との交点の 0.5mm 以内に別の候補（外形の中心から垂直に降ろした点など）があるときは、中心線との交点を選ぶ：頂点の辺の中央で、0.2mm ずれた所に着かない */
+    if (best !== null && bd <= 14 / scale && !crossCands.some(c => Math.abs(c - best) < 1e-6)) { const near = axisCands.find(c => c !== best && Math.abs(c - best) <= 0.5); if (near !== undefined) best = near; }   /* ただし、いちばん近い候補が、ほかの線との交点そのものなら、交点のまま（事業主 2026-12-16「目打ちの始点が交点に置けない」：2本がつながった縫い線では、外接の四角の中心線が交点から 0.25mm 横にあり、縦のガイド線との交点をクリックしても中心線の側に着いていた） */   /* 中心線との交点の 0.5mm 以内に別の候補（外形の中心から垂直に降ろした点など）があるときは、中心線との交点を選ぶ：頂点の辺の中央で、0.2mm ずれた所に着かない */
     const s = best !== null && bd <= 14 / scale ? best : projectOnPath(route, w).s;
     /* 別の経路の既存の穴にも吸着する（画面14px以内・その線から 1.5mm 以内）。吸着先より穴のほうがクリックに近いとき、その穴を「0番目の穴」とする：線の端より外にある穴なら、anchorS＝線の外の位置（始点側 −距離／終点側 長さ＋距離）。打ち始めは、この穴からピッチを続けて数える（つなぎ目を越えても間隔が変わらない・事業主指摘 2026-10-16） */
     let anchorS, ah = null, adist = Infinity;
@@ -11037,17 +11038,29 @@ function history(from, to, quiet = false) {
   if (!from.length) return; scheduleAutosave();
   to.push(JSON.stringify(doc)); doc = quiet ? JSON.parse(from.pop()) : migrateDoc(JSON.parse(from.pop())); /* 保存した履歴は古い版の図面かもしれないので、版上げしてから戻す */ selected.clear(); cancel(); manualNext = null; nodeSel = null; pairLines = []; refreshTools(); persistTools(); renderLayers(); renderSeams(); if (!quiet) { rebuildSnaps(); draw(); }   /* quiet：作りなおしの途中の取り消し（すぐあとの commit が、当たり判定の作りなおしと再描画をする） */
 }
-/** 分解：選んだ矩形・折れ線（閉じた図形を含む）を、辺ごとの独立した直線にばらす。層・色・線種・部品の所属は引き継ぐ。目打ち（縫い穴）が付いた図形は穴が壊れるので分解しない。 */
+/** ペンの線（path）の、節点から次の節点までの区間を1本ずつの図形にする：両端のハンドルが節点に重なる（曲がりの無い）区間は直線、それ以外は3次ベジェ。長さ0の区間は飛ばす。 */
+function pathPieces(s) {
+  const N = s.nodes || [], n = N.length, out = [], same = (x1, y1, x2, y2) => Math.hypot(x1 - x2, y1 - y2) < 1e-9;
+  for (let i = 0; i < (s.closed ? n : n - 1); i++) {
+    const a = N[i], b = N[(i + 1) % n], ox = a.outX ?? a.x, oy = a.outY ?? a.y, ix = b.inX ?? b.x, iy = b.inY ?? b.y;
+    if (same(a.x, a.y, b.x, b.y) && same(ox, oy, a.x, a.y) && same(ix, iy, b.x, b.y)) continue;
+    const straight = same(ox, oy, a.x, a.y) && same(ix, iy, b.x, b.y);
+    out.push(straight ? { type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y } : { type: 'bezier', x1: a.x, y1: a.y, c1x: ox, c1y: oy, c2x: ix, c2y: iy, x2: b.x, y2: b.y });
+  }
+  return out;
+}
+/** 分解：選んだ矩形・折れ線（閉じた図形を含む）を、辺ごとの独立した直線にばらす。ペンの線は、節点ごとの区間（直線・曲線）にばらす。層・色・線種・部品の所属は引き継ぐ。目打ち（縫い穴）が付いた図形は穴が壊れるので分解しない。 */
 function explodeSelection() {
-  const targets = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'polyline' && s.points?.length >= 2); if (!targets.length) { $('hint').textContent = t('explodeNone'); return; }
+  const targets = doc.shapes.filter(s => selected.has(s.id) && editable(s) && ((s.type === 'polyline' && s.points?.length >= 2) || (s.type === 'path' && s.nodes?.length >= 2))); if (!targets.length) { $('hint').textContent = t('explodeNone'); return; }   /* ペンの線（線をつないだ・隙間を閉じた線を含む）も、節点ごとの区間にばらす（事業主 2026-12-16「グループ解除できない」） */
   const pathsOf = s => doc.paths.filter(p => p.shapeIds.includes(s.id)), blocked = targets.filter(s => pathsOf(s).some(p => doc.holes.some(h => h.pathId === p.id))), ok = targets.filter(s => !blocked.includes(s));
   if (!ok.length) { $('hint').textContent = t('explodeHoles'); return; }
   let made = [];
   commit(() => {
     const dropPaths = new Set(ok.flatMap(s => pathsOf(s).map(p => p.id)));
     for (const s of ok) {
-      const { id, points, closed, type, ...rest } = s, n = points.length, edges = closed ? n : n - 1, ids = [], grp = s.metal && closed ? (s.metalGroup || freshMetalGroup()) : null;   /* 閉じた金属の図形は、分解した直線に、同じ一周の印を付ける（塗りが消えないように） */
-      for (let i = 0; i < edges; i++) { const a = points[i], b = points[(i + 1) % n]; if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-9) continue; const nid = freshId(doc.shapes, 's'); doc.shapes.push({ ...rest, ...(grp ? { metalGroup: grp } : {}), id: nid, type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }); ids.push(nid); }
+      const { id, points, nodes, chained, closed, type, ...rest } = s, n = (points || nodes).length, edges = closed ? n : n - 1, ids = [], grp = s.metal && closed ? (s.metalGroup || freshMetalGroup()) : null;   /* 閉じた金属の図形は、分解した直線に、同じ一周の印を付ける（塗りが消えないように） */
+      if (type === 'path') for (const piece of pathPieces(s)) { const nid = freshId(doc.shapes, 's'); doc.shapes.push({ ...rest, ...(grp ? { metalGroup: grp } : {}), ...piece, id: nid }); ids.push(nid); }   /* ペンの線：ハンドルの無い区間は直線、ある区間は曲線（ベジェ）。形は変わらない */
+      for (let i = 0; i < (type === 'path' ? 0 : edges); i++) { const a = points[i], b = points[(i + 1) % n]; if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-9) continue; const nid = freshId(doc.shapes, 's'); doc.shapes.push({ ...rest, ...(grp ? { metalGroup: grp } : {}), id: nid, type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }); ids.push(nid); }
       doc.shapes = doc.shapes.filter(q => q.id !== id); made.push(...ids);
       for (const part of doc.parts) if (part.shapeIds.includes(id)) part.shapeIds = [...part.shapeIds.filter(x => x !== id), ...ids];
     }
@@ -14628,7 +14641,9 @@ function modalDialogOpen() {
 }
 window.addEventListener('keydown', e => {
   refreshMoveFree(e);
-  const input = e.target instanceof HTMLInputElement || ['SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable;
+  const pickerDel = isDelete(e) && !modalDialogOpen() && (e.target.tagName === 'SELECT' || ((e.target instanceof HTMLInputElement || e.target.tagName === 'INPUT') && ['checkbox', 'radio', 'button', 'submit', 'range', 'color'].includes(e.target.type)));   /* 選択欄・チェック欄にフォーカスが残っていても、Delete・Backspace は図形の削除に回す（事業主 2026-12-16「消せない」：情報カードで線の色・線種・レイヤーを変えたあと、選んだ線が Delete で消えなかった）。文字を入れる欄はそのまま */
+  if (pickerDel) { e.target.blur?.(); canvas.focus?.(); }
+  const input = !pickerDel && (e.target instanceof HTMLInputElement || ['SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable);
   /* 目打ちで打てる経路が複数あるとき、Tab で切り替える。チェック欄・ボタンにフォーカスが残っていても効かせる（文字・数値を入れる欄の中では、ふつうの Tab のまま。事業主 2026-11-18「反対の経路に菱目を打てない」：「開始端を逆にする」のチェックを押したあと、Tab が欄の移動になって経路が切り替わらなかった） */
   const typing = ((e.target instanceof HTMLInputElement || e.target.tagName === 'INPUT') && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(e.target.type)) || ['SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable;
   if (e.key === 'Tab' && !typing && !modalDialogOpen() && mode === 'stitch' && countStage && stitchRouteChoices.n > 1 && stitchLastW) { e.preventDefault(); switchStitchRoute(e.shiftKey); return; }
