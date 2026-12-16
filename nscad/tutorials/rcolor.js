@@ -45,8 +45,12 @@ export const TUTORIALS_RCOLOR = {
     },
     {
       "say": "tut.rcolor.4",
-      "show": "#rcDE",
+      "show": "#rcModes",
       "wait": 1200
+    },
+    {
+      "click": "#rcMode-diag",
+      "wait": 500
     },
     {
       "say": "tut.rcolor.5",

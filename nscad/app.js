@@ -28,6 +28,7 @@ import { rackBox, rackMaxN } from './rack.js';
 import { carvingPlan, carvingTrace, carvingTraceNodes, carvingJoinGaps, carvingFitMap, carvingFitWarp, carvingAiFrame, carvingInnerOutline, carvingInkAlpha, carvingInkBox, carvingPaperWhite, carvingParts, carvingFrameMarks, carvingFindMarks, carvingHomography, carvingWarp } from './carving.js';
 import { traceImage, scaleFromTwoPoints, scaleFromDpi } from './trace.js';
 import { DATA_LEATHER_COLORS } from './data/leather-colors.js';
+import { groupLeathers, leatherType, leatherMaker, leatherColor, pieceLattice, arrangePieces, samePairs, parseStock, stockBadge, stockAvail, loadStock } from './patch_arrange.js';
 import { DATA_TEXTURES } from './data/textures.js';
 import { TUTORIALS_BASICS } from './tutorials/basics.js';
 import { TUTORIALS_SELECT } from './tutorials/select.js';
@@ -1327,60 +1328,149 @@ function saveDivideMark() { try { localStorage.setItem(DIVIDE_MARK_KEY, JSON.str
 function loadDivideMark() { let v = null; try { v = JSON.parse(localStorage.getItem(DIVIDE_MARK_KEY) || 'null'); } catch { v = null; } if (!v || typeof v !== 'object') return; if (v.style === 'dashed' || v.style === '') $('divMkStyle').value = v.style; if (Number(v.len) > 0) $('divMkLen').value = String(Math.min(Number(v.len), 1000)); if (['blue', 'green', 'red', 'white', 'yellow'].includes(v.color)) $('divMkColor').value = v.color; }
 function syncDivideBar() { const two = divideHow() === 'two'; for (const el of document.querySelectorAll?.('#divideBar [data-div-two]') || []) el.hidden = !two; for (const id of ['divMkStyleRow', 'divMkLenRow', 'divMkColorRow']) if ($(id)) $(id).hidden = !two; for (const id of ['divLenRow', 'divMarkRow']) if ($(id)) $(id).hidden = two; }
 function syncRpatchBar() { const random = $('rpHow')?.value !== 'existing'; for (const id of ['rpCountRow', 'rpMinRow', 'rpSeedRow', 'rpAngOutRow', 'rpAngCutRow', 'rpTryRow', 'rpShareRow', 'rpCutSub']) if ($(id)) $(id).hidden = !random; if ($('rpCompare')) $('rpCompare').hidden = !random; if ($('rpNext')) $('rpNext').hidden = !random; }
-/* ───────── ランダム配色（事業主 2026-11-12「色のランダム配置機能（革の種類と色を選択し、類似色が隣り合わないように組み合わせる）」→ おまかせ案：ΔE 20 以上・色だけ・枚数は均等・色ごとの面積の表）─────────
- *  外形（閉じた図形）の中をクリック：外形と、その中の青い直線（カット線）で囲まれたピースを、使う色（チェック）から選んで塗り分ける。隣り合うピースの色の距離（Lab の ΔE）をしきい値以上にし、そのうえで色の枚数をそろえる。
- *  結果は、色の塗り（doc.fills・カラーシミュレーションと同じ）に書く。同じ外形でやりなおすと置き換わる（元に戻すは1回）。計算は design.js の adjacentPieces・assignColors。 */
-let rcLast = null, rcChecks = [];   /* 直前にクリックした点（「別の案」・「案を比べる」で使う）／使う色のチェック欄 */
-function rcPaletteBuild() {
-  const box = $('rcPalette'); if (!box || rcChecks.length) return;
-  DATA_LEATHER_COLORS.leatherColors.forEach((c, i) => { const l = document.createElement('label'), cb = document.createElement('input'), sw = document.createElement('span'); cb.type = 'checkbox'; cb.value = String(i); cb.checked = String(c.hex).toUpperCase() !== '#FFFFFF'; sw.className = 'rcSwatch'; sw.style.background = c.hex; l.title = c.name; l.appendChild(cb); l.appendChild(sw); box.appendChild(l); rcChecks.push(cb); });   /* 白（リフィルの紙）は、初めは外す */
+/* ───────── パッチの革（事業主 2026-11-12「色のランダム配置機能（革の種類と色を選択し、類似色が隣り合わないように組み合わせる）」→ 2026-12-16「色の名前で選ぶと革の質感が出ない」→ 革の種類と色を選び、規則的またはランダムに並べる・在庫は自動で読む＝決定A）─────────
+ *  外形（閉じた図形）の中をクリック：外形と、その中の青い直線（カット線）で囲まれたピース（格子の中なら格子のピース）を、「使う革」で塗る。並べ方は 斜め・逆斜め・縦・横・ランダム（同じ革が隣り合わず、枚数がほぼそろう）。「1枚ずつ塗る」はクリックしたピースだけを塗る。
+ *  革の一覧は data/textures.json（種類＝tags・patch_arrange.js の groupLeathers）。在庫は写しを持たず、道具を初めて開いたときに ns-factory の在庫の表2つを読む（読めなければ「すべての革」で続ける）。
+ *  結果は、色の塗り（doc.fills の質感・texture）に書く。同じ外形でやりなおすと置き換わる（元に戻すは1回）。保存の形は前と同じで、前の図面（革色 leather の塗り）もそのまま開ける。計算は design.js の adjacentPieces・patch_arrange.js の pieceLattice・arrangePieces。 */
+const RC_STOCK_URLS = ['https://you0810jmsdf.github.io/ns-factory/order_estimate/leather-stock.csv', 'https://you0810jmsdf.github.io/ns-factory/order_estimate/leather-site-stock.csv'];
+const RC_MODES = [['diag', 'rcModeDiag'], ['anti', 'rcModeAnti'], ['col', 'rcModeCol'], ['row', 'rcModeRow'], ['random', 'rcModeRandom']], RC_BADGE_COLOR = { own: '#2a8a5a', low: '#c07a1a', order: '#b0563a', soldout: '#8a2a2a' };
+let rcLast = null, rcUse = [], rcBrush = null, rcMode = 'random', rcStock = null, rcStockState = 'idle', rcLeatherGroups = null, rcSaved = false;   /* 直前にクリックした点／使う革（並びの順が規則的な並べ方の順）／手で塗る革／並べ方（paint＝1枚ずつ塗る）／在庫（読めたら parseStock の結果）／読み込みの状態 idle・loading・ok・fail */
+const rcGroups = () => rcLeatherGroups || (rcLeatherGroups = groupLeathers(TEXTURES));
+const rcLeather = id => textureById(id);
+const rcColorName = id => { const x = rcLeather(id); return x ? leatherColor(x) : id; };
+const rcTypeName = id => { const x = rcLeather(id); if (!x) return ''; const m = leatherMaker(x); return (m ? m + ' / ' : '') + leatherType(x); };
+const rcBadgeText = id => { const b = stockBadge(rcStock, id); return b.kind === 'unknown' ? '' : t('rcBadge.' + b.kind, { p: b.pct ?? 0 }); };
+const rcFilter = () => rcStockState === 'ok' ? ($('rcStock')?.value || 'order') : 'all';
+const rcAvail = id => stockAvail(rcStock, id, rcFilter());
+function rcLoadStock() {
+  if (rcStockState !== 'idle') return; rcStockState = 'loading';
+  loadStock(RC_STOCK_URLS).then(s => { rcStock = s.ok ? s : null; rcStockState = s.ok ? 'ok' : 'fail'; if (rcIsDefault && s.ok) rcPickDefault(); rcRender(); }).catch(() => { rcStockState = 'fail'; rcRender(); });
 }
-const rcPalette = () => rcChecks.filter(cb => cb.checked).map(cb => DATA_LEATHER_COLORS.leatherColors[Number(cb.value)]);
-const rcSettings = () => ({ de: rpNum('rcDE', 20, 0, 100), tries: Math.floor(rpNum('rcTry', 100, 1, 300)), seed: Math.floor(rpNum('rcSeed', 1, 1, 999999)), palette: rcPalette() });
-function syncRcolorBar() { rcPaletteBuild(); }
-/** クリックした点を内側に含む外形と、その中のピース（外形＋青い直線で囲まれた場所）を求める。 */
+function rcRestore() {
+  if (rcSaved) return; rcSaved = true;
+  try { const q = JSON.parse(localStorage.getItem('leather-cad.rcUse') || 'null'); if (q && Array.isArray(q.use)) { rcUse = q.use.filter(id => rcLeather(id)); rcBrush = rcUse.includes(q.brush) ? q.brush : rcUse[0] || null; } const f = localStorage.getItem('leather-cad.rcStock'); if (f && $('rcStock')) $('rcStock').value = f; } catch { /* 読めなくても続ける */ }
+  if (!rcUse.length) rcPickDefault();
+}
+/** 初めて開いたとき（まだ自分で選んでいない間）：在庫で絞った中から、同じ種類の 3 色（並べ方をすぐ試せるように）。在庫を読めたら選びなおす */
+let rcIsDefault = false;
+function rcPickDefault() { const ok = g => g.colors.filter(c => rcAvail(c.id)), g = rcGroups().find(x => ok(x).length >= 3) || rcGroups().find(x => ok(x).length) || rcGroups()[0]; rcUse = g ? (ok(g).length ? ok(g) : g.colors).slice(0, 3).map(c => c.id) : []; rcBrush = rcUse[0] || null; rcIsDefault = true; }
+function rcKeep() { rcIsDefault = false; try { localStorage.setItem('leather-cad.rcUse', JSON.stringify({ use: rcUse, brush: rcBrush })); } catch { /* 保存できなくても続ける */ } }
+const rcThumb = (el, id) => { const x = rcLeather(id); el.style.background = x ? `${x.avg} url("${x.file}") center / cover` : '#888'; };
+const rcBadgeEl = id => { const b = stockBadge(rcStock, id); if (b.kind === 'unknown') return null; const s = document.createElement('span'); s.className = 'rcBadge'; s.style.background = RC_BADGE_COLOR[b.kind]; s.textContent = rcBadgeText(id); return s; };
+/** 欄を作りなおす：種類の選び・色（在庫で絞る）・使う革（種類の名前と在庫の札）・並べ方のボタンの押した状態・在庫の読み込みの案内 */
+function rcRender() {
+  rcRestore();
+  const sel = $('rcType'), box = $('rcPalette'), use = $('rcUse'); if (!sel || !box || !use) return;
+  if ($('rcStock')) $('rcStock').disabled = rcStockState === 'fail';
+  if ($('rcAsOf')) $('rcAsOf').textContent = rcStockState === 'ok' ? t('rcStockOk', { d: rcStock.siteAsOf || '-' }) : rcStockState === 'fail' ? t('rcStockFail') : t('rcStockLoading');
+  const groups = rcGroups().map(g => ({ g, n: g.colors.filter(c => rcAvail(c.id)).length })).filter(x => x.n > 0), keep = sel.value; sel.textContent = '';
+  for (const { g, n } of groups) { const o = document.createElement('option'); o.value = g.key; o.textContent = t('rcTypeOpt', { k: g.key, n }); sel.appendChild(o); }
+  const keys = groups.map(x => x.g.key); sel.value = keys.includes(keep) ? keep : (keys.find(k => rcGroups().find(g => g.key === k).colors.some(c => c.id === rcBrush)) || keys[0] || '');
+  box.textContent = ''; const g = rcGroups().find(x => x.key === sel.value);
+  for (const c of g ? g.colors.filter(c => rcAvail(c.id)) : []) {
+    const b = document.createElement('button'), nm = document.createElement('span'); b.type = 'button'; b.className = 'rcCol' + (rcUse.includes(c.id) ? ' on' : ''); rcThumb(b, c.id); b.title = c.name + (rcBadgeText(c.id) ? '・' + rcBadgeText(c.id) : '') + '\n' + t('rcColTip'); b.dataset.id = c.id;
+    nm.textContent = c.color; b.appendChild(nm); const bd = rcBadgeEl(c.id); if (bd && stockBadge(rcStock, c.id).kind !== 'own') b.appendChild(bd);
+    b.onclick = () => rcToggle(c.id); box.appendChild(b);
+  }
+  use.textContent = '';
+  rcUse.forEach((id, i) => {
+    const d = document.createElement('div'), sw = document.createElement('span'), tx = document.createElement('span'), nm = document.createElement('span'), ty = document.createElement('small'), x = document.createElement('button');
+    d.className = 'rcUseItem' + (id === rcBrush ? ' on' : ''); d.title = t('rcUseTip'); sw.className = 'rcSwatch'; rcThumb(sw, id); nm.textContent = `${i + 1}. ${rcColorName(id)}`; ty.textContent = rcTypeName(id);
+    tx.appendChild(nm); const bd = rcBadgeEl(id); if (bd) tx.appendChild(bd); tx.appendChild(ty); x.type = 'button'; x.className = 'rcUseX'; x.textContent = '×'; x.title = t('rcUseRemove');
+    x.onclick = e => { e?.stopPropagation?.(); rcToggle(id); }; d.onclick = () => { rcBrush = id; rcMode = 'paint'; rcKeep(); rcRender(); $('hint').textContent = t('rcPaintHint', { name: rcColorName(id) }); };
+    d.appendChild(sw); d.appendChild(tx); d.appendChild(x); use.appendChild(d);
+  });
+  if (!rcUse.length) { const e = document.createElement('span'); e.textContent = t('rcUseEmpty'); use.appendChild(e); }
+  for (const [m] of RC_MODES) $('rcMode-' + m)?.setAttribute('aria-pressed', String(rcMode === m)); $('rcPaint')?.setAttribute('aria-pressed', String(rcMode === 'paint'));
+}
+/** 色を押す：「使う革」に足す（手で塗る革にもなる）／もう一度押すと外す。種類を切り替えても、前に選んだ革は残る */
+function rcToggle(id) {
+  if (rcUse.includes(id)) { rcUse = rcUse.filter(x => x !== id); if (rcBrush === id) rcBrush = rcUse[0] || null; } else { rcUse.push(id); rcBrush = id; }
+  rcKeep(); rcRender();
+}
+const rcSettings = () => ({ tries: Math.floor(rpNum('rcTry', 100, 1, 300)), seed: Math.floor(rpNum('rcSeed', 1, 1, 999999)), use: rcUse.filter(id => rcLeather(id)) });
+function syncRcolorBar() { rcRender(); rcLoadStock(); }
+/** 並べ方のボタン：選んで、直前の外形があればすぐ並べなおす。ランダムを続けて押すと、種を1つ進めて別の案にする */
+function rcPickMode(m) {
+  if (m === 'random' && rcMode === 'random' && rcLast) $('rcSeed').value = String(Math.floor(rpNum('rcSeed', 1, 1, 999999)) + 1);
+  rcMode = m; rcRender(); if (m === 'paint') { $('hint').textContent = rcBrush ? t('rcPaintHint', { name: rcColorName(rcBrush) }) : t('rcNoBrush'); return; }
+  if (rcLast) rcApplyAt(rcLast); else $('hint').textContent = modeHint('rcolor');
+}
+/** 格子（doc.grids）のピースなら、その格子のピース全部を返す（クリックした所が格子のピースか、格子を作った枠のとき） */
+function rcGridPieces(region) {
+  const g = (doc.grids || []).find(x => region.shapeIds.some(id => x.pieceIds.includes(id)) || (x.frameIds.length && x.frameIds.every(id => region.shapeIds.includes(id))));
+  if (!g) return null;
+  const regs = g.pieceIds.map(id => doc.shapes.find(s => s.id === id)).filter(s => s && visible(s) && s.type === 'polyline' && s.closed && s.points?.length >= 3).map(s => ({ points: s.points, holes: [], ids: [s.id], area: areaOf(s.points) }));
+  return regs.length ? { regs, tag: 'rc' + g.id } : null;
+}
+/** クリックした点を内側に含む外形と、その中のピース（外形＋青い直線で囲まれた場所・格子の中なら格子のピース）を求める。 */
 function rcPieces(pt) {
   const region = rpRegionAt(pt); if (!region) return { error: 'rpNoRegion' };
+  const gp = rcGridPieces(region); if (gp) return { region: { ...region, points: gp.regs.flatMap(r => r.points) }, regs: gp.regs, tag: gp.tag };
   const poly = region.points, line = { type: 'polyline', closed: true, points: poly }, inside = q => insidePolygon(q, poly) || distToShape(line, q) <= 0.4;
   const cuts = doc.shapes.filter(s => visible(s) && rpIsCut(s) && inside({ x: s.x1, y: s.y1 }) && inside({ x: s.x2, y: s.y2 })), ids = new Set([...region.shapeIds, ...cuts.map(s => s.id)]);
   const edge = new Set(region.shapeIds), regs = enclosedAreasAround(doc.shapes.filter(s => ids.has(s.id) && (edge.has(s.id) || regionShapes().includes(s))), ids, { maxRegions: 80 })   /* 外形の線は、点線でも囲みに使う（実線の外形が無いときの、用紙の枠など・2026-12-10）。カット線は、今までどおり見えている実線だけ */.filter(r => insidePolygon({ x: r.points.reduce((a, q) => a + q.x, 0) / r.points.length, y: r.points.reduce((a, q) => a + q.y, 0) / r.points.length }, poly)).sort((a, b) => a.points[0].y - b.points[0].y || a.points[0].x - b.points[0].x);   /* 順番を決めて、同じ設定なら同じ結果にする */
   if (!regs.length) return { error: 'rcNoPieces' };
   return { region, regs, tag: 'rc' + region.shapeIds.slice().sort().join('+').slice(0, 56) };
 }
+/** 多角形の重心（面積で重みをつける・つぶれた形は頂点の平均） */
+function rcCenter(pts) {
+  let a = 0, x = 0, y = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], k = p.x * q.y - q.x * p.y; a += k; x += (p.x + q.x) * k; y += (p.y + q.y) * k; }
+  return Math.abs(a) > 1e-9 ? { x: x / (3 * a), y: y / (3 * a) } : { x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length };
+}
+/** ピースごとの革（並べ方 mode）。規則的な並べ方は、ピースの中心から決めた行と列で並べる */
+function rcPlan(pc, edges, mode, S, seed = S.seed) {
+  const lat = pieceLattice(pc.regs.map(r => ({ ...rcCenter(r.points), area: r.area })), edges);
+  return arrangePieces(lat, S.use, mode, { seed, edges, tries: S.tries });
+}
+/** 隣り合うピースの組：辺を共有する組だけ（角で触れているだけの組は、共有の長さが 2.5mm の幅×2 ほどになるので除く） */
+const rcEdges = regs => adjacentPieces(regs).filter(e => !(e.len < 6));
 const rcAreaCm2 = mm2 => (mm2 / 100).toFixed(1);
-/** 色ごとの枚数と面積の表（革の必要量の見積もりに使う・事業主の「改善提案も実施」）。 */
-function rcShowResult(pc, res, palette) {
+const rcSameFill = (o, nf) => o.ids.length === nf.ids.length && o.ids.every(id => nf.ids.includes(id));
+const rcFillOf = (r, id, tag, list) => { const rd = q => ({ x: +q.x.toFixed(2), y: +q.y.toFixed(2) }); return { id: freshId(list, 'f'), points: r.points.map(rd), holes: r.holes.map(h => h.map(rd)), ids: r.ids, area: Math.round(r.area * 10) / 10, texture: id, rcolor: tag }; };
+/** 革ごとの枚数と面積の表（革の必要量の見積もりに使う）。在庫の札も出す */
+function rcShowResult(pc, plan) {
   const win = $('rcResultWin'), list = $('rcResultList'); if (!win || !list) return; list.textContent = '';
-  const rows = palette.map((c, k) => ({ c, n: 0, a: 0 })); pc.regs.forEach((r, i) => { rows[res.colors[i]].n++; rows[res.colors[i]].a += r.area; });
+  const rows = new Map(); pc.regs.forEach((r, i) => { const k = plan[i]; if (!rows.has(k)) rows.set(k, { id: k, n: 0, a: 0 }); rows.get(k).n++; rows.get(k).a += r.area; });
   const head = document.createElement('div'); head.className = 'rcRow rcHead'; head.textContent = t('rcResultTitle'); list.appendChild(head);
-  for (const row of rows.filter(x => x.n > 0).sort((x, y) => y.a - x.a)) { const d = document.createElement('div'); d.className = 'rcRow'; const sw = document.createElement('span'); sw.className = 'rcSwatch'; sw.style.background = row.c.hex; const nm = document.createElement('span'); nm.textContent = row.c.name; const nn = document.createElement('span'); nn.textContent = t('rcResultN', { n: row.n }); const aa = document.createElement('span'); aa.textContent = t('rcResultA', { a: rcAreaCm2(row.a) }); d.appendChild(sw); d.appendChild(nm); d.appendChild(nn); d.appendChild(aa); list.appendChild(d); }
+  for (const row of [...rows.values()].sort((x, y) => y.a - x.a)) { const d = document.createElement('div'); d.className = 'rcRow'; const sw = document.createElement('span'); sw.className = 'rcSwatch'; rcThumb(sw, row.id); const nm = document.createElement('span'); nm.textContent = rcLeather(row.id)?.name || row.id; const bd = rcBadgeEl(row.id); if (bd) nm.appendChild(bd); const nn = document.createElement('span'); nn.textContent = t('rcResultN', { n: row.n }); const aa = document.createElement('span'); aa.textContent = t('rcResultA', { a: rcAreaCm2(row.a) }); d.appendChild(sw); d.appendChild(nm); d.appendChild(nn); d.appendChild(aa); list.appendChild(d); }
   const tot = document.createElement('div'); tot.className = 'rcRow rcHead'; tot.textContent = t('rcResultTotal', { n: pc.regs.length, a: rcAreaCm2(pc.regs.reduce((a, r) => a + r.area, 0)) }); list.appendChild(tot); win.hidden = false;
 }
 function rcApplyAt(pt, forced = null) {
-  const S = rcSettings(); if (S.palette.length < 2) { $('hint').textContent = t('rcFewColors'); return 0; }
+  const mode = forced?.mode || rcMode; if (mode === 'paint') return rcPaintAt(pt);
+  const S = rcSettings(); if (S.use.length < 2) { $('hint').textContent = t('rcFewColors'); return 0; }
   const pc = rcPieces(pt); if (pc.error) { $('hint').textContent = t(pc.error); return 0; }
-  rcLast = { x: pt.x, y: pt.y }; const edges = adjacentPieces(pc.regs), res = forced || assignColors(pc.regs.length, edges, S.palette, { minDE: S.de, seed: S.seed, candidates: S.tries, top: 1 })[0];
-  const rd = q => ({ x: +q.x.toFixed(2), y: +q.y.toFixed(2) }), list = [...(doc.fills || [])].filter(o => o.rcolor !== pc.tag), made = [];
-  pc.regs.forEach((r, i) => { const nf = { id: freshId(list, 'f'), points: r.points.map(rd), holes: r.holes.map(h => h.map(rd)), ids: r.ids, area: Math.round(r.area * 10) / 10, ...fillPayload({ kind: 'leather', hex: S.palette[res.colors[i]].hex }, r.ids), rcolor: pc.tag }; list.push(nf); made.push(nf); });
-  const same = (o, nf) => o.ids.length === nf.ids.length && o.ids.every(id => nf.ids.includes(id));
-  cancel(); commit(() => { doc.fills = (doc.fills || []).filter(o => o.rcolor !== pc.tag && !made.some(nf => same(o, nf))); doc.fills.push(...made); });
-  $('hint').textContent = t('rcDone', { n: pc.regs.length, k: S.palette.length }) + ' ' + (res.bad.length ? t('rcDoneBad', { bad: res.bad.length, de: S.de, d: res.minD === null ? '-' : res.minD.toFixed(1) }) : t('rcDoneOk', { de: S.de, d: res.minD === null ? '-' : res.minD.toFixed(1) }));
-  rcShowResult(pc, res, S.palette); draw(); return made.length;
+  rcLast = { x: pt.x, y: pt.y }; const edges = rcEdges(pc.regs), plan = forced?.plan || rcPlan(pc, edges, mode, S);
+  const list = [...(doc.fills || [])].filter(o => o.rcolor !== pc.tag), made = [];
+  pc.regs.forEach((r, i) => { const nf = rcFillOf(r, plan[i], pc.tag, list); list.push(nf); made.push(nf); });
+  cancel(); commit(() => { doc.fills = (doc.fills || []).filter(o => o.rcolor !== pc.tag && !made.some(nf => rcSameFill(o, nf))); doc.fills.push(...made); });
+  const same = samePairs(plan, edges);
+  $('hint').textContent = t('rcDone', { n: pc.regs.length, k: S.use.length, m: t(RC_MODES.find(x => x[0] === mode)?.[1] || 'rcModeRandom') }) + (mode === 'random' ? ' ' + (same ? t('rcDoneBad', { bad: same }) : t('rcDoneOk')) : '');
+  rcShowResult(pc, plan); draw(); return made.length;
 }
-/** 「案を比べる」：上位4案を、色を塗った小さい図と数字（最小の距離・近すぎる隣）で並べ、選んだ案を採用する。 */
+/** 1枚ずつ塗る：クリックしたピースだけを、手で塗る革（使う革で選んだもの）で塗る */
+function rcPaintAt(pt) {
+  if (!rcBrush || !rcLeather(rcBrush)) { $('hint').textContent = t('rcNoBrush'); return 0; }
+  const pc = rcPieces(pt); if (pc.error) { $('hint').textContent = t(pc.error); return 0; }
+  const i = pc.regs.findIndex(r => insidePolygon(pt, r.points) && !r.holes.some(h => insidePolygon(pt, h))); if (i < 0) { $('hint').textContent = t('rcNoPieces'); return 0; }
+  const nf = rcFillOf(pc.regs[i], rcBrush, pc.tag, doc.fills || []);
+  cancel(); commit(() => { doc.fills = (doc.fills || []).filter(o => !rcSameFill(o, nf)); doc.fills.push(nf); });
+  const now = pc.regs.map(r => (doc.fills || []).find(o => rcSameFill(o, r) && o.texture)?.texture || null); if (now.every(Boolean)) rcShowResult(pc, now);   /* 表を、塗ったあとの数に数えなおす（全部のピースが革で塗られているとき） */
+  $('hint').textContent = t('rcPainted', { name: rcLeather(rcBrush).name }); draw(); return 1;
+}
+/** 「案を比べる」：同じピースを 5 つの並べ方で並べた小さい図を出し、選んだ並べ方を図面に採用する。 */
 function rcCompareOpen() {
   const S = rcSettings(), win = $('rcCompareWin'), list = $('rcCompareList'); if (!win || !list) return;
-  if (!rcLast) { $('hint').textContent = t('rpCompareNone'); return; } if (S.palette.length < 2) { $('hint').textContent = t('rcFewColors'); return; }
+  if (!rcLast) { $('hint').textContent = t('rpCompareNone'); return; } if (S.use.length < 2) { $('hint').textContent = t('rcFewColors'); return; }
   const pc = rcPieces(rcLast); if (pc.error) { $('hint').textContent = t(pc.error); return; }
-  const edges = adjacentPieces(pc.regs), top = assignColors(pc.regs.length, edges, S.palette, { minDE: S.de, seed: S.seed, candidates: S.tries, top: 4 });
-  const xs = pc.region.points.map(q => q.x), ys = pc.region.points.map(q => q.y), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, big = Math.max(w, h, 1), sw = (big / 150).toFixed(3), pad = big * 0.03; list.textContent = '';
-  top.forEach((c, i) => {
-    const b = document.createElement('button'); b.type = 'button';
-    const polys = pc.regs.map((r, k) => `<polygon points="${r.points.map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' ')}" fill="${S.palette[c.colors[k]].hex}" stroke="#111" stroke-width="${sw}"/>`).join('');
+  const edges = rcEdges(pc.regs), pts = pc.regs.flatMap(r => r.points), xs = pts.map(q => q.x), ys = pts.map(q => q.y), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, big = Math.max(w, h, 1), sw = (big / 150).toFixed(3), pad = big * 0.03; list.textContent = '';
+  for (const [m, key] of RC_MODES) {
+    const plan = rcPlan(pc, edges, m, S), b = document.createElement('button'); b.type = 'button';
+    const polys = pc.regs.map((r, k) => `<polygon points="${r.points.map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' ')}" fill="${rcLeather(plan[k])?.avg || '#888'}" stroke="#111" stroke-width="${sw}"/>`).join('');
     b.innerHTML = `<svg viewBox="${(x0 - pad).toFixed(2)} ${(y0 - pad).toFixed(2)} ${(w + 2 * pad).toFixed(2)} ${(h + 2 * pad).toFixed(2)}" width="150" height="${Math.max(40, Math.round(150 * (h + 2 * pad) / (w + 2 * pad)))}">${polys}</svg>`;
-    const d1 = document.createElement('div'); d1.textContent = t('rpPlanTitle', { n: i + 1 }); const d2 = document.createElement('div'); d2.textContent = t('rcPlanStat', { d: c.minD === null ? '-' : c.minD.toFixed(1), bad: c.bad.length });
-    b.appendChild(d1); b.appendChild(d2); b.onclick = () => { win.hidden = true; rcApplyAt(rcLast, c); }; list.appendChild(b);
-  });
+    const d1 = document.createElement('div'); d1.textContent = t(key); const d2 = document.createElement('div'); d2.textContent = t('rcPlanStat', { bad: samePairs(plan, edges) });
+    b.appendChild(d1); b.appendChild(d2); b.onclick = () => { win.hidden = true; rcMode = m; rcRender(); rcApplyAt(rcLast, { mode: m, plan }); }; list.appendChild(b);
+  }
   win.hidden = false; $('hint').textContent = t('rpCompareHint');
 }
 /* ───────── ピースを分けて保存（事業主 2026-11-12「各パッチをバラバラにして保存（SVG・レーザー加工用）できる機能が欲しい」→ ピースごとに別ファイル（ZIP）・穴も入れる・番号を彫る）─────────
@@ -1398,7 +1488,7 @@ function rsplitAt(pt) {
     const holes = holesAll.filter(h => insidePolygon(h, pc.points)); nHoles += holes.length;
     const d = String(pc.no).length, h = Math.min(numH, 1.4 * pc.label.r, 1.6 * pc.label.r / (0.6 * d + 0.25 * (d - 1))); let strokes = [];
     if (engrave) { if (h >= 2) strokes = digitStrokes(String(pc.no), pc.label.x, pc.label.y, h); else skipped++; }   /* 小さすぎて番号が入らないピースは、番号なし */
-    const fill = (doc.fills || []).find(fl => fl.leather && fl.points && insidePolygon(pc.label, fl.points)), cname = fill ? (DATA_LEATHER_COLORS.leatherColors.find(c => String(c.hex).toLowerCase() === String(fill.leather).toLowerCase())?.name || '') : '';
+    const fill = (doc.fills || []).find(fl => (fl.leather || fl.texture) && fl.points && insidePolygon(pc.label, fl.points)), cname = fill ? (textureById(fill.texture)?.name || DATA_LEATHER_COLORS.leatherColors.find(c => String(c.hex).toLowerCase() === String(fill.leather).toLowerCase())?.name || '') : '';   /* 革の質感の塗り（パッチの革・2026-12-16）は、革の名前 */
     const svg = patchPieceSvg({ points: pc.points, holes, strokes, title: t('rsPieceTitle', { n: pc.no }) + (cname ? ' ' + cname : '') }, doc, { marginMm: margin });
     files.push({ name: `piece-${String(pc.no).padStart(pad, '0')}${cname ? '_' + cname.replace(/[^\p{L}\p{N}_-]/gu, '') : ''}.svg`, data: svg });
   }
@@ -4602,7 +4692,7 @@ function initDesign() {
   $('ctx-stitch').onclick = () => { countUse('ctx_stitch'); hideCtxMenu(); setMode('stitch'); };   /* 右クリック → 目打ち（左のツール列から移した・機能の整理・事業主指示 2026-10-26。キー Shift+S は今までどおり。駒合わせ・柄と同じ） */
   $('ctx-zipper').onclick = () => { countUse('ctx_zipper'); hideCtxMenu(); makeZipper(); }; wireZipperBar();
   $('rpRebuild').onclick = () => { if (rpLast) rpatchAt(rpLast, null, true); else $('hint').textContent = t('rpCompareNone'); }; $('rpCompare').onclick = rpCompareOpen; $('rpCompareClose').onclick = () => { $('rpCompareWin').hidden = true; };
-  $('rcNext').onclick = () => { $('rcSeed').value = String(Math.floor(rpNum('rcSeed', 1, 1, 999999)) + 1); if (rcLast) rcApplyAt(rcLast); else $('hint').textContent = modeHint('rcolor'); }; $('rcCompare').onclick = rcCompareOpen; $('rcCompareClose').onclick = () => { $('rcCompareWin').hidden = true; }; $('rcResultClose').onclick = () => { $('rcResultWin').hidden = true; };
+  $('rcNext').onclick = () => { $('rcSeed').value = String(Math.floor(rpNum('rcSeed', 1, 1, 999999)) + 1); rcMode = 'random'; rcRender(); if (rcLast) rcApplyAt(rcLast); else $('hint').textContent = modeHint('rcolor'); };   /* 「別の案」：ランダムで、種を1つ進める */ for (const [m] of RC_MODES) $('rcMode-' + m).onclick = () => rcPickMode(m); $('rcPaint').onclick = () => rcPickMode('paint'); $('rcType').addEventListener('change', rcRender); $('rcStock').addEventListener('change', () => { try { localStorage.setItem('leather-cad.rcStock', $('rcStock').value); } catch { /* 保存できなくても続ける */ } rcRender(); }); $('rcCompare').onclick = rcCompareOpen; $('rcCompareClose').onclick = () => { $('rcCompareWin').hidden = true; }; $('rcResultClose').onclick = () => { $('rcResultWin').hidden = true; };
   $('rpHow').addEventListener('change', () => { syncRpatchBar(); $('hint').textContent = modeHint('rpatch'); }); $('rpNext').onclick = () => { $('rpSeed').value = String(Math.floor(rpNum('rpSeed', 1, 1, 999999)) + 1); if (rpLast) rpatchAt(rpLast); else $('hint').textContent = modeHint('rpatch'); };   /* 「別の案」：種を1つ進めて、同じ外形に作りなおす */
   loadMarkSpec(); for (const id of ['mkShape', 'mkDia', 'mkLen', 'mkStyle', 'mkColor']) $(id).addEventListener('change', () => { syncMarkFields(); saveMarkSpec(); });
   loadDivideMark(); for (const id of ['divMkStyle', 'divMkLen', 'divMkColor']) $(id).addEventListener('change', saveDivideMark); $('divHow').addEventListener('change', () => { cancel(); syncDivideBar(); $('hint').textContent = t(divideHow() === 'two' ? 'divideTwoFirst' : 'divideLineFirst'); });   /* 分割線の「2点を選ぶ」の欄：印の線種・長さ・色は、最後に使ったものを覚える */
