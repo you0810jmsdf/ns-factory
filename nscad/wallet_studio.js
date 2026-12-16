@@ -14,7 +14,7 @@ export const WS_TEMPLATES = [
   { id: 'card4', name: '二つ折り：カード4段（小銭入れなし）', note: '右の面は札入れだけ', set: { slots: 4, coin: false } },
   { id: 'gate-card6', kind: 'gate', name: '観音開きのカード入れ（4面）', note: '名刺の窓6つ・紙の窓1つ・パスポート2冊。立体・革の色・型紙まで（大きさは手本のまま・変えるのはこれから）', set: {} },
   { id: 'tri-card3', kind: 'tri', name: '三つ折りのカード入れ（3 面）', note: 'カード 3 枚（左右は窓付き・真ん中は IC）・ベルトとホック。立体・革の色・型紙まで（大きさは手本のまま）', set: {} },
-  { id: 'npad-micro5', kind: 'npad', name: 'N-Pad（Micro5 のシステム手帳）', note: 'フラップ・リング・ペン差し（外側／内側／なし）。立体・PNG・型紙まで（型紙は手本の N-Pad W の 11 枚・ペン差しの部品はまだ）', set: {} },
+  { id: 'npad-micro5', kind: 'npad', name: 'N-Pad（Micro5 のシステム手帳）', note: 'フラップ・リング・ペン差し（外側／内側／なし）。立体と PNG まで（型紙は準備中）', set: {} },
 ];
 const CSS = `
 .ws{display:flex;height:100%;min-height:560px;background:#16171a;color:#e8e4dc;font:13px/1.5 system-ui,'Yu Gothic UI',sans-serif}
@@ -219,6 +219,7 @@ export function createWalletStudio(root, opts = {}) {
     patBox.innerHTML = '';
     secBtn.style.display = isGate() || isTri() ? 'none' : ''; if (isNpad()) secBtn.style.display = 'none'; penView.style.display = isNpad() ? '' : 'none'; if ((isGate() || isTri() || isNpad()) && state.overlay === 'section') showOverlay(null);
     /* 観音開き・三つ折り・N-Pad は断面図がまだ無い（型紙の下見は出せる） */
+    if (isNpad()) { if (state.overlay === 'pattern') showOverlay(null); patBox.append(el('p', { class: 'ws-note', 'data-ws': 'npadPatLater' }, 'N-Pad の型紙は準備中です（いまは立体と PNG だけ）')); return; }   /* 型紙は応援の金額で分ける仕組みができてから出す（事業主 2026-12-16 決定A「型紙だけすぐ隠す」） */
     const view = el('button', { class: 'ws-btn main', 'data-ws': 'patView', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
     patBox.append(el('div', { class: 'ws-row' }, view));
     if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'patOpen', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
