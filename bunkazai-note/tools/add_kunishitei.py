@@ -208,10 +208,12 @@ for _ai in (29, 30):   # 29：博物館・美術館など、30：寺社ごとに
             'summary': {'text': r['summary'], 'status': 'verified', 'src': [sid]},
             'history': [{'type': 'fact', 'when': '2026年12月', 'text': r.get('hist') or '文化庁のデータベースで、%sの保管施設になっている（2026年12月時点）。' % (('国宝%d件・重要文化財%d件' % (r['kokuho'], r['count'] - r['kokuho'])) if r['kokuho'] else '重要文化財%d件' % r['count']), 'src': [sid]}],
             'highlights': hl, 'quiz': r['quiz'],
-            'address': {'text': r['addr'], 'src': [sid]},
+            'address': {'text': r['addr'], 'src': [sid + '-addr'] if r.get('addr_src') else [sid]},
             'photo': {'kind': 'placeholder'},
             'checked': '2026-12-16',
         })
+        if r.get('addr_src'):   # ネットで調べた寺社の住所は、確かめたページを出典にする
+            sources.append({'id': sid + '-addr', 'label': '所在地', 'title': '「%s」の所在地' % r['fac'], 'publisher': re.sub(r'^https?://([^/]+).*$', r'\1', r['addr_src']), 'url': r['addr_src'], 'accessed': '2026-12-16'})
 
 areas = [a for a in data['areas'] if a['id'] not in KUNI_AREAS]
 for aid, short, aname, view, _ in AREAS:
