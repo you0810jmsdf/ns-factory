@@ -122,5 +122,7 @@ export function createWalletRenderer(canvas) {
     const n = px4[0] + px4[1] * 256; return n ? draws[n - 1].mat : null;
   }
   const setHighlight = key => { highlight = key || null; };
-  return { gl, setScene, render, pick, setHighlight };
+  /** 世界の点 → 画面の画素（直前の render の向きで）。後ろ側なら null。PNG に寸法の字を書くのに使う */
+  const project = p => { if (!lastVP) return null; const M = lastVP, c = [0, 1, 2, 3].map(i => M[i] * p[0] + M[4 + i] * p[1] + M[8 + i] * p[2] + M[12 + i]); if (c[3] <= 0) return null; return [(c[0] / c[3] * 0.5 + 0.5) * canvas.width, (0.5 - c[1] / c[3] * 0.5) * canvas.height]; };
+  return { gl, setScene, render, pick, setHighlight, project };
 }
