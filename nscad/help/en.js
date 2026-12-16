@@ -24,7 +24,7 @@ export const HELP_EN = {
     {
       "id": "numeric",
       "title": "Numeric entry",
-      "body": "Type in the field at the bottom and press Enter. Formats: “x,y” (absolute), “@dx,dy” (relative to the last point), “len<deg” (from the last point, clockwise positive), or a plain number for radii.\nLine: start point, then end points (keeps chaining). Circle: center, then radius. Arc: center, radius, start angle, end angle. Polyline: points, then Enter on an empty field. Dimension: two points.\nTo rotate the selection, press Rotate on the left (key Q). A small angle box (clockwise is positive) appears at the top of the canvas; enter a number and press Enter or Rotate to turn the whole selection about its center. Esc closes the box."
+      "body": "Type in the field at the bottom and press Enter. Formats: “x,y” (absolute), “@dx,dy” (relative to the last point), “len<deg” (from the last point, clockwise positive), or a plain number for radii. Numbers in exponent form such as 1.5e-3 are read too.\nLine: start point, then end points (keeps chaining). Circle: center, then radius. Arc: center, radius, start angle, end angle. Polyline: points, then Enter on an empty field. Dimension: two points.\nTo rotate the selection, press Rotate on the left (key Q). A small angle box (clockwise is positive) appears at the top of the canvas; enter a number and press Enter or Rotate to turn the whole selection about its center. Esc closes the box."
     },
     {
       "id": "layers-info",

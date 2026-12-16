@@ -530,9 +530,9 @@ export function dimension(p1, p2, offset = 8) {
 }
 /** 閉じた点列から面積(mm²)を返す。向きによらず正。 */
 export function areaOf(points) { return points.length < 3 ? 0 : Math.abs(signedArea(points)) / 2; }
-/** 数値入力の文字列と直前の点から {x,y} または {value} を返す。"x,y" 絶対、"@dx,dy" 相対、"L<A"・"@L<A" 極座標（A は度・時計回りが正）、数値だけは {value}。不正は null。 */
+/** 数値入力の文字列と直前の点から {x,y} または {value} を返す。"x,y" 絶対、"@dx,dy" 相対、"L<A"・"@L<A" 極座標（A は度・時計回りが正）、数値だけは {value}。不正は null。指数表記（1.776e-15 など）も読む：クリックした点は「x,y」の文字列で渡るので、図面の端点がごく小さい値（計算の誤差）だと、点が捨てられて線が引けなかった（事業主 2026-12-16「直線が引けない」「上だけ引けない」）。 */
 export function parseInput(str, last = { x: 0, y: 0 }) {
-  const num = '(-?\\d+(?:\\.\\d+)?)', s = String(str ?? '').trim(), m = s.match(new RegExp(`^(@?)\\s*${num}\\s*(?:(,)\\s*${num}|<\\s*${num})$`));
+  const num = '(-?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?)', s = String(str ?? '').trim(), m = s.match(new RegExp(`^(@?)\\s*${num}\\s*(?:(,)\\s*${num}|<\\s*${num})$`));
   if (!m) { const v = s.match(new RegExp(`^${num}$`)); return v ? { value: Number(v[1]) } : null; }
   const rel = m[1] === '@', a = Number(m[2]);
   if (m[3]) { const b = Number(m[4]); return rel ? { x: last.x + a, y: last.y + b } : { x: a, y: b }; }
