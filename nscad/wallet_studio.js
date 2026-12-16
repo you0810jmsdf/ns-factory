@@ -4,7 +4,7 @@ import { bifoldParams, bifoldParts, bifoldChecks, bifoldMesh, fitSpine, bifoldSe
 import { createWalletRenderer, WALLET_MATERIALS } from './wallet_gl.js';
 import { buildBifoldPatternDoc, buildGatePatternDoc, buildTriPatternDoc, buildNpadPatternDoc } from './wallet_pattern.js';
 import { gateParams, gateParts, gateMesh, GATE_SIZE } from './cardcase_gate.js';
-import { triParams, triParts, triMesh } from './cardcase_tri.js';
+import { triParams, triParts, triMesh, TRI_SIZE } from './cardcase_tri.js';
 import { npadParams, npadParts, npadMesh, NPAD_SIZE, npadDefaults } from './npad.js';
 
 export const WS_TEMPLATES = [
@@ -13,7 +13,7 @@ export const WS_TEMPLATES = [
   { id: 'card4-box', name: '二つ折り：カード4段＋箱型の小銭入れ', note: 'コインボックスリフィルと同じ作り。縦・横を選べる', set: { slots: 4, coin: true, coinType: 'box' } },
   { id: 'card4', name: '二つ折り：カード4段（小銭入れなし）', note: '右の面は札入れだけ', set: { slots: 4, coin: false } },
   { id: 'gate-card6', kind: 'gate', name: '観音開きのカード入れ（4面）', note: '名刺の窓6つ・紙の窓1つ・パスポート2冊。立体・革の色・型紙まで（大きさは手本のまま・変えるのはこれから）', set: {} },
-  { id: 'tri-card3', kind: 'tri', name: '三つ折りのカード入れ（3 面）', note: 'カード 3 枚（左右は窓付き・真ん中は IC）・ベルトとホック。立体・革の色・型紙まで（大きさは手本のまま）', set: {} },
+  { id: 'tri-card3', kind: 'tri', name: '三つ折りのカード入れ（3 面）', note: 'カード 3 枚（左右は窓付き・真ん中は IC）・ベルトとホック。立体・革の色・型紙まで（面の幅と高さを変えられる）', set: {} },
   { id: 'npad-micro5', kind: 'npad', name: 'N-Pad（Micro5 のシステム手帳）', note: 'フラップ・リング・ペン差し（外側／内側／なし）。立体と PNG まで（型紙は準備中）', set: {} },
 ];
 const CSS = `
@@ -68,7 +68,7 @@ export function createWalletStudio(root, opts = {}) {
   const doc = root.ownerDocument, el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); } for (const c of kids) e.append(c); return e; };
   const textures = opts.textures || [], base = opts.base || './', stitchColors = (opts.stitchColors || []).filter(c => c.hex);
   const defTex = textures.find(t => t.id === 'kw163434683') ? 'kw163434683' : (textures[0] && textures[0].id);
-  const state = { tpl: WS_TEMPLATES[0].id, params: { panelW: 93.5, height: 100, spineOut: 28, corner: 5, bulgeTop: 0, bulgeBottom: 0, bulgeSide: 0, spineBlend: 40, coinType: 'flap', boxDir: 'v', boxDepth: 12, slots: 4, coin: true, cards: true }, gate: { panelW: 105, height: 141 }, npad: { penHolder: 'out', ...Object.fromEntries(Object.keys(NPAD_SIZE).map(k => [k, npadDefaults()[k]])) }   /* 大きさの欄に初めから手本の数字を出す（無いと欄が空になる） */, thick: {}, leather: {}, thread: '#F0EADE', theta: 45, selected: null, cam: { yaw: 0.2, pitch: 0.75, fit: 0.8, fov: 0.5 } };
+  const state = { tpl: WS_TEMPLATES[0].id, params: { panelW: 93.5, height: 100, spineOut: 28, corner: 5, bulgeTop: 0, bulgeBottom: 0, bulgeSide: 0, spineBlend: 40, coinType: 'flap', boxDir: 'v', boxDepth: 12, slots: 4, coin: true, cards: true }, gate: { panelW: 105, height: 141 }, tri: { W: 70, height: 95 }, npad: { penHolder: 'out', ...Object.fromEntries(Object.keys(NPAD_SIZE).map(k => [k, npadDefaults()[k]])) }   /* 大きさの欄に初めから手本の数字を出す（無いと欄が空になる） */, thick: {}, leather: {}, thread: '#F0EADE', theta: 45, selected: null, cam: { yaw: 0.2, pitch: 0.75, fit: 0.8, fov: 0.5 } };
   if (!doc.getElementById('ws-css')) doc.head.append(el('style', { id: 'ws-css' }, CSS));
 
   /* ---- 左：手順 ---- */
@@ -104,8 +104,8 @@ export function createWalletStudio(root, opts = {}) {
   const leatherOf = key => state.leather[key] || defTex;
   /* ひな形の作り：gate＝観音開きのカード入れ（cardcase_gate.js）、それ以外は二つ折り財布（wallet_bifold.js） */
   const isGate = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'gate';
-  const isTri = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'tri';   /* 三つ折りのカード入れ（cardcase_tri.js）・大きさは手本のまま・厚みだけ */
-  const triIn = () => ({ ...state.thick });
+  const isTri = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'tri';   /* 三つ折りのカード入れ（cardcase_tri.js）・自分の大きさ（state.tri：面の幅と高さ）と厚みだけ */
+  const triIn = () => ({ ...state.tri, ...state.thick });
   const isNpad = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'npad';   /* N-Pad（npad.js）。型紙は wallet_pattern.js の buildNpadPatternDoc（手本：N-Pad W の 11 枚） */
   const npadIn = () => ({ ...state.npad, ...state.thick });
   const partsOf = () => isNpad() ? npadParts(npadIn()) : isTri() ? triParts() : isGate() ? gateParts() : bifoldParts(state.params);
@@ -123,6 +123,7 @@ export function createWalletStudio(root, opts = {}) {
     const inp = el('input', { type: 'number', 'data-ws': key, min: String(min), max: String(max), step: String(stepv), value: String(obj[key]) });
     inp.onchange = () => { const v = Number(inp.value); if (!(v >= min && v <= max)) { inp.value = String(obj[key]); return; } obj[key] = v;
       if (obj === state.gate) { state.cam = { ...state.cam, fit: 0 }; recenter = true; }   /* 観音開き：大きさを変えたら自動で引かない（引くと大きくしても同じ大きさに見える・事業主 2026-12-16「最初だけ図が変化して、それ以降変わらない」）。距離はそのまま・中心だけ合わせる */
+      if (obj === state.tri) { state.cam = { ...state.cam, fit: 0 }; recenter = true; }   /* 三つ折りも同じ（大きさを変えたら引かない・中心だけ合わせる） */
       buildAll(); const again = sizeBox.querySelector(`[data-ws="${key}"]`); if (again) again.focus();   /* 欄は作り直されるので、入力の場所を戻す（矢印・↑↓を続けて使える） */ };
     return el('div', {}, el('div', { class: 'ws-row' }, el('label', {}, label), inp), note ? el('p', { class: 'ws-note' }, note) : '');
   };
@@ -138,7 +139,12 @@ export function createWalletStudio(root, opts = {}) {
         num('中に入れるノートの幅', 'refillW', ...R('refillW'), 0.5, o, 'Micro5 のリフィルは 62 mm。ほかのノートを入れるときはその幅にする（ペン差しを内側にしたときに当たるかが分かる）'));
       return;
     }
-    if (isTri()) { const t = triParams(triIn()); sizeBox.append(el('p', { class: 'ws-note' }, `面 ${t.W} × ${t.height} mm（3 枚目の面は ${t.W3} mm）・背 ${t.L1mid}／${t.L2mid} mm（表革の厚みの中心）・角 R${t.corner}。大きさは手本のまま（変えるのはこれから）`)); return; }
+    if (isTri()) {   /* 三つ折り：面の幅と高さを大きくできる（事業主 2026-12-17「変えられるようにする」）。最小は手本 */
+      const t = triParams(triIn()), [w0, w1] = TRI_SIZE.W, [h0, h1] = TRI_SIZE.height;
+      sizeBox.append(num('面の幅', 'W', w0, w1, 0.5, state.tri), num('高さ', 'height', h0, h1, 0.5, state.tri, `手本は 70 × 95 mm（これより小さくはできない）。3 枚目の面は面の幅 − 4 mm で一緒に広がる。カードは縦向きのまま、奥（外側の縫いの 2 mm 手前）と上下の真ん中にそろえ、取り出し用の窓とベルトも上下の真ん中`),
+        el('p', { class: 'ws-note' }, `見開き ${(t.W + t.L1mid + t.W + t.L2mid + t.W3).toFixed(1)} × ${t.height} mm（面 ${t.W}／${t.W}／${t.W3} mm・背 ${t.L1mid}／${t.L2mid} mm（表革の厚みの中心）・角 R${t.corner}）`));
+      return;
+    }
     if (isGate()) {   /* 観音開き：面の幅と高さを大きくできる（事業主 2026-12-15 A）。最小は手本の型紙 */
       const g = gateParams(gateIn()), [w0, w1] = GATE_SIZE.panelW, [h0, h1] = GATE_SIZE.height;
       sizeBox.append(num('面の幅', 'panelW', w0, w1, 0.5, state.gate), num('高さ', 'height', h0, h1, 0.5, state.gate, `手本の型紙は 105 × 141 mm（これより小さくはできない）。名刺の窓は 85 × 49 mm のまま、左右は真ん中・上下は端から 12 mm。P4 の紙の窓は、周りの余白を保って広がる`),

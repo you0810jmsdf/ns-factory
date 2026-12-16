@@ -15,7 +15,7 @@ const triSmooth = (a, b, x) => { const t = triClamp((x - a) / (b - a), 0, 1); re
 
 export function triDefaults() {
   return {
-    W: 70, height: 95, W3: null, corner: 3,   /* 面 70×95（縦のカードに合わせて狭める・高さは縦のカードが縫いに当たらない下限）。W3：3 枚目の面の幅（無指定なら 66＝カード 54＋口の側 7＋奥の縫いまで 5、ただし W−3 まで） */
+    W: 70, height: 95, W3: null, corner: 3,   /* 面 70×95（縦のカードに合わせて狭める・高さは縦のカードが縫いに当たらない下限）。W3：3 枚目の面の幅（無指定なら W−4＝手本の 66：カード 54＋口の側 7＋奥の縫いまで 5） */
     tOut: 2.0, tFace: 1.5, tIcFace: 1.5, tStrap: 1.5, tCard: 0.76,
     cardW: 54, cardH: 85.6, strapW: 16, strapTop: 20, strapIn: 8,
     stitchInset: 3, stitchPitch: 3.95, clearance: 0.6,
@@ -23,9 +23,12 @@ export function triDefaults() {
   };
 }
 /** 寸法と厚み（input で上書きできる）。背の長さは表革の内側の面（L1・L2）と、型紙に使う厚みの中心（L1mid・L2mid） */
+/** 変えられる大きさの範囲（最小は手本＝これより小さいと縦のカードが縫いに当たる。2026-12-17 事業主「変えられるようにする」） */
+export const TRI_SIZE = { W: [70, 120], height: [95, 160] };
 export function triParams(input = {}) {
   const p = { ...triDefaults(), ...input };
-  p.W3 = p.W3 ?? Math.min(66, p.W - 3);
+  for (const [k, [lo, hi]] of Object.entries(TRI_SIZE)) p[k] = triClamp(Number(p[k]) || lo, lo, hi);
+  p.W3 = p.W3 ?? p.W - 4;   /* 3 枚目の面は真ん中の面より 4 mm 狭い（手本 70 → 66）。面を広げると一緒に広がる */
   p.panelW = p.W;
   p.st1 = p.tCard + p.tFace;                                   /* P1・P3：カード＋窓の面 */
   p.st2 = p.tCard + p.tIcFace;                                 /* P2：IC カード＋前の革 */
