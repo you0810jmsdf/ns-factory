@@ -1528,6 +1528,22 @@ export function allIntersections(shapes, tol = 0.01) {
   /* 接している所も交点に数える：開いた図形の端が、相手の図形の上（tol 以内）に乗っている所（角の丸みが線に接する所・ごくわずかに届いていない突き当たり）。
      上の計算は「ぴったり交わる・重なる」所しか拾わない（線分どうしの判定の余裕は 10 億分の 1 mm）。円弧は短い線分に直して比べるうえ、読み込んだ図面の座標には 1 万分の数 mm の誤差があるので、
      見た目は接していても交点が 0 個になり、トリムで線全体が消える・交点で分断できない・交点に吸い付かない、が起きていた（事業主 2026-11-29「なぜ接点が認識されていないのか？そこが根本の問題ではないか？」・記録 1207：円弧の端が線から 0.00024mm 手前）。 */
+  /* 円弧・円の途中（端ではない所）に直線が接している所も、1つの交点に数える（事業主 2026-12-16「細長い穴の下の 1/4 がトリムで消せない」）。
+     円弧は短い線分に直して比べるので、接する線がほんの少し外にあると交点が 0 個（円弧が丸ごと1区間で消える）、少し食い込むと接点の両側に2つ（ごく小さな残りが出る）になっていた。
+     中心から直線までの距離が半径と tol 以内で違うだけなら「接している」とみなし、その近くの交点を、円の上の接点1つに置き換える。0.05mm 離れた線は今までどおり数えない。 */
+  const straightsOf = s => { if (s.type === 'line') return [s]; if (s.type !== 'polyline') return null; const P = s.points || [], E = []; for (let k = 1; k < P.length + (s.closed ? 1 : 0); k++) { const a = P[k - 1], b = P[k % P.length]; E.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }); } return E; };
+  const round = s => (s.type === 'arc' || s.type === 'circle') && s.r > EPS && [s.cx, s.cy, s.r].every(Number.isFinite);
+  for (let i = 0; i < shapes.length; i++) { const E = straightsOf(shapes[i]); if (!E) continue; for (let j = 0; j < shapes.length; j++) {
+    if (i === j || !round(shapes[j])) continue; const c = shapes[j], lo = Math.min(i, j), hi = Math.max(i, j), merge = Math.sqrt(2 * c.r * tol) + tol * 5;
+    for (const e of E) {
+      const dx = e.x2 - e.x1, dy = e.y2 - e.y1, L2 = dx * dx + dy * dy; if (L2 < EPS * EPS) continue;
+      const t = ((c.cx - e.x1) * dx + (c.cy - e.y1) * dy) / L2, L = Math.sqrt(L2); if (t < -tol / L || t > 1 + tol / L) continue;
+      const fx = e.x1 + t * dx - c.cx, fy = e.y1 + t * dy - c.cy, d = Math.hypot(fx, fy); if (d < EPS || Math.abs(d - c.r) > tol) continue;
+      const q = { x: c.cx + fx / d * c.r, y: c.cy + fy / d * c.r }; if (c.type === 'arc' && !onArc(c, Math.atan2(fy, fx) * 180 / Math.PI)) continue;
+      for (let k = out.length - 1; k >= 0; k--) if (out[k].ids[0] === shapes[lo].id && out[k].ids[1] === shapes[hi].id && distance(out[k], q) < merge) out.splice(k, 1);
+      out.push({ x: q.x, y: q.y, ids: [shapes[lo].id, shapes[hi].id] });
+    }
+  } }
   const open = s => (s.type === 'line' || s.type === 'arc' || s.type === 'bezier' || ((s.type === 'polyline' || s.type === 'path') && !s.closed)) && !(s.type === 'arc' && Math.abs(s.endDeg - s.startDeg) >= 360 - 1e-9);
   const curve = s => ['line', 'circle', 'arc', 'bezier', 'polyline', 'path'].includes(s.type);
   const ends = shapes.map(s => { if (!open(s)) return null; try { const L = arcLength(s); return L > EPS ? [pointAtLength(s, 0), pointAtLength(s, L)] : null; } catch { return null; } });

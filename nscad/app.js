@@ -12436,10 +12436,10 @@ function lineSnapAt(p, a) {
   return best.foot;
 }
 /** p にいちばん近い線の上の点と、その区間（画面9px以内・なければ null）。{ foot, q, r, len2, dx, dy } */
-function lineSnapBest(p) {
+function lineSnapBest(p, skipId = null) {
   const reach = 9 / scale; let best = null, bd = reach;
   for (const s of doc.shapes) {
-    if (!visible(s) || !stitchable(s) || ['text', 'dimension', 'image'].includes(s.type) || distTo(s, p) > reach) continue;
+    if (s.id === skipId || !visible(s) || !stitchable(s) || ['text', 'dimension', 'image'].includes(s.type) || distTo(s, p) > reach) continue;
     const pts = flattenShape(s, 0.05);
     for (let i = 0; i + 1 < pts.length; i++) {
       const q = pts[i], r = pts[i + 1], dx = r.x - q.x, dy = r.y - q.y, len2 = dx * dx + dy * dy; if (len2 < 1e-12) continue;
@@ -12451,8 +12451,8 @@ function lineSnapBest(p) {
 }
 /** 直線ツール用：近くの線の上の点。中心そろえ（alignToCenters）の縦・横の位置があれば、その位置と線の交わる点にする（線の上のまま、中心にもそろう）。
  *  { point, align } を返す（align は、実際にそろった向きだけ。そろわなければ null）。線から遠ければ null。 */
-function lineSnapAligned(p) {
-  const best = lineSnapBest(p); if (!best) return null;
+function lineSnapAligned(p, skipId = null) {
+  const best = lineSnapBest(p, skipId); if (!best) return null;
   const { q, dx, dy } = best, al = alignToCenters(p), lim = 14 / scale, eps = 1e-6; let point = best.foot, align = null;
   if (al) {
     const cands = [];
@@ -12504,7 +12504,8 @@ function snapped(p, shift, anchor) {
   const onLines = mode === 'line' && reach > 0;   /* 直線ツール：磁石が入のとき、近くの線の上・交点にも吸い付く（事業主 2026-11-07「直線の終点を線上にもっていきたいのに飛んでしまう」：0.5mm 刻みの位置の線の上には、1mm の目盛りに丸められて乗れなかった） */
   if (!snap && (mode === 'ruler' || mode === 'dimension' || onLines || gesture?.kind === 'lineEnd')) { const ix = intersectionSnapAt(p); if (ix) { result = ix; snap = ix; } }   /* 定規・寸法：線と線の交点にも吸い付く（事業主指摘 2026-10-17：交点から交点までの距離が測れない） */
   if (!snap && (mode === 'ruler' || mode === 'dimension') && stage?.kind !== 'dimPlace' && stage?.kind !== 'radius') { const ln = lineSnapAt(p, anchor); if (ln) { result = ln; snap = ln; } }   /* 定規・寸法：線の上にも吸い付く（始点があれば、始点から線への垂線の足）。目盛りに丸める前 */
-  if (!snap && onLines) { const ln = lineSnapAligned(p); if (ln) { result = ln.point; snap = ln.point; snapAlign = ln.align; } }   /* 直線：カーソルに近い線の上の点（垂線の足には引かない＝思った所に置ける）。Shift の水平・垂直固定は、このあとに効く */
+  const endOn = lineEndOnLines(reach);   /* 直線・開いた折れ線の端をドラッグ中：ほかの線の上にも吸い付く（自分の線は除く・事業主 2026-12-16「折れ線の端を縦の線にぴったり乗せたいが、乗らない」） */
+  if (!snap && (onLines || endOn)) { const ln = lineSnapAligned(p, endOn ? gesture.id : null); if (ln) { result = ln.point; snap = ln.point; snapAlign = ln.align; } }   /* 直線：カーソルに近い線の上の点（垂線の足には引かない＝思った所に置ける）。Shift の水平・垂直固定は、このあとに効く */
   const al = !snap && (magnetDrawMode() || gesture?.kind === 'lineEnd') ? alignToCenters(p) : null;   /* 中心の点にそろえた向きは、グリッドに丸めない */
   if (!snap && (al || ($('snap').checked && !curveEndDrag()))) { const grid = Number($('spacing').value) || 1, gridOn = $('snap').checked && !curveEndDrag();   /* 円弧・曲線の端と節点は、目盛りに丸めない（事業主決定 2026-11-17「移動距離が大きく、微調整ができない」） */ result = { x: al?.x ?? (gridOn ? Math.round(p.x / grid) * grid : p.x), y: al?.y ?? (gridOn ? Math.round(p.y / grid) * grid : p.y) }; snap = result; snapAlign = al; }
   if (shift && anchor && (mode === 'rect' || mode === 'cushion')) { const dx = p.x - anchor.x, dy = p.y - anchor.y, m = Math.max(Math.abs(dx), Math.abs(dy)); result = { x: anchor.x + (dx < 0 ? -m : m), y: anchor.y + (dy < 0 ? -m : m) }; snap = result; }
@@ -13202,11 +13203,29 @@ function alignOnExtension(g, w, al) {
 }
 function lineEndCursor(g, w, shift) {
   const sp = snapped(w, false, null);
+  const cross = g.dir ? extensionCrossing(g, w, shift) : null; if (cross) { snap = cross; snapAlign = null; return cross; }   /* 向きを保って伸ばす・縮めるとき（縫い穴付き・Shift・延長線の近く）：延長線が、ほかの線と交わる所に吸い付く */
   if (!shift && g.dir && snapAlign) return alignOnExtension(g, w, snapAlign) || sp;   /* 中心にそろったときは、元の向きより中心を優先 */
   if (!shift) return g.dir ? extensionSnap(g.fixed, g.dir, w, sp) : sp;
   if (g.dir) { const t = (sp.x - g.fixed.x) * g.dir.x + (sp.y - g.fixed.y) * g.dir.y; return { x: g.fixed.x + g.dir.x * t, y: g.fixed.y + g.dir.y * t }; }
   if (g.orig) return Math.abs(sp.x - g.orig.x) >= Math.abs(sp.y - g.orig.y) ? { x: sp.x, y: g.orig.y } : { x: g.orig.x, y: sp.y };
   return sp;
+}
+/** いまのドラッグが、直線・開いた折れ線の端（取っ手）で、磁石が入か（ほかの線の上に吸い付く対象）。円弧・曲線の端は対象外（円周の上を動かす・曲線に変える動きがあるため）。 */
+function lineEndOnLines(reach) {
+  if (!(reach > 0) || gesture?.kind !== 'lineEnd') return false; const s = doc.shapes.find(x => x.id === gesture.id);
+  return !!s && (s.type === 'line' || (s.type === 'polyline' && !s.closed));
+}
+/** 直線（または2点の折れ線）の端を、元の向きのまま伸ばす・縮めるとき：延長線（動かさない側の端を通る、元の向きの直線）が、ほかの線と交わる点のうち、
+ *  ポインタを延長線に下ろした点から画面 9px 以内で一番近いもの（無ければ null）。縫い穴付き・Shift のときはいつも、それ以外は延長線から 12px 以内のとき（延長線スナップと同じ範囲）。
+ *  事業主 2026-12-16「縫い線（2点の折れ線・菱目付き）の端を縦の線にぴったり乗せたいが、乗らない」：向きが固定されるので、交点（いまある線どうしの交わり）にも線の上にも行けず、目盛りに丸められていた。 */
+function extensionCrossing(g, w, shift) {
+  if (g.kind !== 'lineEnd' || !g.fixed || !g.dir || !lineEndOnLines(magnetRadiusMm())) return null;
+  const perp = Math.abs((w.x - g.fixed.x) * g.dir.y - (w.y - g.fixed.y) * g.dir.x); if (!shift && perp > 12 / scale) return null;
+  const t = (w.x - g.fixed.x) * g.dir.x + (w.y - g.fixed.y) * g.dir.y, on = { x: g.fixed.x + g.dir.x * t, y: g.fixed.y + g.dir.y * t }, reach = 9 / scale, far = Math.abs(t) + 1000;
+  const near = doc.shapes.filter(s => s.id !== g.id && visible(s) && stitchable(s) && !['text', 'dimension', 'image'].includes(s.type) && distTo(s, on) <= reach * 2).slice(0, 12); if (!near.length) return null;
+  const ext = { id: '__ext', type: 'line', x1: g.fixed.x - g.dir.x * far, y1: g.fixed.y - g.dir.y * far, x2: g.fixed.x + g.dir.x * far, y2: g.fixed.y + g.dir.y * far };
+  let best = null, bd = reach; for (const q of allIntersections([ext, ...near])) { if (!q.ids.includes('__ext')) continue; const d = distance(on, q); if (d <= bd) { bd = d; best = { x: q.x, y: q.y }; } }
+  return best;
 }
 /** 選んでいる図形が、同じ直線の上に端と端でつながった直線だけ（2本以上）のとき、全体の両端のハンドル [{ shape, handle }, …]。それ以外は null（事業主 2026-10-29「直線を端のハンドルを持って伸ばしたい」：点線が交点ごとに分かれ、ダブルクリックで選ぶと複数選択になって端のハンドルが出なかった）。
  *  一直線＝端の点がすべて、いちばん離れた2点を結ぶ線から 0.01mm 以内／つながっている＝次の線の始まりが、ここまでの終わりから 0.5mm 以内（交点で分けた線のつなぎ目の小さな隙間を許す）。外側の端のハンドルをつかむと、その端の線だけが元の向きに伸びる（ほかは動かない）。 */
