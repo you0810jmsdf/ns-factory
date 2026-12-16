@@ -96,7 +96,7 @@
    "short": "北陸",
    "pref": "北陸",
    "lat": 36.750557,
-   "lon": 137.013716,
+   "lon": 137.012151,
    "view": 3.0
   },
   {
@@ -1318374,7 +1318374,7 @@
    "facility": "知恩院",
    "deity_ids": [],
    "summary": {
-    "text": "知恩院が所蔵する国の美術工芸品は、国宝5件・重要文化財29件（文化庁のデータベースによる）。多い種類は書跡・典籍15件・絵画11件・彫刻6件。「紙本著色法然上人絵伝」、「絹本著色阿弥陀二十五菩薩来迎図」、「菩薩処胎経」などがある。公開されるかどうかや時期は、寺社によって異なる。",
+    "text": "知恩院が所蔵する国の美術工芸品は、国宝5件・重要文化財31件（文化庁のデータベースによる）。多い種類は書跡・典籍17件・絵画11件・彫刻6件。「紙本著色法然上人絵伝」、「絹本著色阿弥陀二十五菩薩来迎図」、「菩薩処胎経」などがある。公開されるかどうかや時期は、寺社によって異なる。",
     "status": "verified",
     "src": [
      "bt-t118"
@@ -1318384,7 +1318384,7 @@
     {
      "type": "fact",
      "when": "2026年12月",
-     "text": "文化庁のデータベースで、国宝5件・重要文化財29件の所有者になっている（2026年12月時点）。",
+     "text": "文化庁のデータベースで、国宝5件・重要文化財31件の所有者になっている（2026年12月時点）。",
      "src": [
       "bt-t118"
      ]
@@ -1341473,7 +1341473,7 @@
    "facility": "延暦寺",
    "deity_ids": [],
    "summary": {
-    "text": "延暦寺が所蔵する国の美術工芸品は、国宝7件・重要文化財40件（文化庁のデータベースによる）。多い種類は彫刻20件・古文書11件・絵画7件。「宝相華蒔絵経箱」、「六祖恵能伝」、「伝教大師将来目録」などがある。公開されるかどうかや時期は、寺社によって異なる。",
+    "text": "延暦寺が所蔵する国の美術工芸品は、国宝9件・重要文化財40件（文化庁のデータベースによる）。多い種類は彫刻20件・古文書11件・絵画7件。「宝相華蒔絵経箱」、「七条刺納袈裟」、「刺納衣」などがある。公開されるかどうかや時期は、寺社によって異なる。",
     "status": "verified",
     "src": [
      "bt-t506"
@@ -1341483,7 +1341483,7 @@
     {
      "type": "fact",
      "when": "2026年12月",
-     "text": "文化庁のデータベースで、国宝7件・重要文化財40件の所有者になっている（2026年12月時点）。",
+     "text": "文化庁のデータベースで、国宝9件・重要文化財40件の所有者になっている（2026年12月時点）。",
      "src": [
       "bt-t506"
      ]
@@ -1341499,35 +1341499,35 @@
     },
     {
      "type": "fact",
-     "text": "国宝「六祖恵能伝」（書跡・典籍）",
+     "text": "国宝「七条刺納袈裟」（工芸品）",
      "src": [
       "bt-t506-2"
      ]
     },
     {
      "type": "fact",
-     "text": "国宝「伝教大師将来目録」（古文書）",
+     "text": "国宝「刺納衣」（工芸品）",
      "src": [
       "bt-t506-3"
      ]
     },
     {
      "type": "fact",
-     "text": "国宝「羯磨金剛目録」（古文書）",
+     "text": "国宝「六祖恵能伝」（書跡・典籍）",
      "src": [
       "bt-t506-4"
      ]
     },
     {
      "type": "fact",
-     "text": "国宝「天台法華宗年分縁起」（古文書）",
+     "text": "国宝「伝教大師将来目録」（古文書）",
      "src": [
       "bt-t506-5"
      ]
     },
     {
      "type": "fact",
-     "text": "国宝「伝教大師入唐牒」（古文書）",
+     "text": "国宝「羯磨金剛目録」（古文書）",
      "src": [
       "bt-t506-6"
      ]
@@ -1341535,10 +1341535,10 @@
    ],
    "quiz": {
     "q": "延暦寺が所蔵する国の美術工芸品は、文化庁のデータベースで何件か。",
-    "a": "47件",
+    "a": "49件",
     "wrong": [
-     "146件",
-     "490件"
+     "152件",
+     "510件"
     ]
    },
    "address": {
@@ -1375427,6 +1375427,67 @@
    "checked": "2026-12-16"
   },
   {
+   "id": "bt-t4934",
+   "area": "hokuriku",
+   "name": "林西寺の美術工芸品",
+   "reading": "",
+   "pref": "石川県",
+   "city": "白山市",
+   "lat": 36.132436,
+   "lon": 136.687705,
+   "designation": "国指定",
+   "kind": "寺社が所蔵する美術工芸品",
+   "era": "",
+   "era_year": null,
+   "designated": "",
+   "facility": "林西寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "林西寺が所蔵する国の美術工芸品は、重要文化財1件（文化庁のデータベースによる）。種類は彫刻で、「銅造十一面観音立像」がある。公開されるかどうかや時期は、寺社によって異なる。",
+    "status": "verified",
+    "src": [
+     "bt-t4934"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "2026年12月",
+     "text": "文化庁のデータベースで、重要文化財1件の所有者になっている（2026年12月時点）。",
+     "src": [
+      "bt-t4934"
+     ]
+    }
+   ],
+   "highlights": [
+    {
+     "type": "fact",
+     "text": "重要文化財「銅造十一面観音立像」（彫刻）",
+     "src": [
+      "bt-t4934-1"
+     ]
+    }
+   ],
+   "quiz": {
+    "q": "林西寺が所蔵する国の美術工芸品で、その種類はどれか。",
+    "a": "彫刻",
+    "wrong": [
+     "工芸品",
+     "絵画"
+    ]
+   },
+   "address": {
+    "text": "石川県白山市白峰イ68",
+    "src": [
+     "bt-t4934-addr"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-12-16"
+  },
+  {
    "id": "bt-t9282",
    "area": "hokuriku",
    "name": "永光寺の美術工芸品",
@@ -1375576,6 +1375637,203 @@
     "text": "石川県白山市三宮町ニ105-1",
     "src": [
      "bt-t335-addr"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "bt-t10521",
+   "area": "hokuriku",
+   "name": "聖徳寺の美術工芸品",
+   "reading": "",
+   "pref": "石川県",
+   "city": "小松市",
+   "lat": 36.386024,
+   "lon": 136.399323,
+   "designation": "国指定",
+   "kind": "寺社が所蔵する美術工芸品",
+   "era": "",
+   "era_year": null,
+   "designated": "",
+   "facility": "聖徳寺",
+   "deity_ids": [],
+   "summary": {
+    "text": "聖徳寺が所蔵する国の美術工芸品は、重要文化財1件（文化庁のデータベースによる）。種類は書跡・典籍で、「往生要集」がある。公開されるかどうかや時期は、寺社によって異なる。",
+    "status": "verified",
+    "src": [
+     "bt-t10521"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "2026年12月",
+     "text": "文化庁のデータベースで、重要文化財1件の所有者になっている（2026年12月時点）。",
+     "src": [
+      "bt-t10521"
+     ]
+    }
+   ],
+   "highlights": [
+    {
+     "type": "fact",
+     "text": "重要文化財「往生要集」（書跡・典籍）",
+     "src": [
+      "bt-t10521-1"
+     ]
+    }
+   ],
+   "quiz": {
+    "q": "聖徳寺が所蔵する国の美術工芸品で、その種類はどれか。",
+    "a": "書跡・典籍",
+    "wrong": [
+     "工芸品",
+     "絵画"
+    ]
+   },
+   "address": {
+    "text": "石川県小松市日末町",
+    "src": [
+     "bt-t10521-addr"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "bt-t2902",
+   "area": "hokuriku",
+   "name": "豊財院の美術工芸品",
+   "reading": "",
+   "pref": "石川県",
+   "city": "羽咋市",
+   "lat": 36.89632,
+   "lon": 136.830002,
+   "designation": "国指定",
+   "kind": "寺社が所蔵する美術工芸品",
+   "era": "",
+   "era_year": null,
+   "designated": "",
+   "facility": "豊財院",
+   "deity_ids": [],
+   "summary": {
+    "text": "豊財院が所蔵する国の美術工芸品は、重要文化財3件（文化庁のデータベースによる）。種類は彫刻で、「木造十一面観音立像」、「木造聖観音立像」、「木造馬頭観音立像」などがある。公開されるかどうかや時期は、寺社によって異なる。",
+    "status": "verified",
+    "src": [
+     "bt-t2902"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "2026年12月",
+     "text": "文化庁のデータベースで、重要文化財3件の所有者になっている（2026年12月時点）。",
+     "src": [
+      "bt-t2902"
+     ]
+    }
+   ],
+   "highlights": [
+    {
+     "type": "fact",
+     "text": "重要文化財「木造十一面観音立像」（彫刻）",
+     "src": [
+      "bt-t2902-1"
+     ]
+    },
+    {
+     "type": "fact",
+     "text": "重要文化財「木造聖観音立像」（彫刻）",
+     "src": [
+      "bt-t2902-2"
+     ]
+    },
+    {
+     "type": "fact",
+     "text": "重要文化財「木造馬頭観音立像」（彫刻）",
+     "src": [
+      "bt-t2902-3"
+     ]
+    }
+   ],
+   "quiz": {
+    "q": "豊財院が所蔵する国の美術工芸品で、その種類はどれか。",
+    "a": "彫刻",
+    "wrong": [
+     "工芸品",
+     "絵画"
+    ]
+   },
+   "address": {
+    "text": "石川県羽咋市白瀬町ル8",
+    "src": [
+     "bt-t2902-addr"
+    ]
+   },
+   "photo": {
+    "kind": "placeholder"
+   },
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "bt-t2909",
+   "area": "hokuriku",
+   "name": "須々神社の美術工芸品",
+   "reading": "",
+   "pref": "石川県",
+   "city": "珠洲市",
+   "lat": 37.502033,
+   "lon": 137.336151,
+   "designation": "国指定",
+   "kind": "寺社が所蔵する美術工芸品",
+   "era": "",
+   "era_year": null,
+   "designated": "",
+   "facility": "須々神社",
+   "deity_ids": [],
+   "summary": {
+    "text": "須々神社が所蔵する国の美術工芸品は、重要文化財1件（文化庁のデータベースによる）。種類は彫刻で、「木造男神像」がある。公開されるかどうかや時期は、寺社によって異なる。",
+    "status": "verified",
+    "src": [
+     "bt-t2909"
+    ]
+   },
+   "history": [
+    {
+     "type": "fact",
+     "when": "2026年12月",
+     "text": "文化庁のデータベースで、重要文化財1件の所有者になっている（2026年12月時点）。",
+     "src": [
+      "bt-t2909"
+     ]
+    }
+   ],
+   "highlights": [
+    {
+     "type": "fact",
+     "text": "重要文化財「木造男神像」（彫刻）",
+     "src": [
+      "bt-t2909-1"
+     ]
+    }
+   ],
+   "quiz": {
+    "q": "須々神社が所蔵する国の美術工芸品で、その種類はどれか。",
+    "a": "彫刻",
+    "wrong": [
+     "工芸品",
+     "絵画"
+    ]
+   },
+   "address": {
+    "text": "石川県珠洲市三崎町寺家4-2",
+    "src": [
+     "bt-t2909-addr"
     ]
    },
    "photo": {
@@ -1593507,13 +1593765,29 @@
   {
    "id": "bt-t506-2",
    "label": "文化庁",
+   "title": "「七条刺納袈裟」",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/548",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t506-3",
+   "label": "文化庁",
+   "title": "「刺納衣」",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/549",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t506-4",
+   "label": "文化庁",
    "title": "「六祖恵能伝」",
    "publisher": "文化庁 国指定文化財等データベース",
    "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/682",
    "accessed": "2026-12-16"
   },
   {
-   "id": "bt-t506-3",
+   "id": "bt-t506-5",
    "label": "文化庁",
    "title": "「伝教大師将来目録」",
    "publisher": "文化庁 国指定文化財等データベース",
@@ -1593521,27 +1593795,11 @@
    "accessed": "2026-12-16"
   },
   {
-   "id": "bt-t506-4",
+   "id": "bt-t506-6",
    "label": "文化庁",
    "title": "「羯磨金剛目録」",
    "publisher": "文化庁 国指定文化財等データベース",
    "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/797",
-   "accessed": "2026-12-16"
-  },
-  {
-   "id": "bt-t506-5",
-   "label": "文化庁",
-   "title": "「天台法華宗年分縁起」",
-   "publisher": "文化庁 国指定文化財等データベース",
-   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/798",
-   "accessed": "2026-12-16"
-  },
-  {
-   "id": "bt-t506-6",
-   "label": "文化庁",
-   "title": "「伝教大師入唐牒」",
-   "publisher": "文化庁 国指定文化財等データベース",
-   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/799",
    "accessed": "2026-12-16"
   },
   {
@@ -1608345,6 +1608603,30 @@
    "accessed": "2026-12-16"
   },
   {
+   "id": "bt-t4934",
+   "label": "文化庁",
+   "title": "所有者「林西寺」の国宝・重要文化財（美術工芸品）",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t4934-1",
+   "label": "文化庁",
+   "title": "「銅造十一面観音立像」",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/4934",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t4934-addr",
+   "label": "所在地",
+   "title": "「林西寺」の所在地",
+   "publisher": "www.mlit.go.jp",
+   "url": "https://www.mlit.go.jp/tagengo-db/common/001555374.pdf",
+   "accessed": "2026-12-16"
+  },
+  {
    "id": "bt-t9282",
    "label": "文化庁",
    "title": "所有者「永光寺」の国宝・重要文化財（美術工芸品）",
@@ -1608430,6 +1608712,94 @@
    "title": "「白山比咩神社」の所在地",
    "publisher": "www.mlit.go.jp",
    "url": "https://www.mlit.go.jp/tagengo-db/R1-02337.html",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t10521",
+   "label": "文化庁",
+   "title": "所有者「聖徳寺」の国宝・重要文化財（美術工芸品）",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t10521-1",
+   "label": "文化庁",
+   "title": "「往生要集」",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/10521",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t10521-addr",
+   "label": "所在地",
+   "title": "「聖徳寺」の所在地",
+   "publisher": "www.city.komatsu.lg.jp",
+   "url": "https://www.city.komatsu.lg.jp/material/files/group/13/nation008oujou.pdf",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t2902",
+   "label": "文化庁",
+   "title": "所有者「豊財院」の国宝・重要文化財（美術工芸品）",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t2902-1",
+   "label": "文化庁",
+   "title": "「木造十一面観音立像」",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/2902",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t2902-2",
+   "label": "文化庁",
+   "title": "「木造聖観音立像」",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/2903",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t2902-3",
+   "label": "文化庁",
+   "title": "「木造馬頭観音立像」",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/2904",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t2902-addr",
+   "label": "所在地",
+   "title": "「豊財院」の所在地",
+   "publisher": "aumo.jp",
+   "url": "https://aumo.jp/areas/1133?sort_index=recommend",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t2909",
+   "label": "文化庁",
+   "title": "所有者「須々神社」の国宝・重要文化財（美術工芸品）",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t2909-1",
+   "label": "文化庁",
+   "title": "「木造男神像」",
+   "publisher": "文化庁 国指定文化財等データベース",
+   "url": "https://kunishitei.bunka.go.jp/heritage/detail/201/2909",
+   "accessed": "2026-12-16"
+  },
+  {
+   "id": "bt-t2909-addr",
+   "label": "所在地",
+   "title": "「須々神社」の所在地",
+   "publisher": "hot-ishikawa.jp",
+   "url": "https://hot-ishikawa.jp/lsc/upfile/spot/0003/0157/30157_1_file.pdf",
    "accessed": "2026-12-16"
   },
   {
