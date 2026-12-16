@@ -11,8 +11,13 @@ export function leatherType(x) {
   const t0 = x.tags?.[0] || '', t1 = x.tags?.[1] || '';
   return !t1 || t1.includes('鞣し') || t1.endsWith('系') ? (t0 || x.name) : t1;
 }
-/** メーカー：tags[0]（種類と同じなら空） */
-export function leatherMaker(x) { const m = x.maker ?? x.tags?.[0] ?? ''; return m === leatherType(x) ? '' : m; }
+/** メーカー：tags[0]。tags[0] が種類の名前のとき（MARGOT・ALASKA など）は、sub の「 / 」の前（「Virgilio / 植物タンニン鞣し」→ Virgilio）。
+ *  同じ種類がメーカー名の有り無しで2つに分かれないように（事業主 2026-12-17「マルゴーはバーガンディも少し在庫があるはず」→ A：直す）。それでも種類と同じなら空 */
+export function leatherMaker(x) {
+  const type = leatherType(x); let m = x.maker ?? x.tags?.[0] ?? '';
+  if (m === type && x.maker == null) m = String(x.sub || '').split(' / ')[0].trim();
+  return m === type ? '' : m;
+}
 /** 色の名前：名前から種類の名前を除いたもの（「BULGARO ブラウン」→「ブラウン」） */
 export function leatherColor(x) {
   if (x.color) return x.color;

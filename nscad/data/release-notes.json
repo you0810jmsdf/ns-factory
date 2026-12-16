@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "date": "2026-12-17 07:45",
+      "items": [
+        "右クリックの「ランダム配色」で、マルゴー（MARGOT）が「Virgilio / MARGOT」と「MARGOT」の2つの種類に分かれていたのを、1つ（23色）にまとめました。バーガンディなど20色にメーカー名が付いていなかったためです。LINEA VASCA Box・MARIANO・MARGOT FOG・ALASKA にもメーカー名が付きます（Virgilio／La Perla Azzurra）。SHELL CORDOVAN の HORWEEN と ROCADO のように、メーカーが違う革は今までどおり別の種類です。"
+      ]
+    },
+    {
       "date": "2026-12-16 22:15",
       "items": [
         "N-Pad（Micro5 のシステム手帳）の型紙を、オーナーだけ出せるようにしました（ほかの方には、これまでどおり準備中と表示します）。"
