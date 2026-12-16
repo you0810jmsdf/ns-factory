@@ -8,6 +8,7 @@ import { pointInPolygon } from './sim3d.js';
 import { roundedPath, holesAlong } from './wallet_builder.js';
 import { bifoldParams, snapPoint, bifoldOutlines, boxGeom, boxUV } from './wallet_bifold.js';
 import { gateParams, gateWindows } from './cardcase_gate.js';
+import { triParams, triLayout } from './cardcase_tri.js';
 
 const wpR1 = v => Math.round(v * 10) / 10;
 const wpSmooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -160,6 +161,51 @@ export function buildGatePatternDoc(input = {}, { tools = defaultTools(), gap = 
   return r;
 }
 
+/* ---------- 三つ折りのカード入れ（cardcase_tri.js と同じ寸法・同じ縫い線） ----------
+ * 座標 S＝表革を内側から見た見開き：x＝左の面 P1 の外の端（口）から右へ（P1｜背 1｜P2｜背 2｜P3）、y＝上の辺から下へ。
+ * 背の幅は表革の厚みの中心（伸び縮みしない所）で取る（L1mid・L2mid）。
+ * 縫い：①P1・背 1・P2 をひと続きの四角で 1 周（表革・左の窓の面・IC ポケットの前の革・ベルトの根元）②P3 の 4 辺（表革・3 枚目の窓の面）。 */
+export function triPatternPlan(input = {}) {
+  const p = triParams(input), Y = triLayout(p), W = p.W, H = p.height, L1 = p.L1mid, L2 = p.L2mid, W3 = p.W3, cr = p.corner, ins = p.stitchInset;
+  const rect = (x0, x1, y0, y1, rad = {}) => poly([P(x0, y0, rad.tl || 0), P(x1, y0, rad.tr || 0), P(x1, y1, rad.br || 0), P(x0, y1, rad.bl || 0)]);
+  const all = r => ({ tl: r, tr: r, br: r, bl: r });
+  const X1 = u => W - u, X2 = u => W + L1 + u, X3 = u => W + L1 + W + L2 + u, Yv = v => H - v, TOT = X3(W3);
+  const MOUTH = 2;   /* 口（縫わない端）から 2 mm より近い穴は内装に付けない（表革だけを通す・端が裂けないように） */
+  const parts = [], seams = [], part = o => { parts.push({ folds: [], marks: [], cut: [], ...o }); return o.id; };
+  part({ id: 'outer', name: '表革（外装）', t: p.tOut, outline: rect(0, TOT, 0, H, all(cr)), order: 1,
+    folds: [W, W + L1, X2(W), X3(0)].map(x => ({ x1: x, y1: -2, x2: x, y2: H + 2, deg: 90 })), maps: { S: (x, y) => [x, y] },
+    marks: [{ kind: 'snap', x: X1(p.studU), y: Yv(H / 2) }] });
+  { const f = Y.p1.face, h = f.hole, x0 = X1(f.u1);
+    part({ id: 'face1', name: '左の面 窓の面', t: p.tFace, outline: rect(0, X1(f.u0) - x0, 0, H, { tl: cr, bl: cr }),
+      cuts: [rect(X1(h.u1) - x0, X1(h.u0) - x0, Yv(h.v1), Yv(h.v0), all(h.r))], maps: { S: (x, y) => [x - x0, y] }, order: 2, keep: q => q.x <= X1(f.u0) - x0 - MOUTH }); }
+  { const f = Y.p2.ic, x0 = X2(f.u0);
+    part({ id: 'ic', name: '真ん中の面 IC ポケットの前の革', t: p.tIcFace, outline: rect(0, X2(f.u1) - x0, 0, H), maps: { S: (x, y) => [x - x0, y] }, order: 2, keep: q => q.x >= MOUTH }); }
+  { const f = Y.p3.face, h = f.hole, x0 = X3(f.u0);
+    part({ id: 'face3', name: '3 枚目の面 窓の面', t: p.tFace, outline: rect(0, X3(f.u1) - x0, 0, H, { tr: cr, br: cr }),
+      cuts: [rect(X3(h.u0) - x0, X3(h.u1) - x0, Yv(h.v1), Yv(h.v0), all(h.r))], maps: { S: (x, y) => [x - x0, y] }, order: 2, keep: q => q.x >= MOUTH }); }
+  { const x0 = X2(W - p.strapIn), y0 = H / 2 - p.strapW / 2;   /* ベルト：根元は P2 の外側（背 2 の側から strapIn）。先は丸く、ホックは先から 8 mm */
+    part({ id: 'strap', name: 'ベルト', t: p.tStrap, outline: rect(0, p.strapLen, 0, p.strapW, { tr: p.strapW / 2, br: p.strapW / 2 }), maps: { S: (x, y) => [x - x0, y - y0] }, order: 3,
+      marks: [{ kind: 'snap', x: p.strapLen - 8, y: p.strapW / 2 }] }); }
+  const r0 = Math.max(0.5, cr - ins);
+  seams.push({ key: 'LOOP12', src: 'S', split: true, shape: rect(ins, X2(W - ins), ins, H - ins, { tl: r0, bl: r0 }), parts: ['outer', 'face1', 'ic', 'strap'] });
+  seams.push({ key: 'LOOP3', src: 'S', split: true, shape: rect(X3(ins), X3(W3 - ins), ins, H - ins, { tr: r0, br: r0 }), parts: ['outer', 'face3'] });
+  const notes = [
+    `閉じ方：3 枚目の面（P3）を背 2 で内へ折り、その上から左の面（P1）を背 1 でかぶせる。カード 3 枚はすべて縦向き・内側から入れる（口は P1・P2 が背 1 の側、P3 が背 2 の側）`,
+    `背の幅は表革の厚みの中心で ${p.L1mid}／${p.L2mid} mm（内側の面では ${p.L1}／${p.L2} mm）。閉じた厚み 本体 ${p.closedThickness} mm`,
+    `ベルトの根元は P2 の外側に当て、背 2 の側の縦の縫いで一緒に留める（型紙の穴はベルトにも配ってある）`,
+  ];
+  return { p, parts, seams, notes, rows: [['outer'], ['face1', 'ic', 'face3', 'strap']], sizes: { W, H, end: TOT } };
+}
+
+/** 三つ折りのカード入れの型紙の文書 */
+export function buildTriPatternDoc(input = {}, { tools = defaultTools(), gap = 10 } = {}) {
+  const plan = triPatternPlan(input), { p } = plan;
+  const head = `三つ折りのカード入れの型紙：見開き ${wpR1(plan.sizes.end)}×${p.height} mm・面 ${p.W} mm（3 枚目 ${p.W3} mm）・背 ${p.L1mid}／${p.L2mid} mm・菱目 ${p.stitchPitch} mm・縁から ${p.stitchInset} mm`;
+  const r = planToDoc(plan, { tools, gap, rows: plan.rows, head, role: 'tri-' });
+  r.doc.walletStudio = { tpl: 'tri', params: p };
+  return r;
+}
+
 /** 型紙の計画（部品と縫い線）から N's CAD の文書を作る（二つ折り財布・観音開きのカード入れで共用）。rows：部品の id の並び（1 行ずつ）。
  *  部品の cuts（窓など、部品の中を抜く閉じた線）は、輪郭と一緒にその部品の線に入れる。 */
 function planToDoc(plan, { tools, gap, rows, head, role }) {
@@ -213,7 +259,7 @@ function holeLinesFor(pt, sm, holes, pts, len, plan, ol) {
   if (!want || !pt.maps) return [];
   const mp = pt.maps[sm.src]; if (!mp) return [];
   const to = (x, y) => { const [a, b] = mp(x, y); return { x: a, y: b }; };
-  const hs = holes.map(h => ({ ...to(h.x, h.y), s: h.s })).filter(q => pointInPolygon(q, ol));
+  const hs = holes.map(h => ({ ...to(h.x, h.y), s: h.s })).filter(q => pointInPolygon(q, ol) && (!pt.keep || pt.keep(q)));   /* keep：その部品に付ける穴を選ぶ（三つ折りの内装の口の端の近くを落とす） */
   if (!hs.length) return [];
   if (pt.runs) { /* マチ：折った所で穴の並びが切れる。並びごとに、その穴を結ぶ線にする。切り欠きの角・ふちに 2 mm より近い穴は付けない（そこは底・前板だけを縫う） */
     const dEdge = q => { let m = Infinity; for (let i = 0; i < ol.length; i++) { const a = ol[i], b = ol[(i + 1) % ol.length], vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((q.x - a.x) * vx + (q.y - a.y) * vy) / (vx * vx + vy * vy || 1))); m = Math.min(m, Math.hypot(q.x - a.x - t * vx, q.y - a.y - t * vy)); } return m; };

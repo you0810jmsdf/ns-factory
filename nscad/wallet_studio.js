@@ -2,8 +2,9 @@
 // 形の計算は wallet_bifold.js、描くのは wallet_gl.js。この画面は入れ物（root）の中だけに作る。
 import { bifoldParams, bifoldParts, bifoldChecks, bifoldMesh, fitSpine, bifoldSection } from './wallet_bifold.js';
 import { createWalletRenderer, WALLET_MATERIALS } from './wallet_gl.js';
-import { buildBifoldPatternDoc, buildGatePatternDoc } from './wallet_pattern.js';
+import { buildBifoldPatternDoc, buildGatePatternDoc, buildTriPatternDoc } from './wallet_pattern.js';
 import { gateParams, gateParts, gateMesh, GATE_SIZE } from './cardcase_gate.js';
+import { triParams, triParts, triMesh } from './cardcase_tri.js';
 
 export const WS_TEMPLATES = [
   { id: 'card4-coin', name: '二つ折り：カード4段＋小銭入れ', note: '手本：N\'s factory のハーフウォレット', set: { slots: 4, coin: true, coinType: 'flap' } },
@@ -11,6 +12,7 @@ export const WS_TEMPLATES = [
   { id: 'card4-box', name: '二つ折り：カード4段＋箱型の小銭入れ', note: 'コインボックスリフィルと同じ作り。縦・横を選べる', set: { slots: 4, coin: true, coinType: 'box' } },
   { id: 'card4', name: '二つ折り：カード4段（小銭入れなし）', note: '右の面は札入れだけ', set: { slots: 4, coin: false } },
   { id: 'gate-card6', kind: 'gate', name: '観音開きのカード入れ（4面）', note: '名刺の窓6つ・紙の窓1つ・パスポート2冊。立体・革の色・型紙まで（大きさは手本のまま・変えるのはこれから）', set: {} },
+  { id: 'tri-card3', kind: 'tri', name: '三つ折りのカード入れ（3 面）', note: 'カード 3 枚（左右は窓付き・真ん中は IC）・ベルトとホック。立体・革の色・型紙まで（大きさは手本のまま）', set: {} },
 ];
 const CSS = `
 .ws{display:flex;height:100%;min-height:560px;background:#16171a;color:#e8e4dc;font:13px/1.5 system-ui,'Yu Gothic UI',sans-serif}
@@ -78,7 +80,7 @@ export function createWalletStudio(root, opts = {}) {
     step('⑦', '型紙を描く', '縫い穴つき', patBox));
   /* ---- 右：立体 ---- */
   const cv = el('canvas'), range = el('input', { type: 'range', min: '0', max: '180', value: String(state.theta) }), info = el('div', { class: 'ws-info' });
-  const view = (label, th, cam, key) => el('button', { class: 'ws-btn', 'data-ws': 'view-' + key, onclick: () => { state.theta = th; range.value = String(th); state.cam = { ...state.cam, ...cam, fit: isGate() && th === 0 ? 1.05 : cam.fit }; redraw(); } }, label);   /* 観音開きは見開きが横に長いので、平らのときは引いて映す */
+  const view = (label, th, cam, key) => el('button', { class: 'ws-btn', 'data-ws': 'view-' + key, onclick: () => { state.theta = th; range.value = String(th); state.cam = { ...state.cam, ...cam, fit: (isGate() || isTri()) && th === 0 ? 1.05 : cam.fit }; redraw(); } }, label);   /* 観音開き・三つ折りは見開きが横に長いので、平らのときは引いて映す */
   const bar = el('div', { class: 'ws-bar' }, el('b', { style: 'color:#e2c48e' }, '⑥ 立体で開け閉め'), ' 開き', range,
     view('開いた', 45, { yaw: 0.2, pitch: 0.75, fit: 0.8 }, 'open'), view('平ら', 0, { yaw: 0, pitch: 1.0, fit: 0.74 }, 'flat'), view('閉じた', 180, { yaw: -0.65, pitch: 0.5, fit: 0.95 }, 'closed'), view('背の側', 180, { yaw: -2.35, pitch: 0.42, fit: 0.95 }, 'back'));   /* data-ws＝画面内チュートリアル（やってみせる）の台本が押す目印 */
   const secBox = el('div', { class: 'ws-sec', style: 'display:none' }), ovBox = secBox;
@@ -99,10 +101,12 @@ export function createWalletStudio(root, opts = {}) {
   const leatherOf = key => state.leather[key] || defTex;
   /* ひな形の作り：gate＝観音開きのカード入れ（cardcase_gate.js）、それ以外は二つ折り財布（wallet_bifold.js） */
   const isGate = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'gate';
-  const partsOf = () => isGate() ? gateParts() : bifoldParts(state.params);
+  const isTri = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'tri';   /* 三つ折りのカード入れ（cardcase_tri.js）・大きさは手本のまま・厚みだけ */
+  const triIn = () => ({ ...state.thick });
+  const partsOf = () => isTri() ? triParts() : isGate() ? gateParts() : bifoldParts(state.params);
   const gateIn = () => ({ ...state.gate, ...state.thick });   /* 観音開きは自分の大きさ（state.gate）と厚みだけ（財布の大きさを混ぜない） */
-  const paramsOf = input => isGate() ? gateParams(gateIn()) : bifoldParams(input);
-  const meshOf = (input, th) => isGate() ? gateMesh(gateIn(), th) : bifoldMesh(input, th);
+  const paramsOf = input => isTri() ? triParams(triIn()) : isGate() ? gateParams(gateIn()) : bifoldParams(input);
+  const meshOf = (input, th) => isTri() ? triMesh(triIn(), th) : isGate() ? gateMesh(gateIn(), th) : bifoldMesh(input, th);
 
   /* ---- ① ひな形 ---- */
   function buildTemplates() {
@@ -119,6 +123,7 @@ export function createWalletStudio(root, opts = {}) {
   };
   function buildSize() {
     sizeBox.innerHTML = '';
+    if (isTri()) { const t = triParams(triIn()); sizeBox.append(el('p', { class: 'ws-note' }, `面 ${t.W} × ${t.height} mm（3 枚目の面は ${t.W3} mm）・背 ${t.L1mid}／${t.L2mid} mm（表革の厚みの中心）・角 R${t.corner}。大きさは手本のまま（変えるのはこれから）`)); return; }
     if (isGate()) {   /* 観音開き：面の幅と高さを大きくできる（事業主 2026-12-15 A）。最小は手本の型紙 */
       const g = gateParams(gateIn()), [w0, w1] = GATE_SIZE.panelW, [h0, h1] = GATE_SIZE.height;
       sizeBox.append(num('面の幅', 'panelW', w0, w1, 0.5, state.gate), num('高さ', 'height', h0, h1, 0.5, state.gate, `手本の型紙は 105 × 141 mm（これより小さくはできない）。名刺の窓は 85 × 49 mm のまま、左右は真ん中・上下は端から 12 mm。P4 の紙の窓は、周りの余白を保って広がる`),
@@ -136,6 +141,7 @@ export function createWalletStudio(root, opts = {}) {
   /* ---- ③ パーツ ---- */
   function buildParts() {
     partsBox.innerHTML = '';
+    if (isTri()) { partsBox.append(el('p', { class: 'ws-note' }, '3 枚目の面（P3）を内へ折り、その上から左の面（P1）をかぶせて閉じる。カード 3 枚はすべて縦向き・内側から入れる：左と 3 枚目は窓の面（取り出し用の窓）、真ん中は IC カードのポケット（6 mm 出てつまめる）。ベルトは真ん中の面の外側から背 2 を回り、ホックで留める')); return; }
     if (isGate()) { const g = gateParams(gateIn()); partsBox.append(el('p', { class: 'ws-note' }, `P1・P4 を内へ折ってから、中央の背で閉じる。重なり（下から）P3・P4・P1・P2。名刺の窓 6 つ（P1〜P3）・紙の窓 1 つ（P4）・パスポートのポケット 2 つ（P1・P4 のしきりの下）。入口は全部背の側。窓のフィルム（${g.tFilm} mm）は厚みに入れてあるが、立体には描いていない`)); return; }
     const sel = el('select', { 'data-ws': 'slots' }); for (let n = 1; n <= 5; n++) sel.add(new Option(n + ' 段', String(n), false, n === state.params.slots));
     sel.onchange = () => { state.params.slots = Number(sel.value); buildAll(); };
@@ -186,13 +192,13 @@ export function createWalletStudio(root, opts = {}) {
   /* ---- ⑦ 型紙 ---- */
   function buildPattern() {
     patBox.innerHTML = '';
-    secBtn.style.display = isGate() ? 'none' : ''; if (isGate() && state.overlay === 'section') showOverlay(null);   /* 観音開きは断面図がまだ無い（型紙の下見は出せる） */
+    secBtn.style.display = isGate() || isTri() ? 'none' : ''; if ((isGate() || isTri()) && state.overlay === 'section') showOverlay(null);   /* 観音開き・三つ折りは断面図がまだ無い（型紙の下見は出せる） */
     const view = el('button', { class: 'ws-btn main', 'data-ws': 'patView', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
     patBox.append(el('div', { class: 'ws-row' }, view));
     if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'patOpen', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
-    patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + paramsOf(state.params).stitchPitch + ' mm・縁から 2.5 mm）。重ねて縫う部品どうしで穴の位置がそろう' + (isGate() ? '。内装の窓は、内装の中の線（一緒に抜く）' : '')));
+    patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + paramsOf(state.params).stitchPitch + ' mm・縁から 2.5 mm）。重ねて縫う部品どうしで穴の位置がそろう' + (isGate() ? '。内装の窓は、内装の中の線（一緒に抜く）' : isTri() ? '。三つ折りの縫いは縁から 3 mm。取り出し用の窓は、窓の面の中の線（一緒に抜く）' : '')));
   }
-  const patternDoc = () => isGate() ? buildGatePatternDoc(gateIn(), { tools: opts.tools }) : buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });   /* 観音開きは手本の寸法のまま・厚みだけ渡す（立体と同じ） */
+  const patternDoc = () => isTri() ? buildTriPatternDoc(triIn(), { tools: opts.tools }) : isGate() ? buildGatePatternDoc(gateIn(), { tools: opts.tools }) : buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });   /* 観音開きは手本の寸法のまま・厚みだけ渡す（立体と同じ） */
   /* 型紙の下見（SVG）：輪郭＝黒、折り線＝黄の破線、縫い線＝灰、穴＝赤の短い線（菱目の向き）、ホック＝丸 */
   function renderPattern() {
     const r = patternDoc(), d = r.doc, ns = 'http://www.w3.org/2000/svg';
@@ -280,13 +286,19 @@ export function createWalletStudio(root, opts = {}) {
       looks[part.key] = { img: im, tint: [1, 1, 1], mm: 40, bump: 0.12, spec: 0.4, gloss: 24 };
       looks['edge:' + part.key] = { img: im, tint: [0.55, 0.5, 0.46], mm: 40, bump: 0, spec: 0.6, gloss: 26 };
     }
-    looks.default = looks.inner;
+    looks.default = looks.inner || looks.face;
     if (recenter && !state.cam.fit) { const b = mesh.bounds; state.cam = { ...state.cam, target: [0, 1, 2].map(k => (b.min[k] + b.max[k]) / 2) }; }
     recenter = false;
     if (state.cam.fit) { const b = mesh.bounds, c = [0, 1, 2].map(k => (b.min[k] + b.max[k]) / 2), span = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]), asp = cv.width / cv.height; state.cam = { ...state.cam, target: c, dist: span / 2 / Math.tan(state.cam.fov / 2) / Math.min(1, asp) * state.cam.fit }; }
     if (rebuild || !lastMesh) { R.setScene(mesh, looks); lastMesh = mesh; } else R.setScene(lastMesh, looks);
     range.value = String(state.theta); R.setHighlight(state.selected); R.render(state.cam);
     info.innerHTML = '';
+    if (isTri()) {
+      const c = triMesh(triIn(), Math.PI).info;
+      info.append(el('span', {}, '閉じた厚み ', el('b', {}, c.closedThickness + ' mm')), el('span', {}, 'ベルトとホックまで ', el('b', {}, c.allThickness + ' mm')), el('span', {}, '背の丸み 半径 ', el('b', {}, c.r1 + '／' + c.r2 + ' mm')), el('span', { class: 'ws-note' }, '開け閉め：つまみの前半で 3 枚目の面を折り、後半で左の面をかぶせる'));
+      if (state.overlay === 'pattern') renderPattern();
+      busy = false; if (again) { again = false; redraw(); } return;
+    }
     if (isGate()) {
       const g = gateMesh(gateIn(), Math.PI).info;
       info.append(el('span', {}, '閉じた厚み ', el('b', {}, g.closedThickness + ' mm')), el('span', {}, '背の角の丸み 半径 ', el('b', {}, g.rSide + '／' + g.rCenter + ' mm')), el('span', { class: 'ws-note' }, '開け閉め：つまみの前半で P1・P4 を折り、後半で中央の背を閉じる'));
@@ -307,7 +319,8 @@ export function createWalletStudio(root, opts = {}) {
   /* ---- PNG で保存：今の立体の下に、寸法・革・糸を書いた帯を付ける（事業主 2026-12-15「イメージ図を PNG で保存」「寸法情報も伝えたい」） ---- */
   function pngLines() {
     const tpl = WS_TEMPLATES.find(t => t.id === state.tpl) || WS_TEMPLATES[0], input = { ...state.params, ...state.thick }, lines = [];
-    if (isGate()) { const g = gateParams(gateIn()), c = gateMesh(gateIn(), Math.PI).info; lines.push(`寸法：見開き ${g.s.end.toFixed(1)} × ${g.height} mm ／ 面 ${g.panelW} × ${g.height} mm × 4 ／ 背 ${g.spineSide}・${g.spineCenter}・${g.spineSide} mm ／ 閉じた厚み ${c.closedThickness} mm`); }
+    if (isTri()) { const t = triParams(triIn()), c = triMesh(triIn(), Math.PI).info; lines.push(`寸法：面 ${t.W} × ${t.height} mm（3 枚目 ${t.W3} mm）／ 背 ${t.L1mid}・${t.L2mid} mm ／ 閉じた厚み ${c.closedThickness} mm（ベルトとホックまで ${c.allThickness} mm）`); }
+    else if (isGate()) { const g = gateParams(gateIn()), c = gateMesh(gateIn(), Math.PI).info; lines.push(`寸法：見開き ${g.s.end.toFixed(1)} × ${g.height} mm ／ 面 ${g.panelW} × ${g.height} mm × 4 ／ 背 ${g.spineSide}・${g.spineCenter}・${g.spineSide} mm ／ 閉じた厚み ${c.closedThickness} mm`); }
     else { const p = bifoldParams(input), c = bifoldMesh(input, Math.PI).info; lines.push(`寸法：開いた外装 ${(2 * p.panelW + p.spineOut).toFixed(1)} × ${p.height} mm ／ 片面 ${p.panelW} × ${p.height} mm ／ 閉じた厚み ${c.closeDeg >= 179 ? c.closedThickness + ' mm' : '—（閉じきれない）'}`); }
     const p = paramsOf(input), thick = part => { const v = Number(thickVal(part, p)); return Number.isFinite(v) ? `（${v.toFixed(1)} mm）` : ''; };   /* 厚みは一覧表と同じ求め方 */
     lines.push('革：' + partsOf().map(x => `${x.name} ${(texOf(leatherOf(x.key)) || {}).name || ''}${thick(x)}`).join(' ／ '));
