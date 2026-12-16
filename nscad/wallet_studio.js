@@ -62,7 +62,7 @@ const CSS = `
 
 /**
  * root：入れ物の要素。opts.textures：革の質感の一覧（data/textures.json の textures）。opts.base：画像のある所（'./' など）。
- * opts.stitchColors：糸の色の一覧（{ jp, label, hex }）。opts.onPattern(state)：⑦ を押したとき（無ければボタンは準備中）。
+ * opts.stitchColors：糸の色の一覧（{ jp, label, hex }）。opts.isOwner()：オーナーか（N-Pad の型紙はオーナーだけ）。opts.onPattern(state)：⑦ を押したとき（無ければボタンは準備中）。
  */
 export function createWalletStudio(root, opts = {}) {
   const doc = root.ownerDocument, el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); } for (const c of kids) e.append(c); return e; };
@@ -219,7 +219,7 @@ export function createWalletStudio(root, opts = {}) {
     patBox.innerHTML = '';
     secBtn.style.display = isGate() || isTri() ? 'none' : ''; if (isNpad()) secBtn.style.display = 'none'; penView.style.display = isNpad() ? '' : 'none'; if ((isGate() || isTri() || isNpad()) && state.overlay === 'section') showOverlay(null);
     /* 観音開き・三つ折り・N-Pad は断面図がまだ無い（型紙の下見は出せる） */
-    if (isNpad()) { if (state.overlay === 'pattern') showOverlay(null); patBox.append(el('p', { class: 'ws-note', 'data-ws': 'npadPatLater' }, 'N-Pad の型紙は準備中です（いまは立体と PNG だけ）')); return; }   /* 型紙は応援の金額で分ける仕組みができてから出す（事業主 2026-12-16 決定A「型紙だけすぐ隠す」） */
+    if (isNpad() && !opts.isOwner?.()) { if (state.overlay === 'pattern') showOverlay(null); patBox.append(el('p', { class: 'ws-note', 'data-ws': 'npadPatLater' }, 'N-Pad の型紙は準備中です（いまは立体と PNG だけ）')); return; }   /* 型紙は応援の金額で分ける仕組みができてから出す（事業主 2026-12-16 決定A「型紙だけすぐ隠す」）。オーナーには出す（同日「自分は使いたい」） */
     const view = el('button', { class: 'ws-btn main', 'data-ws': 'patView', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
     patBox.append(el('div', { class: 'ws-row' }, view));
     if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'patOpen', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));

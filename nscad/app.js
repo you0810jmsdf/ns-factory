@@ -6598,9 +6598,10 @@ function openWalletStudio() {
   if (!dlg.open) dlg.showModal();   /* 先に開く（窓が見えてから立体の大きさを測る） */
   tutBarPlace();
   if (walletStudio) { walletStudio.redraw?.(false); return; }
-  walletStudio = createWalletStudio($('wsRoot'), { textures: TEXTURES, base: './', stitchColors: DATA_STITCH_COLORS.stitchColors, tools: loadTools(), onPattern: r => {
+  walletStudio = createWalletStudio($('wsRoot'), { textures: TEXTURES, base: './', stitchColors: DATA_STITCH_COLORS.stitchColors, tools: loadTools(), isOwner: () => regIsOwner(registration.state()), onPattern: r => {
     if (!supportGate('wallet')) return;
     const built = r && r.doc; if (!built || !validateDoc(built)) { $('hint').textContent = t('localDesignInvalid'); return; }
+    if (built.walletStudio?.tpl === 'npad' && registration.enabled() && !regIsOwner(registration.state())) return;   /* N-Pad の型紙はオーナーだけ（2026-12-16 事業主「自分は使いたい」） */
     const gate = built.walletStudio?.tpl === 'gate';   /* 観音開きのカード入れ（2026-12-15 事業主A：型紙まで作って公開） */
     dlg.close(); newTab(t(gate ? 'gateTab' : 'walletCard'));
     cancel(); commit(() => { doc = built; selected.clear(); manualNext = null; nodeSel = null; refreshTools(); }); tabs[activeTab].doc = doc; pairLines = []; renderLayers(); renderSeams(); fit();
