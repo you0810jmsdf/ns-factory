@@ -79,7 +79,7 @@ def city_of(addr, pref):
     return m.group(1) if m else ''
 
 keep = [s for s in data['shrines'] if s.get('area') not in KUNI_AREAS]
-sources = [x for x in data['sources'] if not str(x['id']).startswith(('kuni-', 'den-', 'shi-', 'mei-', 'mn-', 'si-', 'tn-', 'kr-', 'tr-', 'mz-', 'rz-', 'mk-', 'bk-', 'bm-'))]
+sources = [x for x in data['sources'] if not str(x['id']).startswith(('kuni-', 'den-', 'shi-', 'mei-', 'mn-', 'si-', 'tn-', 'kr-', 'tr-', 'mz-', 'rz-', 'mk-', 'bk-', 'bm-', 'bt-'))]
 items, missing, outside, seen = [], [], [], set()
 for (pref, name, iid, shubetsu, cls, jidai, jd, kd, addr, lat, lon, bld) in rows:
     if iid in seen:
@@ -183,17 +183,18 @@ for ai, prefix, kname, base in [(7, 'shi-', '特別史跡', '史跡'), (9, 'mei-
         })
 
 # 博物館・美術館など、国宝・重要文化財（美術工芸品）を保管する施設ごとにまとめた点（29番目の引数）。紹介文は文化庁のデータの件数と名称から組み立てたもの
-if len(sys.argv) > 29:
+for _ai in (29, 30):   # 29：博物館・美術館など、30：寺社ごとにまとめた所蔵品
+  if len(sys.argv) > _ai:
     occ = {(round(s['lat'], 5), round(s['lon'], 5)) for s in keep + items}
-    for r in load(sys.argv[29]):
+    for r in load(sys.argv[_ai]):
         if r['lat'] < LAT_MIN or r['pref'] not in AREA_OF:
             outside.append(r['name']); continue
-        sid = 'bm-' + r['key']
+        sid = r.get('prefix', 'bm-') + r['key']
         lat, lon = r['lat'], r['lon']
-        if (round(lat, 5), round(lon, 5)) in occ:   # 同じ点の建物（例：博物館の本館）と重ならないよう少しずらす
+        while (round(lat, 5), round(lon, 5)) in occ:   # 同じ点の建物（例：博物館の本館・寺の本堂）と重ならないよう少しずらす
             lat, lon = lat + 0.0006, lon + 0.0008
         occ.add((round(lat, 5), round(lon, 5)))
-        sources.append({'id': sid, 'label': '文化庁', 'title': '保管施設「%s」の国宝・重要文化財（美術工芸品）' % r['name'], 'publisher': PUBLISHER, 'url': 'https://kunishitei.bunka.go.jp/', 'accessed': '2026-12-16'})
+        sources.append({'id': sid, 'label': '文化庁', 'title': ('所有者「%s」の国宝・重要文化財（美術工芸品）' % r['fac']) if r.get('prefix') == 'bt-' else '保管施設「%s」の国宝・重要文化財（美術工芸品）' % r['name'], 'publisher': PUBLISHER, 'url': 'https://kunishitei.bunka.go.jp/', 'accessed': '2026-12-16'})
         hl = []
         for k, t in enumerate(x for x in r['top'] if x['name']):
             tid = '%s-%d' % (sid, k + 1)
@@ -202,10 +203,10 @@ if len(sys.argv) > 29:
         items.append({
             'id': sid, 'area': AREA_OF[r['pref']], 'name': r['name'], 'reading': '',
             'pref': r['pref'], 'city': r['city'], 'lat': round(lat, 6), 'lon': round(lon, 6),
-            'designation': '国指定', 'kind': '美術工芸品の保管施設', 'era': '', 'era_year': None, 'designated': '',
-            'facility': r['name'], 'deity_ids': [],
+            'designation': '国指定', 'kind': r.get('kind', '美術工芸品の保管施設'), 'era': '', 'era_year': None, 'designated': '',
+            'facility': r.get('facility', r['name']), 'deity_ids': [],
             'summary': {'text': r['summary'], 'status': 'verified', 'src': [sid]},
-            'history': [{'type': 'fact', 'when': '2026年12月', 'text': '文化庁のデータベースで、%sの保管施設になっている（2026年12月時点）。' % (('国宝%d件・重要文化財%d件' % (r['kokuho'], r['count'] - r['kokuho'])) if r['kokuho'] else '重要文化財%d件' % r['count']), 'src': [sid]}],
+            'history': [{'type': 'fact', 'when': '2026年12月', 'text': r.get('hist') or '文化庁のデータベースで、%sの保管施設になっている（2026年12月時点）。' % (('国宝%d件・重要文化財%d件' % (r['kokuho'], r['count'] - r['kokuho'])) if r['kokuho'] else '重要文化財%d件' % r['count']), 'src': [sid]}],
             'highlights': hl, 'quiz': r['quiz'],
             'address': {'text': r['addr'], 'src': [sid]},
             'photo': {'kind': 'placeholder'},
@@ -224,7 +225,7 @@ for aid, short, aname, view, _ in AREAS:
 data['shrines'] = keep + items
 data['areas'] = areas
 data['sources'] = sources
-data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）・重要伝統的建造物群保存地区・史跡（特別史跡をふくむ）・名勝（特別名勝をふくむ）・天然記念物（特別天然記念物をふくむ）・重要文化的景観・登録記念物・登録有形文化財（建造物）・重要有形民俗文化財・重要無形民俗文化財・登録有形民俗文化財、全国の国宝（建造物）、重要無形文化財・選定保存技術・記録作成等の措置を講ずべき無形の文化財（国選択）・登録無形文化財・登録無形民俗文化財（無形は伝わる土地に置く）、国宝・重要文化財（美術工芸品）のうち外に置かれた石燈籠・梵鐘・磨崖仏など、美術工芸品を保管する博物館・美術館など（施設ごとに1つの点にまとめる）。'
+data['note'] = ('千葉県印西市の指定・登録文化財と、全国（沖縄をのぞく）の重要文化財（建造物）・重要伝統的建造物群保存地区・史跡（特別史跡をふくむ）・名勝（特別名勝をふくむ）・天然記念物（特別天然記念物をふくむ）・重要文化的景観・登録記念物・登録有形文化財（建造物）・重要有形民俗文化財・重要無形民俗文化財・登録有形民俗文化財、全国の国宝（建造物）、重要無形文化財・選定保存技術・記録作成等の措置を講ずべき無形の文化財（国選択）・登録無形文化財・登録無形民俗文化財（無形は伝わる土地に置く）、国宝・重要文化財（美術工芸品）のうち外に置かれた石燈籠・梵鐘・磨崖仏など、美術工芸品を保管する博物館・美術館など（施設ごとに1つの点にまとめる）、寺社が所蔵する美術工芸品（寺社ごとに1つの点にまとめ、寺社のそばに置く）。'
                 '印西市の分は印西市の公式ページ、国の分は文化庁「国指定文化財等データベース」をもとに要約したもの（各件の出典を参照）。位置は目安。')
 io.open(out_path, 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
 print(len(keep), 'kept +', len(items), 'added;', 'missing texts:', len(missing), missing[:5], '; outside map:', outside)
