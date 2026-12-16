@@ -2317,6 +2317,7 @@ if ($('rejectBarClose')) $('rejectBarClose').onclick = () => { $('rejectBar').hi
 $('restoreApply').onclick = restoreAutosave; $('restoreDiscard').onclick = discardAutosave; $('restoreGen')?.addEventListener('change', () => { const c = restoreChoices[Number($('restoreGen').value)]; if (c) showRestoreOffer(c, restoreChoices); });   /* 世代を選ぶと、その保存を開く対象にする */
 /** 起動時の「はじめに」（3枚・2026-12-11 事業主決定A で6枚から短くした：1枚目を見た66回のうち2枚目へ進んだのは13回だった）。最後の枚は操作ガイドの案内：目玉の機能のガイドを「見る」か、見ずに「始める」か（事業主 2026-11-17「見たい人は見る・そうでない人はスキップの形で」「だれがどのくらい見たか統計を撮りたい」）。
  *  数えるのは、見た枚数・スキップした枚数・選んだガイドだけ（匿名・ncad_use の kind。公開版以外・作家の端末では何もしない）：tour_s1〜s3＝その枚まで進んだ／tour_skip1〜3＝その枚で「スキップ」／tour_done＝最後の「始める」／tg_<ガイド>＝ツアーから選んだ。ガイド自体の再生は playTutorial が tut_・tutend_・tutleft_ で数える。 */
+const HOWTO_VIDEOS_URL = 'https://www.youtube.com/playlist?list=PLVRZWJ1snYBc';   /* YouTube の再生リスト「N's CAD 使い方」（①はじめの一歩 ②縫い穴をあける ③印刷して型紙にする・2026-12-16 公開） */
 const TOUR_GUIDES = ['basics', 'stitch', 'library', 'hardware', 'recipe', 'rpatch', 'view3d'];   /* 目玉の機能のガイド（TUTORIALS の id）。足す・替えるときはここだけ */
 const tourIsDone = () => { try { return localStorage.getItem('leather-cad.tourDone') === '1'; } catch { return true; } };
 const tourSetDone = () => { try { localStorage.setItem('leather-cad.tourDone', '1'); } catch { /* 省略 */ } };
@@ -2366,6 +2367,8 @@ function showTour(force = false) {
   if (!force && tourIsDone()) return; let i = 0; const N = 3;
   const close = () => { $('tourDialog').close(); if ($('tourSkipAlways').checked) tourSetDone(); else if ($('tourHint')) $('tourHint').hidden = false; };
   const host = $('tourGuides'); host.textContent = ''; host.style.flexWrap = 'wrap'; let built = 0;
+  { const v = document.createElement('button'); v.type = 'button'; v.textContent = t('tourVideos'); v.title = t('tourVideosTip');   /* 使い方の動画3本（YouTube の再生リスト）を別タブで開く。はじめには閉じない（見て戻ったとき続きを読めるように）。2026-12-16 事業主決定A「有料講座の前に、無料の短い使い方動画」 */
+    v.onclick = () => { countUse('tg_video'); if (typeof window.open === 'function') window.open(HOWTO_VIDEOS_URL, '_blank', 'noopener'); }; host.appendChild(v); built++; }
   for (const id of TOUR_GUIDES) {
     const s = TUTORIALS.find(x => x.id === id); if (!s) continue;
     const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '▶ ' + t(s.title);
