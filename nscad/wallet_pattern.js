@@ -146,7 +146,7 @@ export function gatePatternPlan(input = {}) {
   const notes = [
     `閉じ方：P1 を P2 へ、P4 を P3 へ内へ折ってから、中央の背で閉じる。入口は背の側（P1〜P3 は右の辺・P4 は左の辺）`,
     `表に出る縫い目は外周の 1 本だけ。P2・P3 の背の側の縦と真ん中の横は、内装とポケットの裏だけを縫ってから表革に貼る`,
-    `フィルムは窓より各辺 ${gpFILM} mm 大きい仮の大きさ。ポケットの裏の厚み ${p.tLining} mm も仮の数字`,
+    `フィルムは窓より各辺 ${gpFILM} mm 大きい仮の大きさ`,
   ];
   return { p, parts, seams, notes, rows: [['outer'], inners, [dividers[0], ...linings, dividers[1]], films], sizes: { W, H, end: S.end } };
 }
