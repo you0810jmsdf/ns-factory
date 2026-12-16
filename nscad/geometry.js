@@ -1269,7 +1269,9 @@ export const textFontStack = key => TEXT_FONTS[key] || TEXT_FONTS.gothic;
 /** 新しい既定工具配列を返す。名前は翻訳キーとして UI 側で表示する。 */
 export function defaultTools() {
   const make=(id,kind,pitch,teeth)=>({id,name:id,kind,pitch,teeth,holeW:kind==='round'?1:2,holeH:kind==='round'?1:0.8,holeD:1,angleDeg:kind==='round'?0:45,mark:'tool'});
-  return [make('diamond-3-2','diamond',3,2),make('diamond-4-2','diamond',4,2),make('diamond-3.95-2','diamond',3.95,2),make('european-3.38-2','european',3.38,2),make('round-3-2','round',3,2)]; /* 工具はピッチと穴の大きさで分ける（刃の数では分けない・2026-12-16 事業主「ピッチと寸法情報だけあればよい」）。teeth は古い図面との互換のために持つだけで、穴の位置には使わない */
+  const full=[make('diamond-3-2','diamond',3,2),make('diamond-4-2','diamond',4,2),make('diamond-3.95-2','diamond',3.95,2),make('european-3.38-2','european',3.38,2),make('round-3-2','round',3,2)];
+  const half=t=>({...t,id:t.id+'-half',name:t.id+'-half',holeW:t.holeW/2,holeH:t.holeH/2}); /* 穴の幅と高さを半分にした組（ピッチは同じ・2026-12-16 事業主「幅と高さをそれぞれ半分にしたセットも加えて」）。元の5本の後ろに並べる */
+  return [...full,...full.map(half)]; /* 工具はピッチと穴の大きさで分ける（刃の数では分けない・2026-12-16 事業主「ピッチと寸法情報だけあればよい」）。teeth は古い図面との互換のために持つだけで、穴の位置には使わない */
 }
 /** 既定の工具のうち、刃の数だけが違う古い工具（diamond-3-4・diamond-4-6 など。名前を変えていないもの）の id → まとめ先の id。 */
 export const TEETH_VARIANT_IDS = Object.freeze({'diamond-3-4':'diamond-3-2','diamond-3-6':'diamond-3-2','diamond-4-4':'diamond-4-2','diamond-4-6':'diamond-4-2'});
