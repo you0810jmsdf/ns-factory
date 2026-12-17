@@ -7,6 +7,8 @@ import { bifoldParams, bifoldParts, bifoldMesh } from './wallet_bifold.js';
 import { gateParams, gateParts, gateMesh } from './cardcase_gate.js';
 import { triParams, triParts, triMesh } from './cardcase_tri.js';
 import { npadParts, npadMesh } from './npad.js';
+import { ncaseParts, ncaseMesh } from './ncase.js';
+import { nthroughParts, nthroughMesh } from './nthrough.js';
 import { createWalletRenderer, WALLET_MATERIALS } from './wallet_gl.js';
 import { groupLeathers, leatherMaker, stockBadge, stockAvail, loadStock } from './patch_arrange.js';
 
@@ -26,6 +28,8 @@ const bifold = (name, set) => { const input = { ...BIFOLD_BASE, ...set }; return
 export const COLOR_MODELS = {
   'coinbox-refill': { name: 'コインボックスリフィル（Micro5・BOX 型）', parts: coinboxParts(), mesh: (th) => coinboxMesh({}, th), closed: 180, metal: true, defMetal: 'brass', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.65, pitch: 0.55, fit: 0.86, fov: 0.5 } },
   'npad-micro5': { name: 'N-Pad（Micro5 のシステム手帳）', parts: npadParts({}), mesh: th => npadMesh({ dims: false }, th), closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.35, pitch: 0.65, fit: 0.9, fov: 0.5 } },
+  'ncase2': { name: 'N-case2（ラウンドジップ・Micro5）', parts: ncaseParts(), mesh: th => ncaseMesh({}, th), closed: 180, metal: true, defMetal: 'brass', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.65, pitch: 0.55, fit: 0.9, fov: 0.5 } },
+  'nthrough-mini6': { name: 'N-through（mini6・窓つき）', parts: nthroughParts(), mesh: th => nthroughMesh({}, th), closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.6, pitch: 0.6, fit: 0.9, fov: 0.5 } },
   'card4-coin': bifold('二つ折り財布（カード 4 段＋小銭入れ）', { slots: 4, coin: true, coinType: 'flap' }),
   'card4-box': bifold('二つ折り財布（カード 4 段＋箱型の小銭入れ）', { slots: 4, coin: true, coinType: 'box' }),
   'card4': bifold('二つ折り財布（カード 4 段・小銭入れなし）', { slots: 4, coin: false }),
