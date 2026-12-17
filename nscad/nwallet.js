@@ -1,7 +1,9 @@
 // N-wallet（Micro5 のフラップ付き財布・リング付き）の立体と型紙（計算だけ・DOM なし）。
 // 手本：Micro5 20mm リングの flap wallet（2026-11-28 版の N's CAD 図面）。部品は 表（表革 1 枚）と 裏（内装 1 枚）の 2 枚を貼り合わせる。
-// 表革の作り（フラップの先から）：フラップ（先は台形に細る・先から 15 mm にホック）→ 小口を回る所 → 裏表紙（内側にリング 5 本）→ 背 → 表表紙（小口から 14.7 mm にホックの受け）。
-//   閉じると、裏表紙を机に置いたまま、背で表表紙がかぶさり、フラップが裏表紙の小口を回って表表紙の上でホックが留まる（npad.js と同じ折り）。
+// 表革の作り（フラップの先から）：フラップ（先は台形に細る・先から 15 mm にホック）→ 小口の壁 → 裏表紙 → 背（内側にリング 5 本）→ 表表紙（小口から 14.7 mm にホックの受け）。
+//   閉じると（事業主 2026-12-18「閉じた幅は約 80 mm、フラップは表紙の表側に留まる」A）：裏表紙を机に置き、背は角の丸い壁になって表表紙が上にかぶさる。
+//   フラップは裏表紙の小口から壁になって立ち上がり、表表紙の外の面の上を背の側へ約 30 mm かぶさって、ホック（先から 15）が受け（表表紙の小口から 14.7）に留まる。
+//   1 本の帯が本体を 1 周して、両端が表表紙の上で重なる形。帯の長さ 283.5 が決まっているので、幅 約 80 にすると厚みは 約 54 になる（推定）。
 //   内装は小口を回る内側になるぶん（図面で 8 mm）短い。内装の切り抜き：フラップの内のカード窓（上下 2 つ・真ん中は縫う）・リングの土台の窓・表表紙のホックの受けの窓。
 // 座標（立体）：npad.js と同じ。s＝表表紙の小口（0）から表革に沿った長さ、v＝高さ（下 0 → 上）、w＝表革の内側の面から内へ。x・y・z は npadFrame の写し。単位 mm。
 // 材料の名前：outer（表革）・inner（内装）・metal（リング・ホック・鋲）・thread（糸）。コバは 'edge:' を付けた名前。
@@ -16,17 +18,17 @@ const nwR1 = v => Math.round(v * 10) / 10;
 export function nwalletDefaults() {
   return {
     height: 125,            /* 図面：表・裏とも 125 */
-    frontW: 55.3,           /* 図面：表表紙（ホックの受けの側）。表革の右の端から背まで（折りの区切り 228.2 〜 283.5） */
-    spineW: 30,             /* 図面：背（折りの区切り 198.2 〜 228.2） */
-    backW: 77.1,            /* 図面：裏表紙（リングの側・折りの区切り 121.1 〜 198.2） */
-    flapLen: 121.1,         /* 図面：フラップ（先 〜 裏表紙の小口）＝ 平らな所 95.1 ＋ 小口を回る所 26 */
+    frontW: 68,             /* ※表表紙（表革の右の端から背まで・先から 215.5 〜 283.5）。小口の 1 mm 手前で終わる */
+    spineW: 57,             /* ※背（先から 158.5 〜 215.5）。図面のリングの鋲（先から 178.5）と内装のリングの窓（170.5 〜 190.5）がこの中に入る */
+    backW: 69,              /* ※裏表紙（先から 89.5 〜 158.5）。閉じた幅 ＝ これ ＋ 角の丸み × 2 ＋ 表革の厚み × 2 ≒ 82 */
+    flapLen: 89.5,          /* ※フラップ（先 〜 裏表紙の小口）＝ 表表紙にかぶさる所 30.7 ＋ 小口の壁 58.8（壁の長さはホックがそろう長さで決まる） */
     corner: 10,             /* 図面：表表紙の小口の角 R10 */
     tipH: 53.2, taperX: 10, tipCorner: 10,   /* 図面：フラップの先（まっすぐな所 53.2・そこから 10 mm で全部の高さへ細る・角 R10 ほど） */
     innerShort: 8,          /* 図面：内装は表革より 8 mm 短い（283.5 と 275.5・小口を回る内側のぶん） */
     tOut: 1.5, tIn: 1.5,    /* ※表革 1.5 は推定（図面の設定は 2.3）。内装は全作品 1.5 mm（2026-12-16 決定A） */
-    rSpine: 3,              /* ※背の角の丸み（推定） */
+    rSpine: 5,              /* ※背の角の丸み（推定）。小口の壁の角の丸みは、フラップが表表紙の上に乗る高さから決める */
     rings: 5, ringPitch: 19, ringIn: 20, ringOut: 22,   /* Micro5・20 mm リング（外径 22 は推定） */
-    ringFromSpine: 19.7,    /* 図面：リングの鋲の中心が、背の端から裏表紙の側へ 19.7 mm（先から 178.5） */
+    ringUp: 20,             /* 図面：リングの鋲の中心が、背の裏表紙の側の端から 20 mm（先から 178.5） */
     rivetV: [17, 108],      /* 図面：リングの鋲（φ5）の高さ（上の辺から） */
     plateW: 15, plateL: 92.1,   /* 図面：リングの土台（内装の窓の中の四角 15 × 92.1） */
     snapFromTip: 15, studFromEdge: 14.7, snapV: [34.5, 90.5],   /* 図面：フラップのホック（φ5）は先から 15、受け（φ3）は表表紙の小口から 14.7。高さは上から 34.5・90.5 */
@@ -37,7 +39,7 @@ export function nwalletDefaults() {
     stitchInset: 3, stitchPitch: 3.95,   /* ※縫いは縁から 3 mm（図面の赤い穴の並びから推定）・菱目 3.95 mm */
   };
 }
-export const nwalletSize = { height: [90, 160], frontW: [30, 120], spineW: [15, 60], backW: [50, 130], flapLen: [60, 180], corner: [2, 20], tipH: [10, 120], ringIn: [8, 30], stitchInset: [1.5, 6] };
+export const nwalletSize = { height: [90, 160], frontW: [30, 120], spineW: [15, 90], backW: [50, 130], flapLen: [60, 180], corner: [2, 20], tipH: [10, 120], ringIn: [8, 30], stitchInset: [1.5, 6] };
 
 /** 寸法と、折りに使う値（input で上書きできる） */
 export function nwalletParams(input = {}) {
@@ -55,11 +57,13 @@ export function nwalletParams(input = {}) {
   p.gap = p.spineW - (Math.PI - 2) * p.rSpine;
   p.closedThickness = +(p.gap + 2 * p.tOut).toFixed(1);
   /* フラップ：内側の面が表表紙の外の面の上を通る。ホック（先から snapFromTip）が受け（小口から studFromEdge）に重なる長さで小口を回る（npad.js と同じ式） */
+  /* 小口の壁（flapWrap）：フラップのホック（先から snapFromTip）が受け（表表紙の小口から studFromEdge）に重なる長さ。
+     壁の角の丸み rFlap：壁の高さ（flapWrap − (π − 2) × rFlap）が、背の高さ ＋ 表革 1 枚 ＋ 0.3 になる丸み（フラップが表表紙の外の面に乗る） */
   p.flapGap = p.gap + p.tOut + 0.3;
   p.flapWrap = p.flapLen - p.snapFromTip - (p.backW - p.frontW) - p.studFromEdge;
-  p.rFlap = nwClamp(Math.min(p.flapGap / 2, p.flapWrap / Math.PI), 1, 80);
-  p.flapReach = Math.max(0, (p.flapWrap - Math.PI * p.rFlap) / 2);   /* 小口から外へまっすぐ出る長さ（半円の前後）。2 × これ ＋ π × 丸み ＝ flapWrap でホックがそろう */
-  p.ringS = p.s.back0 + p.ringFromSpine;
+  p.rFlap = nwClamp((p.flapWrap - p.flapGap) / (Math.PI - 2), 0.5, Math.max(0.5, p.flapWrap / Math.PI));
+  p.closedWidth = +(p.backW + Math.max(p.rSpine, 0) + Math.max(p.rFlap, 0) + 2 * p.tOut).toFixed(1);
+  p.ringS = p.s.back0 - p.ringUp;
   return p;
 }
 
@@ -83,7 +87,7 @@ function nwStitchLoop(p, a0, a1, ins) {
   return [...pts, pts[0]];
 }
 
-/* ---------- 折り：背（npad.js と同じ U の字）とフラップ（小口から外へ flapReach、半円で表表紙の上へ戻る） ---------- */
+/* ---------- 折り：背と小口の壁。どちらも「4 分の 1 の丸み・まっすぐな壁・4 分の 1 の丸み」（npad.js の背と同じ）。閉じると箱の形 ---------- */
 function nwChain(start, sg, segs) {
   const nOf = a => [sg * -Math.sin(a), sg * Math.cos(a)];
   const marks = []; let x = start.x, z = start.z, a = start.a, d0 = 0;
@@ -105,7 +109,8 @@ export function nwalletFrame(p, theta) {
   const t = nwClamp(theta / Math.PI, 0, 1), spine = Math.PI * nwClamp(t / 0.6, 0, 1), flap = Math.PI * nwClamp((t - 0.6) / 0.4, 0, 1), S = p.s;
   const arc = Math.min(p.rSpine * spine / 2, p.spineW / 2);
   const left = nwChain({ x: S.back0, z: 0, a: Math.PI }, -1, [{ len: arc, r: p.rSpine }, { len: Math.max(0, p.spineW - 2 * arc) }, { len: arc, r: p.rSpine }, { len: p.frontW + 50 }]);
-  const right = nwChain({ x: S.fore, z: 0, a: 0 }, 1, [{ len: p.flapReach }, { len: p.rFlap * flap, r: p.rFlap }, { len: p.flapLen + 50 }]);
+  const arcF = Math.min(p.rFlap * flap / 2, p.flapWrap / 2);
+  const right = nwChain({ x: S.fore, z: 0, a: 0 }, 1, [{ len: arcF, r: p.rFlap }, { len: Math.max(0, p.flapWrap - 2 * arcF) }, { len: arcF, r: p.rFlap }, { len: p.flapLen + 50 }]);
   const at = s => s >= S.fore ? right(s - S.fore) : s <= S.back0 ? left(S.back0 - s) : { x: s, z: 0, nx: 0, nz: 1 };
   const map = (s, v, w) => { const q = at(s); return [q.x + q.nx * w, v, q.z + q.nz * w]; };
   return { at, map, spine, flap };
@@ -170,7 +175,7 @@ export function nwalletMesh(input = {}, theta = 0) {
   return {
     groups, bounds: { min: mn, max: mx },
     info: {
-      width: p.width, height: H, closedThickness: p.closedThickness, gap: +p.gap.toFixed(1), rFlap: +p.rFlap.toFixed(1), flapWrap: +p.flapWrap.toFixed(1),
+      width: p.width, height: H, closedThickness: p.closedThickness, gap: +p.gap.toFixed(1), closedWidth: p.closedWidth, rFlap: +p.rFlap.toFixed(1), flapWrap: +p.flapWrap.toFixed(1),
       snapOffset: +Math.hypot(snapAt[0] - studAt[0], snapAt[1] - studAt[1]).toFixed(2),
       snap: snapAt.map(v => +v.toFixed(2)), stud: studAt.map(v => +v.toFixed(2)), ringOut: p.ringOut,
       spineDeg: +(F.spine * 180 / Math.PI).toFixed(0), flapDeg: +(F.flap * 180 / Math.PI).toFixed(0),
@@ -212,7 +217,7 @@ export function nwalletPatternPlan(input = {}) {
   const inner = {
     id: 'inner', name: '裏（内装）', t: p.tIn, outline: roundedPath(nwOutlinePts(p, WI), true),
     cuts: [...p.snapV.map(v => nwCircle(p.snapFromTip, v, p.snapR)), nwRect(p.winX, p.winTop, p.winX + p.winW, yW1, 5), nwRect(p.winX, yW2, p.winX + p.winW, H - p.winTop, 5), nwStadium(p.slotX, p.slotEnd, p.slotW, H - p.slotEnd), studWin],
-    folds: xb.map(x => x - (x > p.flapLen ? p.innerShort : p.innerShort * nwClamp((x - xb[0]) / (p.flapWrap || 1), 0, 1))).map(x => ({ x1: x, y1: 0, x2: x, y2: H })),
+    folds: xb.map((x, i) => x - p.innerShort * [0, 0.5, 0.5, 1][i]).map(x => ({ x1: x, y1: 0, x2: x, y2: H })),   /* 内装は角 4 つの内側を回るぶん短い（角 1 つで innerShort の 4 分の 1） */
     stitch: roundedPath(nwOutlinePts(p, WI, ins), true),
     lines: [[{ x: p.winX + 0.2, y: yW1 }, { x: p.winX + 0.2, y: yW2 }], [{ x: p.winX + p.winW - 2.5, y: yW1 }, { x: p.winX + p.winW - 2.5, y: yW2 }]],   /* カード窓の真ん中（上下の窓の間）を縫う 2 本 */
     guides: [nwRect(slotC - p.plateW / 2, (H - p.plateL) / 2, slotC + p.plateW / 2, (H + p.plateL) / 2, 0.01)],   /* リングの土台の位置 */

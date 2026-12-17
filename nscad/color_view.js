@@ -32,7 +32,7 @@ export const COLOR_MODELS = {
   'npad-micro5': { name: 'N-Pad（Micro5 のシステム手帳）', parts: npadParts({}), mesh: th => npadMesh({ dims: false }, th), closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.35, pitch: 0.65, fit: 0.9, fov: 0.5 } },
   'ncase2': { name: 'N-case2（ラウンドジップ・Micro5）', parts: ncaseParts(), mesh: th => ncaseMesh({}, th), closed: 180, metal: true, defMetal: 'brass', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.65, pitch: 0.55, fit: 0.9, fov: 0.5 } },
   'nthrough-mini6': { name: 'N-through（mini6・窓つき）', parts: nthroughParts(), mesh: th => nthroughMesh({}, th), closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.6, pitch: 0.6, fit: 0.9, fov: 0.5 } },
-  'nwallet-micro5': { name: 'N-wallet（Micro5・フラップ）', parts: nwalletParts(), mesh: th => nwalletMesh({}, th), closed: 180, metal: true, defMetal: 'brass', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.5, pitch: 0.9, fit: 0.95, fov: 0.5 } },
+  'nwallet-micro5': { name: 'N-wallet（Micro5・フラップ）', parts: nwalletParts(), mesh: th => nwalletMesh({}, th), closed: 180, metal: true, defMetal: 'brass', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.6, pitch: 0.85, fit: 0.95, fov: 0.5 } },
   'nclassic-a6': { name: 'N-Classic（A6）', parts: nclassicParts(), mesh: th => nclassicMesh({}, th), closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.5, pitch: 0.6, fit: 0.9, fov: 0.5 } },
   'nclassic-mini6': { name: 'N-Classic（mini6）', parts: nclassicParts(), mesh: th => nclassicMesh({ size: 'mini6' }, th), closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.5, pitch: 0.6, fit: 0.9, fov: 0.5 } },
   'card4-coin': bifold('二つ折り財布（カード 4 段＋小銭入れ）', { slots: 4, coin: true, coinType: 'flap' }),
@@ -53,6 +53,24 @@ export function colorPicksFromQuery(search, textures, stitchColors) {
   const th = q.get('thread'), thread = (stitchColors || []).some(s => s.id === th) ? th : null;
   const mt = q.get('metal'), metal = model.metal && COLOR_METALS.some(m => m.id === mt) ? mt : null;
   return { model: mid, picks, thread, metal };
+}
+/** どこから来たか（2026-12-18 事業主「作品集からオーダーしてもらう形」「販売サイトの説明欄にはカラーシミュレーションのためと補足し、サイト内での購入を前提」）
+ *  work＝作品集の作品番号（NF2026_574 など）：この色で作品集の相談ページ（特別オーダー）へ進める。
+ *  from＝販売サイトの印：色の見本として使い、ご購入は元のサイトで（このページから外へ誘わない）。 */
+export const COLOR_SITES = { minne: 'minne', creema: 'Creema', base: 'BASE', stores: 'STORES', mercari: 'メルカリ', rakuma: 'ラクマ', paypay: 'Yahoo!フリマ', pinkoi: 'Pinkoi' };
+export function colorOriginFromQuery(search) {
+  const q = new URLSearchParams(search || ''), w = q.get('work') || '', fr = (q.get('from') || '').toLowerCase();
+  return { work: /^NF\d{4}_\d{1,5}$/.test(w) ? w : null, from: Object.prototype.hasOwnProperty.call(COLOR_SITES, fr) ? fr : null };
+}
+/** 作品集の相談ページ（order_estimate/hearing-ai.html）へ渡す控え。作品集の色のシミュレーターと同じ形（sessionStorage nsf_hearing_sim） */
+export function colorHearingPayload(mid, picks, thread, metal, textures, stitchColors, workId, imageDataUrl = '', now = Date.now()) {
+  const model = COLOR_MODELS[mid] || COLOR_MODELS[COLOR_DEFAULT_MODEL], byId = new Map((textures || []).map(t => [t.id, t]));
+  const parts = model.parts.map(p => ({ label: p.name, leatherName: colorLeatherName(byId.get(picks[p.key] || model.defLeather)) }));
+  const sc = (stitchColors || []).find(c => c.id === thread);
+  if (sc) parts.push({ label: '糸', leatherName: sc.jp ? `${sc.jp}（${sc.label || ''}）`.replace('（）', '') : (sc.label || sc.id) });
+  if (imageDataUrl && parts.length) parts[0].imageDataUrl = imageDataUrl;
+  const mt = model.metal ? COLOR_METALS.find(m => m.id === metal) : null;
+  return { workId, at: now, metalColor: mt ? mt.name : '', parts, model: mid, source: 'nscad-color' };
 }
 /** 選んだものを URL の ? 以降にする（作品・部品の順・糸・金具） */
 export function colorQueryOf(mid, picks, thread, metal) {
@@ -93,7 +111,7 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
   const doc = root.ownerDocument, el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); } for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : doc.createTextNode(String(c))); return e; };
   const first = colorPicksFromQuery(search, textures, stitchColors), model = COLOR_MODELS[first.model];
   const st = { mid: first.model, picks: { ...first.picks }, thread: first.thread || model.defThread, metal: first.metal || model.defMetal || null, tab: 'all', theta: model.closed, cam: { ...model.cam }, stock: null, filter: 'own' };
-  const byId = new Map(textures.map(t => [t.id, t]));
+  const byId = new Map(textures.map(t => [t.id, t])), origin = colorOriginFromQuery(search);
   root.innerHTML = '';
   const cv = el('canvas', { class: 'cv-canvas', 'aria-label': '立体（指でなぞると回ります）' });
   const range = el('input', { type: 'range', min: '0', max: '180', step: '2', value: '180', 'aria-label': '開け閉め' });
@@ -101,15 +119,32 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
   const stage = el('div', { class: 'cv-stage' }, cv, el('div', { class: 'cv-ctl' }, btn('開ける', () => setTheta(0)), range, btn('閉じる', () => setTheta(180))));
   const tabs = el('div', { class: 'cv-tabs', role: 'tablist' }), filterBox = el('div', { class: 'cv-filter' }), list = el('div', { class: 'cv-list' });
   /* 作品を替える（同じ仕組みで全作品を選べる・替えると色は作品の既定に戻る） */
-  const picker = el('select', { class: 'cv-model', 'aria-label': '作品', onchange: e => { try { doc.defaultView.location.search = colorQueryOf(e.target.value, {}, null, null); } catch { /* 開けないときは何もしない */ } } }, ...Object.entries(COLOR_MODELS).map(([id, m]) => { const o = el('option', { value: id }, m.name); if (id === first.model) o.selected = true; return o; }));
+  const picker = el('select', { class: 'cv-model', 'aria-label': '作品', onchange: e => { try { const o = new URLSearchParams(colorQueryOf(e.target.value, {}, null, null)); if (origin.work) o.set('work', origin.work); if (origin.from) o.set('from', origin.from); doc.defaultView.location.search = '?' + o.toString(); } catch { /* 開けないときは何もしない */ } } }, ...Object.entries(COLOR_MODELS).map(([id, m]) => { const o = el('option', { value: id }, m.name); if (id === first.model) o.selected = true; return o; }));
   const result = el('pre', { class: 'cv-result' }), copyMsg = el('span', { class: 'cv-copied', 'aria-live': 'polite' });
   root.append(el('header', { class: 'cv-head' }, el('div', { class: 'cv-eyebrow' }, "N's factory ・ 色えらび"), el('h1', {}, model.name), picker, el('p', {}, '指でなぞると回せます。下でパーツを選んでから、革と糸の色を押してください。')),
     stage,
     el('section', { class: 'cv-out' }, el('h2', {}, '選んだ組み合わせ'), result,
-      el('div', { class: 'cv-btns' }, btn('組み合わせをコピー', () => copy(colorChoiceText(st.mid, st.picks, st.thread, textures, stitchColors, pageUrl, st.metal), 'コピーしました。ご注文・ご相談のメッセージに貼り付けてお送りください')), copyMsg),
+      originBox(),
+      el('div', { class: 'cv-btns' }, origin.work ? el('button', { type: 'button', class: 'main', 'data-cv': 'order', onclick: () => toHearing() }, 'この色で特別オーダーを相談する') : null, btn('組み合わせをコピー', () => copy(colorChoiceText(st.mid, st.picks, st.thread, textures, stitchColors, pageUrl, st.metal), 'コピーしました。ご注文・ご相談のメッセージに貼り付けてお送りください')), copyMsg),
       el('p', { class: 'cv-note' }, 'コピーした文をご注文・ご相談のメッセージに貼り付けてお送りください。文の最後のリンクを開くと、同じ組み合わせの立体が出ます。画面の色と質感は見本の写真から作っていて、実物とは少し違います（画面のほうが明るく見えます）。')),
     tabs, filterBox, list);
 
+  /* 来た所に合わせた案内：作品集から＝特別オーダーへ進める／販売サイトから＝色の見本・ご購入は元のサイトで */
+  function originBox() {
+    if (origin.work) return el('p', { class: 'cv-origin' }, `作品集の ${origin.work} をもとに、色を選んだ特別オーダーを相談できます。「この色で特別オーダーを相談する」を押すと、選んだ色と立体の絵を持ったまま相談のページへ進みます。`);
+    if (origin.from) { const s = COLOR_SITES[origin.from]; return el('p', { class: 'cv-origin' }, `このページは色の見本（カラーシミュレーション）用です。ご購入は ${s} の商品ページからお願いします。選んだ組み合わせは「組み合わせをコピー」を押して、${s} の取引メッセージに貼り付けてお送りください。`); }
+    return null;
+  }
+  function snapshot() {
+    try { const w = 480, h = Math.max(1, Math.round(w * cv.height / Math.max(1, cv.width))), c = doc.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#26272c'; g.fillRect(0, 0, w, h); g.drawImage(cv, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.82); } catch { return ''; }
+  }
+  function toHearing() {
+    const win = doc.defaultView, store = win.sessionStorage;
+    let payload = colorHearingPayload(st.mid, st.picks, st.thread, st.metal, textures, stitchColors, origin.work, snapshot());
+    try { store.setItem('nsf_hearing_sim', JSON.stringify(payload)); }
+    catch { try { payload = colorHearingPayload(st.mid, st.picks, st.thread, st.metal, textures, stitchColors, origin.work, ''); store.setItem('nsf_hearing_sim', JSON.stringify(payload)); } catch { /* 置けなくても相談ページへは進む */ } }
+    try { win.location.href = new URL('../order_estimate/hearing-ai.html?work=' + encodeURIComponent(origin.work), win.location.href).href; } catch { /* 開けないときは何もしない */ }
+  }
   const R = createWalletRenderer(cv), imgs = new Map();
   if (!R) stage.prepend(el('p', { class: 'cv-note' }, 'この端末では立体を表示できません（WebGL2 が使えません）。下で色を選ぶことはできます。'));
   const loadImg = id => { if (imgs.has(id)) return imgs.get(id); const t = byId.get(id); const pr = new Promise(res => { if (!t) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = base + t.file; }); imgs.set(id, pr); return pr; };
