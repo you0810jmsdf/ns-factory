@@ -4,7 +4,7 @@ import { alignOffsets, distributeOffsets } from './align.js';
 import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadiusDimension, adPieces } from './autodim.js';
 import { nestPieces, nestPiecesByGroup, nestHull } from './nest.js';
 import { packSets } from './pack.js';
-import { DIM_LAYER, ensureDimLayer, DECOR_LAYER, ensureDecorLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, outerLoopFrom, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
+import { DIM_LAYER, ensureDimLayer, DECOR_LAYER, ensureDecorLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, planCornerRestore, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, outerLoopFrom, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
 import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, mergeTeethVariants, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
@@ -19,7 +19,7 @@ import { DATA_HARDWARE } from './data/hardware.js';
 import { DATA_LIBRARY } from './data/library.js';
 import { varStep, varOutOfRange, instantiateItem, extractSelection, transformPayload, encodeClipboard, decodeClipboard, mergePayload, checkLibraryItem, libraryFileText, parseLibraryFile, mergeLibraryItems, buildPackage, packageFileText, parsePackageFile, installPackage, pushLibraryBackup, libraryBackupLabel, LIBRARY_LAYOUT_KEY, emptyLibraryLayout, normalizeLibraryLayout, arrangeLibrary, addLibraryGroup, renameLibraryGroup, deleteLibraryGroup, moveLibraryGroup, moveLibraryItem, stepLibraryItem } from './library.js';
 import { docToAiJson, validateActions, estimateYen, roughTokens, carvingAskPrompt } from './ai_schema.js';
-import { MCP_KEY, MCP_TOKEN_RE, makeToken, mcpUrl, planMcpCall, aiUndoTracker, createLink } from './mcp_link.js';
+import { MCP_KEY, MCP_TOKEN_RE, makeToken, mcpUrl, planMcpCall, mcpSaveReply, aiUndoTracker, createLink } from './mcp_link.js';
 import { buildDoc, check, threadEstimate, defaultRecipe } from './autodesign.js';
 import { WB_TEMPLATES, WB_MODULES, walletDefaults, normalizeWallet, walletPlan, seamTargets, walletFaces, buildWalletDoc } from './wallet_builder.js';
 import { createWalletStudio } from './wallet_studio.js';
@@ -153,6 +153,8 @@ let dotPreview = null, dotPreviewTimer = 0, dotPreviewText = '';
 let lastAutosaveSigs = [];
 let commitSeq = 0, rangeHoleCache = { key: '', ids: new Set() }, rangeOff = false;   /* rangeOff：図形をクリックで選んだとき true（枠の中の菱目を、いっしょに選ばない・事業主 2026-11-08「線を選ぶと勝手に菱目が選択される」）。囲み選択・全選択では false（今までどおり菱目も入る） */   /* 選んだ範囲の穴の使い回し（rangeHoleSet） */   /* 直近の自動保存に入れた、タブごとの図面の署名（履歴の保管に添える：時刻が違っても、図面が同じなら履歴を使える） */   /* 点の直径を打っている最中の下見：{ d }。選んだ穴の中心に、その直径の薄い丸を重ねる（図面は変えない） */
 let undoSaveTimer = 0, undoAttaching = false, autosaveTimer = 0, autosaveWarned = false, autosaveReady = false, pendingRestore = null; /* 自動保存：保存待ちのタイマー・容量超えの案内を出したか・起動が済んだか（前の保存を見る前に空で消さない）・復元を決めるまでの前回の保存 */
+let restoreCornerArmed = false;   /* 「角に戻す」をクリックで1つずつ使っている間 true（丸め・面取りのツールの中）。Esc・ツールを変える・cancel() で終わる */
+const aiUnsavedTabs = new Map();   /* AI の道具で図面が変わった（または保存を頼まれて保存できなかった）図面タブ → { asked }。未保存のあいだ、画面の上に「保存する」の帯を出す（事業主 2026-12-17「A で進めて」：アプリの更新で未保存の図面が2回消えた） */
 let ruler = null; /* 定規の測定結果 {a, b}。図形ではなく表示だけ */
 let mode = 'select', gesture = null, stage = null, space = false, cursor = { x: 0, y: 0 }, snap = null, pasteGhost = null;   /* pasteGhost：貼り付け待ち（Ctrl+V のあと、クリックで置く）。cancel() から参照するので、先頭で宣言する */
 let width = 1, height = 1, scale = 4, origin = { x: 80, y: 400 }, snapCache = [];
@@ -5065,7 +5067,7 @@ function tabForOpenedFile(file) {
   if (doc.shapes.length || doc.calcMemos?.length) newTab(base || undefined); /* 図形のある図面は、保存済みでも・前回の続きから戻したものでも、消さずに新しいタブで開く（ファイル間のコピーにも使える）。空の図面だけ、同じタブに開く */
   return base;
 }
-function nameOpenedTab(base) { if (tabs[activeTab]) { if (base) tabs[activeTab].name = base; tabs[activeTab].dirty = false; renderTabs(); } }
+function nameOpenedTab(base) { if (tabs[activeTab]) { if (base) tabs[activeTab].name = base; tabs[activeTab].dirty = false; aiUnsavedTabs.delete(tabs[activeTab]); renderTabs(); } }
 /** 読み込みの結果を帯で知らせ、「詳しく」で一覧を開く（事業主 2026-11-02「読み込みレポート」案A：.lcc の欠け・ずれを、利用者が自分で気づけるように）。lines が空なら「詳しく」は出さない。 */
 function showImportReport(info, lines = []) {
   const list = $('importList'); list.textContent = ''; for (const l of lines) { const d = document.createElement('div'); d.textContent = l; list.appendChild(d); }
@@ -6735,6 +6737,19 @@ function drawingPngDataUrl(onlyIds = null, maxPx = 1400) {
   finally { ({ ctx, width, height, scale, origin } = saved); exporting = false; exportFilter = null; exportExtentMm = 0; draw(); }
   return off.toDataURL('image/png');
 }
+/** AI の道具で図面が変わった直後：自動保存の控えをその場で取り（1.5 秒の待ちに任せない）、未保存なら「保存する」の帯を出す（事業主 2026-12-17「A で進めて」）。
+ *  アプリの更新・再読み込みで、AI が描いた未保存の図面が2回消えたため。 */
+function mcpAfterChange() {
+  try { flushAutosave(); } catch { /* 控えが取れなくても、AI の返事は返す */ }
+  const tb = tabs[activeTab]; if (tb) aiUnsavedTabs.set(tb, { asked: aiUnsavedTabs.get(tb)?.asked || false });
+  syncAiSaveBar();
+}
+/** 「AI が描いた図面がまだ保存されていません［保存する］」の帯。AI の道具で変わった図面タブが、未保存（dirty）のあいだ、または保存を頼まれて保存できなかったあいだ出す。保存が済む・タブが閉じる・ファイルを開き直すと消える。 */
+function syncAiSaveBar() {
+  for (const [tb, st] of [...aiUnsavedTabs]) if (!tabs.includes(tb) || (!tb.dirty && !st.asked)) aiUnsavedTabs.delete(tb);
+  const bar = $('aiSaveBar'); if (!bar) return; const show = aiUnsavedTabs.size > 0; bar.hidden = !show; if (!show) return;
+  const above = ['multiTabBar', 'autosaveBar', 'rejectBar'].filter(id => $(id) && !$(id).hidden).length; bar.style.top = (52 + 60 * above) + 'px';   /* ほかの警告の帯と重ならないよう下げる */
+}
 /** AI アプリからの道具の呼び出し1件。返事は MCP の道具の結果（content・isError）。図面を変えたら、元に戻すが1回で戻る（変更ごとに1回の commit）。 */
 async function mcpCall(name, args) {
   const plan = planMcpCall(name, args, doc);
@@ -6750,7 +6765,13 @@ async function mcpCall(name, args) {
   }
   if (plan.kind === 'undo') {
     if (!mcpUndo.canUndo(commitSeq, undo.length)) return mcpText('Nothing to undo: the latest change was not made by the AI (the user may have edited since).', true);
-    history(undo, redo); mcpUndo.undone(); renderLayers(); mcpNote(t('mcpUndid')); return mcpText('Undone the last AI change.');
+    history(undo, redo); mcpUndo.undone(); renderLayers(); mcpNote(t('mcpUndid')); mcpAfterChange(); return mcpText('Undone the last AI change.');
+  }
+  if (plan.kind === 'save') {   /* 保存：覚えているファイルへ、許可があるときだけ（窓は出さない）。できなければ、帯で本人に1回押してもらう */
+    const r = await save(false, { silent: true }), reply = mcpSaveReply(r), tb = tabs[activeTab];
+    if (reply.saved) { mcpNote(t('mcpSaved', { name: reply.file })); return mcpText(reply.text); }
+    if (reply.reason !== 'invalid' && tb) { aiUnsavedTabs.set(tb, { asked: true }); syncAiSaveBar(); mcpNote(t('mcpSaveAsk')); }
+    return mcpText(reply.text);
   }
   if (plan.kind === 'actions' && plan.actions[0].op === 'highlight') {
     const hl = plan.actions[0]; aiHighlight = { ids: new Set(hl.shapeIds), until: Date.now() + 15000 }; mcpNote(t('mcpHighlight', { n: hl.shapeIds.length, note: hl.note })); draw(); setTimeout(() => draw(), 15100);
@@ -6776,7 +6797,7 @@ async function mcpCall(name, args) {
   }
   renderLayers();
   if (commitSeq === seq0) { mcpNote(t('mcpNothing')); return mcpText('Nothing changed (the shapes may be on a locked or hidden layer, or the values were invalid).', true); }
-  mcpUndo.record(seq0, commitSeq, undo.length); mcpNote(note + ' ' + t('mcpUndoHint'));
+  mcpUndo.record(seq0, commitSeq, undo.length); mcpNote(note + ' ' + t('mcpUndoHint')); mcpAfterChange();
   return mcpText(text + ' The user can undo it in N\'s CAD.');
 }
 const MCP_STATE_KEYS = { on: 'mcpOn', connecting: 'mcpConnecting', retry: 'mcpRetry', replaced: 'mcpReplaced', off: 'mcpOff' };
@@ -7059,7 +7080,7 @@ function syncPaperToFrame() {
   el.value = fr.key; scheduleOutSummary(); return true;
 }
 function renderTabs() {
-  scheduleAutosave(); syncAutosaveBar(); syncPaperToFrame();
+  scheduleAutosave(); syncAutosaveBar(); syncAiSaveBar(); syncPaperToFrame();
   const bar = $('tabBar'); bar.textContent = '';
   tabs.forEach((tab, i) => { const b = document.createElement('button'), file = tab.fileHandle?.name || ''; b.textContent = (file || tab.name) + (tab.dirty ? ' •' : ''); b.classList.toggle('active', i === activeTab); b.onclick = () => switchTab(i); b.title = t('tabDblTip');   /* 保存先のファイルがあるタブは、ファイル名だけを出す（タブ名と二重に出すと長い・事業主 2026-11-12「タブが長い。ファイル名だけよくないか？」。それまでは、タブ名の横に小さくファイル名を添えていた） */ b.onauxclick = e => { if (e.button === 1) { e.preventDefault(); closeTabAt(i); } }; if (tabs.length > 1 || tabHasWork(tab)) { const x = document.createElement('span'); x.className = 'tabX'; const armed = closeArmedFor(tab); x.textContent = armed ? t('closeTabAsk') : '×'; x.title = t('tabClose'); if (armed) { x.style.opacity = '1'; x.style.background = '#c0392b'; x.style.color = '#fff'; } /* 確認中（5秒）は、×が赤い「閉じる？」になる＝下のヒント文を見落としても分かる */ x.onclick = e => { e.stopPropagation(); closeTabAt(i); }; b.appendChild(x); } bar.appendChild(b); });
   if (closedTabs.length) { const r = document.createElement('button'); r.className = 'tabReopen'; r.textContent = '↩'; r.title = t('tabReopenTip', { name: closedTabs[closedTabs.length - 1].name }); r.onclick = reopenClosedTab; bar.appendChild(r); }   /* 閉じたタブがあるあいだだけ出る「戻す」ボタン */
@@ -11084,7 +11105,7 @@ function commit(fn) {
   scheduleAutosave();
   draw();
 }
-function cancel() { stretchArmed = false; carveCutArmed = false; if (zipperPicking) setZipperPicking(false); if (zipperRefPicking) setZipperRefPicking(null); komaSeamPicking = false; pasteGhost = null; stitchTab = 0; hideRoundHoleBar(); snapAlign = null; countStage = null; updateRouteChip(); attachState = null; clearStitchPreview(); closeRotateBar(); closeOffsetSelBar(); ruler = null; gesture = null; stage = null; snap = null; offsetSelection = null; detourState = null; gridPreview = null; $('offsetFloat').hidden = true; }
+function cancel() { restoreCornerArmed = false; syncRestoreCornerBtns(); stretchArmed = false; carveCutArmed = false; if (zipperPicking) setZipperPicking(false); if (zipperRefPicking) setZipperRefPicking(null); komaSeamPicking = false; pasteGhost = null; stitchTab = 0; hideRoundHoleBar(); snapAlign = null; countStage = null; updateRouteChip(); attachState = null; clearStitchPreview(); closeRotateBar(); closeOffsetSelBar(); ruler = null; gesture = null; stage = null; snap = null; offsetSelection = null; detourState = null; gridPreview = null; $('offsetFloat').hidden = true; }
 /** 柄（パッチワーク）のカードを「窓」にする／戻す（事業主指示 2026-10-21「パッチワークを選択したらスクリーン右メニューではなくて窓を出してほしい」・右メニュー＝右列）。DOM は動かさない（欄の ID・処理はそのまま）で、CSS（#patchCard[data-win="1"]）で画面の上に浮かせる。状態は dataset.win。窓を閉じても位置は覚えておく。 */
 function setPatchWin(on) { setCardWin('patchCard', on); }
 /** レイヤーの窓を開く（見出しをつかんで動かせる・×で閉じる）。図面は触れたまま。 */
@@ -12029,6 +12050,7 @@ function pickRoundHole(choice) {
 }
 for (const [id, c] of [['roundHoleKeep', 'keep'], ['roundHoleRestitch', 'restitch'], ['roundHoleRemove', 'remove']]) $(id).onclick = () => pickRoundHole(c);
 $('roundAll').onclick = () => roundSelectedCorners();
+$('restoreCorner').onclick = () => { countUse('restore_corner'); restoreCornersBtn(); }; $('restoreCornerC').onclick = () => { countUse('restore_corner'); restoreCornersBtn(); };
 $('chamferAll').onclick = () => roundSelectedCorners('chamfer');
 $('roundHoleCancel').onclick = () => { hideRoundHoleBar(); cancel(); $('hint').textContent = t('roundHoleCanceled'); };
 /** 丸め・面取りのあと、目印だけが付いていた線を作り直す：図形の入れ替え（swap: 古い図形の id → 新しい図形の id の列）を線に反映し、目印を新しい線の上へ置き直す（つながらなければ、その線の目印は外す）。目印のない線は消す。commit の中で、図形を入れ替えたあとに呼ぶ。 */
@@ -12317,6 +12339,53 @@ function reroundArc(arc) {
   });
   $('hint').textContent = t('hint.fillet'); return true;
 }
+/** 丸めた角・面取りした角を、1つずつ（または選んだ分まとめて）とがった角に戻す（事業主 2026-12-17 決定B）。
+ *  つなぎ（円弧か短い直線）を消し、両隣の直線を、延ばした交点まで延ばしてつなぐ。縫い穴・目印は丸めと同じ扱い（roundPrepare・reattachMarks）。元に戻すは1回。
+ *  conns＝つなぎの図形の列。strict＝まとめて戻すとき（短い直線だけを面取りとみなす）。again＝窓で聞いたあとにやり直す関数。戻した数を返す（窓を出したときは -1）。 */
+const RESTORE_WHY = { notConnector: 'restoreCornerNotConnector', tooWide: 'restoreCornerTooWide', noNeighbor: 'restoreCornerNoNeighbor', sameLine: 'restoreCornerNoNeighbor', notTangent: 'restoreCornerNotTangent', parallel: 'restoreCornerParallel', notCorner: 'restoreCornerNotCorner', notShort: 'restoreCornerNotShort' };
+function restoreCorners(conns, { strict = false, again = null } = {}) {
+  const asLine = x => x.type === 'line' ? x : (x.type === 'polyline' && !x.closed && x.points.length === 2 ? { id: x.id, type: 'line', x1: x.points[0].x, y1: x.points[0].y, x2: x.points[1].x, y2: x.points[1].y } : null);
+  const work = new Map(); for (const o of doc.shapes) if (editable(o)) { const l = asLine(o); if (l) work.set(o.id, l); }
+  const list = conns.filter(c => editable(c)).map(c => asLine(c) || c).sort((p, q) => (p.type === 'arc' ? 0 : 1) - (q.type === 'arc' ? 0 : 1) || (p.type === 'line' ? Math.hypot(p.x2 - p.x1, p.y2 - p.y1) - Math.hypot(q.x2 - q.x1, q.y2 - q.y1) : 0));   /* 円弧が先・直線は短いものから */
+  const used = new Set(), removed = new Set(), plans = []; let skipped = 0, why = '';   /* used＝隣として動かした線・戻したつなぎ（つなぎには使わない）／removed＝消すつなぎ（隣の候補にしない）。隣は、別の角と共有してよい（辺が短い矩形の4つの角） */
+  for (const c of list) {
+    if (used.has(c.id)) continue;   /* 先に戻した角の両隣になった線は、つなぎとして使わない */
+    const plan = planCornerRestore(work.get(c.id) || c, [...work.values()].filter(l => !removed.has(l.id)), { strict });
+    if (plan.error) { if (c.type === 'arc' || list.length === 1) { skipped++; why = why || plan.error; } continue; }   /* まとめて選んだ中の、ふつうの直線は、戻せなくて当たり前なので数えない */
+    for (const side of [plan.a, plan.b]) { const l = work.get(side.id); work.set(side.id, { ...l, ['x' + side.end]: plan.C.x, ['y' + side.end]: plan.C.y }); used.add(side.id); }
+    used.add(c.id); removed.add(c.id); plans.push({ conn: c, plan });
+  }
+  if (!plans.length) { $('hint').textContent = t(RESTORE_WHY[why] || 'restoreCornerNone', {}); return 0; }
+  const involved = new Set(plans.flatMap(({ conn, plan }) => [conn.id, plan.a.id, plan.b.id])), affected = new Set(doc.paths.filter(q => q.shapeIds.some(id => involved.has(id))).map(q => q.id));
+  if (roundPrepare(affected, again || (() => restoreCorners(conns, { strict }))) ) return -1;
+  const gone = new Map(plans.map(({ conn }) => [conn.id, []])), moved = new Map();
+  for (const { plan } of plans) for (const side of [plan.a, plan.b]) { const l = work.get(side.id); moved.set(side.id, l); }
+  commit(() => {
+    doc.shapes = doc.shapes.filter(s => !gone.has(s.id)).map(s => { const l = moved.get(s.id); if (!l) return s; return s.type === 'line' ? { ...s, x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 } : { ...s, points: [{ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }] }; });
+    reattachMarks(affected, gone); selected = new Set(moved.keys());
+  });
+  $('hint').textContent = t(skipped ? 'restoreCornerDoneSkip' : 'restoreCornerDone', { n: plans.length, skip: skipped }) + (restoreCornerArmed ? ' ' + t('restoreCornerArmed') : '');
+  return plans.length;
+}
+/** 「角に戻す」ボタン：図形を選んでいれば、選んだ角をまとめて戻す。何も選んでいなければ、クリックで1つずつ戻すモードに入る（もう一度押す・Esc で終わり）。 */
+function restoreCornersBtn() {
+  if (restoreCornerArmed) { restoreCornerArmed = false; syncRestoreCornerBtns(); $('hint').textContent = t('hint.' + mode); return; }
+  const ids = selectedShapeIds();
+  if (!ids.size) { cancel(); restoreCornerArmed = true; syncRestoreCornerBtns(); $('hint').textContent = t('restoreCornerArmed'); return; }
+  const picked = doc.shapes.filter(s => ids.has(s.id) && (s.type === 'arc' || s.type === 'line' || (s.type === 'polyline' && !s.closed && s.points.length === 2)));
+  if (!picked.length) { $('hint').textContent = t('restoreCornerNone'); return; }
+  restoreCorners(picked, { strict: true, again: () => restoreCornersBtn() });
+}
+function syncRestoreCornerBtns() { for (const id of ['restoreCorner', 'restoreCornerC']) { const b = $(id); if (!b) continue; b.classList.toggle('active', restoreCornerArmed); b.setAttribute('aria-pressed', String(restoreCornerArmed)); } }
+/** 「角に戻す」のクリック：クリックした所にいちばん近い、円弧・直線を1つ戻す（円弧を先に）。続けて次の角をクリックできる。 */
+function restoreCornerClick(p) {
+  let hit = null, hitD = Infinity;
+  for (const s of doc.shapes.filter(s => editable(s) && (s.type === 'arc' || s.type === 'line' || (s.type === 'polyline' && !s.closed && s.points.length === 2))).reverse()) {
+    const d = distTo(s, p); if (d <= 7 / scale && (d < hitD - 1e-9 || (Math.abs(d - hitD) <= 1e-9 && s.type === 'arc'))) { hit = s; hitD = d; }
+  }
+  if (!hit) return;
+  restoreCorners([hit], { again: () => restoreCornerClick(p) });
+}
 const curveType = x => ['arc', 'bezier', 'path', 'circle'].includes(x?.type);
 /** 曲線（円弧・円・ベジェ・ペン）と、曲線または線の交点を、半径を入れた円弧でなめらかにつなぐ。first・hit は、それぞれ残したい側でクリックした図形（pFirst・p はそのクリック位置）。 */
 /* 接線を引く（事業主 2026-11-30「接線を引く機能も欲しい」）：円・円弧をクリック → 通したい点、または もう1つの円・円弧をクリック。接線が2本以上あるときは、クリックした位置に近いほうを引く。 */
@@ -12403,6 +12472,7 @@ function roundLineToPolylineRun(first0, poly, p) {
   return true;
 }
 function editAt(p) {
+  if (restoreCornerArmed && (mode === 'fillet' || mode === 'chamfer')) { restoreCornerClick(p); return; }   /* 「角に戻す」のクリック */
   if (mode === 'offset') { offsetClick(p, false); offsetAlt = false; return; }
   /* クリックの範囲（7px）にある図形のうち、いちばん近い図形（同じ距離なら、描画順の後ろ＝上に見えるもの）。以前は、範囲内で描画順の後ろのものを先に取ったので、狙った線のすぐ近くの別の短い線に取られた（事業主 2026-11-07：外側の縫い線を狙ったのに、1.4mm 離れた切り込みの線の端に当たって「作成できません」）。 */
   let hit = null, hitD = Infinity;
@@ -14535,39 +14605,49 @@ $('threeViewDepthIn').addEventListener('keydown', e => { if (e.key === 'Enter') 
 async function canWriteHandle(h) { try { if (typeof h.queryPermission !== 'function') return true; let p = await h.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && typeof h.requestPermission === 'function') p = await h.requestPermission({ mode: 'readwrite' }); return p === 'granted'; } catch { return false; } }
 /** 保存：Chrome／Edge は、最初の保存でファイルの場所を選び（タブが覚える）、次からは同じファイルへ上書きする（事業主指摘 2026-10-16：毎回新規保存でファイルが増える）。
  *  asNew=true（名前を付けて保存）は毎回選び直す。選択窓の無いブラウザ（Firefox・Safari）は、従来どおりダウンロード（同名は (1)(2) が付く）。 */
-async function save(asNew = false) {
-  if (!regGuard('json', 'save')) return;
+async function save(asNew = false, { silent = false } = {}) {
+  /* silent＝AI（save_drawing）からの保存：窓を出さない。覚えているファイルへ、書く許可がすでにあるときだけ書く（許可・保存先の選択は本人のクリックでしか出せない）。結果は { saved, name | reason }。 */
+  const fail = (reason, message) => ({ saved: false, reason, ...(message ? { message } : {}) });
+  if (silent && registration.enabled() && regGateOn && (registration.needsProfile?.() || !registration.allowed())) return fail('registration');   /* 登録の窓を勝手に出さない */
+  if (!regGuard('json', 'save')) return fail('registration');
   /* 紙を分けた三面図は、正面の紙を本体にして上・右の紙を一緒に 1 つのファイルへ入れる（どの紙のタブから保存しても同じ） */
   const sheets = quadSheets(); let payload = doc, tab = tabs[activeTab];
   if (doc.threeViewSheet && sheets.front) { const docOf = tb => tb === tabs[activeTab] ? doc : tb.doc; tab = sheets.front; payload = { ...docOf(sheets.front), threeViewSheets: { top: sheets.top ? docOf(sheets.top) : null, side: sheets.side ? docOf(sheets.side) : null } }; }
   /* 保存の前に図面の検査を通す。直せる不整合は直し、直せなければ保存を止める（読み込めない図面を保存して、作業が失われるのを防ぐ・事業主指示 2026-10-16） */
   const docsToCheck = payload === doc ? [doc] : [payload, payload.threeViewSheets?.top, payload.threeViewSheets?.side].filter(Boolean);
   for (const d of docsToCheck) healDoc(d);
-  if (!docsToCheck.every(d => validateDoc(d))) { $('hint').textContent = t('saveInvalid'); return; }
+  if (!docsToCheck.every(d => validateDoc(d))) { $('hint').textContent = t('saveInvalid'); return fail('invalid'); }
+  if (silent) {
+    if (typeof globalThis.showSaveFilePicker !== 'function') return fail('unsupported');   /* 選択窓の無いブラウザの保存はダウンロード（勝手にはしない） */
+    if (!tab?.fileHandle) return fail('no_file');
+    let perm = ''; try { perm = typeof tab.fileHandle.queryPermission === 'function' ? await tab.fileHandle.queryPermission({ mode: 'readwrite' }) : ''; } catch { perm = ''; }   /* 聞くだけ（requestPermission は本人の操作が要るので呼ばない） */
+    if (perm !== 'granted') return fail('permission');
+  }
   let why = '';   /* 前に保存したファイルへ上書きできなかった理由（選び直しの保存のあとに知らせる） */
   if (!asNew && tab?.fileHandle && typeof globalThis.showSaveFilePicker === 'function' && !(await canWriteHandle(tab.fileHandle))) { tab.fileHandle = null; why = t('saveWhyPermission'); }   /* 覚えていたファイルへの書き込みの許可を、Ctrl+S の押下の中で確かめる（再起動の直後は「確認」に戻っている）。断られたら選び直す */
   const keep = Number($('saveHistory').value) || 0, withHistory = keep && payload === doc && (undo.length || redo.length); /* 元に戻す履歴も一緒に保存（事業主指示 2026-10-17・既定100回・三面図の紙分けは対象外） */
   const carveDocs = [payload, payload.threeViewSheets?.top, payload.threeViewSheets?.side], carvePics = carveDocs.some(d => d?.shapes?.some(s => s.type === 'image' && s.carveAi)) ? await carveImagesOf(...carveDocs) : null;   /* 置いた下絵の絵が無い図面は、待たない（今までと同じ順で保存する） */   /* 描いたカービングの下絵の絵は、ファイルにも入れる（別のパソコンで開いても出るように） */
   const text = JSON.stringify({ ...(withHistory ? { ...payload, undoHistory: await encodeStacks({ undo, redo }, { keep }) } : payload), ...(carvePics ? { carveImages: carvePics } : {}) }, null, 2), fileName = (tab?.name ? tab.name.replace(/[\\/:*?"<>|]+/g, '_') : 'leather-pattern') + '.json';
-  const clean = () => { for (const tb of (doc.threeViewSheet ? Object.values(sheets) : [tabs[activeTab]])) if (tb) tb.dirty = false; renderTabs(); };
+  const clean = () => { for (const tb of (doc.threeViewSheet ? Object.values(sheets) : [tabs[activeTab]])) if (tb) { tb.dirty = false; aiUnsavedTabs.delete(tb); } renderTabs(); };
   if (typeof globalThis.showSaveFilePicker !== 'function') {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    clean(); $('hint').textContent = t('savedDownload', { name: fileName }); warnUnpainted(fileName); shareSaved(payload, fileName); return;
+    clean(); $('hint').textContent = t('savedDownload', { name: fileName }); warnUnpainted(fileName); shareSaved(payload, fileName); return { saved: true, name: fileName };
   }
   const write = handle => writeFileRetry(handle, text);
   let handle = asNew ? null : tab?.fileHandle, overwrote = false;
-  if (handle) { try { await write(handle); overwrote = true; } catch (err) { handle = null; if (tab) tab.fileHandle = null; why = t('saveWhyWrite', { message: err?.name ? err.name + (err.message ? '：' + err.message : '') : String(err?.message || err) }); /* 消された・動かされた・許可が切れた：選び直す */ } }
+  if (handle) { try { await write(handle); overwrote = true; } catch (err) { if (silent) return fail('write_failed', err?.name ? err.name + (err.message ? ': ' + err.message : '') : String(err?.message || err)); /* AI からは、行き先を忘れない・選び直さない（本人の保存で選び直す） */ handle = null; if (tab) tab.fileHandle = null; why = t('saveWhyWrite', { message: err?.name ? err.name + (err.message ? '：' + err.message : '') : String(err?.message || err) }); /* 消された・動かされた・許可が切れた：選び直す */ } }
   if (!handle) {
     try {
       handle = await globalThis.showSaveFilePicker({ suggestedName: fileName, types: [{ description: "N's CAD", accept: { 'application/json': ['.json'] } }] });   /* ここで、選んだ名前の空のファイルが作られる */
-      try { await write(handle); } catch (err) { await saveFailedFallback(handle, handle.name || fileName, text, err); return; }   /* 書けなかった：空のファイルを消し、ダウンロードへ退避して知らせる（保存済みの印は付けない） */
-    } catch (err) { $('hint').textContent = err?.name === 'AbortError' ? t('saveCanceled') : t('saveFailed', { message: err?.message || String(err) }); return; }
+      try { await write(handle); } catch (err) { await saveFailedFallback(handle, handle.name || fileName, text, err); return fail('write_failed'); }   /* 書けなかった：空のファイルを消し、ダウンロードへ退避して知らせる（保存済みの印は付けない） */
+    } catch (err) { $('hint').textContent = err?.name === 'AbortError' ? t('saveCanceled') : t('saveFailed', { message: err?.message || String(err) }); return fail(err?.name === 'AbortError' ? 'canceled' : 'write_failed'); }
   }
   noteRecentFile(handle).catch(() => {});   /* 保存したファイルも「開く ▾」の最近のファイルへ */
   if (tab) { tab.fileHandle = handle; const base = (handle.name || '').replace(/\.json$/i, '').trim().slice(0, 60); if (base) tab.name = base; scheduleAutosave(); /* 行き先を保管に入れる */ saveFilesRecord({ savedAt: lastAutosaveAt, handles: tabs.map(tb => tb.fileHandle || null) }).catch(() => {}); /* 自動保存の保管を待たず、いまのうちにも覚える（すぐ閉じても残るように） */ }
   clean(); $('hint').textContent = t(overwrote ? 'savedOverwrite' : 'savedNew', { name: handle.name || fileName }) + (!overwrote && why ? ' ' + why : '');
-  warnUnpainted(handle.name || fileName); shareSaved(payload, handle.name || fileName);
+  if (!silent) warnUnpainted(handle.name || fileName);   /* 塗り忘れの警告は alert を出す：AI からの保存では出さない（本人の保存で出る） */
+  shareSaved(payload, handle.name || fileName); return { saved: true, name: handle.name || fileName };
 }
 /** 保存した図面を、運営者の保管庫へ送る（事業主 2026-12-15「利用者がどんな設計をしたのか、今後の機能改善のために保存時に見れるようにしたい」・同意は不要と決定）。
  *  公開版だけ・作家本人の端末と登録は送らない・同じ画面で同じ図面を続けて保存したら送らない。待たない（保存の速さは変わらない）・失敗しても知らせない。写真・下絵の絵・元に戻す履歴は外す（gallery.js の shareDesign）。 */
@@ -14705,6 +14785,7 @@ $('gRedo').onclick = () => { $('gTitleIn').value = galleryAuto.title; $('gDesc')
 $('gClose').onclick = () => $('galleryDialog').close();
 $('gConsent').addEventListener('change', gallerySync); $('gSubmit').onclick = submitGallery;
 $('autosaveBarSave').onclick = () => save();
+$('aiSaveBarBtn').onclick = () => save();   /* 本人のクリックなので、ファイルの選択・書き込みの許可の窓を出せる */
 $('pitchFixBtn').onclick = () => { countUse('pitch_fix'); fixPitchOffs(); }; $('pitchFixClose').onclick = () => { pitchBarSkip = { doc, n: findPitchOffs().filter(m => m.kind === 'off').length }; $('pitchFixBar').hidden = true; };
 $('gapFixBtn').onclick = () => { countUse('gap_fix'); fixAllGaps(); }; $('gapFixOk').onclick = () => { countUse('gap_ok'); ignoreAllGaps(); }; $('gapFixClose').onclick = () => { gapFixSkip = { doc, n: gapFixCache.n }; $('gapFixBar').hidden = true; };   /* 歯抜けの帯（事業主 2026-11-08） */
 $('hiddenLeftBtn').onclick = () => { countUse('hidden_left'); moveHiddenLeft(); }; $('hiddenLeftClose').onclick = leaveHiddenLeft;   /* 動かなかった隠れた線の帯（事業主 2026-11-08） */   /* 橙を直す帯（事業主 2026-11-07） */

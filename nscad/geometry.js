@@ -87,6 +87,38 @@ export function filletCorner(l1, l2, radius) {
   return { type: 'arc', cx, cy, r: radius, startDeg: angles[0], endDeg: angles[0] + norm(angles[1] - angles[0]) };
 }
 
+/** 丸めた角（円弧）・面取りの角（短い直線）を、とがった角に戻す計画（事業主 2026-12-17 決定B「丸めた角を1つずつ四角に戻す」）。純粋な計算で、図面は変えない。
+ *  conn＝円弧か直線（つなぎ）・lines＝まわりの直線（{ id, type: 'line', x1, y1, x2, y2 }）。つなぎの両端に端がある直線を両隣とし、その2本を延ばした交点 C を角にする。
+ *  戻せるとき { C, a: { id, end, far }, b: { id, end, far } }（end＝C に動かす端 1／2・far＝反対の端）。戻せないとき { error }：
+ *  notConnector（円弧でも直線でもない）／tooWide（半円以上の円弧）／noNeighbor（両端につながる直線が無い）／sameLine（両隣が同じ線）／notTangent（円弧が両隣に滑らかにつながらない）／parallel（両隣が平行）／notCorner（延ばしても先で交わらない）／notShort（strict のとき：面取りの線が隣より長い）。
+ *  tol＝端がつながっているとみなす距離(mm)。strict＝まとめて戻すとき：直線は、両隣の 0.8 倍以下の長さのものだけを面取りとみなす（六角形の辺などを巻き込まない）。 */
+export function planCornerRestore(conn, lines, { tol = 0.05, strict = false } = {}) {
+  let ends, isArc = false;
+  if (conn?.type === 'arc') { if (!(conn.r > 0)) return { error: 'notConnector' }; if (!(arcSweep(conn) < 180 - 1e-6)) return { error: 'tooWide' }; ends = [circlePoint(conn, conn.startDeg), circlePoint(conn, conn.endDeg)]; isArc = true; }
+  else if (conn?.type === 'line') ends = [{ x: conn.x1, y: conn.y1 }, { x: conn.x2, y: conn.y2 }];
+  else return { error: 'notConnector' };
+  const near = e => {
+    let best = null;
+    for (const l of lines) {
+      if (l.id === conn.id || l.type !== 'line') continue;
+      for (const end of [1, 2]) { const d = distance(e, { x: l['x' + end], y: l['y' + end] }); if (d <= tol && (!best || d < best.d)) best = { l, end, d }; }
+    }
+    return best;
+  };
+  const A = near(ends[0]), B = near(ends[1]); if (!A || !B) return { error: 'noNeighbor' }; if (A.l.id === B.l.id) return { error: 'sameLine' };
+  const far = n => n.end === 1 ? { x: n.l.x2, y: n.l.y2 } : { x: n.l.x1, y: n.l.y1 }, fa = far(A), fb = far(B), lenA = distance(fa, ends[0]), lenB = distance(fb, ends[1]);
+  if (lenA < tol || lenB < tol) return { error: 'noNeighbor' };
+  const da = { x: ends[0].x - fa.x, y: ends[0].y - fa.y }, db = { x: ends[1].x - fb.x, y: ends[1].y - fb.y };
+  if (isArc) {   /* 円弧は、両端で、隣の直線に接している（半径と直線が直角）ものだけ：接していなければ丸めた角ではない */
+    const tangent = (e, d, len) => { const rx = e.x - conn.cx, ry = e.y - conn.cy, rl = Math.hypot(rx, ry) || 1; return Math.abs((rx * d.x + ry * d.y) / rl / len) <= 0.02; };
+    if (!tangent(ends[0], da, lenA) || !tangent(ends[1], db, lenB)) return { error: 'notTangent' };
+  } else if (strict && !(distance(ends[0], ends[1]) <= 0.8 * Math.min(lenA, lenB))) return { error: 'notShort' };
+  const den = da.x * db.y - da.y * db.x; if (Math.abs(den) < 1e-9 * lenA * lenB) return { error: 'parallel' };
+  const w = { x: fb.x - fa.x, y: fb.y - fa.y }, ta = (w.x * db.y - w.y * db.x) / den, tb = (w.x * da.y - w.y * da.x) / den;   /* C = fa + da·ta = fb + db·tb */
+  if (!(ta >= 1 - 1e-6) || !(tb >= 1 - 1e-6)) return { error: 'notCorner' };
+  return { C: { x: fa.x + da.x * ta, y: fa.y + da.y * ta }, a: { id: A.l.id, end: A.end, far: fa }, b: { id: B.l.id, end: B.end, far: fb } };
+}
+
 /** 点と方向で表した2直線から交点を返す。平行なら null。 */
 function infiniteIntersection(p, v, q, w) {
   const den = cross(v, w);

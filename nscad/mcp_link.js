@@ -48,6 +48,7 @@ export function planMcpCall(name, args, doc) {
   if (name === 'get_drawing') return { kind: 'read', selectedOnly: !!a.selectedOnly };
   if (name === 'get_image') return { kind: 'image', selectedOnly: !!a.selectedOnly };
   if (name === 'undo') return { kind: 'undo' };
+  if (name === 'save_drawing') return { kind: 'save' };
   if (MCP_ACTION_OF[name]) {
     const { ok, errors } = validateActions([MCP_ACTION_OF[name](a)], doc);
     return ok.length ? { kind: 'actions', actions: ok } : { error: `Rejected (${errors.join(', ')}). Call get_drawing and use ids, layer ids and tool ids from it.` };
@@ -70,6 +71,23 @@ export function planMcpCall(name, args, doc) {
     return { kind: 'move', ids, dx: a.dx, dy: a.dy };
   }
   return { error: `Unknown tool: ${name}` };
+}
+
+/** save_drawing の返事（AI にそのまま見せる英語の JSON）。r＝app.js の save の結果 { saved:true, name } か { saved:false, reason, message? }。
+ *  保存できなかったときは、画面の上の帯の［保存する］を利用者に1回押してもらうよう、AI に伝える（ファイルの選択・書き込みの許可は、本人の操作でしか出せない）。 */
+export const MCP_SAVE_WHY = {
+  no_file: 'This tab has no remembered file (it was never saved, or the file was moved or deleted).',
+  permission: 'The browser has not granted write permission for the remembered file (it asks again after the browser restarts).',
+  unsupported: 'This browser cannot write to a file without opening a window.',
+  write_failed: 'Writing to the remembered file failed.',
+  registration: 'Saving needs the user to register first (a registration window opens when the user presses Save).',
+  invalid: 'The drawing did not pass the check made before saving, so it cannot be saved as it is.',
+};
+export function mcpSaveReply(r) {
+  if (r && r.saved) return { saved: true, file: String(r.name || ''), text: JSON.stringify({ saved: true, file: String(r.name || ''), note: 'Written to the same file as Ctrl+S; the unsaved mark is cleared.' }) };
+  const reason = r && MCP_SAVE_WHY[r.reason] ? r.reason : 'write_failed', needsUser = reason !== 'invalid';
+  return { saved: false, reason, text: JSON.stringify({ saved: false, reason, detail: MCP_SAVE_WHY[reason] + (r?.message ? ` (${String(r.message).slice(0, 200)})` : ''),
+    next: needsUser ? 'Nothing was saved. N\'s CAD now shows a bar at the top of the screen ("The drawing the AI made is not saved yet" with a Save button). Ask the user to press that Save button once (a person must choose or allow the file; you cannot), and do not retry save_drawing until they say it is done.' : 'Nothing was saved. Tell the user; call get_drawing to look for the problem.' }) };
 }
 
 /** AI がした変更だけを「元に戻す」で戻すための控え。利用者がその後に図面を変えたら（または自分で戻したら）、AI からは戻さない。 */
