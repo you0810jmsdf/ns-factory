@@ -12,7 +12,7 @@ export const WS_TEMPLATES = [
   { id: 'card3-coin', name: '二つ折り：カード3段＋小銭入れ', note: 'カードを減らして薄く', set: { slots: 3, coin: true, coinType: 'flap' } },
   { id: 'card4-box', name: '二つ折り：カード4段＋箱型の小銭入れ', note: 'コインボックスリフィルと同じ作り。縦・横を選べる', set: { slots: 4, coin: true, coinType: 'box' } },
   { id: 'card4', name: '二つ折り：カード4段（小銭入れなし）', note: '右の面は札入れだけ', set: { slots: 4, coin: false } },
-  { id: 'gate-card6', kind: 'gate', name: '観音開きのカード入れ（4面）', note: '名刺の窓6つ・紙の窓1つ・パスポート2冊。立体・革の色・型紙まで（大きさは手本のまま・変えるのはこれから）', set: {} },
+  { id: 'gate-card6', kind: 'gate', name: '観音開きのカード入れ（4面）', note: '名刺の窓6つ・紙の窓1つ・パスポート2冊。立体・革の色・型紙まで（面の幅と高さを変えられる）', set: {} },
   { id: 'tri-card3', kind: 'tri', name: '三つ折りのカード入れ（3 面）', note: 'カード 3 枚（左右は窓付き・真ん中は IC）・ベルトとホック。立体・革の色・型紙まで（面の幅と高さを変えられる）', set: {} },
   { id: 'npad-micro5', kind: 'npad', name: 'N-Pad（Micro5 のシステム手帳）', note: 'フラップ・リング・ペン差し（外側／内側／なし）。立体と PNG まで（型紙は準備中）', set: {} },
 ];
