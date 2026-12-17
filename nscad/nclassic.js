@@ -19,7 +19,7 @@ const ncR1 = x => Math.round(x * 10) / 10;
 export const NCLASSIC_PRESETS = {
   a6: {
     width: 305, height: 170, corner: 8, stitchInset: 2.5,
-    ringOut: 30, rivetGap: 95, rivetD: 5,
+    ringOut: 20, rivetGap: 95, rivetD: 5,   /* リングは 20 mm（2026-12-18 事業主「N-Classic は 20mm リングしか使用していない」。図面の名前は 30mmS だが作品は 20mmG） */
     pocketLW: 70.78, pocketRW: 58.36, pocketCurve: 10, pocketDrop: 20, pocketTop: 4, pocketSplitR: 8,
     ringGap: 38,   /* 推定：A6 のリング 6 本（19・19・38・19・19） */
   },
