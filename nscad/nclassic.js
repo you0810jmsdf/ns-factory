@@ -33,7 +33,8 @@ export const NCLASSIC_PRESETS = {
 export function nclassicDefaults(size = 'a6') {
   return {
     size, ...(NCLASSIC_PRESETS[size] || NCLASSIC_PRESETS.a6),
-    tOut: 1.2, tIn: 1.5, tPocket: 1.2, tCore: 1.0,   /* 内装は全作品 1.5 mm（事業主 2026-12-16 決定A）。表革・ポケット・芯材は推定 */
+    tOut: 1.2, tIn: 1.5, tPocket: 1.2, tCore: 3,   /* 内装は全作品 1.5 mm（事業主 2026-12-16 決定A）。芯材はスポンジシート 3 mm（事業主 2026-12-18「ふっくらしたイメージ」）。表革・ポケットは推定 */
+    coreRound: 7,                 /* スポンジのふちの丸み（芯材の端からこの幅で、表革がふくらみの高さまで上がる） */
     ringWire: 1.8, rings: 6, ringPitch: 19, plateW: 16, plateL: null,   /* リングの太さ・金具の板は推定。plateL は null でリングと鋲から決める */
     coreMargin: 3, coreInset: 4,   /* 図面の注：芯材は中心からリング外径＋3 mm のライン。縁から 4 mm 内 */
     spineW: null,                 /* 背の曲がる長さ。null で min（芯材のない所 2 ×（リングの外径＋coreMargin）, すき間を半円で包む長さ） */
@@ -42,7 +43,7 @@ export function nclassicDefaults(size = 'a6') {
 }
 export const NCLASSIC_SIZE = { width: [150, 520], height: [90, 260], corner: [0, 25], stitchInset: [1, 6], ringOut: [8, 50], rivetGap: [10, 200], rivetD: [2, 10],
   pocketLW: [10, 200], pocketRW: [10, 200], pocketCurve: [0, 30], pocketDrop: [2, 60], pocketTop: [0, 20], pocketSplitR: [0, 20],
-  tOut: [0.4, 4], tIn: [0.4, 4], tPocket: [0.4, 4], tCore: [0.1, 4], ringWire: [0.8, 4], rings: [2, 9], ringPitch: [5, 40], ringGap: [5, 120], plateW: [6, 40], coreMargin: [0, 15], coreInset: [0, 15], stitchPitch: [2, 8] };
+  tOut: [0.4, 4], tIn: [0.4, 4], tPocket: [0.4, 4], tCore: [0.1, 4], ringWire: [0.8, 4], rings: [2, 9], ringPitch: [5, 40], ringGap: [5, 120], plateW: [6, 40], coreMargin: [0, 15], coreInset: [0, 15], coreRound: [0, 20], stitchPitch: [2, 8] };
 
 /** 寸法と厚み（input で上書きできる）。size：'a6'（既定）か 'mini6' */
 export function nclassicParams(input = {}) {
@@ -68,7 +69,7 @@ export function nclassicParams(input = {}) {
   p.s = { spine0: p.half - p.spineW / 2, spine1: p.half + p.spineW / 2, mid: p.half };
   /* 背：すき間 g を U の字で包む（曲がる長さが半円より長いときは、U の両脇が真っすぐ伸びる） */
   p.rSpine = nclassicClamp((p.spineW - p.gap) / (Math.PI - 2), 1, p.gap / 2);
-  p.closedThickness = +(p.gap + 2 * p.tOut).toFixed(1);
+  p.closedThickness = +(p.gap + 2 * p.tOut + 2 * p.tCore).toFixed(1);   /* 表と裏の表紙は、スポンジのぶん外へふくらむ */
   return p;
 }
 /** リングの高さ（下から）。偶数本は真ん中を ringGap あけた 2 組、奇数本は ringPitch おき */
@@ -105,6 +106,16 @@ function ncPocketRange(p, which, a) {
   else if (a < ax && sr > 0) e = sr - Math.sqrt(Math.max(0, sr * sr - (ax - a) * (ax - a)));
   else e = 0;
   return which === 'RU' ? [H / 2 + e, rr[1]] : [rr[0], H / 2 - e];
+}
+
+/** スポンジの芯材による表革のふくらみ（mm・0〜tCore）。芯材の中は tCore、ふちから coreRound の幅で 4 分の 1 円のように下がる */
+export function nclassicPuff(p, a, v) {
+  const W = p.width, H = p.height, ci = p.coreInset, c = p.s.mid, cf = p.coreFromCenter, k = Math.max(0.5, p.coreRound);
+  const [a0, a1] = a < c ? [ci, c - cf] : [c + cf, W - ci];
+  const d = Math.min(a - a0, a1 - a, v - ci, H - ci - v);
+  if (!(d > 0)) return 0;
+  const t = Math.min(1, d / k);
+  return p.tCore * Math.sqrt(1 - (1 - t) * (1 - t));
 }
 
 /* ---------- 折り：背の U の字（npad.js と同じ考え方） ---------- */
@@ -174,8 +185,10 @@ export function nclassicMesh(input = {}, theta = 0.9) {
   const dense = [[S.spine0 - 1, S.spine1 + 1, 0.6], [0, R + 1, 0.4], [W - R - 1, W, 0.4]];
   const rr = a => roundRange(a, 0, W, 0, H, R);
 
-  /* 表革（w＝−tOut〜0）と内装（0〜tIn）：同じ形の 1 枚ずつ */
-  slab(mb, { cols: columns(0, W, 3, dense), lo: a => rr(a)[0], hi: a => rr(a)[1], rows: 10, t: p.tOut, w0: -p.tOut, map, mat: 'outer', edgeMat: 'edge:outer' });
+  /* 表革（w＝−tOut〜0）と内装（0〜tIn）：同じ形の 1 枚ずつ。表革は、間に入るスポンジの芯材（tCore）のぶん外へふっくらふくらむ（縫い目と背は芯材の外なので平ら） */
+  const bulge = (a, v) => nclassicPuff(p, a, v), mapOut = (a, v, w) => map(a, v, w - bulge(a, v));
+  const denseOut = [...dense, ...[p.coreInset, S.mid - p.coreFromCenter, S.mid + p.coreFromCenter, W - p.coreInset].map(x => [x - 0.5, x + p.coreRound + 0.5, 1])];
+  slab(mb, { cols: columns(0, W, 3, denseOut), lo: a => rr(a)[0], hi: a => rr(a)[1], rows: 60, t: p.tOut, w0: -p.tOut, map: mapOut, mat: 'outer', edgeMat: 'edge:outer' });
   slab(mb, { cols: columns(0, W, 3, dense), lo: a => rr(a)[0], hi: a => rr(a)[1], rows: 10, t: p.tIn, w0: 0, map, mat: 'inner', edgeMat: 'edge:inner' });
 
   /* ポケット（内装の上）：左 1 枚・右の上下 2 枚 */
