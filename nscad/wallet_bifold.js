@@ -417,7 +417,7 @@ export function fitSpine(input = {}) {
 }
 
 /** ホック：板の map の点 (a, s) の外側の面（w＝0 の側）に半球の頭を置く */
-function snapDome(mb, mapFlap, cu, sSnap) {
+export function snapDome(mb, mapFlap, cu, sSnap) {
   const C = mapFlap(cu, sSnap, 0), out = nrm(sub(mapFlap(cu, sSnap, -0.1), C));
   const ex = nrm(sub(mapFlap(cu + 0.1, sSnap, 0), C)), ey = nrm(vCross(out, ex));
   const ring = 28, rr = 4.6, hh = 1.6, V = (q, n) => ({ p: q, n, u: [0, 0] });
