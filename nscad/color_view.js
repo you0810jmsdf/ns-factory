@@ -3,30 +3,54 @@
 // 見るだけ：図面の保存・送信はしない。選んだ結果は、お客様が注文や相談のメッセージに貼り付けて事業主に届ける（リンクを開くと同じ組み合わせが出る）。
 // 革は ns-factory の在庫表（手元・仕入れ先）で絞る：最初は「すぐ作れる革（手元にある革）」、切り替えで「取り寄せの革も（2〜4週）」。表が読めなければ全部を出す。
 import { coinboxParts, coinboxMesh } from './coinbox_refill.js';
+import { bifoldParams, bifoldParts, bifoldMesh } from './wallet_bifold.js';
+import { gateParams, gateParts, gateMesh } from './cardcase_gate.js';
+import { triParams, triParts, triMesh } from './cardcase_tri.js';
+import { npadParts, npadMesh } from './npad.js';
 import { createWalletRenderer, WALLET_MATERIALS } from './wallet_gl.js';
 import { groupLeathers, leatherMaker, stockBadge, stockAvail, loadStock } from './patch_arrange.js';
 
 export const COLOR_STOCK_URLS = ['https://you0810jmsdf.github.io/ns-factory/order_estimate/leather-stock.csv', 'https://you0810jmsdf.github.io/ns-factory/order_estimate/leather-site-stock.csv'];
 export const COLOR_PAGE_URL = 'https://you0810jmsdf.github.io/ns-factory/nscad/color.html';
-/** 色えらびに出す作品（作品ごとに 1 件足す）。parts の key は立体の材料の名前と同じ。defLeather＝最初に出す革（在庫に無ければ手元の革の 1 つ目） */
+/** 金具の色（ホック・リングなど）：立体の色と、事業主に届く文の名前 */
+export const COLOR_METALS = [
+  { id: 'silver', name: 'シルバー', tint: [0.78, 0.78, 0.80] },
+  { id: 'brass', name: 'ゴールド（真鍮）', tint: [0.83, 0.62, 0.28] },
+  { id: 'black', name: 'ブラック', tint: [0.10, 0.10, 0.11] },
+];
+/* 二つ折り財布の土台（財布の画面の最初の値と同じ）。ひな形ごとに set を重ねる */
+const BIFOLD_BASE = { panelW: 93.5, height: 100, spineOut: 28, corner: 5, bulgeTop: 0, bulgeBottom: 0, bulgeSide: 0, spineBlend: 40, coinType: 'flap', boxDir: 'v', boxDepth: 12, slots: 4, coin: true, cards: true };
+const bifold = (name, set) => { const input = { ...BIFOLD_BASE, ...set }; return { name, parts: bifoldParts(input), mesh: th => bifoldMesh(input, th), cardColors: bifoldParams(input).cardColors, metal: !!input.coin, defMetal: 'silver', closed: 180, defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.35, pitch: 0.7, fit: 0.9, fov: 0.5 } }; };
+/** 色えらびに出す作品（作品ごとに 1 件足す・どの作品も同じ形）：
+ *  name・parts（[{key,name}]・key は立体の材料の名前と同じ）・mesh(theta ラジアン)・closed（閉じた角度・度）・metal（金具の色を選べるか）・cardColors（カード等の色）・defLeather・defThread・defMetal・cam */
 export const COLOR_MODELS = {
-  'coinbox-refill': { name: 'コインボックスリフィル（Micro5・BOX 型）', parts: coinboxParts(), mesh: (th) => coinboxMesh({}, th), closed: 180, defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.65, pitch: 0.55, fit: 0.86, fov: 0.5 } },
+  'coinbox-refill': { name: 'コインボックスリフィル（Micro5・BOX 型）', parts: coinboxParts(), mesh: (th) => coinboxMesh({}, th), closed: 180, metal: true, defMetal: 'brass', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.65, pitch: 0.55, fit: 0.86, fov: 0.5 } },
+  'npad-micro5': { name: 'N-Pad（Micro5 のシステム手帳）', parts: npadParts({}), mesh: th => npadMesh({ dims: false }, th), closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.35, pitch: 0.65, fit: 0.9, fov: 0.5 } },
+  'card4-coin': bifold('二つ折り財布（カード 4 段＋小銭入れ）', { slots: 4, coin: true, coinType: 'flap' }),
+  'card4-box': bifold('二つ折り財布（カード 4 段＋箱型の小銭入れ）', { slots: 4, coin: true, coinType: 'box' }),
+  'card4': bifold('二つ折り財布（カード 4 段・小銭入れなし）', { slots: 4, coin: false }),
+  'gate-card6': { name: '観音開きのカード入れ（4 面）', parts: gateParts(), mesh: th => gateMesh({}, th), cardColors: gateParams({}).cardColors, closed: 180, metal: false, defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.35, pitch: 0.7, fit: 0.9, fov: 0.5 } },
+  'tri-card3': { name: '三つ折りのカード入れ（3 面）', parts: triParts(), mesh: th => triMesh({}, th), cardColors: triParams({}).cardColors, closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.35, pitch: 0.7, fit: 0.9, fov: 0.5 } },
 };
 export const COLOR_DEFAULT_MODEL = 'coinbox-refill';
+/** あとから作品を足す（新しい作品の部品が自分で登録するとき用・同じ形の項目を渡す） */
+export function registerColorModel(id, model) { COLOR_MODELS[id] = model; }
 
-/** URL（?m=…&body=…&thread=…）から選んだもの { model, picks:{部品:革の id}, thread } を読む。知らない id は捨てる */
+/** URL（?m=…&body=…&thread=…&metal=…）から選んだもの { model, picks:{部品:革の id}, thread, metal } を読む。知らない id は捨てる */
 export function colorPicksFromQuery(search, textures, stitchColors) {
   const q = new URLSearchParams(search || ''), mid = COLOR_MODELS[q.get('m')] ? q.get('m') : COLOR_DEFAULT_MODEL, model = COLOR_MODELS[mid];
   const ids = new Set((textures || []).map(t => t.id)), picks = {};
   for (const p of model.parts) { const v = q.get(p.key); if (v && ids.has(v)) picks[p.key] = v; }
   const th = q.get('thread'), thread = (stitchColors || []).some(s => s.id === th) ? th : null;
-  return { model: mid, picks, thread };
+  const mt = q.get('metal'), metal = model.metal && COLOR_METALS.some(m => m.id === mt) ? mt : null;
+  return { model: mid, picks, thread, metal };
 }
-/** 選んだものを URL の ? 以降にする（作品・部品の順・糸） */
-export function colorQueryOf(mid, picks, thread) {
+/** 選んだものを URL の ? 以降にする（作品・部品の順・糸・金具） */
+export function colorQueryOf(mid, picks, thread, metal) {
   const model = COLOR_MODELS[mid] || COLOR_MODELS[COLOR_DEFAULT_MODEL], q = new URLSearchParams({ m: mid });
   for (const p of model.parts) if (picks[p.key]) q.set(p.key, picks[p.key]);
   if (thread) q.set('thread', thread);
+  if (metal && model.metal) q.set('metal', metal);
   return '?' + q.toString();
 }
 /** 革の呼び名：「BULGARO ブラウン（Lo Stivale）」 */
@@ -36,13 +60,14 @@ export function colorLeatherName(t) {
 }
 /** 糸の呼び名：「ビニモMBT #2 スカーレット」 */
 export function colorThreadName(s) { return s ? [s.name, s.jp].filter(Boolean).join(' ') : '（未選択）'; }
-/** 事業主に届ける文（お客様が貼り付ける）：作品名・部品ごとの革・糸・同じ画面を開くリンク */
-export function colorChoiceText(mid, picks, thread, textures, stitchColors, pageUrl = COLOR_PAGE_URL) {
+/** 事業主に届ける文（お客様が貼り付ける）：作品名・部品ごとの革・糸・金具・同じ画面を開くリンク */
+export function colorChoiceText(mid, picks, thread, textures, stitchColors, pageUrl = COLOR_PAGE_URL, metal = null) {
   const model = COLOR_MODELS[mid] || COLOR_MODELS[COLOR_DEFAULT_MODEL], byId = new Map((textures || []).map(t => [t.id, t]));
   const lines = [`【色えらび】${model.name}`];
   for (const p of model.parts) lines.push(`${p.name}：${colorLeatherName(byId.get(picks[p.key]))}`);
   lines.push(`糸：${colorThreadName((stitchColors || []).find(s => s.id === thread))}`);
-  lines.push(pageUrl + colorQueryOf(mid, picks, thread));
+  if (model.metal) lines.push(`金具：${(COLOR_METALS.find(m => m.id === metal) || { name: '（未選択）' }).name}`);
+  lines.push(pageUrl + colorQueryOf(mid, picks, thread, metal));
   return lines.join('\n');
 }
 /** 選べる革（在庫で絞る）：filter は own（手元にある革だけ）か order（取り寄せできる革まで）。種類ごとにまとめ、手元にある種類を先に */
@@ -58,7 +83,7 @@ const hexLin = h => { const n = parseInt(String(h || '#f0eade').slice(1), 16); r
 export function mountColorView(root, { textures = [], stitchColors = [], base = './', search = '', stockUrls = COLOR_STOCK_URLS, pageUrl = COLOR_PAGE_URL } = {}) {
   const doc = root.ownerDocument, el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); } for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : doc.createTextNode(String(c))); return e; };
   const first = colorPicksFromQuery(search, textures, stitchColors), model = COLOR_MODELS[first.model];
-  const st = { mid: first.model, picks: { ...first.picks }, thread: first.thread || model.defThread, tab: 'all', theta: model.closed, cam: { ...model.cam }, stock: null, filter: 'own' };
+  const st = { mid: first.model, picks: { ...first.picks }, thread: first.thread || model.defThread, metal: first.metal || model.defMetal || null, tab: 'all', theta: model.closed, cam: { ...model.cam }, stock: null, filter: 'own' };
   const byId = new Map(textures.map(t => [t.id, t]));
   root.innerHTML = '';
   const cv = el('canvas', { class: 'cv-canvas', 'aria-label': '立体（指でなぞると回ります）' });
@@ -66,11 +91,13 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
   const btn = (label, fn) => el('button', { type: 'button', onclick: fn }, label);
   const stage = el('div', { class: 'cv-stage' }, cv, el('div', { class: 'cv-ctl' }, btn('開ける', () => setTheta(0)), range, btn('閉じる', () => setTheta(180))));
   const tabs = el('div', { class: 'cv-tabs', role: 'tablist' }), filterBox = el('div', { class: 'cv-filter' }), list = el('div', { class: 'cv-list' });
+  /* 作品を替える（同じ仕組みで全作品を選べる・替えると色は作品の既定に戻る） */
+  const picker = el('select', { class: 'cv-model', 'aria-label': '作品', onchange: e => { try { doc.defaultView.location.search = colorQueryOf(e.target.value, {}, null, null); } catch { /* 開けないときは何もしない */ } } }, ...Object.entries(COLOR_MODELS).map(([id, m]) => { const o = el('option', { value: id }, m.name); if (id === first.model) o.selected = true; return o; }));
   const result = el('pre', { class: 'cv-result' }), copyMsg = el('span', { class: 'cv-copied', 'aria-live': 'polite' });
-  root.append(el('header', { class: 'cv-head' }, el('div', { class: 'cv-eyebrow' }, "N's factory ・ 色えらび"), el('h1', {}, model.name), el('p', {}, '指でなぞると回せます。下でパーツを選んでから、革と糸の色を押してください。')),
+  root.append(el('header', { class: 'cv-head' }, el('div', { class: 'cv-eyebrow' }, "N's factory ・ 色えらび"), el('h1', {}, model.name), picker, el('p', {}, '指でなぞると回せます。下でパーツを選んでから、革と糸の色を押してください。')),
     stage,
     el('section', { class: 'cv-out' }, el('h2', {}, '選んだ組み合わせ'), result,
-      el('div', { class: 'cv-btns' }, btn('組み合わせをコピー', () => copy(colorChoiceText(st.mid, st.picks, st.thread, textures, stitchColors, pageUrl), 'コピーしました。ご注文・ご相談のメッセージに貼り付けてお送りください')), copyMsg),
+      el('div', { class: 'cv-btns' }, btn('組み合わせをコピー', () => copy(colorChoiceText(st.mid, st.picks, st.thread, textures, stitchColors, pageUrl, st.metal), 'コピーしました。ご注文・ご相談のメッセージに貼り付けてお送りください')), copyMsg),
       el('p', { class: 'cv-note' }, 'コピーした文をご注文・ご相談のメッセージに貼り付けてお送りください。文の最後のリンクを開くと、同じ組み合わせの立体が出ます。画面の色と質感は見本の写真から作っていて、実物とは少し違います（画面のほうが明るく見えます）。')),
     tabs, filterBox, list);
 
@@ -83,7 +110,9 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
     const r = cv.getBoundingClientRect(), dpr = Math.min(2, (doc.defaultView && doc.defaultView.devicePixelRatio) || 1);
     cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
     if (meshTheta !== st.theta) { mesh = COLOR_MODELS[st.mid].mesh(st.theta * Math.PI / 180); meshTheta = st.theta; }
-    const sc = stitchColors.find(s => s.id === st.thread), looks = { thread: { ...WALLET_MATERIALS.thread, tint: hexLin(sc ? sc.hex : '#F0EADE') }, metal: WALLET_MATERIALS.metal };
+    const sc = stitchColors.find(s => s.id === st.thread), looks = { thread: { ...WALLET_MATERIALS.thread, tint: hexLin(sc ? sc.hex : '#F0EADE') }, metal: { ...WALLET_MATERIALS.metal, tint: (COLOR_METALS.find(m => m.id === st.metal) || COLOR_METALS[0]).tint },
+      paper: { tint: hexLin('#f7f5ef'), spec: 0.2, gloss: 10 }, passport: { tint: hexLin('#22304f'), spec: 0.3, gloss: 20 }, pen: { tint: hexLin('#d9dde4'), spec: 1.2, gloss: 60 }, penGrip: { tint: hexLin('#2b2f36'), spec: 0.4, gloss: 20 }, dim: { tint: hexLin('#e0342a'), spec: 0, gloss: 4 } };
+    (COLOR_MODELS[st.mid].cardColors || []).forEach((h, i) => { looks['card' + i] = { tint: hexLin(h), spec: 0.6, gloss: 50 }; });
     for (const p of COLOR_MODELS[st.mid].parts) {
       const im = await loadImg(st.picks[p.key]);
       looks[p.key] = { img: im, tint: [1, 1, 1], mm: 40, bump: 0.12, spec: 0.4, gloss: 24 };
@@ -115,7 +144,7 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
 
   function renderTabs() {
     tabs.innerHTML = '';
-    const items = [{ key: 'all', name: '全部の革' }, ...COLOR_MODELS[st.mid].parts.map(p => ({ key: p.key, name: p.name.replace(/（.*）/, '') })), { key: 'thread', name: '糸' }];
+    const items = [{ key: 'all', name: '全部の革' }, ...COLOR_MODELS[st.mid].parts.map(p => ({ key: p.key, name: p.name.replace(/（.*）/, '') })), { key: 'thread', name: '糸' }, ...(COLOR_MODELS[st.mid].metal ? [{ key: 'metal', name: '金具' }] : [])];
     for (const it of items) tabs.append(el('button', { type: 'button', role: 'tab', 'aria-selected': String(st.tab === it.key), class: st.tab === it.key ? 'on' : '', onclick: () => { st.tab = it.key; renderTabs(); renderList(); } }, it.name));
   }
   const badgeText = id => { const b = stockBadge(st.stock, id); return b.kind === 'low' ? '残りわずか' : b.kind === 'order' ? '取り寄せ 2〜4週' : ''; };
@@ -126,6 +155,11 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
       const g = el('div', { class: 'cv-chips' });
       for (const s of stitchColors) g.append(el('button', { type: 'button', class: 'cv-chip' + (s.id === st.thread ? ' on' : ''), title: colorThreadName(s), onclick: () => { st.thread = s.id; renderList(); refresh(); } }, el('span', { class: 'cv-sw', style: `background:${s.hex}` }), el('span', { class: 'cv-cn' }, [s.label, s.jp].filter(Boolean).join(' '))));
       list.append(el('h3', {}, '糸の色（ビニモMBT）'), g); return;
+    }
+    if (st.tab === 'metal') {
+      const g = el('div', { class: 'cv-chips' }), css = t => `rgb(${t.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255)).join(',')})`;
+      for (const m of COLOR_METALS) g.append(el('button', { type: 'button', class: 'cv-chip' + (m.id === st.metal ? ' on' : ''), title: m.name, onclick: () => { st.metal = m.id; renderList(); refresh(); } }, el('span', { class: 'cv-sw', style: `background:radial-gradient(circle at 35% 35%,#fff8,${css(m.tint)} 55%)` }), el('span', { class: 'cv-cn' }, m.name)));
+      list.append(el('h3', {}, '金具の色（ホック・リングなど）'), g); return;
     }
     const ok = st.stock && st.stock.ok;
     if (ok) for (const [f, label] of [['own', 'すぐ作れる革'], ['order', '取り寄せの革も見る（2〜4週）']]) filterBox.append(el('button', { type: 'button', class: st.filter === f ? 'on' : '', onclick: () => { st.filter = f; renderList(); } }, label));
@@ -147,8 +181,8 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
     renderList(); refresh();
   }
   function refresh() {
-    result.textContent = colorChoiceText(st.mid, st.picks, st.thread, textures, stitchColors, pageUrl).split('\n').slice(0, -1).join('\n');
-    try { doc.defaultView.history.replaceState(null, '', colorQueryOf(st.mid, st.picks, st.thread)); } catch { /* file:// などで履歴を書き換えられなくても続ける */ }
+    result.textContent = colorChoiceText(st.mid, st.picks, st.thread, textures, stitchColors, pageUrl, st.metal).split('\n').slice(0, -1).join('\n');
+    try { doc.defaultView.history.replaceState(null, '', colorQueryOf(st.mid, st.picks, st.thread, st.metal)); } catch { /* file:// などで履歴を書き換えられなくても続ける */ }
     draw();
   }
   async function copy(text, msg) {
@@ -163,5 +197,5 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
   fillDefaults(); renderTabs(); renderList(); refresh();
   loadStock(stockUrls).then(s => { st.stock = s; if (!first.picks[model.parts[0].key]) { for (const p of model.parts) if (!first.picks[p.key]) delete st.picks[p.key]; fillDefaults(); } renderList(); refresh(); });
   doc.defaultView.addEventListener?.('resize', () => draw());
-  return { st, draw, refresh, choiceText: () => colorChoiceText(st.mid, st.picks, st.thread, textures, stitchColors, pageUrl) };
+  return { st, draw, refresh, choiceText: () => colorChoiceText(st.mid, st.picks, st.thread, textures, stitchColors, pageUrl, st.metal) };
 }

@@ -19,7 +19,7 @@ export function coinboxDefaults() {
     L: 105, bodyLen: 127, base: 58.4, back: 26.1, corner: 7.5,   /* 本体：箱の長さ 105・全長 127・底 58.4（前の端〜背の折り）・背 26.1 */
     strip: 10, ringFromEnd: 6, ringR: 2.4, rings: 5, ringPitch: 19, frontTop: 43.6, tabH: 9.5,   /* 前板：帯の端〜縫い 10・縫い〜口の両わき 33.6（帯の端から 43.6）・口の真ん中は 9.5 高い */
     overlap: 2.5, gm: 5, gusW: 53.4, gusF: 29.1, gusB: 25.6,   /* 底の前の端は縫いの 2.5 mm 先。マチ：折り代 5・真ん中の板の幅 53.4・高さ 前 29.1／背 25.6 */
-    snapFromTip: 8.5, studFromEnd: 24.3, snapFromSide: 20,
+    snapFromTip: 8.5, studFromEnd: 24.3, snapFromSide: 20, lidRoundD: 12.1, lidRoundW: 16.8,   /* ふたの先の丸み：わきで短くなる長さ・丸みの幅 */
     tBody: 1.8, tFront: 1.8, tGusset: 1.0,   /* 型紙の推奨：本体 1.5〜2.0・側面 1.0（真ん中をとる） */
     stitchInset: 2.5, stitchPitch: 3.95,
   };
@@ -117,8 +117,8 @@ export function coinboxMesh(input = {}, theta = Math.PI) {
   const mapB = (x, s, w) => on(B, x, s, w), mapF = (x, s, w) => on(F, x, s, w);
   const dense = [[0, cr + 1, 0.5], [L - cr - 1, L, 0.5]];
 
-  /* 本体：底の前の端の角は丸く、ふたの先は両わきを細くする（型紙どおり：わきで 12.1 mm 短く、わきから 16.8 mm で全長） */
-  const tipCut = e => e >= 16.8 ? 0 : 12.1 * Math.pow(1 - e / 16.8, 2.2);
+  /* 本体：底の前の端の角は丸く、ふたの先の両わきは丸める（型紙の大きさ：わきで 12.1 mm 短く、わきから 16.8 mm で全長。2026-12-17 事業主「フラップはもう少し丸みを」→ 斜めの細りを楕円の 4 分の 1 に） */
+  const tipCut = e => e >= p.lidRoundW ? 0 : p.lidRoundD * (1 - Math.sqrt(Math.max(0, 1 - Math.pow(1 - e / p.lidRoundW, 2))));
   const bodyLo = x => roundRange(x, 0, L, 0, 999, { bl: cr, br: cr, tl: 0, tr: 0 })[0];
   const bodyHi = x => p.bodyLen - tipCut(Math.min(x, L - x));
   slab(mb, { cols: columns(0, L, 4, [...dense, [0, 17, 1], [L - 17, L, 1]]), lo: bodyLo, hi: bodyHi, rows: 90, t: tb, w0: 0, map: mapB, mat: 'body', edgeMat: 'edge:body' });
