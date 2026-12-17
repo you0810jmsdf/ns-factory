@@ -855,6 +855,9 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       cursor: pointer;
     }
     .badge-sim:hover, .badge-sim:focus-visible { background: #c9a96e; color: #1f1a14; outline: none; }
+    /* ===== 立体で色を選ぶ札（2026-12-18 事業主「コインボックスの立体、カラーシミュレーション機能は、作品集の関連するものにリンクをつけて、カラー特別オーダーができるようにする」） ===== */
+    .badge-3d { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; border: 1px solid #3d5a6c; background: #eef5f9; color: #24485c; font-size: 11px; font-weight: 700; vertical-align: middle; cursor: pointer; }
+    .badge-3d:hover, .badge-3d:focus-visible { background: #3d5a6c; color: #fff; outline: none; }
     /* 一覧の上に重ねる小窓。商品モーダル(.modal z-index:30)より上・相談チャット(4000)より下 */
     .customer-voice-overlay {
       position: fixed;
@@ -1272,6 +1275,8 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
           <!-- 型紙SVG（svg1/svg2）が登録済みの作品でだけ表示される。判定は openWork 時に非同期で行う。 -->
           <button id="texture-sim-cta" class="modal-cta secondary" type="button" hidden data-i18n="modal.textureSim">🎨 革の色を変えて試す</button>
           <!-- 作品集→オーダー相談ページ（主入口）へ。作品IDを渡し、相談側が作品の仕様を見せて同じ商品の質問から始める（2026-11-07） -->
+          <!-- 立体で色を選んで特別オーダー（N's CAD の色えらび・nscad/color.html?m=…&work=作品番号）。選んだ色と立体の絵を持って相談ページへ進む（2026-12-18） -->
+          <a id="color3d-cta" class="modal-cta secondary" href="#" hidden data-i18n="modal.color3d">🧊 立体で色を選んで特別オーダー</a>
           <a id="consult-work-link" class="modal-cta secondary" href="#" data-i18n="modal.consultWork">🧵 この作品をもとに相談する</a>
           <!-- 購入者からの声は 2026-10-01 に紹介カードの札へ移した（詳細画面には出さない・事業主決定） -->
         </div>
@@ -1381,6 +1386,8 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     'cta.reorder': 'Request a re-make (create a quote)',
     'badge.madeToOrder': 'Made to order',
     'badge.colorSim': '🎨 Try colors',
+    'badge.color3d': '🧊 Pick colors in 3D',
+    'modal.color3d': '🧊 Pick colors in 3D for a special color order',
     'avail.madeToOrder': 'Made to order (crafted after you order)',
     'cta.orderThis': 'Order this piece (made to order: send your name and contact)',
     'cta.buyQuote': 'Get a quote to buy this piece (rough simulation)',
@@ -1842,7 +1849,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
             : '<span class="thumb-placeholder">' + T('gallery.loadingPhoto', '写真を読み込み中') + '</span>'}
           <span class="card-body">
             ${work.id ? `<span class="work-id" data-id="${esc(work.id)}" onclick="copyWorkId(event, this)" title="クリックでIDをコピー">ID: ${esc(work.id)}</span>` : ''}
-            <span class="work-title">${esc(work.title).replace(/_/g, '_<wbr>')}${badge}${work.videos && work.videos.length ? '<span class="badge-video">🎬 動画</span>' : ''}${hasCustomerVoice(work) ? '<span class="badge-voice" role="button" tabindex="0">' + esc(customerVoiceBadgeLabel(work)) + '</span>' : ''}${work.hasPattern && work.folderId ? '<span class="badge-sim" role="button" tabindex="0">' + esc(T('badge.colorSim', '🎨 色を試す')) + '</span>' : ''}</span>
+            <span class="work-title">${esc(work.title).replace(/_/g, '_<wbr>')}${badge}${work.videos && work.videos.length ? '<span class="badge-video">🎬 動画</span>' : ''}${hasCustomerVoice(work) ? '<span class="badge-voice" role="button" tabindex="0">' + esc(customerVoiceBadgeLabel(work)) + '</span>' : ''}${nscadColorModel(work) ? '<span class="badge-3d" role="button" tabindex="0">' + esc(T('badge.color3d', '🧊 立体で色を選ぶ')) + '</span>' : ''}${work.hasPattern && work.folderId ? '<span class="badge-sim" role="button" tabindex="0">' + esc(T('badge.colorSim', '🎨 色を試す')) + '</span>' : ''}</span>
             <span class="work-details">
               ${compact([work.category, work.material, work.color]) ? `<span>${esc(compact([work.category, work.material, work.color]))}</span>` : ''}
               ${compact([work.size, formatPrice(work.price)]) ? `<span>${esc(compact([work.size, formatPrice(work.price)]))}</span>` : ''}
@@ -2137,6 +2144,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       updateModal();
       applyModalRankBadge(work);
       refreshTextureSimCta(work); // 型紙SVGがある作品だけCTAを出す（非同期・判定後に現れる）
+      refreshColor3dCta(work);    // 立体の色えらびで選べる作品だけ「立体で色を選んで特別オーダー」を出す（2026-12-18）
       closeCustomerVoicePanel(); // 購入者の声の小窓が開いていたら閉じる（声はカードの札から開く・10-01）
       modal.classList.add('open');
       closeModal.focus();
@@ -2308,6 +2316,33 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     // 型紙の有無は svgExists（Driveの実物）を正とする。SVGを足した作品はすぐ出るし、
     // 消した作品はすぐ消える。works-data.json の hasPattern は「前回時点で型紙があった」
     // という既知情報なので、判定を待つ数秒のあいだ先に出しておく暫定表示として使う。
+    // 立体の色えらび（N's CAD nscad/color.html）で選べる作品（2026-12-18）。名前と分類が立体の作品と同じ型・同じ判型のものだけ。
+    // ⛔ 判型の違う作品（A6 の N-Pad など）に付けない（違う大きさの立体が出るため）。立体の作品を足したらここに 1 行足す。
+    const NSCAD_COLOR_RULES = [
+      [(n, c) => /coin ?box/i.test(n) && /リフィル/.test(c), 'coinbox-refill'],
+      [(n) => /n-?pad/i.test(n) && /micro ?5/i.test(n) && !/coin ?box/i.test(n), 'npad-micro5'],
+      [(n, c) => /n-?case ?2/i.test(n) && !/パーツ/.test(n + c), 'ncase2'],
+      [(n, c) => /n-?through/i.test(n) && /mini ?6/i.test(n) && /システム手帳/.test(c), 'nthrough-mini6'],
+      [(n) => /n-?classic/i.test(n) && /a6/i.test(n), 'nclassic-a6'],
+      [(n) => /n-?classic/i.test(n) && /mini ?6/i.test(n), 'nclassic-mini6'],
+      [(n) => /micro ?5/i.test(n) && /(n1_wallet|flap.?wallet|frap)/i.test(n), 'nwallet-micro5'],
+    ];
+    function nscadColorModel(work) {
+      if (!work || !work.id) return null;
+      const n = String(work.title || work.name || ''), c = String(work.category || '');
+      const hit = NSCAD_COLOR_RULES.find(([f]) => f(n, c));
+      return hit ? hit[1] : null;
+    }
+    function nscadColorUrl(work) {
+      return 'nscad/color.html?m=' + encodeURIComponent(nscadColorModel(work)) + '&work=' + encodeURIComponent(work.id);
+    }
+    function refreshColor3dCta(work) {
+      const a = document.getElementById('color3d-cta');
+      if (!a) return;
+      const m = nscadColorModel(work);
+      a.hidden = !m;
+      if (m) { a.href = nscadColorUrl(work); a.onclick = () => { try { logProductAction(work, '立体の色えらびへ'); } catch (e) {} }; }
+    }
     function refreshTextureSimCta(work) {
       if (!textureSimCta) return;
       const provisional = !!(work && work.hasPattern);
@@ -2572,6 +2607,13 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
         openCustomerVoicePanel(work);
         return;
       }
+      // カードの「🧊 立体で色を選ぶ」札：詳細は開かず、N's CAD の色えらびを開く（2026-12-18）
+      if (event.target.closest('.badge-3d')) {
+        event.preventDefault();
+        logProductAction(work, '立体の色えらびへ（カード）');
+        location.href = nscadColorUrl(work);
+        return;
+      }
       // カードの「🎨 色を試す」札：詳細は開かず、カラーシミュレーターを直接開く（12-11 事業主指示）
       if (event.target.closest('.badge-sim')) {
         event.preventDefault();
@@ -2603,7 +2645,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
         return;
       }
       // カードの札にフォーカスして Enter／Space を押したら声の小窓を開く（詳細は開かない）
-      const voiceBadge = event.target && event.target.closest && event.target.closest('.badge-voice, .badge-sim');
+      const voiceBadge = event.target && event.target.closest && event.target.closest('.badge-voice, .badge-sim, .badge-3d');
       if (voiceBadge && (event.key === 'Enter' || event.key === ' ')) {
         event.preventDefault();
         voiceBadge.click();
