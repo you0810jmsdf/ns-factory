@@ -119,7 +119,7 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
   const stage = el('div', { class: 'cv-stage' }, cv, el('div', { class: 'cv-ctl' }, btn('開ける', () => setTheta(0)), range, btn('閉じる', () => setTheta(180))));
   const tabs = el('div', { class: 'cv-tabs', role: 'tablist' }), filterBox = el('div', { class: 'cv-filter' }), list = el('div', { class: 'cv-list' });
   /* 作品を替える（同じ仕組みで全作品を選べる・替えると色は作品の既定に戻る） */
-  const picker = el('select', { class: 'cv-model', 'aria-label': '作品', onchange: e => { try { const o = new URLSearchParams(colorQueryOf(e.target.value, {}, null, null)); if (origin.work) o.set('work', origin.work); if (origin.from) o.set('from', origin.from); doc.defaultView.location.search = '?' + o.toString(); } catch { /* 開けないときは何もしない */ } } }, ...Object.entries(COLOR_MODELS).map(([id, m]) => { const o = el('option', { value: id }, m.name); if (id === first.model) o.selected = true; return o; }));
+  const picker = el('select', { class: 'cv-model', 'aria-label': '作品', onchange: e => { try { const o = new URLSearchParams(colorQueryOf(e.target.value, {}, null, null)); if (origin.from) o.set('from', origin.from);   /* 作品を替えたら作品集の番号は外す（別の作品の番号で相談に進まない）・販売サイトの印は残す */ doc.defaultView.location.search = '?' + o.toString(); } catch { /* 開けないときは何もしない */ } } }, ...Object.entries(COLOR_MODELS).map(([id, m]) => { const o = el('option', { value: id }, m.name); if (id === first.model) o.selected = true; return o; }));
   const result = el('pre', { class: 'cv-result' }), copyMsg = el('span', { class: 'cv-copied', 'aria-live': 'polite' });
   root.append(el('header', { class: 'cv-head' }, el('div', { class: 'cv-eyebrow' }, "N's factory ・ 色えらび"), el('h1', {}, model.name), picker, el('p', {}, '指でなぞると回せます。下でパーツを選んでから、革と糸の色を押してください。')),
     stage,
@@ -136,7 +136,7 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
     return null;
   }
   function snapshot() {
-    try { const w = 480, h = Math.max(1, Math.round(w * cv.height / Math.max(1, cv.width))), c = doc.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#26272c'; g.fillRect(0, 0, w, h); g.drawImage(cv, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.82); } catch { return ''; }
+    try { const w = 480, h = Math.max(1, Math.round(w * cv.height / Math.max(1, cv.width))), c = doc.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#26272c'; g.fillRect(0, 0, w, h); g.drawImage(cv, 0, 0, w, h); return c.toDataURL('image/png'); }   /* 相談ページは color_sim_N.png の名前でオーダー進捗へ送るので PNG にする */ catch { return ''; }
   }
   function toHearing() {
     const win = doc.defaultView, store = win.sessionStorage;
@@ -226,7 +226,7 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
   }
   function refresh() {
     result.textContent = colorChoiceText(st.mid, st.picks, st.thread, textures, stitchColors, pageUrl, st.metal).split('\n').slice(0, -1).join('\n');
-    try { doc.defaultView.history.replaceState(null, '', colorQueryOf(st.mid, st.picks, st.thread, st.metal)); } catch { /* file:// などで履歴を書き換えられなくても続ける */ }
+    try { const o = new URLSearchParams(colorQueryOf(st.mid, st.picks, st.thread, st.metal)); if (origin.work) o.set('work', origin.work); if (origin.from) o.set('from', origin.from); doc.defaultView.history.replaceState(null, '', '?' + o.toString()); }   /* 来た所（作品番号・販売サイトの印）は読み込み直しても残す（2026-12-18 本番で消えるのを確認して直した） */ catch { /* file:// などで履歴を書き換えられなくても続ける */ }
     draw();
   }
   async function copy(text, msg) {

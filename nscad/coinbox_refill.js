@@ -9,6 +9,7 @@
 // 座標：立体は [y, x, z]。y＝断面の向き（前板の帯の側が −）、x＝箱の長さ（0〜105）、z＝厚み（机の上が +z）。単位 mm。
 // 材料の名前：body（本体）・front（前板）・gusset（マチ）・metal（ホック）・thread（糸）。コバは 'edge:' を付けた名前。
 import { MeshBuilder, columns, roundRange, slab, stitches, snapDome } from './wallet_bifold.js';
+import { newDoc, defaultTools, arcLength, pathNode } from './geometry.js';
 
 const cbClamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const cbSmooth = (a, b, x) => { const t = cbClamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -16,18 +17,55 @@ const cbLerp = (a, b, t) => a + (b - a) * t;
 
 export function coinboxDefaults() {
   return {
-    L: 105, bodyLen: 127, base: 58.4, back: 26.1, corner: 7.5,   /* 本体：箱の長さ 105・全長 127・底 58.4（前の端〜背の折り）・背 26.1 */
+    L: 105, bodyLen: 127, base: 58.4, back: 26.1, lid: 42.5, corner: 7.5,   /* 本体：箱の長さ 105・全長 127（底 58.4（前の端〜背の折り）＋背 26.1＋ふた 42.5） */
     strip: 10, ringFromEnd: 6, ringR: 2.4, rings: 5, ringPitch: 19, frontTop: 43.6, tabH: 9.5,   /* 前板：帯の端〜縫い 10・縫い〜口の両わき 33.6（帯の端から 43.6）・口の真ん中は 9.5 高い */
     overlap: 2.5, gm: 5, gusW: 53.4, gusF: 29.1, gusB: 25.6,   /* 底の前の端は縫いの 2.5 mm 先。マチ：折り代 5・真ん中の板の幅 53.4・高さ 前 29.1／背 25.6 */
     snapFromTip: 8.5, studFromEnd: 24.3, snapFromSide: 20, lidRoundD: 12.1, lidRoundW: 16.8,   /* ふたの先の丸み：わきで短くなる長さ・丸みの幅 */
+    snapR: 2.4, studR: 1.4,   /* ホックの穴の半径：ふた（頭）・前板（足）。手本の型紙のまま */
     tBody: 1.8, tFront: 1.8, tGusset: 1.0,   /* 型紙の推奨：本体 1.5〜2.0・側面 1.0（真ん中をとる） */
     stitchInset: 2.5, stitchPitch: 3.95,
   };
 }
+/** 寸法の範囲（input の値はこの中に丸める）。互いに決まる寸法は、片方から求める（coinboxParams の説明）。 */
+export const COINBOX_SIZE = { L: [85, 160], base: [46, 74], back: [18, 40], lid: [40, 58], corner: [3, 12],
+  strip: [8, 14], ringFromEnd: [4, 10], ringR: [1.5, 3.5], rings: [2, 9], ringPitch: [10, 30], tabH: [0, 14],
+  overlap: [1, 5], gm: [3, 8], gusF: [20, 38], snapFromTip: [5, 14], studFromEnd: [16, 36], snapFromSide: [10, 40],
+  lidRoundD: [8, 24], lidRoundW: [8, 36], snapR: [1, 4], studR: [0.5, 3], tBody: [0.3, 4], tFront: [0.3, 4], tGusset: [0.3, 4],
+  stitchInset: [1.5, 5], stitchPitch: [2.5, 6] };
+/** 寸法（input で上書きできる）。
+ *  互いに決まる寸法：全長 bodyLen ＝ 底 base ＋ 背 back ＋ ふた lid ／ マチの板の幅 gusW ＝ base − gm ／ マチの背の高さ gusB ＝ back − 0.5 ／
+ *  前板の口の両わき frontTop ＝ hinge（strip＋overlap）＋ マチの前の高さ gusF ＋ 2。左が決める側（lid・base・back・gusF）。
+ *  右の側（bodyLen・gusW・gusB・frontTop）だけを渡したときは、そこから左の側を逆に求める（両方渡したら左が勝つ）。 */
 export function coinboxParams(input = {}) {
-  const p = { ...coinboxDefaults(), ...input };
-  for (const k of ['tBody', 'tFront', 'tGusset']) p[k] = cbClamp(Number(p[k]) || coinboxDefaults()[k], 0.3, 4);
+  const D = coinboxDefaults(), num = (k, d) => (input[k] != null && Number.isFinite(Number(input[k]))) ? Number(input[k]) : d;
+  const p = { ...D, ...input };
+  for (const k of Object.keys(COINBOX_SIZE)) p[k] = num(k, D[k]);
+  /* 右の側だけを渡したとき：左の側を逆に求める */
+  const given = k => input[k] != null && Number.isFinite(Number(input[k]));
+  if (!given('base') && given('gusW')) p.base = Number(input.gusW) + p.gm;
+  if (!given('back') && given('gusB')) p.back = Number(input.gusB) + 0.5;
+  if (!given('lid') && given('bodyLen')) p.lid = Number(input.bodyLen) - p.base - p.back;
+  if (!given('gusF') && given('frontTop')) p.gusF = Number(input.frontTop) - p.strip - p.overlap - 2;
+  for (const [k, [lo, hi]] of Object.entries(COINBOX_SIZE)) p[k] = cbClamp(p[k], lo, hi);
+  p.rings = Math.round(p.rings);
+  /* 互いに関係する寸法の丸め */
+  p.corner = Math.min(p.corner, p.L / 4);
+  p.ringFromEnd = Math.min(p.ringFromEnd, p.strip - p.ringR - 1);
+  if (p.rings > 1) p.ringPitch = Math.min(p.ringPitch, (p.L - 2 * (p.corner + p.ringR + 1)) / (p.rings - 1));
+  p.snapFromSide = Math.min(p.snapFromSide, p.L / 2 - 5);
+  p.snapFromTip = Math.min(p.snapFromTip, p.lid - 5);
+  p.lidRoundD = cbClamp(p.lidRoundD, p.corner + 0.5, p.lid - 5);
+  p.lidRoundW = cbClamp(p.lidRoundW, p.corner + 0.5, p.L / 2 - 1);
+  /* 求める寸法 */
   p.hinge = p.strip + p.overlap;   /* 前板が起き上がる所（帯の端から）：底の前の端の上 */
+  p.bodyLen = +(p.base + p.back + p.lid).toFixed(4);
+  p.gusW = +(p.base - p.gm).toFixed(4);
+  p.gusB = +(p.back - 0.5).toFixed(4);
+  p.frontTop = +(p.hinge + p.gusF + 2).toFixed(4);
+  p.studFromEnd = cbClamp(p.studFromEnd, p.hinge + p.studR + 2, p.frontTop - 4);
+  /* ふたが前板の口を越えてホックの足まで届く長さより短いと閉じられない：そのときは届く長さ（＋3 mm）までふたを伸ばす */
+  p.lidNeed = +(p.frontTop + p.tabH - p.studFromEnd + p.snapFromTip + 3).toFixed(4);
+  if (p.lid < p.lidNeed) { p.lid = p.lidNeed; p.bodyLen = +(p.base + p.back + p.lid).toFixed(4); }
   p.studXs = [p.snapFromSide, p.L - p.snapFromSide];
   p.ringXs = Array.from({ length: p.rings }, (_, i) => p.L / 2 + (i - (p.rings - 1) / 2) * p.ringPitch);
   return p;
@@ -85,18 +123,26 @@ export function coinboxClosed(input = {}) {
     const top = B.at(p.base + p.back + 0.5), topIn = top.z + top.nz * p.tBody;   /* 背の上を越えた所（水平なふた）の内の面の高さ */
     return [lidIn.y - stOut.y, lidIn.z - stOut.z, topIn - apOut];
   };
-  let v = [25 * Math.PI / 180, 50 * Math.PI / 180, 5];
-  for (let it = 0; it < 40; it++) {
-    const f = res(v); if (Math.hypot(...f) < 1e-7) break;
-    const J = [0, 1, 2].map(k => { const h = k === 2 ? 1e-4 : 1e-6, w = v.slice(); w[k] += h; const g = res(w); return g.map((x, i) => (x - f[i]) / h); });   /* J[k][i]＝∂f_i/∂v_k */
-    const A = [0, 1, 2].map(i => [J[0][i], J[1][i], J[2][i]]), b = f.map(x => -x);
-    const det = M => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
-    const D = det(A); if (Math.abs(D) < 1e-12) break;
-    const dx = [0, 1, 2].map(c => det(A.map((row, i) => row.map((x, j) => j === c ? b[i] : x))) / D);
-    v = v.map((x, i) => x + dx[i] * 0.8);
-    v[0] = cbClamp(v[0], 0.02, 1.4); v[1] = cbClamp(v[1], 0.1, 1.6); v[2] = cbClamp(v[2], 0, 40);
+  const newton = v => {
+    for (let it = 0; it < 40; it++) {
+      const f = res(v); if (Math.hypot(...f) < 1e-7) break;
+      const J = [0, 1, 2].map(k => { const h = k === 2 ? 1e-4 : 1e-6, w = v.slice(); w[k] += h; const g = res(w); return g.map((x, i) => (x - f[i]) / h); });   /* J[k][i]＝∂f_i/∂v_k */
+      const A = [0, 1, 2].map(i => [J[0][i], J[1][i], J[2][i]]), b = f.map(x => -x);
+      const det = M => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+      const D = det(A); if (Math.abs(D) < 1e-12) break;
+      const dx = [0, 1, 2].map(c => det(A.map((row, i) => row.map((x, j) => j === c ? b[i] : x))) / D);
+      v = v.map((x, i) => x + dx[i] * 0.8);
+      v[0] = cbClamp(v[0], 0.02, 1.4); v[1] = cbClamp(v[1], 0.1, 1.6); v[2] = cbClamp(v[2], 0, 40);
+    }
+    return { v, err: Math.hypot(...res(v)) };
+  };
+  /* 始めの値は手本の形の近く。収まらないとき（寸法を大きく変えたとき）は、ほかの始めの値からも解いて、いちばんずれの小さいものをとる */
+  let best = newton([25 * Math.PI / 180, 50 * Math.PI / 180, 5]);
+  for (const a0 of [10, 25, 40, 55]) for (const b0 of [30, 50, 70, 88]) for (const g0 of [1, 8, 20]) {
+    if (best.err < 1e-6) break;
+    const r = newton([a0 * Math.PI / 180, b0 * Math.PI / 180, g0]); if (r.err < best.err) best = r;
   }
-  const err = Math.hypot(...res(v));
+  const { v, err } = best;
   return { af: v[0], ab: v[1], gl: v[2], err };
 }
 /** 開き具合 theta（0＝開けた・π＝閉じた）の形。前半で前板と背、後半でふたが動く */
@@ -172,4 +218,155 @@ export function coinboxMesh(input = {}, theta = Math.PI) {
     if (g.mat !== 'thread' && g.mat !== 'metal') { zl = Math.min(zl, g.P[i + 2]); zh = Math.max(zh, g.P[i + 2]); }
   }
   return { groups, bounds: { min: mn, max: mx }, info: { closedThickness: +(zh - zl).toFixed(1), frontDeg: +(fr.af * 180 / Math.PI).toFixed(1), backDeg: +(fr.ab * 180 / Math.PI).toFixed(1), gussetDent: +dent.toFixed(1), gussetTop: +gtop.toFixed(2), solveErr: fr.C.err } };
+}
+
+/* ====================================================================================
+ * 寸法欄と型紙（2026-12-18）。手本は事業主の型紙「Micro5 Coinbox Refill」（2026-12-12 v1.0）。
+ *   本体：u＝前の端からの長さ（0〜bodyLen）を右へ、v＝箱の長さ（0〜L）を下へ。前の端の角 R corner、ふたの先は R corner の丸み 2 つと斜めの線。
+ *   前板：右が帯の端（リング穴）、左が口（真ん中が tabH 高い）。マチ：左が背の側の折り代・右が前の側・上が下の折り代（2 枚目は左右を写した形）。
+ *   縫い穴は列ごとに置く（菱目の既定はピッチ 3.95・穴は半分の工具）。本体の両わきの列の穴の数＝マチの下の列＋角 1＋マチの背の列（同じ数で縫い合わせる）。
+ * ==================================================================================== */
+
+/** 財布の工房の寸法欄（よく変える順）。min・max は COINBOX_SIZE */
+export function coinboxSizeFields() {
+  const f = (key, label, step, note = '') => ({ key, label, min: COINBOX_SIZE[key][0], max: COINBOX_SIZE[key][1], step, note });
+  return [
+    f('L', '箱の長さ', 0.5, 'リング穴の並ぶ向き（Micro5 は 105）'),
+    f('base', '底', 0.5, '前の端〜背の折り。マチの板の幅は 底−折り代'),
+    f('back', '背', 0.5, 'マチの背の側の高さは 背−0.5'),
+    f('lid', 'ふた', 0.5, '背の上〜先。ホックまで届かない長さのときは届くまで伸ばす'),
+    f('gusF', 'マチの高さ（前）', 0.5, '前板の口の両わきは 帯＋重ね＋これ＋2'),
+    f('tabH', '口の真ん中の高さ', 0.5, '両わきより高くする分'),
+    f('snapFromTip', 'ホックの頭（ふたの先から）', 0.1),
+    f('studFromEnd', 'ホックの足（帯の端から）', 0.1),
+    f('snapFromSide', 'ホックの位置（箱の端から）', 0.5),
+    f('strip', 'リング穴の帯（端〜縫い）', 0.5),
+    f('corner', '角の丸み', 0.5),
+    f('lidRoundD', 'ふたの先の丸み', 0.1, '両わきで短くなる長さ'),
+    f('stitchInset', '縫い線（縁から）', 0.1),
+  ];
+}
+
+/** 直線・円弧（['A', 中心 x, 中心 y, 終点 x, 終点 y]・短いほうへ回る）・ベジェ（['C', 制御点 1, 制御点 2, 終点]）の列から N's CAD のパス */
+function cbPath(cmds, closed = true) {
+  const nodes = []; let cur = null;
+  const add = (x, y) => { const n = pathNode(x, y); nodes.push(n); cur = n; return n; };
+  for (const c of cmds) {
+    if (c[0] === 'C') { cur.outX = c[1]; cur.outY = c[2]; const nd = add(c[5], c[6]); nd.inX = c[3]; nd.inY = c[4]; continue; }
+    if (c[0] !== 'A') { if (!cur || Math.hypot(cur.x - c[1], cur.y - c[2]) > 1e-9) add(c[1], c[2]); continue; }
+    const [, cx, cy, x, y] = c, r = Math.hypot(cur.x - cx, cur.y - cy), a0 = Math.atan2(cur.y - cy, cur.x - cx);
+    let d = Math.atan2(y - cy, x - cx) - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    if (r < 1e-9 || Math.abs(d) < 1e-9) { add(x, y); continue; }
+    const n = Math.max(1, Math.ceil(Math.abs(d) / (Math.PI / 2) - 1e-9)), st = d / n, k = 4 / 3 * Math.tan(st / 4) * r;
+    for (let i = 1; i <= n; i++) {
+      const b0 = a0 + st * (i - 1), b1 = a0 + st * i; cur.outX = cur.x - Math.sin(b0) * k; cur.outY = cur.y + Math.cos(b0) * k;
+      const nd = i === n ? add(x, y) : add(cx + r * Math.cos(b1), cy + r * Math.sin(b1)); nd.inX = nd.x + Math.sin(b1) * k; nd.inY = nd.y - Math.cos(b1) * k;
+    }
+  }
+  if (closed && nodes.length > 1 && Math.hypot(nodes[0].x - cur.x, nodes[0].y - cur.y) < 1e-6) { nodes[0].inX = cur.inX; nodes[0].inY = cur.inY; nodes.pop(); }
+  return { type: 'path', closed, nodes };
+}
+const cbCircle = (cx, cy, r) => ({ type: 'circle', cx, cy, r });
+const cbMovePath = (s, dx, dy) => s.type === 'circle' ? { ...s, cx: s.cx + dx, cy: s.cy + dy } : { ...s, nodes: s.nodes.map(n => ({ ...n, x: n.x + dx, y: n.y + dy, inX: n.inX + dx, inY: n.inY + dy, outX: n.outX + dx, outY: n.outY + dy })) };
+const cbR1 = x => Math.round(x * 10) / 10;
+/** 上から下へ pitch おきの位置（top から始めて lo 以上の所まで） */
+const cbDown = (top, lo, pitch) => { const out = []; for (let y = top; y >= lo - 1e-9; y -= pitch) out.push(y); return out; };
+
+/** 型紙の計画：部品ごとの輪郭（部品の左上を 0,0）・切り抜き・折り線・印・縫いの列（穴の位置） */
+export function coinboxPatternPlan(input = {}) {
+  const p = coinboxParams(input), C = coinboxClosed(p), deg = a => +(a * 180 / Math.PI).toFixed(1);
+  const L = p.L, r = p.corner, ins = p.stitchInset, pitch = p.stitchPitch, gm = p.gm;
+  const parts = [];
+  /* マチの縫いの列（先に決める：本体と前板の列の穴の数をそろえる） */
+  const Wg = p.gusW + 2 * gm;
+  const gBack = cbDown(gm + p.gusB, gm + 1, pitch);                                   /* 背の側：上の端から下へ */
+  const gFront = [...cbDown(gm + p.gusF - 2.1, gm + 1, pitch), gm];                  /* 前の側：上の端の 2.1 mm 下から下へ＋下の折りの角 */
+  const nBot = Math.max(2, Math.floor((p.gusW - 6) / pitch + 1e-9) + 1), botX0 = gm + p.gusW / 2 - (nBot - 1) / 2 * pitch;
+  const gBot = Array.from({ length: nBot }, (_, i) => botX0 + i * pitch);
+  /* 本体（底・背・ふた） */
+  const Lb = p.bodyLen, d = p.lidRoundD, w = p.lidRoundW, rt = r;
+  const A = [Lb - d, rt], B = [Lb - rt, w], phi = Math.atan2(B[1] - A[1], B[0] - A[0]), off = [rt * Math.sin(phi), -rt * Math.cos(phi)];
+  const P1 = [A[0] + off[0], A[1] + off[1]], P2 = [B[0] + off[0], B[1] + off[1]];
+  const body = cbPath([['M', r, 0], ['L', Lb - d, 0], ['A', A[0], A[1], P1[0], P1[1]], ['L', P2[0], P2[1]], ['A', B[0], B[1], Lb, w], ['L', Lb, L - w],
+    ['A', B[0], L - B[1], P2[0], L - P2[1]], ['L', P1[0], L - P1[1]], ['A', A[0], L - A[1], Lb - d, L], ['L', r, L], ['A', r, L - r, 0, L - r], ['L', 0, r], ['A', r, r, r, 0]]);
+  const nBody = gBot.length + 1 + gBack.length, u0 = p.hinge + 0.5;
+  const bodyRow = v => Array.from({ length: nBody }, (_, i) => ({ x: u0 + i * pitch, y: v }));
+  parts.push({ id: 'body', name: '本体（底・背・ふた）', t: p.tBody, w: Lb, h: L, outline: body,
+    cuts: p.studXs.map(v => cbCircle(Lb - p.snapFromTip, v, p.snapR)),
+    marks: [cbCircle(p.strip, ins, 0.45), cbCircle(p.strip, L - ins, 0.45)],
+    folds: [{ x1: p.base, y1: 0, x2: p.base, y2: L, deg: deg(Math.PI - C.ab) }, { x1: p.base + p.back, y1: 0, x2: p.base + p.back, y2: L, deg: deg(C.ab) }],
+    rows: [bodyRow(ins), bodyRow(L - ins)] });
+  /* 前板（リング穴の帯つき）：x＝Fmax − 帯の端からの長さ */
+  const Fmax = p.frontTop + p.tabH, X0 = p.tabH, xc = L / 2, fw = L * 0.156, tw = L * 0.095;
+  const tab = p.tabH > 0.01 ? [['L', X0, xc + fw + tw], ['C', X0, xc + fw + tw / 2, 0, xc + fw + tw / 2, 0, xc + fw], ['L', 0, xc - fw], ['C', 0, xc - fw - tw / 2, X0, xc - fw - tw / 2, X0, xc - fw - tw]] : [];
+  const front = cbPath([['M', X0, 0], ['L', Fmax - r, 0], ['A', Fmax - r, r, Fmax, r], ['L', Fmax, L - r], ['A', Fmax - r, L - r, Fmax - r, L], ['L', X0, L], ...tab, ['L', X0, 0]]);
+  const nStrip = Math.max(2, Math.floor((L - 2 * (ins + 2.5)) / pitch + 1e-9) + 1), v0 = L / 2 - (nStrip - 1) / 2 * pitch;
+  const sSide = Array.from({ length: gFront.length }, (_, i) => p.frontTop - 2.2 - i * pitch);
+  parts.push({ id: 'front', name: '前板（リング穴の帯つき）', t: p.tFront, w: Fmax, h: L, outline: front,
+    cuts: [...p.ringXs.map(v => cbCircle(Fmax - p.ringFromEnd, v, p.ringR)), ...p.studXs.map(v => cbCircle(Fmax - p.studFromEnd, v, p.studR))],
+    marks: [cbCircle(Fmax - p.strip, ins, 0.45), cbCircle(Fmax - p.strip, L - ins, 0.45)],
+    folds: [{ x1: Fmax - p.hinge, y1: 0, x2: Fmax - p.hinge, y2: L, deg: deg(C.af) }],
+    rows: [Array.from({ length: nStrip }, (_, i) => ({ x: Fmax - p.strip, y: v0 + i * pitch })), ...[ins, L - ins].map(v => sSide.map(s => ({ x: Fmax - s, y: v })))] });
+  /* マチ（左右 2 枚）。上の辺は、背の側の折り代の上から前の側（折り代の 1 mm 内まで）へ S の字で上がる */
+  const HB = gm + p.gusB, HF = gm + p.gusF, ax = gm, bx = Wg - gm + 1, k = 0.571;
+  const gus = flip => {
+    const X = x => flip ? Wg - x : x;
+    const cmds = [['M', X(0), gm], ['L', X(gm), gm], ['L', X(gm), 0], ['L', X(Wg - gm), 0], ['L', X(Wg - gm), gm], ['L', X(Wg), gm], ['L', X(Wg), HF], ['L', X(bx), HF],
+      ['C', X(ax + (bx - ax) * k + 0.11), HF, X(ax + (bx - ax) * k), HB + (HF - HB) * 0.077, X(ax), HB], ['L', X(0), HB], ['L', X(0), gm]];
+    return cbPath(cmds);
+  };
+  for (const [id, side, flip] of [['gussetL', '左', false], ['gussetR', '右', true]]) {
+    const X = x => flip ? Wg - x : x;
+    parts.push({ id, name: `マチ（${side}）`, t: p.tGusset, w: Wg, h: Math.max(HF, HB), outline: gus(flip), cuts: [], marks: [],
+      folds: [{ x1: X(gm), y1: gm, x2: X(gm), y2: HB, deg: 90, inner: false }, { x1: X(Wg - gm), y1: gm, x2: X(Wg - gm), y2: HF, deg: 90, inner: false }, { x1: X(gm), y1: gm, x2: X(Wg - gm), y2: gm, deg: 90, inner: false },
+        { x1: X(gm + p.gusW / 2), y1: gm, x2: X(gm + p.gusW / 2), y2: (HB + HF) / 2, deg: 180, inner: true }],
+      rows: [gBack.map(y => ({ x: X(ins), y })), gFront.map(y => ({ x: X(Wg - ins), y })), gBot.map(x => ({ x: X(x), y: ins }))] });
+  }
+  const notes = [
+    `本体 ${cbR1(Lb)} × ${cbR1(L)}（底 ${cbR1(p.base)}・背 ${cbR1(p.back)}・ふた ${cbR1(p.lid)}）。前板 ${cbR1(Fmax)} × ${cbR1(L)}（帯 ${p.strip}・リング穴 ${p.rings} つ ${cbR1(p.ringPitch)} mm おき）。マチ ${cbR1(Wg)} × ${cbR1(Math.max(HF, HB))}（2 枚・左右を写した形）`,
+    `組み方：前板の帯（端から ${p.strip} mm の縫い）を底の前の端に重ねて縫う。マチは両わきと下の ${gm} mm を外へ折り、背・前板・底の両わきに縫う（本体の両わきの穴 ${nBody}＝マチの下 ${gBot.length}＋角 1＋背 ${gBack.length}）`,
+    `ホック：ふたの先から ${p.snapFromTip} mm（頭）・前板の帯の端から ${cbR1(p.studFromEnd)} mm（足）・箱の端から ${cbR1(p.snapFromSide)} mm`,
+  ];
+  return { p, closed: C, parts, notes, rows: [['body', 'front', ['gussetL', 'gussetR']]] };
+}
+
+/** コインボックスリフィルの型紙の文書。返り値：{ doc, summary, notes, holes } */
+export function buildCoinboxPatternDoc(input = {}, { tools = defaultTools(), gap = 10 } = {}) {
+  const plan = coinboxPatternPlan(input), { p } = plan, doc = newDoc(); doc.tools = tools;
+  const dia = tools.filter(t => t.kind === 'diamond' && Math.abs(t.pitch - p.stitchPitch) < 0.03);
+  const tool = dia.find(t => /half/.test(t.id)) || dia[0] || tools.find(t => t.kind === 'diamond') || tools[0];   /* 菱目の既定はピッチ 3.95・穴は半分の工具（2026-12-17） */
+  let sn = 1, pn = 1, hn = 1; const sid = () => 's' + sn++;
+  const summary = [], top = 14;
+  const place = (pt, x, y) => {
+    const mv = (px, py) => ({ x: px + x, y: py + y });
+    const outline = { id: sid(), layer: 'pattern', ...cbMovePath(pt.outline, x, y) }; doc.shapes.push(outline);
+    const cuts = pt.cuts.map(c => { const s = { id: sid(), layer: 'pattern', ...cbMovePath(c, x, y) }; doc.shapes.push(s); return s.id; });
+    for (const m of pt.marks) doc.shapes.push({ id: sid(), layer: 'guide', ...cbMovePath(m, x, y) });
+    doc.parts.push({ id: pt.id, name: pt.name, thickness: pt.t, shapeIds: [outline.id, ...cuts], color: null, order: 1, role: 'coinbox-' + pt.id });
+    doc.shapes.push({ id: sid(), layer: 'guide', type: 'text', x: x + 3, y: y + Math.min(pt.h - 2, 9), text: `${pt.name} ${cbR1(pt.w)}×${cbR1(pt.h)}`, sizeMm: 2.5, angleDeg: 0 });
+    for (const f of pt.folds) { const a = mv(f.x1, f.y1), b = mv(f.x2, f.y2); doc.shapes.push({ id: sid(), layer: 'pattern', type: 'fold', x1: a.x, y1: a.y, x2: b.x, y2: b.y, angleDeg: f.deg || 180, partId: pt.id, inner: f.inner !== false }); }
+    let holeN = 0;
+    for (const row of pt.rows) {
+      if (row.length < 2) continue;
+      const pts = row.map(q => mv(q.x, q.y)), sh = { id: sid(), layer: 'guide', type: 'polyline', closed: false, points: pts }; doc.shapes.push(sh);
+      const Ls = arcLength(sh), path = { id: 'p' + pn++, shapeIds: [sh.id], reversed: false, closed: false, segments: [{ from: 0, to: Ls, toolId: tool.id, pitch: p.stitchPitch, mode: 'manual' }], mark: 'tool' }; doc.paths.push(path);
+      let s = 0;
+      pts.forEach((q, i) => {
+        if (i) s += Math.hypot(q.x - pts[i - 1].x, q.y - pts[i - 1].y);
+        const a = pts[Math.min(i, pts.length - 2)], b = pts[Math.min(i, pts.length - 2) + 1], ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+        doc.holes.push({ id: 'h' + hn++, pathId: path.id, s: cbClamp(s, 0, Ls), x: q.x, y: q.y, angleDeg: ang + (tool.angleDeg || 0), toolId: tool.id, mark: 'tool' }); holeN++;
+      });
+    }
+    summary.push({ id: pt.id, name: pt.name, w: cbR1(pt.w), h: cbR1(pt.h), t: pt.t, holes: holeN, x, y });
+  };
+  let x = 0;
+  for (const item of plan.rows[0]) {
+    const ids = Array.isArray(item) ? item : [item]; let y = top, colW = 0;
+    for (const id of ids) { const pt = plan.parts.find(q => q.id === id); place(pt, x, y); y += pt.h + gap; colW = Math.max(colW, pt.w); }
+    x += colW + gap;
+  }
+  const head = `コインボックスリフィル（Micro5・BOX 型）の型紙：箱の長さ ${cbR1(p.L)} mm・本体 ${cbR1(p.bodyLen)}（底 ${cbR1(p.base)}・背 ${cbR1(p.back)}・ふた ${cbR1(p.lid)}）・角 R${p.corner}・菱目 ${p.stitchPitch} mm・縁から ${p.stitchInset} mm`;
+  doc.shapes.push({ id: sid(), layer: 'guide', type: 'text', x: 0, y: 5, text: head, sizeMm: 3.5, angleDeg: 0 });
+  doc.walletStudio = { tpl: 'coinbox-refill', params: p };
+  return { doc, summary, notes: plan.notes, holes: doc.holes.length };
 }

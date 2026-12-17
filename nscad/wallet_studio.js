@@ -6,7 +6,23 @@ import { buildBifoldPatternDoc, buildGatePatternDoc, buildTriPatternDoc, buildNp
 import { gateParams, gateParts, gateMesh, GATE_SIZE } from './cardcase_gate.js';
 import { triParams, triParts, triMesh, TRI_SIZE } from './cardcase_tri.js';
 import { npadParams, npadParts, npadMesh, NPAD_SIZE, npadDefaults } from './npad.js';
-import { coinboxParams, coinboxParts, coinboxMesh } from './coinbox_refill.js';
+import { coinboxParams, coinboxParts, coinboxMesh, coinboxSizeFields, buildCoinboxPatternDoc } from './coinbox_refill.js';
+import { ncaseParams, ncaseParts, ncaseMesh, ncaseSizeFields, buildNcasePatternDoc } from './ncase.js';
+import { nthroughParams, nthroughParts, nthroughMesh, nthroughSizeFields, buildNthroughPatternDoc } from './nthrough.js';
+import { nclassicParams, nclassicParts, nclassicMesh, nclassicSizeFields, buildNclassicPatternDoc } from './nclassic.js';
+import { nwalletParams, nwalletParts, nwalletMesh, nwalletSizeFields, buildNwalletPatternDoc } from './nwallet.js';
+
+/* N シリーズを同じ仕組みで動かす（2026-12-18 事業主「寸法は変更できるように作り込んでいるか？型紙にへんかんできるようにしているか？」）。
+ *  params／parts／mesh は各部品の書き出しそのまま。fields＝寸法欄の一覧（[{key,label,min,max,step,note}]）、pattern＝型紙を作る関数。無いものは null（欄・型紙は「準備中」）。
+ *  preset は判型の違い（N-Classic の A6／mini6）。 */
+export const WS_GEN = {
+  'coinbox-refill': { params: coinboxParams, parts: coinboxParts, mesh: coinboxMesh, fields: coinboxSizeFields, pattern: buildCoinboxPatternDoc },
+  'ncase2': { params: ncaseParams, parts: ncaseParts, mesh: ncaseMesh, fields: ncaseSizeFields, pattern: buildNcasePatternDoc },
+  'nthrough-mini6': { params: nthroughParams, parts: nthroughParts, mesh: nthroughMesh, fields: nthroughSizeFields, pattern: buildNthroughPatternDoc },
+  'nclassic-a6': { params: nclassicParams, parts: nclassicParts, mesh: nclassicMesh, fields: nclassicSizeFields, pattern: buildNclassicPatternDoc, preset: { size: 'a6' } },
+  'nclassic-mini6': { params: nclassicParams, parts: nclassicParts, mesh: nclassicMesh, fields: nclassicSizeFields, pattern: buildNclassicPatternDoc, preset: { size: 'mini6' } },
+  'nwallet-micro5': { params: nwalletParams, parts: nwalletParts, mesh: nwalletMesh, fields: nwalletSizeFields, pattern: buildNwalletPatternDoc },
+};
 
 export const WS_TEMPLATES = [
   { id: 'card4-coin', name: '二つ折り：カード4段＋小銭入れ', note: '手本：N\'s factory のハーフウォレット', set: { slots: 4, coin: true, coinType: 'flap' } },
@@ -16,7 +32,12 @@ export const WS_TEMPLATES = [
   { id: 'gate-card6', kind: 'gate', name: '観音開きのカード入れ（4面）', note: '名刺の窓6つ・紙の窓1つ・パスポート2冊。立体・革の色・型紙まで（面の幅と高さを変えられる）', set: {} },
   { id: 'tri-card3', kind: 'tri', name: '三つ折りのカード入れ（3 面）', note: 'カード 3 枚（左右は窓付き・真ん中は IC）・ベルトとホック。立体・革の色・型紙まで（面の幅と高さを変えられる）', set: {} },
   { id: 'npad-micro5', kind: 'npad', name: 'N-Pad（Micro5 のシステム手帳）', note: 'フラップ・リング・ペン差し（外側／内側／なし）。立体と PNG まで（型紙は準備中）', set: {} },
-  { id: 'coinbox-refill', kind: 'coinbox', name: 'コインボックスリフィル（Micro5・BOX 型）', note: '本体（底・背・ふた）・前板（リング穴の帯つき）・左右のマチ・ホック 2 つ。立体の開け閉めと革の色まで（大きさは手本のまま・型紙は準備中）', set: {} },
+  { id: 'coinbox-refill', kind: 'coinbox', name: 'コインボックスリフィル（Micro5・BOX 型）', note: '本体（底・背・ふた）・前板（リング穴の帯つき）・左右のマチ・ホック 2 つ。立体・革の色・寸法・型紙まで', set: {} },
+  { id: 'ncase2', kind: 'gen', name: 'N-case2（ラウンドジップ・Micro5）', note: '表革・内装・マチ（ファスナー）。立体・革の色・寸法・型紙まで', set: {} },
+  { id: 'nthrough-mini6', kind: 'gen', name: 'N-through（mini6・窓つき）', note: '表革・内装・窓の透明シート。立体・革の色・寸法・型紙まで', set: {} },
+  { id: 'nclassic-a6', kind: 'gen', name: 'N-Classic（A6）', note: '表革・内装・ポケット・スポンジの芯材 3 mm。立体・革の色・寸法・型紙まで', set: {} },
+  { id: 'nclassic-mini6', kind: 'gen', name: 'N-Classic（mini6）', note: '表革・内装・ポケット・スポンジの芯材 3 mm。立体・革の色・寸法・型紙まで', set: {} },
+  { id: 'nwallet-micro5', kind: 'gen', name: 'N-wallet（Micro5・フラップ）', note: '表革・内装・ホック。立体・革の色・寸法・型紙まで', set: {} },
 ];
 const CSS = `
 .ws{display:flex;height:100%;min-height:560px;background:#16171a;color:#e8e4dc;font:13px/1.5 system-ui,'Yu Gothic UI',sans-serif}
@@ -70,7 +91,7 @@ export function createWalletStudio(root, opts = {}) {
   const doc = root.ownerDocument, el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); } for (const c of kids) e.append(c); return e; };
   const textures = opts.textures || [], base = opts.base || './', stitchColors = (opts.stitchColors || []).filter(c => c.hex);
   const defTex = textures.find(t => t.id === 'kw163434683') ? 'kw163434683' : (textures[0] && textures[0].id);
-  const state = { tpl: WS_TEMPLATES[0].id, params: { panelW: 93.5, height: 100, spineOut: 28, corner: 5, bulgeTop: 0, bulgeBottom: 0, bulgeSide: 0, spineBlend: 40, coinType: 'flap', boxDir: 'v', boxDepth: 12, slots: 4, coin: true, cards: true }, gate: { panelW: 105, height: 141 }, tri: { W: 70, height: 95 }, npad: { penHolder: 'out', ...Object.fromEntries(Object.keys(NPAD_SIZE).map(k => [k, npadDefaults()[k]])) }   /* 大きさの欄に初めから手本の数字を出す（無いと欄が空になる） */, thick: {}, leather: {}, thread: '#F0EADE', theta: 45, selected: null, cam: { yaw: 0.2, pitch: 0.75, fit: 0.8, fov: 0.5 } };
+  const state = { tpl: WS_TEMPLATES[0].id, params: { panelW: 93.5, height: 100, spineOut: 28, corner: 5, bulgeTop: 0, bulgeBottom: 0, bulgeSide: 0, spineBlend: 40, coinType: 'flap', boxDir: 'v', boxDepth: 12, slots: 4, coin: true, cards: true }, gate: { panelW: 105, height: 141 }, tri: { W: 70, height: 95 }, gen: {}, npad: { penHolder: 'out', ...Object.fromEntries(Object.keys(NPAD_SIZE).map(k => [k, npadDefaults()[k]])) }   /* 大きさの欄に初めから手本の数字を出す（無いと欄が空になる） */, thick: {}, leather: {}, thread: '#F0EADE', theta: 45, selected: null, cam: { yaw: 0.2, pitch: 0.75, fit: 0.8, fov: 0.5 } };
   if (!doc.getElementById('ws-css')) doc.head.append(el('style', { id: 'ws-css' }, CSS));
 
   /* ---- 左：手順 ---- */
@@ -111,11 +132,14 @@ export function createWalletStudio(root, opts = {}) {
   const isNpad = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'npad';   /* N-Pad（npad.js）。型紙は wallet_pattern.js の buildNpadPatternDoc（手本：N-Pad W の 11 枚） */
   const npadIn = () => ({ ...state.npad, ...state.thick });
   const isCoinbox = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'coinbox';   /* コインボックスリフィル（coinbox_refill.js）・大きさは手本のまま、厚みだけ */
-  const cbIn = () => ({ ...state.thick });
-  const partsOf = () => isCoinbox() ? coinboxParts() : isNpad() ? npadParts(npadIn()) : isTri() ? triParts() : isGate() ? gateParts() : bifoldParts(state.params);
+  const genOf = () => WS_GEN[state.tpl] || null;
+  const isGen = () => (WS_TEMPLATES.find(t => t.id === state.tpl) || {}).kind === 'gen';   /* N シリーズ（WS_GEN）：寸法は state.gen[ひな形]（変えたものだけ）＋判型＋厚み */
+  const genIn = () => ({ ...((genOf() || {}).preset || {}), ...(state.gen[state.tpl] || {}), ...state.thick });
+  const cbIn = () => genIn();
+  const partsOf = () => isGen() ? genOf().parts(genIn()) : isCoinbox() ? coinboxParts() : isNpad() ? npadParts(npadIn()) : isTri() ? triParts() : isGate() ? gateParts() : bifoldParts(state.params);
   const gateIn = () => ({ ...state.gate, ...state.thick });   /* 観音開きは自分の大きさ（state.gate）と厚みだけ（財布の大きさを混ぜない） */
-  const paramsOf = input => isCoinbox() ? coinboxParams(cbIn()) : isNpad() ? npadParams(npadIn()) : isTri() ? triParams(triIn()) : isGate() ? gateParams(gateIn()) : bifoldParams(input);
-  const meshOf = (input, th) => isCoinbox() ? coinboxMesh(cbIn(), th) : isNpad() ? npadMesh(npadIn(), th) : isTri() ? triMesh(triIn(), th) : isGate() ? gateMesh(gateIn(), th) : bifoldMesh(input, th);
+  const paramsOf = input => isGen() ? genOf().params(genIn()) : isCoinbox() ? coinboxParams(cbIn()) : isNpad() ? npadParams(npadIn()) : isTri() ? triParams(triIn()) : isGate() ? gateParams(gateIn()) : bifoldParams(input);
+  const meshOf = (input, th) => isGen() ? genOf().mesh(genIn(), th) : isCoinbox() ? coinboxMesh(cbIn(), th) : isNpad() ? npadMesh(npadIn(), th) : isTri() ? triMesh(triIn(), th) : isGate() ? gateMesh(gateIn(), th) : bifoldMesh(input, th);
 
   /* ---- ① ひな形 ---- */
   function buildTemplates() {
@@ -133,7 +157,20 @@ export function createWalletStudio(root, opts = {}) {
   };
   function buildSize() {
     sizeBox.innerHTML = '';
-    if (isCoinbox()) { const q = coinboxParams(cbIn()); sizeBox.append(el('p', { class: 'ws-note' }, `手本の型紙（2026-12-12）のまま：箱の長さ ${q.L} mm・本体の全長 ${q.bodyLen} mm（底 ${q.base}・背 ${q.back}）・前板 ${q.frontTop + q.tabH} mm（口の真ん中）・マチ ${q.gusW + 2 * q.gm} × ${q.gusF + q.gm} mm。リング穴 ${q.rings} つ（${q.ringPitch} mm おき・Micro5）`)); return; }
+    if (genOf()) {   /* N シリーズ・コインボックス：寸法欄は各部品の xxxSizeFields()。欄の数字は今の寸法（変えたものだけ覚える・ほかは手本から求めた値のまま） */
+      const g = genOf(), fields = g.fields ? g.fields() : null, q = g.params(genIn());
+      if (!fields) { sizeBox.append(el('p', { class: 'ws-note', 'data-ws': 'genSizeLater' }, '寸法を変える欄は準備中です（いまは手本の寸法のまま・厚みは③で変えられる）')); return; }
+      const mine = state.gen[state.tpl] || (state.gen[state.tpl] = {});
+      for (const fd of fields) {
+        const cur = Number(q[fd.key]), shown = Number.isFinite(cur) ? Math.round(cur * 100) / 100 : '';
+        const inp = el('input', { type: 'number', 'data-ws': fd.key, min: String(fd.min), max: String(fd.max), step: String(fd.step || 0.5), value: String(shown) });
+        inp.onchange = () => { const v = Number(inp.value); if (!(v >= fd.min && v <= fd.max)) { inp.value = String(shown); return; } mine[fd.key] = v; state.cam = { ...state.cam, fit: 0 }; recenter = true;
+          buildAll(); const again = sizeBox.querySelector(`[data-ws="${fd.key}"]`); if (again) again.focus(); };
+        sizeBox.append(el('div', {}, el('div', { class: 'ws-row' }, el('label', {}, fd.label), inp), fd.note ? el('p', { class: 'ws-note' }, fd.note) : ''));
+      }
+      sizeBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'genReset', onclick: () => { state.gen[state.tpl] = {}; state.cam = { ...state.cam, fit: 0 }; recenter = true; buildAll(); } }, '手本の寸法に戻す')));
+      return;
+    }
     if (isNpad()) {   /* N-Pad：手本は Micro5 N-Pad W の型紙（高さ 125・表表紙 78・背 40・裏表紙 82・フラップ 67） */
       const q = npadParams(npadIn()), o = state.npad, R = k => NPAD_SIZE[k];
       sizeBox.append(num('高さ', 'height', ...R('height'), 0.5, o, '手本の型紙は 125 mm。ペンが上に出る長さは、ペンの長さ − 高さ'),
@@ -167,6 +204,7 @@ export function createWalletStudio(root, opts = {}) {
   /* ---- ③ パーツ ---- */
   function buildParts() {
     partsBox.innerHTML = '';
+    if (isGen()) { partsBox.append(el('p', { class: 'ws-note' }, '革の厚みは下の一覧で変えられます。部品ごとに革の色を選べます')); return; }
     if (isCoinbox()) { partsBox.append(el('p', { class: 'ws-note' }, '本体 1 枚が底→背→ふたと続き、前板（リング穴の帯つき）を底の前の端に重ねて縫う。左右のマチは両わきと下の 5 mm を外へ折って縫い、閉じると真ん中で内へ V に折れる。開け閉めのつまみの前半で前板と背、後半でふたが動く')); return; }
     if (isNpad()) {
       const ph = el('select', { 'data-ws': 'penHolder' });
@@ -230,7 +268,14 @@ export function createWalletStudio(root, opts = {}) {
   function buildPattern() {
     patBox.innerHTML = '';
     secBtn.style.display = isGate() || isTri() ? 'none' : ''; if (isNpad()) secBtn.style.display = 'none'; penView.style.display = isNpad() ? '' : 'none'; if ((isGate() || isTri() || isNpad()) && state.overlay === 'section') showOverlay(null);
-    if (isCoinbox()) { secBtn.style.display = 'none'; if (state.overlay) showOverlay(null); patBox.append(el('p', { class: 'ws-note', 'data-ws': 'coinboxPatLater' }, 'コインボックスリフィルの型紙は準備中です（いまは立体の開け閉めと革の色・PNG）')); return; }
+    if (genOf()) {   /* N シリーズ・コインボックス：型紙は各部品の buildXxxPatternDoc。型紙は N-Pad と同じくオーナーだけ（2026-12-16 事業主決定A「型紙だけすぐ隠す」にならう） */
+      secBtn.style.display = 'none'; penView.style.display = 'none'; if (state.overlay === 'section') showOverlay(null);
+      if (!genOf().pattern || !opts.isOwner?.()) { if (state.overlay === 'pattern') showOverlay(null); patBox.append(el('p', { class: 'ws-note', 'data-ws': 'genPatLater' }, 'この作品の型紙は準備中です（いまは立体と革の色・PNG）')); return; }
+      patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn main', 'data-ws': 'patView', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る')));
+      if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'patOpen', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
+      const q = paramsOf(state.params); patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + (q.stitchPitch || 3.95) + ' mm）。②で寸法を変えると型紙も変わる'));
+      return;
+    }
     /* 観音開き・三つ折り・N-Pad は断面図がまだ無い（型紙の下見は出せる） */
     if (isNpad() && !opts.isOwner?.()) { if (state.overlay === 'pattern') showOverlay(null); patBox.append(el('p', { class: 'ws-note', 'data-ws': 'npadPatLater' }, 'N-Pad の型紙は準備中です（いまは立体と PNG だけ）')); return; }   /* 型紙は応援の金額で分ける仕組みができてから出す（事業主 2026-12-16 決定A「型紙だけすぐ隠す」）。オーナーには出す（同日「自分は使いたい」） */
     const view = el('button', { class: 'ws-btn main', 'data-ws': 'patView', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
@@ -238,7 +283,7 @@ export function createWalletStudio(root, opts = {}) {
     if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'patOpen', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
     patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + paramsOf(state.params).stitchPitch + ' mm・縁から ' + (isNpad() ? 2 : 2.5) + ' mm）。重ねて縫う部品どうしで穴の位置がそろう' + (isNpad() ? '。手本は N-Pad W の型紙。格子（N-Patch）は緑の線。ペン差し（H）は両端を重ねて、裏表紙の小口の縫いに一緒に縫い込む' : isGate() ? '。内装の窓は、内装の中の線（一緒に抜く）' : isTri() ? '。三つ折りの縫いは縁から 3 mm。取り出し用の窓は、窓の面の中の線（一緒に抜く）' : '')));
   }
-  const patternDoc = () => isNpad() ? buildNpadPatternDoc(npadIn(), { tools: opts.tools }) : isTri() ? buildTriPatternDoc(triIn(), { tools: opts.tools }) : isGate() ? buildGatePatternDoc(gateIn(), { tools: opts.tools }) : buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });   /* 観音開きは手本の寸法のまま・厚みだけ渡す（立体と同じ） */
+  const patternDoc = () => genOf() && genOf().pattern ? genOf().pattern(genIn(), { tools: opts.tools }) : isNpad() ? buildNpadPatternDoc(npadIn(), { tools: opts.tools }) : isTri() ? buildTriPatternDoc(triIn(), { tools: opts.tools }) : isGate() ? buildGatePatternDoc(gateIn(), { tools: opts.tools }) : buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });   /* 観音開きは手本の寸法のまま・厚みだけ渡す（立体と同じ） */
   /* 型紙の下見（SVG）：輪郭＝黒、折り線＝黄の破線、縫い線＝灰、穴＝赤の短い線（菱目の向き）、ホック＝丸 */
   function renderPattern() {
     const r = patternDoc(), d = r.doc, ns = 'http://www.w3.org/2000/svg';
@@ -352,8 +397,17 @@ export function createWalletStudio(root, opts = {}) {
       if (state.overlay === 'pattern') renderPattern();   /* 大きさを変えたら型紙の下見も作り直す */
       busy = false; if (again) { again = false; redraw(); } return;
     }
+    if (isGen()) {
+      const c = genOf().mesh(genIn(), Math.PI).info;
+      info.append(el('span', {}, '閉じた厚み ', el('b', {}, c.closedThickness + ' mm')));
+      if (c.closedWidth) info.append(el('span', {}, '閉じた幅 ', el('b', {}, c.closedWidth + ' mm')));
+      if (c.width && c.height) info.append(el('span', {}, '表革を開いた大きさ ', el('b', {}, `${c.width} × ${c.height} mm`)));
+      if (state.overlay === 'pattern') renderPattern();
+      busy = false; if (again) { again = false; redraw(); } return;
+    }
     if (isCoinbox()) {
       const c = coinboxMesh(cbIn(), Math.PI).info;
+      if (state.overlay === 'pattern') renderPattern();
       info.append(el('span', {}, '閉じた厚み ', el('b', {}, c.closedThickness + ' mm')), el('span', {}, '閉じた所：前板の起き上がり ', el('b', {}, c.frontDeg + '°'), '・背の倒れ ', el('b', {}, c.backDeg + '°')), el('span', {}, 'マチの V の折れ ', el('b', {}, c.gussetDent + ' mm'), '（閉じた所・内へ）'), el('span', { class: 'ws-note' }, '開け閉め：つまみの前半で前板と背、後半でふたが動く。マチは革の幅のまま、上の端が近づいた分だけ内へ折れる'));
       busy = false; if (again) { again = false; redraw(); } return;
     }
@@ -386,6 +440,8 @@ export function createWalletStudio(root, opts = {}) {
     if (isNpad()) { const q = npadParams(npadIn()), c = npadMesh(npadIn(), Math.PI).info; lines.push(`寸法：開いた表革 ${q.s.end.toFixed(1)} × ${q.height} mm ／ 表表紙 ${q.frontW}・背 ${q.spineW}・裏表紙 ${q.backW}・フラップ ${q.flapLen} mm ／ 閉じた厚み ${c.closedThickness} mm ／ リング ${q.ringIn} mm`);
       if (q.penHolder !== 'none') lines.push(`ペン差し：${q.penHolder === 'out' ? '外側（フラップの付け根）' : '内側（裏表紙の小口の角）'} ／ ペン 長さ ${q.penL} mm・太さ ${q.penD} mm ／ 本体の高さ ${q.height} mm なので、ペンは上に約 ${Math.round(q.protrude)} mm 出ます`);
       if (c.fit && !c.fit.ok) lines.push(`注意：内側のペンは、幅 ${q.refillW} mm のノートと約 ${Math.round(-c.fit.gap)} mm 重なります（当たる）`); }
+    else if (isGen()) { const g = genOf(), q = g.params(genIn()), c = g.mesh(genIn(), Math.PI).info, fs = g.fields ? g.fields() : [];
+      lines.push('寸法：' + [...fs.slice(0, 6).map(fd => `${fd.label} ${Math.round(Number(q[fd.key]) * 10) / 10}`), `閉じた厚み ${c.closedThickness}`].join(' ／ ') + ' mm'); }
     else if (isCoinbox()) { const q = coinboxParams(cbIn()), c = coinboxMesh(cbIn(), Math.PI).info; lines.push(`寸法：箱の長さ ${q.L} mm ／ 本体の全長 ${q.bodyLen} mm（底 ${q.base}・背 ${q.back}）／ 閉じた厚み ${c.closedThickness} mm ／ リング穴 ${q.rings} つ（Micro5）`); }
     else if (isTri()) { const t = triParams(triIn()), c = triMesh(triIn(), Math.PI).info; lines.push(`寸法：面 ${t.W} × ${t.height} mm（3 枚目 ${t.W3} mm）／ 背 ${t.L1mid}・${t.L2mid} mm ／ 閉じた厚み ${c.closedThickness} mm（ベルトとホックまで ${c.allThickness} mm）`); }
     else if (isGate()) { const g = gateParams(gateIn()), c = gateMesh(gateIn(), Math.PI).info; lines.push(`寸法：見開き ${g.s.end.toFixed(1)} × ${g.height} mm ／ 面 ${g.panelW} × ${g.height} mm × 4 ／ 背 ${g.spineSide}・${g.spineCenter}・${g.spineSide} mm ／ 閉じた厚み ${c.closedThickness} mm`); }

@@ -29,9 +29,9 @@ export function nwalletDefaults() {
     rSpine: 5,              /* ※背の角の丸み（推定）。小口の壁の角の丸みは、フラップが表表紙の上に乗る高さから決める */
     rings: 5, ringPitch: 19, ringIn: 20, ringOut: 22,   /* Micro5・20 mm リング（外径 22 は推定） */
     ringUp: 20,             /* 図面：リングの鋲の中心が、背の裏表紙の側の端から 20 mm（先から 178.5） */
-    rivetV: [17, 108],      /* 図面：リングの鋲（φ5）の高さ（上の辺から） */
+    rivetV: null, rivetFromEdge: 17,   /* 図面：リングの鋲（φ5）は上下の辺から 17（高さ 125 で 17・108）。rivetV を渡せば、その高さ（上の辺から）にする */
     plateW: 15, plateL: 92.1,   /* 図面：リングの土台（内装の窓の中の四角 15 × 92.1） */
-    snapFromTip: 15, studFromEdge: 14.7, snapV: [34.5, 90.5],   /* 図面：フラップのホック（φ5）は先から 15、受け（φ3）は表表紙の小口から 14.7。高さは上から 34.5・90.5 */
+    snapFromTip: 15, studFromEdge: 14.7, snapV: null, snapFromEdge: 34.5,   /* 図面：フラップのホック（φ5）は先から 15、受け（φ3）は表表紙の小口から 14.7。高さは上下の辺から 34.5（高さ 125 で 34.5・90.5）。snapV を渡せば、その高さ */
     snapR: 2.5, studR: 1.5, rivetR: 2.5,
     winX: 36.9, winW: 60, winTop: 10, winH: 32.5,   /* 図面：内装のカード窓（内装の先から 36.9・幅 60・上下の辺から 10 あけて高さ 32.5 を 2 つ） */
     slotX: 162.5, slotW: 20, slotEnd: 10,          /* 図面：内装のリングの土台の窓（内装の先から 162.5・幅 20・上下 10 あける・両端は丸い） */
@@ -39,16 +39,40 @@ export function nwalletDefaults() {
     stitchInset: 3, stitchPitch: 3.95,   /* ※縫いは縁から 3 mm（図面の赤い穴の並びから推定）・菱目 3.95 mm */
   };
 }
-export const nwalletSize = { height: [90, 160], frontW: [30, 120], spineW: [15, 90], backW: [50, 130], flapLen: [60, 180], corner: [2, 20], tipH: [10, 120], ringIn: [8, 30], stitchInset: [1.5, 6] };
+/** 寸法の範囲（key：[最小, 最大]）。nwalletParams はこの範囲に丸める */
+export const NWALLET_SIZE = { height: [90, 160], frontW: [30, 120], spineW: [15, 90], backW: [50, 130], flapLen: [60, 180], corner: [2, 20], tipH: [10, 120], ringIn: [8, 30],
+  snapFromTip: [5, 40], studFromEdge: [5, 40], stitchInset: [1.5, 6], stitchPitch: [2, 6], tOut: [0.5, 4], tIn: [0.5, 4] };
+export const nwalletSize = NWALLET_SIZE;
+/** 工房の画面の寸法の欄（ncaseSizeFields と同じ形） */
+export function nwalletSizeFields() {
+  const f = (key, label, step, note) => ({ key, label, min: NWALLET_SIZE[key][0], max: NWALLET_SIZE[key][1], step, note });
+  return [
+    f('height', '高さ', 0.5, '上の辺から下の辺まで（型紙 125 mm）'),
+    f('frontW', '表表紙の幅', 0.5, '表革の右の端から背まで（既定 68 mm）'),
+    f('spineW', '背の幅', 0.5, '背の壁の長さ（既定 57 mm・閉じた厚みが決まる）'),
+    f('backW', '裏表紙の幅', 0.5, '閉じた幅 ≒ これ ＋ 13 mm（既定 69 mm）'),
+    f('flapLen', 'フラップの長さ', 0.5, '先から裏表紙の小口まで（かぶさり ＋ 小口の壁・既定 89.5 mm）'),
+    f('corner', '角の丸み', 0.5, '表表紙の小口の角（型紙 R10）'),
+    f('tipH', 'フラップの先の幅', 0.5, '先のまっすぐな所（型紙 53.2 mm）'),
+    f('snapFromTip', 'ホックの位置', 0.5, 'フラップの先からホックの中心まで（型紙 15 mm）'),
+    f('studFromEdge', '受けの位置', 0.5, '表表紙の小口から受けの中心まで（型紙 14.7 mm）'),
+    f('stitchInset', '縫いの位置', 0.5, '革の端から縫い線まで（既定 3 mm）'),
+    f('stitchPitch', '菱目の間隔', 0.05, '既定 3.95 mm（穴は半分の工具）'),
+    f('tOut', '表革の厚み', 0.1, 'mm'),
+    f('tIn', '内装の厚み', 0.1, 'mm（既定 1.5）'),
+  ];
+}
 
 /** 寸法と、折りに使う値（input で上書きできる） */
 export function nwalletParams(input = {}) {
   const p = { ...nwalletDefaults(), ...input };
-  for (const [k, [lo, hi]] of Object.entries(nwalletSize)) p[k] = nwClamp(Number(p[k]) || lo, lo, hi);
+  const d = nwalletDefaults();
+  for (const [k, [lo, hi]] of Object.entries(NWALLET_SIZE)) { const v = Number(p[k]); p[k] = nwClamp(p[k] !== null && p[k] !== '' && Number.isFinite(v) ? v : d[k], lo, hi); }
   p.ringOut = Math.max(p.ringOut, p.ringIn + 1);
   p.tipH = Math.min(p.tipH, p.height - 2);
-  p.snapV = (p.snapV || []).map(Number).filter(Number.isFinite);
-  p.rivetV = (p.rivetV || []).map(Number).filter(Number.isFinite);
+  const nwPair = (arr, e) => { const a = Array.isArray(arr) ? arr.map(Number).filter(v => Number.isFinite(v) && v > 0 && v < p.height) : []; return a.length ? a : [e, p.height - e]; };
+  p.snapV = nwPair(p.snapV, nwClamp(p.snapFromEdge, 5, p.height / 2 - 1)); p.rivetV = nwPair(p.rivetV, nwClamp(p.rivetFromEdge, 5, p.height / 2 - 1));
+  p.plateL = Math.min(p.plateL, p.height - 20);
   p.width = +(p.frontW + p.spineW + p.backW + p.flapLen).toFixed(2);   /* 表革の長さ（既定 283.5） */
   p.s = { front: 0, spine0: p.frontW, back0: p.frontW + p.spineW, fore: p.frontW + p.spineW + p.backW };
   p.s.end = p.s.fore + p.flapLen;
@@ -60,7 +84,7 @@ export function nwalletParams(input = {}) {
   /* 小口の壁（flapWrap）：フラップのホック（先から snapFromTip）が受け（表表紙の小口から studFromEdge）に重なる長さ。
      壁の角の丸み rFlap：壁の高さ（flapWrap − (π − 2) × rFlap）が、背の高さ ＋ 表革 1 枚 ＋ 0.3 になる丸み（フラップが表表紙の外の面に乗る） */
   p.flapGap = p.gap + p.tOut + 0.3;
-  p.flapWrap = p.flapLen - p.snapFromTip - (p.backW - p.frontW) - p.studFromEdge;
+  p.flapWrap = nwClamp(p.flapLen - p.snapFromTip - (p.backW - p.frontW) - p.studFromEdge, 5, p.flapLen - p.snapFromTip - 1);   /* 寸法の端ではホックがそろわないことがある（壁が短すぎる・長すぎる） */
   p.rFlap = nwClamp((p.flapWrap - p.flapGap) / (Math.PI - 2), 0.5, Math.max(0.5, p.flapWrap / Math.PI));
   p.closedWidth = +(p.backW + Math.max(p.rSpine, 0) + Math.max(p.rFlap, 0) + 2 * p.tOut).toFixed(1);
   p.ringS = p.s.back0 - p.ringUp;

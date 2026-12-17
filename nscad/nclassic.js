@@ -45,6 +45,24 @@ export const NCLASSIC_SIZE = { width: [150, 520], height: [90, 260], corner: [0,
   pocketLW: [10, 200], pocketRW: [10, 200], pocketCurve: [0, 30], pocketDrop: [2, 60], pocketTop: [0, 20], pocketSplitR: [0, 20],
   tOut: [0.4, 4], tIn: [0.4, 4], tPocket: [0.4, 4], tCore: [0.1, 4], ringWire: [0.8, 4], rings: [2, 9], ringPitch: [5, 40], ringGap: [5, 120], plateW: [6, 40], coreMargin: [0, 15], coreInset: [0, 15], coreRound: [0, 20], stitchPitch: [2, 8] };
 
+/** 財布の工房の画面に並べる寸法の欄（よく変えるものだけ・判型 size は別扱い）。min／max は NCLASSIC_SIZE と同じ。spineW の既定は null（空欄＝自動） */
+const NCLASSIC_FIELD_LIST = [
+  ['width', '幅（開いた横）', 1, '外形の横。表革・内装・芯材の型紙も同じだけ変わる'],
+  ['height', '高さ', 1, '外形の縦'],
+  ['corner', '角の丸み R', 0.5, '外形の 4 つの角'],
+  ['ringOut', 'リングの外径', 1, '芯材の位置（中心から外径＋3 mm）と背の厚みも変わる'],
+  ['pocketLW', '左ポケットの幅', 0.5, '入れ口のふくらみの所の幅'],
+  ['pocketRW', '右ポケットの幅', 0.5, '入れ口の真ん中の幅（上下の端は＋ふくらみ）'],
+  ['tCore', '芯材の厚み', 0.5, 'スポンジシート。表紙のふくらみの高さ'],
+  ['coreRound', '芯材のふちの丸み', 0.5, '芯材の端から表革が上がる幅'],
+  ['spineW', '背の曲がる長さ', 1, '空欄で自動（芯材のない所と、すき間を半円で包む長さの短いほう）'],
+  ['stitchInset', '縫い代（縁から）', 0.5, '外周の縫い線の位置'],
+  ['tOut', '表革の厚み', 0.1, ''],
+];
+const NCLASSIC_FIELD_RANGE = { spineW: [10, 120] };
+export function nclassicSizeFields() {
+  return NCLASSIC_FIELD_LIST.map(([key, label, step, note]) => { const [min, max] = NCLASSIC_SIZE[key] || NCLASSIC_FIELD_RANGE[key]; return { key, label, min, max, step, note }; });
+}
 /** 寸法と厚み（input で上書きできる）。size：'a6'（既定）か 'mini6' */
 export function nclassicParams(input = {}) {
   const size = input.size === 'mini6' ? 'mini6' : 'a6';
