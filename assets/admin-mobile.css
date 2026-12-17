@@ -1,0 +1,42 @@
+/* 管理画面（order_estimate/admin.html）と、そこに埋め込むページの共通のスマホ用の決まり。
+   スマホの幅（720px 以下）のときだけ効く。PC の見た目は変えない。
+   2026-12-17 事業主「管理画面はスマホではとても見づらい。全てそう」→ 決定A「全部に共通の決まり」 */
+@media (max-width: 720px) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { overflow-wrap: break-word; }
+
+  /* 表：画面からはみ出す表は、表の中だけ横にスワイプ（ページ全体は横に動かさない） */
+  table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* もともと横スクロールの囲みに入っている表は今までどおり（見出しの行が上に貼り付く動きを保つ） */
+  :where(.table-wrap, .kg-plan-scroll, .ring-offers-wrap, [style*="overflow-x:auto"], [style*="overflow-x: auto"], [style*="overflow:auto"]) table { display: table; max-width: none; overflow: visible; }
+  th, td { font-size: max(12px, 1em); }
+  .table-wrap, [style*="overflow-x:auto"], [style*="overflow-x: auto"] { max-width: 100%; -webkit-overflow-scrolling: touch; }
+
+  /* 画像・図：横幅に収める */
+  img, video { max-width: 100%; height: auto; }
+  canvas, svg, iframe { max-width: 100%; }
+  pre, code { white-space: pre-wrap; word-break: break-word; }
+
+  /* 入力：指で押せる大きさ。16px 未満だと iPhone が入力のたびに拡大する */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px; max-width: 100%; }
+  button, select, input[type=button], input[type=submit], .btn { min-height: 36px; }
+
+  /* 管理画面の本体：見出しは上に貼り付けない（貼り付くと中身の場所が狭くなる） */
+  .topbar { position: static; padding: 10px 12px; }
+  .topbar p { display: none; }
+  .top-links { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 2px; scrollbar-width: none; }
+  .top-links::-webkit-scrollbar { display: none; }
+  .top-link { flex: none; white-space: nowrap; }
+
+  /* 分類とタブ：折り返さず 1 行で横にすべらせる（19 枚が縦に積み重なって 1 画面が埋まるのを防ぐ） */
+  .admin-cats, .admin-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .admin-cats::-webkit-scrollbar, .admin-tabs::-webkit-scrollbar { display: none; }
+  .admin-cats { gap: 6px; }
+  .admin-cat-btn { flex: none; white-space: nowrap; padding: 9px 14px; font-size: 13px; }
+  .admin-tabs { gap: 4px; padding: 4px; }
+  .admin-tab-btn { flex: none; white-space: nowrap; padding: 9px 12px; }
+  .admin-tab-note { font-size: 12px; }
+  .main { padding: 8px; gap: 10px; }
+  .panel { padding: 10px; border-radius: 10px; }
+  .controls { gap: 8px; }
+}
