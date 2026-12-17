@@ -229,7 +229,7 @@ export function createWalletStudio(root, opts = {}) {
     const view = el('button', { class: 'ws-btn main', 'data-ws': 'patView', onclick: () => showOverlay(state.overlay === 'pattern' ? null : 'pattern') }, '型紙を見る');
     patBox.append(el('div', { class: 'ws-row' }, view));
     if (opts.onPattern) patBox.append(el('div', { class: 'ws-row' }, el('button', { class: 'ws-btn', 'data-ws': 'patOpen', onclick: () => opts.onPattern(patternDoc(), snapshot()) }, "N's CAD の新しいタブで開く")));
-    patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + paramsOf(state.params).stitchPitch + ' mm・縁から ' + (isNpad() ? 2 : 2.5) + ' mm）。重ねて縫う部品どうしで穴の位置がそろう' + (isNpad() ? '。手本は N-Pad W の型紙。格子（N-Patch）は緑の線。ペン差しの部品はまだ入っていない' : isGate() ? '。内装の窓は、内装の中の線（一緒に抜く）' : isTri() ? '。三つ折りの縫いは縁から 3 mm。取り出し用の窓は、窓の面の中の線（一緒に抜く）' : '')));
+    patBox.append(el('p', { class: 'ws-note' }, '部品ごとの輪郭・折り線・縫い線と穴（菱目 ' + paramsOf(state.params).stitchPitch + ' mm・縁から ' + (isNpad() ? 2 : 2.5) + ' mm）。重ねて縫う部品どうしで穴の位置がそろう' + (isNpad() ? '。手本は N-Pad W の型紙。格子（N-Patch）は緑の線。ペン差し（H）は両端を重ねて、裏表紙の小口の縫いに一緒に縫い込む' : isGate() ? '。内装の窓は、内装の中の線（一緒に抜く）' : isTri() ? '。三つ折りの縫いは縁から 3 mm。取り出し用の窓は、窓の面の中の線（一緒に抜く）' : '')));
   }
   const patternDoc = () => isNpad() ? buildNpadPatternDoc(npadIn(), { tools: opts.tools }) : isTri() ? buildTriPatternDoc(triIn(), { tools: opts.tools }) : isGate() ? buildGatePatternDoc(gateIn(), { tools: opts.tools }) : buildBifoldPatternDoc({ ...state.params, ...state.thick }, { tools: opts.tools });   /* 観音開きは手本の寸法のまま・厚みだけ渡す（立体と同じ） */
   /* 型紙の下見（SVG）：輪郭＝黒、折り線＝黄の破線、縫い線＝灰、穴＝赤の短い線（菱目の向き）、ホック＝丸 */

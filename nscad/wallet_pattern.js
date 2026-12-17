@@ -261,6 +261,7 @@ function holeLinesFor(pt, sm, holes, pts, len, plan, ol) {
   }
   if (!want || !pt.maps) return [];
   const mp = pt.maps[sm.src]; if (!mp) return [];
+  if (Array.isArray(mp)) return mp.flatMap(m => holeLinesFor({ ...pt, maps: { ...pt.maps, [sm.src]: m } }, sm, holes, pts, len, plan, ol));   /* 同じ穴を 2 か所に写す（N-Pad のペン差しの両端の棒を、同じ縫いに重ねる） */
   const to = (x, y) => { const [a, b] = mp(x, y); return { x: a, y: b }; };
   const hs = holes.map(h => ({ ...to(h.x, h.y), s: h.s })).filter(q => pointInPolygon(q, ol) && (!pt.keep || pt.keep(q)));   /* keep：その部品に付ける穴を選ぶ（三つ折りの内装の口の端の近くを落とす） */
   if (!hs.length) return [];
@@ -341,6 +342,10 @@ const nppSlot = H => nppPath([['M', 7, 17.5], ['L', 7, H - 17.5], ['A', 17.5, H 
 /** D の帯（D カンを通す・手本の形のまま 20 × 59.5） */
 const nppD = () => ({ outline: nppPath([['M', 2.5, 52], ['A', 10, 52, 10, 59.5], ['A', 10, 52, 17.5, 52], ['L', 17.5, 25.4], ['C', 19.1, 24.3, 20, 22.5, 20, 20.5], ['L', 20, 10], ['A', 10, 10, 10, 0], ['A', 10, 10, 0, 10], ['L', 0, 20.5], ['C', 0, 22.5, 0.9, 24.3, 2.5, 25.4], ['L', 2.5, 52]]),
   cuts: [nppPath([['M', 6, 19.5], ['L', 14, 19.5], ['A', 14, 20.5, 14, 21.5], ['L', 6, 21.5], ['A', 6, 20.5, 6, 19.5]]), nppCircle(10, 52, 2.5), nppCircle(10, 10, 4.5)] });
+/** ペン差し（H の形）：両端に幅 b の棒（高さ Hh・棒の先は丸み b × 4.5）、真ん中に高さ band の帯。棒から帯へは楕円（横 20・縦は帯までの残り）でつなぐ（手本の 65 × 97.3） */
+const nppPen = (W, Hh, b, band) => { const k = 0.5523, e = 4.5, bt = (Hh - band) / 2, bb = Hh - bt, rx = Math.max(1, Math.min(20, (W - 2 * b) / 2 - 1)), ry = bt - e;
+  return nppPath([['M', 0, 0], ['C', b * k, 0, b, e - e * k, b, e], ['C', b, e + ry * k, b + rx - rx * k, bt, b + rx, bt], ['L', W - b - rx, bt], ['C', W - b - rx + rx * k, bt, W - b, e + ry * k, W - b, e], ['C', W - b, e - e * k, W - b * k, 0, W, 0],
+    ['L', W, Hh], ['C', W - b * k, Hh, W - b, Hh - e + e * k, W - b, Hh - e], ['C', W - b, Hh - e - ry * k, W - b - rx + rx * k, bb, W - b - rx, bb], ['L', b + rx, bb], ['C', b + rx - rx * k, bb, b, Hh - e - ry * k, b, Hh - e], ['C', b, Hh - e + e * k, b * k, Hh, 0, Hh], ['L', 0, 0]]); };
 /** 格子の線（部品の座標・線の並び）：x + y と y − x が一定の線を 22√2 おきに。ol（平らにした輪郭）の中の区間だけ */
 function nppGrid(ol, ax, ay, W, H, off = 0) {
   const st = 22 * Math.SQRT2, out = [], cOf = (sg, k, o) => (sg > 0 ? ax + ay : ay - ax) + k * st + o * Math.SQRT2;
@@ -381,9 +386,13 @@ export function npadPatternPlan(input = {}) {
   part({ id: 'jb', name: '内裏表（裏表紙）', t: p.tIn, outline: nppRect(BW, H, R), guides: [tick(BW / 2, 0, BW / 2, 2)], maps: at(XB), order: 3 });
   part({ id: 'jf', name: '内裏表（表表紙）', t: p.tIn, outline: nppNotch(FW, H, R), cuts: studs(1.5), guides: [tick(BW / 2, 0, BW / 2, 2), tick(2, H / 2, 0, H / 2)], maps: at(XF), order: 3 });
   { const d = nppD(); part({ id: 'dtab', name: 'D の帯（D カン 2 個・各 1 枚）', t: p.tOut, outline: d.outline, cuts: d.cuts, order: 4 }); }
+  /* ペン差し（H）：手本は 65 × 97.3（棒 5・帯 52.2）。棒と棒の間 55 は、太さ 12.7 のペンを 1 周くるむ長さ。ペンの太さが変われば、周りの長さ（π × 太さ）だけ伸び縮みする。
+     両端の棒は重ねて、裏表紙の小口の外周の縫い（縁から 2 mm）に縫い込む（手本の棒の穴は、その縫いの真っすぐな所の穴と同じ並び） */
+  const PW = +(2 * p.barW + 55 + Math.PI * (p.penD - 12.7)).toFixed(1), pc0 = (H - p.barH) / 2;
+  if (p.penHolder !== 'none') part({ id: 'pen', name: 'ペン差し（両端を重ねて小口の縫いに）', t: p.tStrap, outline: nppPen(PW, p.barH, p.barW, p.bandH), maps: { S: [(x, y) => [x - XB, y - pc0], (x, y) => [PW - (x - XB), y - pc0]] }, keep: q => q.x < p.barW || q.x > PW - p.barW, order: 4 });
   /* 縫い：表紙ごとに外周を 1 周（縁から 2 mm）。重なる部品（パッチ・内装・フラップ・中央）へ同じ穴を配る。格子は外裏・外ZIP だけ */
   const mvS = (sh, x0) => wpMovePath(sh, x0, 0);
-  seams.push({ key: 'LB', src: 'S', split: true, shape: mvS(nppRect(BW, H, R, ins), XB), parts: ['ob', 'pb', 'ib', 'pocket', 'jb', 'flap', 'center'] });
+  seams.push({ key: 'LB', src: 'S', split: true, shape: mvS(nppRect(BW, H, R, ins), XB), parts: ['ob', 'pb', 'ib', 'pocket', 'jb', 'flap', 'center', 'pen'] });
   seams.push({ key: 'LF', src: 'S', split: true, shape: mvS(nppNotch(FW, H, R, ins), XF), parts: ['of', 'pf', 'if', 'jf', 'center'] });
   const rows = (W, x0, id) => nppGrid(flat(shapeOf(W, ins + ins)), BW / 2, H / 2, W, H, ins)
     .forEach(({ a, b }, i) => seams.push({ key: id + 'G' + i, src: 'S', split: true, shape: mvS(nppLine(a.x, a.y, b.x, b.y), x0), parts: [id] }));
@@ -392,9 +401,10 @@ export function npadPatternPlan(input = {}) {
     `組み方：表紙は裏表紙（外裏・${BW} mm）と表表紙（外ZIP・${FW} mm）。中央（${wpR1(CW)} mm）を背に、フラップ（${wpR1(LW)} mm）を裏表紙の小口に、それぞれ角の丸み ${R} mm の分だけ重ね、表紙の外周の縫いで一緒に縫う`,
     `N-Patch：パッチを格子（22 mm おき・斜め 45°）で切り分け、外裏・外ZIP の上で、格子の線の両側 ${ins} mm を縫う`,
     `ホック：フラップの先から ${p.snapFromTip} mm、表表紙の小口から ${p.studFromEdge} mm（上下 ${p.snapV.join('・')} mm）。中央の丸い穴（上下 ${R} mm）はリングの鋲`,
-    `D の帯は手本の形のまま（大きさは変わらない）。ペン差しの部品は、この型紙にはまだ入っていない`,
+    `D の帯は手本の形のまま（大きさは変わらない）`,
+    ...(p.penHolder !== 'none' ? [`ペン差し（${wpR1(PW)} × ${wpR1(p.barH)}・帯の高さ ${p.bandH}）：ペン（太さ ${p.penD} mm）を 1 周くるみ、両端の棒を重ねて、裏表紙の小口の外周の縫いに一緒に縫い込む（${p.penHolder === 'out' ? '外側' : '内側'}）`] : []),
   ];
-  return { p, parts, seams, notes, dedupe: 1, rows: [['flap', 'ob', 'center', 'of'], ['pb', 'pf', 'ib', 'pocket'], ['if', 'jb', 'jf', 'dtab']], sizes: { W: BW, H, end: XF + FW } };
+  return { p, parts, seams, notes, dedupe: 1, rows: [['flap', 'ob', 'center', 'of'], ['pb', 'pf', 'ib', 'pocket'], ['if', 'jb', 'jf', 'dtab', ...(p.penHolder !== 'none' ? ['pen'] : [])]], sizes: { W: BW, H, end: XF + FW } };
 }
 /** N-Pad の型紙の文書 */
 export function buildNpadPatternDoc(input = {}, { tools = defaultTools(), gap = 10 } = {}) {
