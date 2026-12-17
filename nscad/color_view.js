@@ -90,7 +90,7 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
       looks['edge:' + p.key] = { img: im, tint: [0.55, 0.5, 0.46], mm: 40, bump: 0, spec: 0.6, gloss: 26 };
     }
     looks.default = looks[COLOR_MODELS[st.mid].parts[0].key];
-    if (st.cam.fit) { const b = mesh.bounds, c = [0, 1, 2].map(k => (b.min[k] + b.max[k]) / 2), span = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]), asp = cv.width / cv.height; st.cam = { ...st.cam, target: c, dist: span / 2 / Math.tan(st.cam.fov / 2) / Math.min(1, asp) * st.cam.fit }; }
+    if (st.cam.fit) { const b = mesh.bounds, c = [0, 1, 2].map(k => (b.min[k] + b.max[k]) / 2), span = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]), asp = cv.width / cv.height, fit = asp < 1 ? Math.max(st.cam.fit, 1.08) : st.cam.fit; st.cam = { ...st.cam, target: c, dist: span / 2 / Math.tan(st.cam.fov / 2) / Math.min(1, asp) * fit }; }   /* 縦長（スマホ）は横の幅で決まるので、少し引く */
     R.setScene(mesh, looks); R.render(st.cam);
     busy = false; if (again) { again = false; draw(); }
   }
