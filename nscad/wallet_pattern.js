@@ -9,7 +9,7 @@ import { roundedPath, holesAlong } from './wallet_builder.js';
 import { bifoldParams, snapPoint, bifoldOutlines, boxGeom, boxUV } from './wallet_bifold.js';
 import { gateParams, gateWindows } from './cardcase_gate.js';
 import { triParams, triLayout } from './cardcase_tri.js';
-import { npadParams } from './npad.js';
+import { npadParams, npadPenBand } from './npad.js';
 
 const wpR1 = v => Math.round(v * 10) / 10;
 const wpSmooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -388,7 +388,7 @@ export function npadPatternPlan(input = {}) {
   { const d = nppD(); part({ id: 'dtab', name: 'D の帯（D カン 2 個・各 1 枚）', t: p.tOut, outline: d.outline, cuts: d.cuts, order: 4 }); }
   /* ペン差し（H）：手本は 65 × 97.3（棒 5・帯 52.2）。棒と棒の間 55 は、太さ 12.7 のペンを 1 周くるむ長さ。ペンの太さが変われば、周りの長さ（π × 太さ）だけ伸び縮みする。
      両端の棒は重ねて、裏表紙の小口の外周の縫い（縁から 2 mm）に縫い込む（手本の棒の穴は、その縫いの真っすぐな所の穴と同じ並び） */
-  const PW = +(2 * p.barW + 55 + Math.PI * (p.penD - 12.7)).toFixed(1), pc0 = (H - p.barH) / 2;
+  const PW = +(2 * p.barW + npadPenBand(p)).toFixed(1), pc0 = (H - p.barH) / 2;
   if (p.penHolder !== 'none') part({ id: 'pen', name: 'ペン差し（両端を重ねて小口の縫いに）', t: p.tStrap, outline: nppPen(PW, p.barH, p.barW, p.bandH), maps: { S: [(x, y) => [x - XB, y - pc0], (x, y) => [PW - (x - XB), y - pc0]] }, keep: q => q.x < p.barW || q.x > PW - p.barW, order: 4 });
   /* 縫い：表紙ごとに外周を 1 周（縁から 2 mm）。重なる部品（パッチ・内装・フラップ・中央）へ同じ穴を配る。格子は外裏・外ZIP だけ */
   const mvS = (sh, x0) => wpMovePath(sh, x0, 0);

@@ -16,7 +16,7 @@ export function npadDefaults() {
     tOut: 1.5, tPatch: 0.8, tIn: 1.5, tStrap: 1.2,   /* 内装は全作品 1.5 mm（事業主 2026-12-16 決定A）。表革・パッチ・ペン差しは推定 */
     ringIn: 20, ringOut: 23, rings: 5, ringPitch: 19, refillW: 62, refillH: 105, refillT: 14,   /* リング 20 mm は手本の作品の記録。外径 23 は推定 */
     snapFromTip: 15, studFromEdge: 11, snapV: [20, 105],
-    penHolder: 'out', loopW: 27, bandH: 52.2, barH: 97.3, barW: 5,   /* ペン差し：型紙の H（65 × 97.3・真ん中の帯 52.2・縫い付ける棒の幅 5）。両端の間を 27 mm あけて縫い付ける（手本の図の輪の幅） */
+    penHolder: 'out', bandH: 52.2, barH: 97.3, barW: 5,   /* ペン差し：型紙の H（65 × 97.3・真ん中の帯 52.2・縫い付ける棒の幅 5）。両端は重ねて裏表紙の小口の縫いに縫い込む（2026-12-17） */
     penL: 150, penD: 12.7, gripD: 11.2, gripL: 39, clipL: 45, penTip: 0,   /* ペン：3 色ボールペンの大きさ（全長 150・太さ 12.7・持つ所 11.2 が先から 39 mm）。penTip＝ペン先の高さ（0＝本体の下の端にそろえる） */
     stitchInset: 2, stitchPitch: 4, gridPitch: 30, dims: true,
   };
@@ -124,6 +124,8 @@ function npBox(mb, mat, c, ex, ey, ez, hx, hy, hz) {
     mb.quad(mat, npV(f(-1, -1), n), npV(f(1, -1), n), npV(f(1, 1), n), npV(f(-1, 1), n));
 }
 
+/** ペン差しの帯の長さ（棒と棒の間）：手本の H は 55 mm で、太さ 12.7 のペンを 1 周くるむ。ペンの太さが変われば、周りの長さ（π × 太さ）だけ伸び縮みする（型紙と立体で同じ） */
+export const npadPenBand = p => +(55 + Math.PI * (p.penD - 12.7)).toFixed(1);
 /* ---------- ペン差しの帯の道（x, z の平面）。面の上の点 A から、ペン（中心 C・帯の中心線の半径 rc）の外側を回って、面の上の点 B へ ---------- */
 export function npadStrapPath(A, B, C, rc, far) {
   const tan = P => { const dx = P[0] - C[0], dz = P[1] - C[1], d = Math.hypot(dx, dz), f = Math.atan2(dz, dx), al = Math.acos(npClamp(rc / d, -1, 1)); return [f + al, f - al]; };
@@ -219,26 +221,27 @@ export function npadMesh(input = {}, theta = 0.9) {
   /* ペン差しとペン */
   let strapLen = null, penC = null, fit = null;
   if (p.penHolder !== 'none') {
-    const out = p.penHolder === 'out', sg = out ? -1 : 1, wSurf = out ? -p.tOut : p.tIn;
-    /* 外側：フラップの付け根から loopW の所に。内側：ペンを裏表紙の小口の角に寄せ、両端は裏表紙とフラップの付け根に */
-    const sM = out ? S.fore + 1 + p.loopW / 2 : S.fore - (p.penR + p.tStrap + 1), sA = sM - p.loopW / 2, sB = sM + p.loopW / 2;
-    const surf = s => { const q = map(s, 0, wSurf); return [q[0], q[2]]; }, qM = F.at(sM);
-    const n = [sg * qM.nx, sg * qM.nz], A = surf(sA), B = surf(sB), M = surf(sM), rc = p.penR + p.tStrap / 2, dC = p.tStrap + p.penR + 0.2;
-    penC = [M[0] + n[0] * dC, M[1] + n[1] * dC];
-    const far = [penC[0] + n[0] * rc, penC[1] + n[1] * rc], path = npadStrapPath(A, B, penC, rc, far);
+    const out = p.penHolder === 'out', sg = out ? -1 : 1, wSurf = out ? -p.tOut : p.tIn, dir = out ? 1 : -1;
+    /* 両端の棒は重ねて、裏表紙の小口の外周の縫い（縁から stitchInset）に一緒に縫い込む（型紙の H と同じ作り・2026-12-17 事業主「直す」）。
+       帯は棒から出て、ペンを 1 周くるんで棒へ戻る。外側：ペンはフラップの側（小口の外）へ、内側：ペンは裏表紙の内（ノートの側）へ寄る。
+       帯の長さ（棒と棒の間）は型紙と同じ npadPenBand（55 ＋ π ×（ペンの太さ − 12.7））。ペンの位置は、帯がちょうどその長さで回れる所 */
+    const sM = S.fore - ins, band = npadPenBand(p), rc = p.penR + p.tStrap / 2, dC = p.tStrap + p.penR + 0.2;
+    const surf = s => { const q = map(s, 0, wSurf); return [q[0], q[2]]; }, M = surf(sM);
+    const loop = sc => { const q = F.at(sc), P = surf(sc), n = [sg * q.nx, sg * q.nz], C = [P[0] + n[0] * dC, P[1] + n[1] * dC]; return { sc, n, C, path: npadStrapPath(M, M, C, rc, [C[0] + n[0] * rc, C[1] + n[1] * rc]) }; };
+    let lo = sM + dir * 0.5, hi = sM + dir * band / 2, best = loop(lo);
+    if (best.path && best.path.len < band) for (let k = 0; k < 40; k++) { const mid = loop((lo + hi) / 2); if (!mid.path || mid.path.len > band) hi = mid.sc; else { lo = mid.sc; best = mid; } }
+    const n = best.n, path = best.path; penC = best.C;
     if (path) {
-      strapLen = +(path.len + 2 * p.barW).toFixed(1);   /* 両端の縫い付ける棒（幅 barW）を含めた長さ。型紙の H は 65 mm */
+      strapLen = +(path.len + 2 * p.barW).toFixed(1);   /* 両端の縫い付ける棒（幅 barW）を含めた長さ。型紙の H の長さと同じ（既定 65） */
       const P = npPolyMap(path.pts), b0 = (H - p.bandH) / 2, b1 = b0 + p.bandH;
       slab(mb, { cols: columns(0, P.len, 1), lo: () => b0, hi: () => b1, rows: 6, t: p.tStrap, w0: -p.tStrap / 2, map: P.map, mat: 'strap', edgeMat: 'edge:strap', round: 0.5 });
-      /* 縫い付ける両端（H の縦の棒）：面の上に重ねる。高さは型紙の 97.3 */
-      const c0 = (H - p.barH) / 2;
-      for (const [s0, s1] of [[sA - p.barW, sA], [sB, sB + p.barW]]) {
-        slab(mb, { cols: columns(s0, s1, 0.5), lo: a => roundRange(a, s0, s1, c0, c0 + p.barH, 2)[0], hi: a => roundRange(a, s0, s1, c0, c0 + p.barH, 2)[1], rows: 8, t: p.tStrap, w0: out ? -p.tOut - p.tStrap : p.tIn, map, mat: 'strap', edgeMat: 'edge:strap', round: 0.5 });
-        stitches(mb, { pts: [[(s0 + s1) / 2, c0 + 2], [(s0 + s1) / 2, c0 + p.barH - 2]], pitch, map, w: out ? -p.tOut - p.tStrap : p.tIn + p.tStrap, outSign: sg });
-      }
-      /* 内側に付けたとき：リフィル（ノート）の小口の側の端と、ペンとのすき間 */
-      if (!out) { const penInner = sM - p.penR - p.tStrap; fit = { gap: +(penInner - sRefill1).toFixed(1), ok: penInner - sRefill1 >= 0 }; }
     }
+    /* 縫い付ける両端（H の縦の棒）：2 枚を重ねて面の上に。棒の外の端は裏表紙の小口、高さは型紙の 97.3 */
+    const c0 = (H - p.barH) / 2, s0 = S.fore - p.barW, s1 = S.fore;
+    for (let k = 0; k < 2; k++) slab(mb, { cols: columns(s0, s1, 0.5), lo: a => roundRange(a, s0, s1, c0, c0 + p.barH, 2)[0], hi: a => roundRange(a, s0, s1, c0, c0 + p.barH, 2)[1], rows: 8, t: p.tStrap, w0: out ? -p.tOut - p.tStrap * (k + 1) : p.tIn + p.tStrap * k, map, mat: 'strap', edgeMat: 'edge:strap', round: 0.5 });
+    stitches(mb, { pts: [[sM, c0 + 2], [sM, c0 + p.barH - 2]], pitch, map, w: out ? -p.tOut - 2 * p.tStrap : p.tIn + 2 * p.tStrap, outSign: sg });
+    /* 内側に付けたとき：リフィル（ノート）の小口の側の端と、ペンとのすき間 */
+    if (!out) { const penInner = best.sc - p.penR - p.tStrap; fit = { gap: +(penInner - sRefill1).toFixed(1), ok: penInner - sRefill1 >= 0 }; }
     /* ペン：y 軸に平行。先が下（penTip）。持つ所は濃い色 */
     const y0 = p.penTip, L = p.penL, R = p.penR, rg = p.gripD / 2;
     npLathe(mb, 'penGrip', penC, [[y0, 0.3], [y0 + 1.5, 0.9], [y0 + 7, rg * 0.55], [y0 + 13, rg * 0.9], [y0 + 16, rg], [y0 + p.gripL, rg]]);
