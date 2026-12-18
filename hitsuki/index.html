@@ -272,10 +272,16 @@ a{color:inherit;text-decoration:none}
 (function () {
   fetch('../bunkazai-note/bunkazai.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
     var list = d.shrines || d; if (!list.length) return;
-    var c = { '国宝': 0, '国指定': 0 }, other = 0;
-    list.forEach(function (x) { if (String(x.id).indexOf('kuni-') !== 0) other++; else if (x.designation in c) c[x.designation]++; });
-    document.getElementById('bzCount').textContent = list.length.toLocaleString('ja-JP');
-    document.getElementById('bzBreak').textContent = '内訳：国宝 ' + c['国宝'] + '件・重要文化財 ' + c['国指定'].toLocaleString('ja-JP') + '件・印西市の文化財 ' + other + '件。出典は文化庁「国指定文化財等データベース」ほか。';
+    // 指定の種類（designation）ごとに数える
+    var c = { kokuho: 0, shitei: 0, toroku: 0, sentaku: 0, local: 0 };
+    list.forEach(function (x) {
+      var g = x.designation;
+      if (g === '国宝') c.kokuho++; else if (g === '国指定') c.shitei++; else if (g === '国登録') c.toroku++;
+      else if (g === '国選択' || g === '国選定') c.sentaku++; else c.local++;
+    });
+    var n = function (v) { return v.toLocaleString('ja-JP'); };
+    document.getElementById('bzCount').textContent = n(list.length);
+    document.getElementById('bzBreak').textContent = '内訳：国宝 ' + n(c.kokuho) + '件・国の指定 ' + n(c.shitei) + '件・国の登録 ' + n(c.toroku) + '件・国の選択／選定 ' + n(c.sentaku) + '件・県と市の指定 ' + n(c.local) + '件。出典は文化庁「国指定文化財等データベース」ほか。';
     document.getElementById('bunkazaiProgress').hidden = false;
   }).catch(function () { /* 読めなければ、表示しないだけ */ });
 })();
