@@ -12,6 +12,14 @@ import { nthroughParams, nthroughParts, nthroughMesh, nthroughSizeFields, buildN
 import { nclassicParams, nclassicParts, nclassicMesh, nclassicSizeFields, buildNclassicPatternDoc } from './nclassic.js';
 import { nwalletParams, nwalletParts, nwalletMesh, nwalletSizeFields, buildNwalletPatternDoc } from './nwallet.js';
 
+/** お客様用の色えらび（color.html）にもあるひな形（id は color_view.js の COLOR_MODELS と同じ・2026-12-18 事業主決定A「財布の画面に入口を置く」） */
+export const WS_COLOR_SIM_IDS = ['coinbox-refill', 'npad-micro5', 'ncase2', 'nthrough-mini6', 'nwallet-micro5', 'nclassic-a6', 'nclassic-mini6', 'card4-coin', 'card4-box', 'card4', 'gate-card6', 'tri-card3'];
+/** 色えらびを開く URL（無いひな形は null）。公開中のページなら同じ場所の color.html、手元のファイルで開いているときは公開中の色えらび */
+export function wsColorUrl(tplId, loc) {
+  if (!WS_COLOR_SIM_IDS.includes(tplId)) return null;
+  const q = 'color.html?m=' + encodeURIComponent(tplId);
+  return loc && /^https?:$/.test(loc.protocol) ? q : 'https://you0810jmsdf.github.io/ns-factory/nscad/' + q;
+}
 /* N シリーズを同じ仕組みで動かす（2026-12-18 事業主「寸法は変更できるように作り込んでいるか？型紙にへんかんできるようにしているか？」）。
  *  params／parts／mesh は各部品の書き出しそのまま。fields＝寸法欄の一覧（[{key,label,min,max,step,note}]）、pattern＝型紙を作る関数。無いものは null（欄・型紙は「準備中」）。
  *  preset は判型の違い（N-Classic の A6／mini6）。 */
@@ -68,6 +76,7 @@ const CSS = `
 .ws-btn{padding:5px 10px;border:1px solid #555;border-radius:6px;background:#2a2b30;color:#eee;cursor:pointer;height:auto}
 .ws-btn.main{background:#c9a96e;color:#1a1a1a;border-color:#c9a96e;font-weight:700}
 .ws-btn:disabled{opacity:.45;cursor:default}
+a.ws-btn{display:inline-block;text-decoration:none}
 .ws-view{flex:1;display:flex;flex-direction:column;min-width:0}
 .ws-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid #2c2d31}
 .ws-bar input[type=range]{width:180px}
@@ -145,6 +154,8 @@ export function createWalletStudio(root, opts = {}) {
   function buildTemplates() {
     tplBox.innerHTML = '';
     for (const t of WS_TEMPLATES) tplBox.append(el('button', { class: 'ws-tpl' + (state.tpl === t.id ? ' on' : ''), 'data-ws': 'tpl-' + t.id, onclick: () => { state.tpl = t.id; Object.assign(state.params, t.set); state.selected = null; buildAll(); } }, el('b', {}, t.name), el('span', {}, t.note)));
+    const cu = wsColorUrl(state.tpl, doc.defaultView && doc.defaultView.location);   /* お客様用の色えらびの入口（2026-12-18 事業主決定A） */
+    if (cu) tplBox.append(el('div', { class: 'ws-row' }, el('a', { class: 'ws-btn', 'data-ws': 'colorSim', href: cu, target: '_blank', rel: 'noopener' }, 'お客様用の色えらびを開く')), el('p', { class: 'ws-note' }, 'お客様に見せる色えらび（見るだけ・相談のボタンは出ません）を新しいタブで開きます'));
   }
   /* ---- ② 大きさ ---- */
   const num = (label, key, min, max, stepv, obj = state.params, note) => {
