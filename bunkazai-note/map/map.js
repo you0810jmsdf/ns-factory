@@ -1388,7 +1388,7 @@ function photoHTML(s) {
   }
   if (p.kind === 'ai' && p.src) {
     return `<div class="ph-frame"><img src="${esc(p.src)}" alt="${esc(s.name)}"><div class="ph-tag ai" title="${TX('AIによるイメージ図です。実物の写真ではありません。', 'An AI-made illustration. It does not show the real shrine buildings or sacred object.')}">${TX('AIイメージ図', 'AI illustration')}</div></div>
-      <figcaption>${TX('AIによるイメージ図です。実物の写真ではありません。', 'An AI-made illustration. It does not show the real shrine buildings or sacred object.')} ${esc(EN ? (p.note_en || 'An imaginary picture based on the Kojiki') : (p.note || '解説をもとにした想像図'))}${TX('（生成ツール・日付は assets/generated/LOG.md に記録）', ' (generation tool and date are recorded in assets/generated/LOG.md)')}</figcaption>`;
+      <figcaption>${TX('AIによるイメージ図です。実物の写真ではありません。', 'An AI-made illustration. It does not show the real object.')}${(() => { const n = EN ? (p.note_en || '') : (p.note || ''); return n && !/実物|real/.test(n) ? ' ' + esc(n) : ''; })()}</figcaption>`;
   }
   return `<div class="ph-frame">${toriiSVG()}<div class="ph-tag">${TX('絵は準備中です（AIによるイメージ図を、順に掲載します）', 'Photo coming soon (we add photos as their rights are confirmed)')}</div></div>
     <figcaption>${esc((EN && enData.shrines[s.id] ? enData.shrines[s.id].name : s.name))}</figcaption>`;
