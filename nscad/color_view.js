@@ -58,6 +58,12 @@ export function colorPicksFromQuery(search, textures, stitchColors) {
  *  work＝作品集の作品番号（NF2026_574 など）：この色で作品集の相談ページ（特別オーダー）へ進める。
  *  from＝販売サイトの印：色の見本として使い、ご購入は元のサイトで（このページから外へ誘わない）。 */
 export const COLOR_SITES = { minne: 'minne', creema: 'Creema', base: 'BASE', stores: 'STORES', mercari: 'メルカリ', rakuma: 'ラクマ', paypay: 'Yahoo!フリマ', pinkoi: 'Pinkoi' };
+/** 販売サイトから来た人への案内（BASE・STORES は取引メッセージが無いので、ご注文のあとのメールで受ける・2026-12-18 説明欄に載せたのと同じ言い方） */
+export function colorFromMessage(from) {
+  const s = COLOR_SITES[from]; if (!s) return null;
+  const where = from === 'base' || from === 'stores' ? 'ご注文のあと、こちらからお送りするメールへのご返信' : `${s} の取引メッセージ`;
+  return `このページは色の見本（カラーシミュレーション）用です。ご購入は ${s} の商品ページからお願いします。選んだ組み合わせは「組み合わせをコピー」を押して、${where}に貼り付けてお送りください。`;
+}
 export function colorOriginFromQuery(search) {
   const q = new URLSearchParams(search || ''), w = q.get('work') || '', fr = (q.get('from') || '').toLowerCase();
   return { work: /^NF\d{4}_\d{1,5}$/.test(w) ? w : null, from: Object.prototype.hasOwnProperty.call(COLOR_SITES, fr) ? fr : null };
@@ -132,7 +138,7 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
   /* 来た所に合わせた案内：作品集から＝特別オーダーへ進める／販売サイトから＝色の見本・ご購入は元のサイトで */
   function originBox() {
     if (origin.work) return el('p', { class: 'cv-origin' }, `作品集の ${origin.work} をもとに、色を選んだ特別オーダーを相談できます。「この色で特別オーダーを相談する」を押すと、選んだ色と立体の絵を持ったまま相談のページへ進みます。`);
-    if (origin.from) { const s = COLOR_SITES[origin.from]; return el('p', { class: 'cv-origin' }, `このページは色の見本（カラーシミュレーション）用です。ご購入は ${s} の商品ページからお願いします。選んだ組み合わせは「組み合わせをコピー」を押して、${s} の取引メッセージに貼り付けてお送りください。`); }
+    if (origin.from) return el('p', { class: 'cv-origin' }, colorFromMessage(origin.from));
     return null;
   }
   function snapshot() {
