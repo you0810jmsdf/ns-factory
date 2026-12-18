@@ -365,7 +365,7 @@ export function buildCoinboxPatternDoc(input = {}, { tools = defaultTools(), gap
     for (const id of ids) { const pt = plan.parts.find(q => q.id === id); place(pt, x, y); y += pt.h + gap; colW = Math.max(colW, pt.w); }
     x += colW + gap;
   }
-  const head = `コインボックスリフィル（Micro5・BOX 型）の型紙：箱の長さ ${cbR1(p.L)} mm・本体 ${cbR1(p.bodyLen)}（底 ${cbR1(p.base)}・背 ${cbR1(p.back)}・ふた ${cbR1(p.lid)}）・角 R${p.corner}・菱目 ${p.stitchPitch} mm・縁から ${p.stitchInset} mm`;
+  const head = `N-Coin（コインボックスリフィル・Micro5・BOX 型）の型紙：箱の長さ ${cbR1(p.L)} mm・本体 ${cbR1(p.bodyLen)}（底 ${cbR1(p.base)}・背 ${cbR1(p.back)}・ふた ${cbR1(p.lid)}）・角 R${p.corner}・菱目 ${p.stitchPitch} mm・縁から ${p.stitchInset} mm`;
   doc.shapes.push({ id: sid(), layer: 'guide', type: 'text', x: 0, y: 5, text: head, sizeMm: 3.5, angleDeg: 0 });
   doc.walletStudio = { tpl: 'coinbox-refill', params: p };
   return { doc, summary, notes: plan.notes, holes: doc.holes.length };

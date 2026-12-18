@@ -40,7 +40,7 @@ export const WS_TEMPLATES = [
   { id: 'gate-card6', kind: 'gate', name: '観音開きのカード入れ（4面）', note: '名刺の窓6つ・紙の窓1つ・パスポート2冊。立体・革の色・型紙まで（面の幅と高さを変えられる）', set: {} },
   { id: 'tri-card3', kind: 'tri', name: '三つ折りのカード入れ（3 面）', note: 'カード 3 枚（左右は窓付き・真ん中は IC）・ベルトとホック。立体・革の色・型紙まで（面の幅と高さを変えられる）', set: {} },
   { id: 'npad-micro5', kind: 'npad', name: 'N-Pad（Micro5 のシステム手帳）', note: 'フラップ・リング・ペン差し（外側／内側／なし）。立体と PNG まで（型紙は準備中）', set: {} },
-  { id: 'coinbox-refill', kind: 'coinbox', name: 'コインボックスリフィル（Micro5・BOX 型）', note: '本体（底・背・ふた）・前板（リング穴の帯つき）・左右のマチ・ホック 2 つ。立体・革の色・寸法・型紙まで', set: {} },
+  { id: 'coinbox-refill', kind: 'coinbox', name: 'N-Coin（コインボックスリフィル・Micro5・BOX 型）', note: '本体（底・背・ふた）・前板（リング穴の帯つき）・左右のマチ・ホック 2 つ。立体・革の色・寸法・型紙まで', set: {} },
   { id: 'ncase2', kind: 'gen', name: 'N-case2（ラウンドジップ・Micro5）', note: '表革・内装・マチ（ファスナー）。立体・革の色・寸法・型紙まで', set: {} },
   { id: 'nthrough-mini6', kind: 'gen', name: 'N-through（mini6・窓つき）', note: '表革・内装・窓の透明シート。立体・革の色・寸法・型紙まで', set: {} },
   { id: 'nclassic-a6', kind: 'gen', name: 'N-Classic（A6）', note: '表革・内装・ポケット・スポンジの芯材 3 mm。立体・革の色・寸法・型紙まで', set: {} },

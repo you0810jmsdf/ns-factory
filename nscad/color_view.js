@@ -28,7 +28,7 @@ const bifold = (name, set) => { const input = { ...BIFOLD_BASE, ...set }; return
 /** 色えらびに出す作品（作品ごとに 1 件足す・どの作品も同じ形）：
  *  name・parts（[{key,name}]・key は立体の材料の名前と同じ）・mesh(theta ラジアン)・closed（閉じた角度・度）・metal（金具の色を選べるか）・cardColors（カード等の色）・defLeather・defThread・defMetal・cam */
 export const COLOR_MODELS = {
-  'coinbox-refill': { name: 'コインボックスリフィル（Micro5・BOX 型）', parts: coinboxParts(), mesh: (th) => coinboxMesh({}, th), closed: 180, metal: true, defMetal: 'brass', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.65, pitch: 0.55, fit: 0.86, fov: 0.5 } },
+  'coinbox-refill': { name: 'N-Coin（コインボックスリフィル・Micro5・BOX 型）', parts: coinboxParts(), mesh: (th) => coinboxMesh({}, th), closed: 180, metal: true, defMetal: 'brass', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.65, pitch: 0.55, fit: 0.86, fov: 0.5 } },
   'npad-micro5': { name: 'N-Pad（Micro5 のシステム手帳）', parts: npadParts({}), mesh: th => npadMesh({ dims: false }, th), closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: 0.35, pitch: 0.65, fit: 0.9, fov: 0.5 } },
   'ncase2': { name: 'N-case2（ラウンドジップ・Micro5）', parts: ncaseParts(), mesh: th => ncaseMesh({}, th), closed: 180, metal: true, defMetal: 'brass', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.65, pitch: 0.55, fit: 0.9, fov: 0.5 } },
   'nthrough-mini6': { name: 'N-through（mini6・窓つき）', parts: nthroughParts(), mesh: th => nthroughMesh({}, th), closed: 180, metal: true, defMetal: 'silver', defLeather: 'mano01', defThread: 'sc_4', cam: { yaw: -0.6, pitch: 0.6, fit: 0.9, fov: 0.5 } },
