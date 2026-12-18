@@ -59,6 +59,15 @@ export function colorPicksFromQuery(search, textures, stitchColors) {
  *  from＝販売サイトの印：色の見本として使い、ご購入は元のサイトで（このページから外へ誘わない）。 */
 export const COLOR_SITES = { minne: 'minne', creema: 'Creema', base: 'BASE', stores: 'STORES', mercari: 'メルカリ', rakuma: 'ラクマ', paypay: 'Yahoo!フリマ', pinkoi: 'Pinkoi' };
 /** 販売サイトから来た人への案内（BASE・STORES は取引メッセージが無いので、ご注文のあとのメールで受ける・2026-12-18 説明欄に載せたのと同じ言い方） */
+/* いま色を付けている所の名前（立体と一緒に画面の上に残す・2026-12-18 事業主「A」） */
+export function colorTabName(mid, tab) {
+  const m = COLOR_MODELS[mid]; if (!m) return '';
+  if (tab === 'all') return '全部の革';
+  if (tab === 'thread') return '糸';
+  if (tab === 'metal') return m.metal ? '金具' : '';
+  const p = m.parts.find(x => x.key === tab); return p ? p.name.replace(/（.*）/, '') : '';
+}
+
 export function colorFromMessage(from) {
   const s = COLOR_SITES[from]; if (!s) return null;
   const where = from === 'base' || from === 'stores' ? 'ご注文のあと、こちらからお送りするメールへのご返信' : `${s} の取引メッセージ`;
@@ -122,7 +131,8 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
   const cv = el('canvas', { class: 'cv-canvas', 'aria-label': '立体（指でなぞると回ります）' });
   const range = el('input', { type: 'range', min: '0', max: '180', step: '2', value: '180', 'aria-label': '開け閉め' });
   const btn = (label, fn) => el('button', { type: 'button', onclick: fn }, label);
-  const stage = el('div', { class: 'cv-stage' }, cv, el('div', { class: 'cv-ctl' }, btn('開ける', () => setTheta(0)), range, btn('閉じる', () => setTheta(180))));
+  const now = el('p', { class: 'cv-now', 'aria-live': 'polite' });
+  const stage = el('div', { class: 'cv-stage' }, cv, el('div', { class: 'cv-ctl' }, btn('開ける', () => setTheta(0)), range, btn('閉じる', () => setTheta(180))), now);
   const tabs = el('div', { class: 'cv-tabs', role: 'tablist' }), filterBox = el('div', { class: 'cv-filter' }), list = el('div', { class: 'cv-list' });
   /* 作品を替える（同じ仕組みで全作品を選べる・替えると色は作品の既定に戻る） */
   const picker = el('select', { class: 'cv-model', 'aria-label': '作品', onchange: e => { try { const o = new URLSearchParams(colorQueryOf(e.target.value, {}, null, null)); if (origin.from) o.set('from', origin.from);   /* 作品を替えたら作品集の番号は外す（別の作品の番号で相談に進まない）・販売サイトの印は残す */ doc.defaultView.location.search = '?' + o.toString(); } catch { /* 開けないときは何もしない */ } } }, ...Object.entries(COLOR_MODELS).map(([id, m]) => { const o = el('option', { value: id }, m.name); if (id === first.model) o.selected = true; return o; }));
@@ -193,6 +203,7 @@ export function mountColorView(root, { textures = [], stitchColors = [], base = 
   cv.onwheel = e => { e.preventDefault(); st.cam = { ...st.cam, fit: 0, dist: st.cam.dist * (e.deltaY > 0 ? 1.1 : 0.9) }; R && R.render(st.cam); };
 
   function renderTabs() {
+    now.textContent = 'いま色を付ける所：' + colorTabName(st.mid, st.tab);
     tabs.innerHTML = '';
     const items = [{ key: 'all', name: '全部の革' }, ...COLOR_MODELS[st.mid].parts.map(p => ({ key: p.key, name: p.name.replace(/（.*）/, '') })), { key: 'thread', name: '糸' }, ...(COLOR_MODELS[st.mid].metal ? [{ key: 'metal', name: '金具' }] : [])];
     for (const it of items) tabs.append(el('button', { type: 'button', role: 'tab', 'aria-selected': String(st.tab === it.key), class: st.tab === it.key ? 'on' : '', onclick: () => { st.tab = it.key; renderTabs(); renderList(); } }, it.name));
