@@ -99,14 +99,28 @@ function cbChain(start, segs) {
   };
   return { at, len: s };
 }
-const RB = 1.5, RL = 2.2, RF = 1.0;   /* 曲げの丸み：背の上下・ふたが口にかぶさる所・前板の起き上がり */
+const RB = 1.5, RF = 1.0;   /* 曲げの丸み：背の下・前板の起き上がり */
+/* 背の上（ふたへの曲がり）と、ふたが口にかぶさる所の丸み。大きいほうから試し、閉じた形が収まるものを使う（寸法の端では小さい丸みに戻る）。2026-12-19 事業主「フラップが三角に折れているので丸みを」→ A */
+const LID_R = [[4, 5], [3, 4], [1.5, 2.2]];
+const LID_PUFF = 2.5;   /* 閉じたとき、ふたが口の先からホックまでの間で外へふくらむ高さ（中のコインでふっくら・口の側から立ち上がり、ホックの所で前板に平らにつく） */
 /** 本体の道（外の面）。底は机の上（z＝0）、厚みは箱の内へ（左の法線）。gl＝ふたが背の上から水平に進む長さ */
-function bodyChain(p, { ab, turn1, turn2, gl }) {
-  const a1 = Math.PI - ab, base = p.base - RB * a1 / 2, back = p.back - RB * a1 / 2 - RB * Math.abs(turn1) / 2;
-  const segs = [{ len: base }, { turn: a1, r: RB }, { len: back }, { turn: turn1, r: RB }, { len: gl }, { turn: turn2, r: RL }];
-  const used = base + RB * a1 + back + RB * Math.abs(turn1) + gl + RL * Math.abs(turn2);
+function bodyChain(p, { ab, turn1, turn2, gl, rt = 1.5, rl = 2.2, puff = 0 }) {
+  const a1 = Math.PI - ab, base = p.base - RB * a1 / 2, back = p.back - RB * a1 / 2 - rt * Math.abs(turn1) / 2;
+  const segs = [{ len: base }, { turn: a1, r: RB }, { len: back }, { turn: turn1, r: rt }, { len: gl }, { turn: turn2, r: rl }];
+  const used = base + RB * a1 + back + rt * Math.abs(turn1) + gl + rl * Math.abs(turn2);
   segs.push({ len: Math.max(1, p.bodyLen - used) });
-  return cbChain({ y: 0, z: 0, d: 0 }, segs);
+  const C = cbChain({ y: 0, z: 0, d: 0 }, segs), s0 = used, s1 = p.bodyLen - p.snapFromTip;
+  if (!(puff > 0) || s1 - s0 < 4) return C;
+  /* ふたのふくらみ：口の先（s0）からホック（s1）まで、外（法線の逆）へ。口の側でいちばん高く（u＝1/3 で puff）、ホックの所で前板と平らに 0 になる（27/4·u(1−u)²）。向きもふくらみの傾きの分だけ回す */
+  const at = q => {
+    const c = C.at(q); if (q <= s0 || q >= s1) return c;
+    const u = (q - s0) / (s1 - s0), k = puff * 27 / 4, h = k * u * (1 - u) ** 2, dh = k * (1 - u) * (1 - 3 * u) / (s1 - s0);
+    const ty = c.nz - c.ny * 0, tz = -c.ny;   /* 進む向き（法線を右へ 90° 回したもの） */
+    let Ty = ty - c.ny * dh, Tz = tz - c.nz * dh; const m = Math.hypot(Ty, Tz); Ty /= m; Tz /= m;
+    return { y: c.y - c.ny * h, z: c.z - c.nz * h, ny: -Tz, nz: Ty };
+  };
+  return { at, len: C.len };
+
 }
 /** 前板の道（内の面＝下）。帯の端（s＝0）から、底の前の端の上（z＝tBody）を進み、hinge で af だけ起き上がる。厚みは外へ（左の法線） */
 function frontChain(p, af) {
@@ -115,8 +129,9 @@ function frontChain(p, af) {
 /** 閉じた形：前板の起き上がり af・背の倒れ ab・ふたの水平な長さ gl を、①ホックの頭（ふたの内の面）と足（前板の外の面）が重なる ②ふたの水平な所の内の面が、前板の口の真ん中の外の面に乗る、で決める（ニュートン法） */
 export function coinboxClosed(input = {}) {
   const p = coinboxParams(input);
+  let rt = 1.5, rl = 2.2;
   const res = v => {
-    const [af, ab, gl] = v, B = bodyChain(p, { ab, turn1: ab, turn2: af, gl }), F = frontChain(p, af);
+    const [af, ab, gl] = v, B = bodyChain(p, { ab, turn1: ab, turn2: af, gl, rt, rl }), F = frontChain(p, af);
     const lid = B.at(p.bodyLen - p.snapFromTip), lidIn = { y: lid.y + lid.ny * p.tBody, z: lid.z + lid.nz * p.tBody };
     const st = F.at(p.studFromEnd), stOut = { y: st.y + st.ny * p.tFront, z: st.z + st.nz * p.tFront };
     const ap = F.at(p.frontTop + p.tabH), apOut = ap.z + ap.nz * p.tFront;
@@ -137,13 +152,18 @@ export function coinboxClosed(input = {}) {
     return { v, err: Math.hypot(...res(v)) };
   };
   /* 始めの値は手本の形の近く。収まらないとき（寸法を大きく変えたとき）は、ほかの始めの値からも解いて、いちばんずれの小さいものをとる */
-  let best = newton([25 * Math.PI / 180, 50 * Math.PI / 180, 5]);
-  for (const a0 of [10, 25, 40, 55]) for (const b0 of [30, 50, 70, 88]) for (const g0 of [1, 8, 20]) {
-    if (best.err < 1e-6) break;
-    const r = newton([a0 * Math.PI / 180, b0 * Math.PI / 180, g0]); if (r.err < best.err) best = r;
-  }
+  const search = () => {
+    let best = newton([25 * Math.PI / 180, 50 * Math.PI / 180, 5]);
+    for (const a0 of [10, 25, 40, 55]) for (const b0 of [30, 50, 70, 88]) for (const g0 of [1, 8, 20]) {
+      if (best.err < 1e-6) break;
+      const r = newton([a0 * Math.PI / 180, b0 * Math.PI / 180, g0]); if (r.err < best.err) best = r;
+    }
+    return best;
+  };
+  let best = null;
+  for (const [a, b] of LID_R) { rt = a; rl = b; const r = search(); r.rt = a; r.rl = b; if (!best || r.err < best.err) best = r; if (r.err < 1e-6) break; }
   const { v, err } = best;
-  return { af: v[0], ab: v[1], gl: v[2], err };
+  return { af: v[0], ab: v[1], gl: v[2], rt: best.rt, rl: best.rl, err };
 }
 /** 開き具合 theta（0＝開けた・π＝閉じた）の形。前半で前板と背、後半でふたが動く */
 export function coinboxFrame(input = {}, theta = Math.PI) {
@@ -151,7 +171,7 @@ export function coinboxFrame(input = {}, theta = Math.PI) {
   const s0 = cbSmooth(0, 0.6, t), s1 = cbSmooth(0.4, 1, t);
   const af = cbLerp(14 * Math.PI / 180, C.af, s0), ab = cbLerp(92 * Math.PI / 180, C.ab, s0);
   const turn1 = cbLerp(-0.2, ab, s1), turn2 = cbLerp(0, af, s1);
-  return { p, C, t, af, ab, B: bodyChain(p, { ab, turn1, turn2, gl: C.gl }), F: frontChain(p, af) };
+  return { p, C, t, af, ab, B: bodyChain(p, { ab, turn1, turn2, gl: C.gl, rt: C.rt, rl: C.rl, puff: LID_PUFF * s1 }), F: frontChain(p, af) };
 }
 
 /* ---------- 組み立て ---------- */
