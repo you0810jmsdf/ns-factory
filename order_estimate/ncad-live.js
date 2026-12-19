@@ -15,7 +15,7 @@
     tool_stitch: '目打ち', tool_mark: '目印', tool_koma: '駒合わせ', tool_trim: 'トリム', tool_offset: 'オフセット', tool_mirror: '線対称', tool_fillet: '丸（角を丸くする）', tool_chamfer: '角（斜めに切る）', tool_divide: '分割線', tool_patchfill: '柄（パッチワーク）',
     undo: '元に戻す', redo: 'やり直し', fit: '全体表示', grid: 'グリッド', snap: 'スナップ', save: '保存', saveNative: 'N\'s CAD形式で保存', open: '開く', newDoc: '新規', copy: 'コピー', delete: '削除', mirrorX: '左右反転', mirrorY: '上下反転', rotate: '回転',
     scaleOpen: '拡大縮小', mergeLines: '1本に結合', dupMerge: '重なった線を1本に', closeGaps: '隙間を閉じる', symCheck: '対称チェック', unroll: '直線に展開', delHoles: '菱目を消す',
-    exportSvg: 'SVG書き出し', exportDxf: 'DXF書き出し', exportPdf: 'PDF書き出し', exportPng: 'PNG書き出し', print: '印刷', view3d: '3D', sidePanelBtn: 'パネル', sideClose: 'パネルを閉じる', showStitch: '縫い目を見る', stitchFace: '縫い目の面',
+    exportSvg: 'SVG書き出し', exportDxf: 'DXF書き出し', exportPdf: 'PDFを押した', pdfDone: 'PDF書き出し', pdfEmpty: 'PDF：空の図面で止まった', regShow_pdf: 'PDF：登録の窓で止まった', exportPng: 'PNG書き出し', print: '印刷', view3d: '3D', sidePanelBtn: 'パネル', sideClose: 'パネルを閉じる', showStitch: '縫い目を見る', stitchFace: '縫い目の面',
     holeShapeApply: '菱目・丸目をまとめて変える', tfApply: '文字のフォントと大きさ', phraseSave: '定型句を保存', phraseDelete: '定型句を削除', restoreApply: '前回の続きを開く', restoreDiscard: '前回の続きを捨てる', tourSkip: 'ツアーをスキップ',
     updateNow: '新しい版：今すぐ更新', updateLater: '新しい版：あとで', bugLog: '不具合記録', hdrHide: '上の帯を隠す', hdrShow: '上の帯を出す', viewBtn: '表示メニュー', otherBtn: 'その他メニュー', releaseBtn: '更新履歴'
   };
