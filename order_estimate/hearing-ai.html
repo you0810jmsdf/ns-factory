@@ -470,12 +470,17 @@ const VISIT_SRC_CODES={ig:'Instagram',th:'Threads',fb:'Facebook',line:'LINE',yt:
       return u.host.replace(/^(www|l|m)\./, '');
     } catch(e){ return ''; }
   }
+  // 帰った時点の画面の「いまの目安」（手帳のフルオーダーで金額が出ているときだけ。2026-12-19 事業主「はい」）
+  function visitTotal(){
+    try { return (state.productKey === 'planner' && state.answers && Math.round(state.answers._total)) || 0; } catch(e){ return 0; }
+  }
   function send(){
     const sec = Math.round((Date.now() - VISIT.t0) / 1000);
     if (sec < 3) return;              // 開いてすぐ閉じた・先読みは数えない
     // 2026-11-17: 1回きりだと、画面を裏へ回した後に戻って話した分が記録に入らなかった。
     //   前回送った時から中身が変わっていれば、同じ vid で送り直す（工房側は同じ行を上書きする）。変化が無ければ送らない。
-    const sig = [VISIT.chatted, VISIT.submitted, VISIT.fresh, VISIT.acts.length, VISIT.leather, VISIT.src, VISIT.test].join('|');
+    const total = visitTotal();
+    const sig = [VISIT.chatted, VISIT.submitted, VISIT.fresh, VISIT.acts.length, VISIT.leather, VISIT.src, VISIT.test, total].join('|');
     if (VISIT.sent && (sig === VISIT.sig || VISIT.seq >= 8)) return;   // 送り直しは1訪問8回まで
     VISIT.sent = true; VISIT.sig = sig; VISIT.seq++;
     const body = JSON.stringify({
@@ -490,6 +495,7 @@ const VISIT_SRC_CODES={ig:'Instagram',th:'Threads',fb:'Facebook',line:'LINE',yt:
       resumed: VISIT.resumed && !VISIT.fresh,   // 前回の続きを開いただけ（この回の新しい往復は無い）
       leather: VISIT.leather,                   // 最後に見た・選んだ革（色見本）
       src: VISIT.src,                           // 流入元（リンクの印 または 最初の質問の答え）
+      total: total,                             // 帰った時点の「いまの目安」（税込・金額の出ない画面は0・2026-12-19）
       lang: (typeof isEN === 'function' && isEN()) ? 'en' : 'ja',
       test: test || VISIT.test   // 工房へ送った内容がテスト受付なら印を付ける（2026-10-01 事業主決定C）
     });
@@ -616,7 +622,9 @@ function openZoom(i){
   zoomIdx=i;
   const it=zoomList[i];
   zoomImg.src=it.image; zoomImg.alt=it.label||'';
-  if((lastTopic==='leather' || state._awaitKey==='leather') && it.label && !it.hidePick) VISIT.leather=String(it.label).slice(0,40);   // 訪問記録: 見た革（2026-11-17）
+  // 2026-12-19: 革を見た後も lastTopic は 'leather' のまま残り、金具・刻印の写真の名前（シルバー・ふくろうロゴ）が「見た革」に入っていた
+  const nonLeatherStep=['brand','size','ring','metal','stamp'].indexOf(state._awaitKey)>=0;
+  if((state._awaitKey==='leather' || (lastTopic==='leather' && !nonLeatherStep)) && it.label && !it.hidePick) VISIT.leather=String(it.label).slice(0,40);   // 訪問記録: 見た革（2026-11-17）
   // 構造・刻印など革以外の写真（2026-09-19）: 説明（detail）と差額を出し、ボタンは「これにする」
   const priceEl=quickEl.querySelector('button[data-idx="'+it._idx+'"] .price');
   const colorish=!it.pickLabel || /色/.test(it.pickLabel);
