@@ -6795,6 +6795,16 @@ async function mcpCall(name, args) {
     if (!mcpUndo.canUndo(commitSeq, undo.length)) return mcpText('Nothing to undo: the latest change was not made by the AI (the user may have edited since).', true);
     history(undo, redo); mcpUndo.undone(); renderLayers(); mcpNote(t('mcpUndid')); mcpAfterChange(); return mcpText('Undone the last AI change.');
   }
+  if (plan.kind === 'open') {   /* 図面を丸ごと映す：ファイルを開くときと同じ直し・検査を通す。見ている図面タブの名前が同じなら、その場で置き換え（元に戻す1回で前の図面・Ctrl+S は同じファイルへ）、違えば新しい図面タブに開く */
+    let next; try { const raw = JSON.parse(JSON.stringify(plan.drawing)); delete raw.undoHistory; delete raw.carveImages; delete raw.threeViewSheets; next = withSavedTools(withDefaultTool(migrateDoc(raw))); healDoc(next); dropDetachedFills(next); } catch (err) { return mcpText(`The drawing could not be read: ${err?.message || err}`, true); }
+    if (!validateDoc(next)) return mcpText('The drawing did not pass N\'s CAD\'s check (validateDoc), so nothing was shown. Fix the drawing and try again.', true);
+    const base = plan.name, same = !!base && tabs[activeTab]?.name === base;
+    if (!same && (doc.shapes.length || doc.calcMemos?.length)) newTab(base || undefined);
+    const seqOpen = commitSeq; cancel(); commit(() => { doc = next; selected.clear(); manualNext = null; nodeSel = null; refreshTools(); }); pairLines = []; renderLayers(); renderSeams(); fit();
+    if (!same && base && tabs[activeTab]) { tabs[activeTab].name = base; renderTabs(); }
+    mcpUndo.record(seqOpen, commitSeq, undo.length); mcpNote(t('mcpOpened', { name: base || tabs[activeTab]?.name || '', n: next.shapes.length })); mcpAfterChange();
+    return mcpText(`Showed the drawing (${next.shapes.length} shapes, ${next.holes.length} holes) ` + (same ? `in the same drawing tab "${base}": the previous drawing is one Ctrl+Z back, and Ctrl+S writes to the same file.` : `in a new drawing tab "${tabs[activeTab]?.name || ''}". It is not linked to a file yet: the user chooses where to save it.`));
+  }
   if (plan.kind === 'save') {   /* 保存：覚えているファイルへ、許可があるときだけ（窓は出さない）。できなければ、帯で本人に1回押してもらう */
     const r = await save(false, { silent: true }), reply = mcpSaveReply(r), tb = tabs[activeTab];
     if (reply.saved) { mcpNote(t('mcpSaved', { name: reply.file })); return mcpText(reply.text); }

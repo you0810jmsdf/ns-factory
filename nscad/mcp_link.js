@@ -49,6 +49,12 @@ export function planMcpCall(name, args, doc) {
   if (name === 'get_image') return { kind: 'image', selectedOnly: !!a.selectedOnly };
   if (name === 'undo') return { kind: 'undo' };
   if (name === 'save_drawing') return { kind: 'save' };
+  if (name === 'open_drawing') {   /* 図面を丸ごと映す（2026-12-20 事業主「直した図面をタブに映す」決定A）。中身の検査は、画面がファイルを開くときと同じ手順で app.js が行う */
+    const d = a.drawing;
+    if (!d || typeof d !== 'object' || Array.isArray(d) || !Array.isArray(d.shapes)) return { error: 'drawing must be an N\'s CAD drawing object with a shapes array (the JSON of a saved .json file).' };
+    if (a.name !== undefined && (typeof a.name !== 'string' || a.name.length > 120)) return { error: 'name must be a short string (a file name).' };
+    return { kind: 'open', drawing: d, name: String(a.name || '').replace(/\.json$/i, '').replace(/[\\/:*?"<>|]+/g, '_').trim().slice(0, 60) };
+  }
   if (MCP_ACTION_OF[name]) {
     const { ok, errors } = validateActions([MCP_ACTION_OF[name](a)], doc);
     return ok.length ? { kind: 'actions', actions: ok } : { error: `Rejected (${errors.join(', ')}). Call get_drawing and use ids, layer ids and tool ids from it.` };
