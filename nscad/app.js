@@ -5024,12 +5024,12 @@ function supportNudge() {
   box.append(p, a, x); document.body.appendChild(box);
 }
 function exportPdf() {
-  const { shapes, holes } = exportTargets($('outHoles').checked); if (exportIsEmpty(shapes, holes)) return;
+  const { shapes, holes } = exportTargets($('outHoles').checked); if (exportIsEmpty(shapes, holes)) { countUse('pdfEmpty'); return; }   /* PDF の記録（2026-12-19 事業主決定A）：押した＝exportPdf（全ボタン共通の数え）・空で止まった＝pdfEmpty・登録の窓で止まった＝regShow_pdf・書けた＝pdfDone と export:pdf */
   if (!regGuard('pdf', 'dl')) return;
   const paper = $('paper').value, pdfDoc = zipperOutDoc(vectorOutDoc()), ruler = printRulerOn(pdfDoc), textImages = pdfTextImages(pdfDoc.shapes);
   if (ruler) for (const [k, v] of pdfTextImages([{ id: '__ruler_note', type: 'text', text: RULER_NOTE, sizeMm: 2.2, x: 0, y: 0, angleDeg: 0 }, ...rulerYMmOptions(PAGES[paper] || PAGES.a4).map(mm => ({ id: '__ruler_note_y' + mm, type: 'text', text: rulerYNote(mm), sizeMm: 2.2, x: 0, y: 0, angleDeg: 0 }))])) textImages.set(k, v);   /* 100mm の目盛りの一文（日本語）は、文字と同じく画像にする。縦の目盛りを置けないときの「縦（Y）は右の十字の間が ○mm」も（下の帯を空けないとき・空けるときの2つ。使うほうだけ PDF に入る） */
   const bytes = docToPdf(pdfDoc, { textImages, ruler, paper: paper.startsWith('a3') ? 'a3' : 'a4', landscape: paper.endsWith('l'), includeHoles: $('outHoles').checked, calibration: $('outCalib').checked ? syncCalibration() : null, holeDot: printDotMm(), marginMm: 5, printLines: true, mainMm: printLineWidths().mainMm, strokeMm: printLineWidths().thinMm });   /* 実線は黒・外形の線は太く（白黒プリンタで、青の細線が点線に見えた） */   /* 余白は印刷と同じ 5mm（印刷範囲 200×287） */
-  exportFile('leather-pattern.pdf', bytes, 'application/pdf', saved => { $('hint').textContent = t('pdfExported', { n: bytes.pages, s: bytes.skippedText }) + (ruler && !bytes.rulerPlaced ? ' ' + t('rulerNoSpace') : '') + outScopeNote() + dedupeNote() + savedTo(saved); setTimeout(supportNudge, 1200); });
+  exportFile('leather-pattern.pdf', bytes, 'application/pdf', saved => { countUse('pdfDone'); track.event('ncad_export', { kind: 'pdf' }); $('hint').textContent = t('pdfExported', { n: bytes.pages, s: bytes.skippedText }) + (ruler && !bytes.rulerPlaced ? ' ' + t('rulerNoSpace') : '') + outScopeNote() + dedupeNote() + savedTo(saved); setTimeout(supportNudge, 1200); });
 }
 /** 図面を PNG に描いてダウンロード。dpi 指定・白背景／透明。画素数が 5,000 万を超えるときは dpi を落とす。 */
 /** PNG 書き出しの余白（mm）。寸法の範囲（bbox）には、寸法線と補助線しか入らず、数字（文字）は含まれない：端にある寸法の数字が、2mm の余白からはみ出して、切れたり、ぎりぎりで読みにくかった。
@@ -5211,7 +5211,7 @@ function initOutput() {
 const canvas3d = $('canvas3d');
 let view3d = false, cam = null, foldT = 0, playing = null, gl = null, glProg = null, ctx3 = null, lastStats = { faces: 0, collisions: 0 };
 /** アクセス計測：ボタンの押下と切り替えを1か所で数える（回数と kind だけ。送る中身は analytics.js が絞る。公開版以外では何もしない）。 */
-const COUNT_CLICKS = { exportSvg: ['ncad_export', 'svg'], exportDxf: ['ncad_export', 'dxf'], exportPdf: ['ncad_export', 'pdf'], exportPng: ['ncad_export', 'png'], print: ['ncad_print'], aiSend: ['ncad_ai'], view3d: ['ncad_view3d'] };
+const COUNT_CLICKS = { exportSvg: ['ncad_export', 'svg'], exportDxf: ['ncad_export', 'dxf'], exportPng: ['ncad_export', 'png'], print: ['ncad_print'], aiSend: ['ncad_ai'], view3d: ['ncad_view3d'] };
 /** どの機能がよく使われているかを数える（事業主 2026-10-24「どの機能がよく使われているか、統計を撮りたい」・案A＝今の Google アナリティクスに足す）。
  *  送るのは、機能の名前（ボタン・チェック・カード・ツール・右クリックの項目の id＝画面に最初から付いている短い英数字）と回数だけ。図形・文字・寸法・ファイル名・入力した数値は送らない（kind は英数字24字までに analytics.js が絞る）。
  *  公開版以外・作家の端末（nsf_ga_optout）では何もしない。イベントは ncad_use 1種類にまとめ、機能の名前は kind に入れる（GA4 で kind をカスタムディメンションにすると、機能ごとの回数が見える）。 */
