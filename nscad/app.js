@@ -6833,7 +6833,11 @@ function mcpRender(state = null, info = {}) {
   const v = mcpLoad(); $('mcpNone').hidden = !!v; $('mcpHave').hidden = !v; if (v) $('mcpUrl').value = mcpUrl(v.token);
   if (state) { $('mcpStatus').textContent = t(MCP_STATE_KEYS[state] || 'mcpOff', info); const live = state === 'on' || state === 'connecting' || state === 'retry'; $('mcpConnect').hidden = live; $('mcpDisconnect').hidden = !live; }
 }
-function mcpStart(v) { mcpLink?.disconnect(); mcpLink = createLink({ token: v.token, onCall: mcpCall, onState: (st, info) => { if (st === 'replaced') { const cur = mcpLoad(); if (cur) mcpSave({ ...cur, on: false }); } mcpRender(st, info); } }); mcpLink.connect(); }
+function mcpStart(v) { mcpLink?.disconnect(); mcpLink = createLink({ token: v.token, onCall: mcpCall, onState: mcpRender }); mcpLink.connect(); }
+/* 別のタブに取られた（replaced）ときは、端末の「つなぐ」の記録を消さない（2026-12-20）。消すと、つながっているほうのタブを開き直したときに、
+   どのタブもつながらなくなっていた（事業主「繋いでますが…」）。取られたタブは、利用者がそのタブを見たときに、こちらへつなぎ直す（AI が使うのは、いま見ているタブ）。
+   look＝タブを見た・押した。false＝回線が戻っただけ（そのときは、つながっているタブの確かめだけをする） */
+function mcpWake(look) { const v = mcpLoad(); if (!mcpLink || !v?.on) return; if (mcpLink.wanted) mcpLink.check(); else if (look) mcpLink.connect(); }
 function mcpNewToken() { const v = { token: makeToken(), on: true }; mcpSave(v); mcpRender(); mcpStart(v); }
 function initMcp() {
   $('mcpMake').onclick = () => { if (!regGuard('mcp', 'link')) return; mcpNewToken(); };   /* 利用登録した人が使える（投稿の作り：アカウントのある人） */
@@ -6842,6 +6846,8 @@ function initMcp() {
   $('mcpConnect').onclick = () => { const v = mcpLoad(); if (!v) return; mcpSave({ ...v, on: true }); mcpStart(v); };
   $('mcpDisconnect').onclick = () => { const v = mcpLoad(); if (v) mcpSave({ ...v, on: false }); const l = mcpLink; mcpLink = null; l?.disconnect(); mcpRender('off'); };
   mcpRender('off'); const v = mcpLoad();
+  globalThis.document?.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'visible') mcpWake(true); });
+  globalThis.addEventListener?.('focus', () => mcpWake(true)); globalThis.addEventListener?.('online', () => mcpWake(false));
   if (v?.on && typeof WebSocket === 'function' && typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) mcpStart(v);   /* 前につないでいた端末は、開いたらつなぎ直す（毎回押さなくてよい） */
 }
 function initAi() {

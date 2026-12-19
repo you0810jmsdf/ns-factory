@@ -102,17 +102,30 @@ export function aiUndoTracker() {
 }
 
 /** タブを中継につなぐ。onCall(name, args) は { content:[...], isError? } を返す（Promise 可）。onState(state, info)：'connecting'｜'on'｜'retry'｜'replaced'｜'off'。
- *  切れたら 1・2・4…30 秒でつなぎ直す。別のタブがつながったとき（4000）は、取り合いにならないよう、つなぎ直さない。 */
-export function createLink({ token, base = MCP_BASE, WS = globalThis.WebSocket, onCall, onState = () => {}, timers = globalThis }) {
-  let ws = null, wanted = false, wait = 1000, retryTimer = null, pingTimer = null;
+ *  切れたら 1・2・4…30 秒でつなぎ直す。別のタブがつながったとき（4000）は、取り合いにならないよう、自分からはつなぎ直さない（connect() を呼べばつなぎ直す）。
+ *  生きているかの確かめ（2026-12-20・事業主「繋いでますが…」）：20秒ごとに ping を送り、中継の pong（か呼び出し）が150秒届かなければ、
+ *  画面には「つながっています」と出ていても実は切れている（PC のスリープ明け・回線の切り替えで起きる）と見て、すぐにつなぎ直す。
+ *  20秒ごとのはずの確かめが150秒以上あいた（PC が眠っていた）ときも同じ。150秒と長めなのは、裏に回したタブのタイマーは
+ *  ブラウザが1分に1回まで遅らせるため（短いと、裏のタブが毎分つなぎ直してしまう）。
+ *  check() は、タブを見たとき・回線が戻ったときに呼ぶ：ping を送り、5秒で pong が来なければ、すぐにつなぎ直す。 */
+export const MCP_PING_MS = 20_000, MCP_DEAD_MS = 150_000, MCP_PROBE_MS = 5_000;
+export function createLink({ token, base = MCP_BASE, WS = globalThis.WebSocket, onCall, onState = () => {}, timers = globalThis, now = () => Date.now() }) {
+  let ws = null, wanted = false, wait = 1000, retryTimer = null, pingTimer = null, seen = 0, tick = 0;
   const clear = () => { if (retryTimer) timers.clearTimeout(retryTimer); if (pingTimer) timers.clearInterval(pingTimer); retryTimer = pingTimer = null; };
+  /** 切れているのに気づいたとき：古い接続を捨てて、待たずにつなぎ直す */
+  function restart() { const s = ws; ws = null; clear(); try { s?.close(4001, 'no answer'); } catch { /* もう切れている */ } if (wanted) { wait = 1000; open(); } }
+  function alive() { if (!ws || ws.readyState !== 1) return true; const t = now(), slept = tick && t - tick > MCP_DEAD_MS; tick = t; if (slept || t - seen > MCP_DEAD_MS) { restart(); return false; } return true; }
   function open() {
     clear(); onState('connecting');
     let sock; try { sock = new WS(tabUrl(token, base)); } catch { schedule(); return; }
     ws = sock;
-    sock.onopen = () => { if (ws !== sock) return; wait = 1000; onState('on'); pingTimer = timers.setInterval(() => { try { sock.send('ping'); } catch { /* 次の close で直す */ } }, 45_000); };
+    sock.onopen = () => {
+      if (ws !== sock) return; wait = 1000; seen = tick = now(); onState('on');
+      pingTimer = timers.setInterval(() => { if (ws !== sock || !alive()) return; try { sock.send('ping'); } catch { restart(); } }, MCP_PING_MS);
+    };
     sock.onmessage = async ev => {
-      if (ws !== sock || typeof ev.data !== 'string' || ev.data === 'pong') return;
+      if (ws !== sock || typeof ev.data !== 'string') return;
+      seen = now(); if (ev.data === 'pong') return;
       let msg; try { msg = JSON.parse(ev.data); } catch { return; }
       if (msg?.t !== 'call' || typeof msg.id !== 'string') return;
       let result; try { result = await onCall(String(msg.name), msg.args ?? {}); } catch (err) { result = { content: [{ type: 'text', text: `N's CAD error: ${err?.message || err}` }], isError: true }; }
@@ -129,6 +142,14 @@ export function createLink({ token, base = MCP_BASE, WS = globalThis.WebSocket, 
   return {
     connect() { wanted = true; wait = 1000; if (!ws) open(); },
     disconnect() { wanted = false; clear(); const s = ws; ws = null; try { s?.close(1000, 'bye'); } catch { /* もう切れている */ } onState('off'); },
+    /** タブを見たとき・回線が戻ったとき：つなぎ直しを待っていれば今すぐ、つながって見えても返事が途絶えていれば、つなぎ直す */
+    check() {
+      if (!wanted) return; if (!ws) { open(); return; }
+      if (ws.readyState !== 1 || !alive()) return;
+      const sock = ws, t0 = now(); try { sock.send('ping'); } catch { restart(); return; }
+      timers.setTimeout(() => { if (ws === sock && seen < t0) restart(); }, MCP_PROBE_MS);
+    },
     get connected() { return !!ws && ws.readyState === 1; },
+    get wanted() { return wanted; },
   };
 }
