@@ -22,8 +22,9 @@ function makeWorld({ clean = true, syncOk = true } = {}) {
     uuid: (() => { let n = 0; return () => 'id' + (++n); })(),
     now: () => '2026-10-17T10:00:00.000Z',
     // app.js の getLatestCreds と同じ（初期設定・パスワード変更の行だけを数える。メモ・注意の行は数えない）
-    getLatestCreds: e => [...(e.history || [])].filter(h => ['initial', 'change', 'create', 'update'].includes(h.type))
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || null,
+    // 同じ日付なら、あとに足した行（js/merge.js の EntryMerge.latestCreds と同じ規則）
+    getLatestCreds: e => (e.history || []).map((h, i) => ({ h, i })).filter(x => ['initial', 'change', 'create', 'update'].includes(x.h.type))
+      .sort((a, b) => String(b.h.date).localeCompare(String(a.h.date)) || (b.i - a.i)).map(x => x.h)[0] || null,
     toasts: [],
     toast: (m, t) => world.toasts.push([m, t]),
     renderList: () => {},
