@@ -1857,7 +1857,7 @@ function selectShrine(id) {
   // 写真・リストをいったん下げる
   photoEl.classList.remove('show', 'compact'); sheetEl.classList.remove('show');
   if (user && routeConsent === 'road') buildRoute(s);
-  const goal = { tx: s._p.x, tz: s._p.z, ty: s._y, dist: 0.075, el: isNarrow() ? 0.62 : 0.52, az: 0.35 };
+  const goal = { tx: s._p.x, tz: s._p.z, ty: s._y, dist: isNarrow() ? 0.2 : 0.15, el: isNarrow() ? 0.62 : 0.52, az: 0.35 };
   const dur = wasOpen ? 2.4 : (cam.dist > FAR_DIST ? 5.2 : 3.0);
   flyTo(goal, dur, () => { if (my === seq) arrive(s, my); });
   // 到着の少し前から、光の柱をやわらげる
