@@ -4954,10 +4954,10 @@ function exportIsEmpty(shapes, holes) { if (bboxOfDoc({ ...doc, shapes, holes })
 /** 印刷・PDF・DXF・SVG の大きさの計算が使う、出す図形と穴。図形を選んでいれば、穴も選んだ範囲だけ（outSelOnly・outHoleIds を渡す。2026-12-16 まで渡しておらず、図面全体のガイド線・独立した穴が出ていた） */
 function exportTargets(includeHoles) { const od = outputDoc(), layerShapes = od.shapes.filter(layerVisible), shapes = layerShapes.filter(s => !s.holeLink); return { shapes, holes: includeHoles ? holesOnShapes({ ...doc, outKeepIds: od.outKeepIds, outSelOnly: od.outSelOnly, outSelIds: od.outSelIds, outHoleIds: od.outHoleIds }, layerShapes) : [] }; }   /* outKeepIds：表示メニューで隠した線に乗った穴は出す（画面と同じ） */
 function exportSvg() {
-  const { shapes, holes } = exportTargets($('outHoles').checked); if (exportIsEmpty(shapes, holes)) return;
+  const { shapes, holes } = exportTargets($('outHoles').checked); if (exportIsEmpty(shapes, holes)) { countUse('svgEmpty'); return; }   /* SVG・DXF・PNG も PDF と同じ記録（2026-12-19 事業主決定A）：押した＝ボタンの id・空で止まった＝○○Empty・登録の窓＝regShow_○○・書けた＝○○Done と export:○○ */
   if (!regGuard('svg', 'dl')) return;
   const preset = $('exportPreset').value, out = svgOutData(), st = out.st;
-  exportFile(out.file, out.data, 'image/svg+xml', saved => { $('hint').textContent = t('exported', { name: preset === 'beam' ? 'SVG (Beam Studio)' : 'SVG' }) + outScopeNote() + dedupeNote() + chainNote() + (st.beamN ? ' ' + t('outBeamFixNote', { n: st.beamN }) : '') + (st.notOutlined ? ' ' + t('outTextNotOutlined', { n: st.notOutlined }) : '') + savedTo(saved); });
+  exportFile(out.file, out.data, 'image/svg+xml', saved => { countUse('svgDone'); track.event('ncad_export', { kind: 'svg' }); $('hint').textContent = t('exported', { name: preset === 'beam' ? 'SVG (Beam Studio)' : 'SVG' }) + outScopeNote() + dedupeNote() + chainNote() + (st.beamN ? ' ' + t('outBeamFixNote', { n: st.beamN }) : '') + (st.notOutlined ? ' ' + t('outTextNotOutlined', { n: st.notOutlined }) : '') + savedTo(saved); });
 }
 /** いまのタブの SVG（「SVG」のボタンと同じ設定：方式・穴・線の色・塗り・Beam Studio 補正・文字の輪郭）。{ file（ファイルの名前のもと）, data（文字があれば Promise）, st（{ beamN, notOutlined }・data ができたあとに入る） }。
  *  「SVG」のボタンと、色ごとのタブをまとめて書き出す ZIP（exportColorZip）の両方が使う。 */
@@ -5039,7 +5039,7 @@ function exportPng() {
   const selIds = new Set(selected), only = doc.shapes.some(sh => selIds.has(sh.id) && visible(sh)), visNow = new Set(doc.shapes.filter(visible).map(sh => sh.id)), vis = only ? (sh => visNow.has(sh.id) && selIds.has(sh.id)) : (sh => visNow.has(sh.id)),   /* 画面で見えている図形（実線・点線の表示の入・切、レイヤー）を、書き出しの前に確定する。書き出し中（exporting）は、visible が表示の入・切を無視するので、書き出し中に判定すると、隠した点線も出てしまう（事業主 2026-11-07「点線や不要な線は非表示にして PNG 出力したのに、不要な線が出力されている」） */ hvis = only ? (h => holeVisible(h) && (selIds.has(h.id) || isSelHole(h) || !!doc.paths.find(p => p.id === h.pathId)?.shapeIds.some(id => selIds.has(id)))) : holeVisible;   /* 選んだ穴・選んだ範囲の穴（持ち主の部品の穴）・経路の線を選んだ穴（事業主 2026-11-07「PNG出力時に菱目が出力されない」：外形を選んで出すと、ガイド層の縫い線に付いた菱目が 0 個だった。SVG・印刷・PDF・DXF と同じ判定にそろえる） */   /* 図形を選んでいれば自動で、選んだ図形と、その縫い穴だけ（SVG・印刷・PDF・DXF と同じ「選んでいれば自動」。2026-10-26 事業主「本日も同じ不具合が発生しました。選択した図形のみＰＮＧに出力できない」：PNG だけ、出力カードの「選んだ図形だけ出力」（初期は切）の方式のままだった） */
   const shapes = doc.shapes.filter(vis), holes = doc.holes.filter(hvis), b = bboxOfDoc({ ...doc, shapes, holes });   /* PNG は画面に見えているものを描く（実線・点線の表示切り替えも反映） */
   const scopeNote = ' ' + (only ? t('outScopeSel', { n: shapes.length }) : t('outScopeAll'));   /* 出力のあとの案内に、何が出たかを必ず出す（ほかの書き出しと同じ） */
-  if (exportIsEmpty(shapes, holes)) return;
+  if (exportIsEmpty(shapes, holes)) { countUse('pngEmpty'); return; }
   if (!regGuard('png', 'draw')) return;
   const margin = pngMarginMm(shapes); exportExtentMm = Math.max(b.maxX - b.minX, b.maxY - b.minY);   /* 寸法線の文字が端に来ても切れない余白（事業主 2026-10-25「PNG出力する際にぎりぎりのところの図形の寸法線が見にくい。もう少し余白を取ってほしい」） */
   let dpi = Number($('pngDpi').value) || 300; const wMm = b.maxX - b.minX + 2 * margin, hMm = b.maxY - b.minY + 2 * margin;
@@ -5053,7 +5053,7 @@ function exportPng() {
   try { if (!$('pngTransparent').checked) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, off.width, off.height); } draw(); }
   finally { ({ ctx, width, height, scale, origin } = saved); exporting = false; exportColor = false; exportStitch = false; exportFilter = null; exportExtentMm = 0; draw(); }
   if (typeof off.toBlob !== 'function') { $('hint').textContent = t('pngUnavailable'); return; }
-  exportFile('leather-pattern.png', new Promise(res => off.toBlob(b => res(b || null), 'image/png')), 'image/png', saved => { $('hint').textContent = t('pngExported', { dpi, w: off.width, h: off.height }) + (lowered ? t('pngLowered') : '') + savedTo(saved) + scopeNote; });
+  exportFile('leather-pattern.png', new Promise(res => off.toBlob(b => res(b || null), 'image/png')), 'image/png', saved => { countUse('pngDone'); track.event('ncad_export', { kind: 'png' }); $('hint').textContent = t('pngExported', { dpi, w: off.width, h: off.height }) + (lowered ? t('pngLowered') : '') + savedTo(saved) + scopeNote; });
 }
 /** 取り込んだ図形群を文書に足す（id・レイヤーを割り当て、validateDoc で壊れた要素を捨てて件数を報告）。 */
 function importShapes(list, { layersFrom = [] } = {}) {
@@ -5136,9 +5136,9 @@ async function openFile(file) {
 function exportDxf() {
   const preset = $('exportPreset').value;
   const dxf = preset === 'leathercraft' ? leathercraftDxf(zipperOutDoc(vectorOutDoc()), { includeHoles: $('outHoles').checked, originAtCorner: true }) : docToDxfR12(zipperOutDoc(vectorOutDoc()), { includeHoles: $('outHoles').checked, dotAsPoint: $('dotAsPoint').checked });
-  if (!dxfToShapes(dxf).length) { $('hint').textContent = t('nothingToExport', { tab: tabs[activeTab]?.name ?? '' }); return; }   /* 図形の無い DXF は保存しない（他のソフトで「取り込める図形がありません」と止まる・2026-10-18）。別の図面タブを書き出していたと分かるよう、タブ名を案内に入れる */
+  if (!dxfToShapes(dxf).length) { countUse('dxfEmpty'); $('hint').textContent = t('nothingToExport', { tab: tabs[activeTab]?.name ?? '' }); return; }   /* 図形の無い DXF は保存しない（他のソフトで「取り込める図形がありません」と止まる・2026-10-18）。別の図面タブを書き出していたと分かるよう、タブ名を案内に入れる */
   if (!regGuard('dxf', 'dl')) return;
-  exportFile(preset === 'leathercraft' ? 'leather-pattern-lc.dxf' : 'leather-pattern.dxf', dxf, 'application/dxf', saved => { $('hint').textContent = t('exported', { name: preset === 'leathercraft' ? 'DXF (Leathercraft CAD)' : 'DXF' }) + outScopeNote() + dedupeNote() + savedTo(saved); });
+  exportFile(preset === 'leathercraft' ? 'leather-pattern-lc.dxf' : 'leather-pattern.dxf', dxf, 'application/dxf', saved => { countUse('dxfDone'); track.event('ncad_export', { kind: 'dxf' }); $('hint').textContent = t('exported', { name: preset === 'leathercraft' ? 'DXF (Leathercraft CAD)' : 'DXF' }) + outScopeNote() + dedupeNote() + savedTo(saved); });
 }
 /** .lcc で書き出す（事業主 2026-11-29「lcc ファイルで出力できるの？」決定 A）。出す範囲・重なりの整理・縫い穴の入切は、DXF と同じ（出力カードの設定）。寸法線・折り線・画像などは入らないので、案内に数を出す。 */
 function exportLcc() {
@@ -5211,7 +5211,7 @@ function initOutput() {
 const canvas3d = $('canvas3d');
 let view3d = false, cam = null, foldT = 0, playing = null, gl = null, glProg = null, ctx3 = null, lastStats = { faces: 0, collisions: 0 };
 /** アクセス計測：ボタンの押下と切り替えを1か所で数える（回数と kind だけ。送る中身は analytics.js が絞る。公開版以外では何もしない）。 */
-const COUNT_CLICKS = { exportSvg: ['ncad_export', 'svg'], exportDxf: ['ncad_export', 'dxf'], exportPng: ['ncad_export', 'png'], print: ['ncad_print'], aiSend: ['ncad_ai'], view3d: ['ncad_view3d'] };
+const COUNT_CLICKS = { print: ['ncad_print'], aiSend: ['ncad_ai'], view3d: ['ncad_view3d'] };
 /** どの機能がよく使われているかを数える（事業主 2026-10-24「どの機能がよく使われているか、統計を撮りたい」・案A＝今の Google アナリティクスに足す）。
  *  送るのは、機能の名前（ボタン・チェック・カード・ツール・右クリックの項目の id＝画面に最初から付いている短い英数字）と回数だけ。図形・文字・寸法・ファイル名・入力した数値は送らない（kind は英数字24字までに analytics.js が絞る）。
  *  公開版以外・作家の端末（nsf_ga_optout）では何もしない。イベントは ncad_use 1種類にまとめ、機能の名前は kind に入れる（GA4 で kind をカスタムディメンションにすると、機能ごとの回数が見える）。 */
