@@ -576,8 +576,9 @@ let outSummaryTimer = 0;
 const scheduleOutSummary = () => { clearTimeout(outSummaryTimer); outSummaryTimer = setTimeout(syncOutSummary, 300); };
 const outScopeNote = () => { const n = outputSelIds().size, hid = n ? 0 : doc.shapes.filter(s => layerVisible(s) && !hwHidden(s) && !s.noOutput && (textHidden(s) || viewHiddenLine(s))).length; return ' ' + (n ? t('outScopeSel', { n }) : t('outScopeAll')) + (hid ? ' ' + t('outViewHiddenNote', { n: hid }) : ''); };   /* 表示メニューで隠した線・文字は出ていないことも知らせる（「図面の全部」と出て、線が無いのに気づけないのを防ぐ） */
 const VIEW_FREE_TYPES = ['text', 'dimension', 'fold', 'image'];   /* 実線・点線の入り切りに左右されない種類。文字だけは「文字を表示」（viewShow.text）で隠せる（事業主 2026-12-08・書き出しにも出ない）。寸法の数字は対象外（寸法の層で隠す） */
+/* 販売用の書式の定規の線（saleRuler・用紙に並べるの書式は saleFmt）は、ガイド層でも「文字を表示」の側：「50 mm」の文字と一緒に出し入れする（事業主 2026-12-19「メモリ線が消える」：点線を隠すと、定規の線だけが画面と書き出しから消えて「50 mm」だけ残った） */
 /* ガイド層の図形は「点線を表示」の側（2026-10-16）。ただし平面図が置いたリフィル（foldFlat・青い実線と穴の〇）は実線の側：点線を切ると白い紙ごと消えた（事業主 2026-11-05「点線表示を消すとリフィルまで消えてしまう」） */
-const viewShows = s => s.type === 'text' ? viewShow.text : VIEW_FREE_TYPES.includes(s.type) || viewShow[s.lineStyle === 'dashed' || (s.layer === 'guide' && !s.foldFlat) ? 'dashed' : 'solid'];
+const viewShows = s => s.type === 'text' || (s.type === 'line' && (s.saleRuler || s.saleFmt)) ? viewShow.text : VIEW_FREE_TYPES.includes(s.type) || viewShow[s.lineStyle === 'dashed' || (s.layer === 'guide' && !s.foldFlat) ? 'dashed' : 'solid'];
 try { const v = JSON.parse(localStorage.getItem('leather-cad.view') || '{}'); if (v.solid === false) viewShow.solid = false; if (v.dashed === false) viewShow.dashed = false; if (v.text === false) viewShow.text = false; if (v.secDims === false) viewShow.secDims = false; } catch { /* 保存できない環境でも操作を続ける */ }
 const visible = s => layerVisible(s) && !s.holeLink && !hwHidden(s) && (exporting || viewShows(s));
 /** 三面図・金具の自動生成など、図形の数値を使う計算では、実線・点線の表示切り替えを見ない（画面だけの切り替えのため）。 */
@@ -7495,8 +7496,8 @@ function saleFormat(sizeName = 'A4', date = new Date(), lines = null, work = nul
   return { w: SALE_FMT_W, h, text, shapes(W, H, margin, layer = 'guide') {
     const x0 = W - margin - SALE_FMT_W, y0 = H - margin - h, out = [];
     for (const r of texts) out.push({ layer, type: 'text', x: x0, y: y0 + r.y, text: r.text, sizeMm: r.size, angleDeg: 0, saleFmt: true });
-    out.push({ layer, type: 'line', x1: x0, y1: y0 + rulerY, x2: x0 + 50, y2: y0 + rulerY, saleFmt: true });
-    for (let k = 0; k <= 10; k++) out.push({ layer, type: 'line', x1: x0 + k * 5, y1: y0 + rulerY, x2: x0 + k * 5, y2: y0 + rulerY - (k % 2 ? 2 : 4), saleFmt: true });
+    out.push({ layer, type: 'line', x1: x0, y1: y0 + rulerY, x2: x0 + 50, y2: y0 + rulerY, saleFmt: true, saleRuler: true });
+    for (let k = 0; k <= 10; k++) out.push({ layer, type: 'line', x1: x0 + k * 5, y1: y0 + rulerY, x2: x0 + k * 5, y2: y0 + rulerY - (k % 2 ? 2 : 4), saleFmt: true, saleRuler: true });   /* saleRuler＝定規の線（定型句で置くときに saleFmt は外すが、これは残す）。「点線を隠す」でも消さない（viewShows） */
     out.push({ layer, type: 'text', x: x0 + 53, y: y0 + rulerY, text: '50 mm', sizeMm: 3, angleDeg: 0, saleFmt: true });
     return out;
   } };
