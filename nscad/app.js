@@ -4955,15 +4955,41 @@ function exportTargets(includeHoles) { const od = outputDoc(), layerShapes = od.
 function exportSvg() {
   const { shapes, holes } = exportTargets($('outHoles').checked); if (exportIsEmpty(shapes, holes)) return;
   if (!regGuard('svg', 'dl')) return;
+  const preset = $('exportPreset').value, out = svgOutData(), st = out.st;
+  exportFile(out.file, out.data, 'image/svg+xml', saved => { $('hint').textContent = t('exported', { name: preset === 'beam' ? 'SVG (Beam Studio)' : 'SVG' }) + outScopeNote() + dedupeNote() + chainNote() + (st.beamN ? ' ' + t('outBeamFixNote', { n: st.beamN }) : '') + (st.notOutlined ? ' ' + t('outTextNotOutlined', { n: st.notOutlined }) : '') + savedTo(saved); });
+}
+/** いまのタブの SVG（「SVG」のボタンと同じ設定：方式・穴・線の色・塗り・Beam Studio 補正・文字の輪郭）。{ file（ファイルの名前のもと）, data（文字があれば Promise）, st（{ beamN, notOutlined }・data ができたあとに入る） }。
+ *  「SVG」のボタンと、色ごとのタブをまとめて書き出す ZIP（exportColorZip）の両方が使う。 */
+function svgOutData() {
   const preset = $('exportPreset').value;
   let outDoc = zipperOutDoc(vectorOutDoc()); outDoc = chainOutDoc(outDoc); const hasText = outDoc.shapes.some(s => s.type === 'text' && String(s.text ?? '').trim());   /* つながった線は、1本の続いた線にして出す（レーザーが境目で止まらない） */
   if (hasText) localFontsOnce();   /* PC の書体の一覧は、押した直後に頼む（保存の窓より先。あとからだと、ブラウザが断る） */
-  let beamN = 0, notOutlined = 0;
+  const st = { beamN: 0, notOutlined: 0 };
   const build = textPaths => { const svg = preset === 'beam' ? beamStudioSvg(outDoc, { textPaths, engraveLayerIds: ['engrave'], kerfMm: Number($('kerf').value) || 0, includeHoles: $('outHoles').checked, beamFix: !!$('outBeamFix')?.checked }) : docToSvg(outDoc, { textPaths, includeHoles: $('outHoles').checked, lineColors: $('outMono')?.checked ? 'mono' : $('outWhiteBlack')?.checked ? 'color-white-black' : 'color', fill: $('outFill').checked && viewShow.colors, textures: $('outFill').checked && viewShow.colors ? svgTextures() : null, textureMm: textureMm(), metalColor: metalHex, diamondFill: diamondMode() === 'fill', beamFix: !!$('outBeamFix')?.checked, holeDot: printDotMm(), holeDotStroke: true });   /* SVG の点は、線だけの丸（塗りの丸は、Beam Studio が画像として読む） */   /* 「縫い穴を点で出力する」は SVG にも効く（事業主 2026-10-30「印刷とPDFしか対応していないのでは？SVGも」：Beam Studio で読み込むと菱目のままだった） */
-  beamN = (svg.match(/data-beamfix=/g) || []).length; return svg; };   /* Beam Studio 補正をかけた層の数（標準の SVG も、方式「Beam Studio」も） */
-  const data = hasText ? textOutlines(outDoc).then(r => { notOutlined = r.failed; return build(r.paths); }) : build(null);   /* 文字は、書体の輪郭の線にして出す（事業主 2026-11-13「SVG出力すると別のフォントになる（BeamboxⅡ）」）。文字が無ければ今までどおり */
-  exportFile(preset === 'beam' ? 'leather-pattern-beam.svg' : 'leather-pattern.svg', data, 'image/svg+xml', saved => { $('hint').textContent = t('exported', { name: preset === 'beam' ? 'SVG (Beam Studio)' : 'SVG' }) + outScopeNote() + dedupeNote() + chainNote() + (beamN ? ' ' + t('outBeamFixNote', { n: beamN }) : '') + (notOutlined ? ' ' + t('outTextNotOutlined', { n: notOutlined }) : '') + savedTo(saved); });
+  st.beamN = (svg.match(/data-beamfix=/g) || []).length; return svg; };   /* Beam Studio 補正をかけた層の数（標準の SVG も、方式「Beam Studio」も） */
+  const data = hasText ? textOutlines(outDoc).then(r => { st.notOutlined = r.failed; return build(r.paths); }) : build(null);   /* 文字は、書体の輪郭の線にして出す（事業主 2026-11-13「SVG出力すると別のフォントになる（BeamboxⅡ）」）。文字が無ければ今までどおり */
+  return { file: preset === 'beam' ? 'leather-pattern-beam.svg' : 'leather-pattern.svg', data, st };
 }
+/** 「用紙に並べる」で革の色ごとに分けたタブ（outByName）を、まとめて1つの ZIP に書き出す（事業主 2026-12-19「まとめて書き出す（ZIP）も作って」）。
+ *  中身＝タブごとに1つの SVG（「SVG」のボタンと同じ設定）。ファイルの名前＝タブの名前（「ALASKA ブラック_3枚.svg」）。図形の無いタブは入れない。名前が重なれば「（2）」を足す。 */
+function colorZipTabs() { return tabs.map((tab, i) => ({ tab, i })).filter(x => x.tab.outByName); }
+function exportColorZip() {
+  const list = colorZipTabs(); if (!list.length) { $('hint').textContent = t('colorZipNone'); return; }
+  if (!regGuard('svg', 'dl')) return;
+  const back = activeTab, files = [], used = new Set(); let empty = 0;
+  for (const { i } of list) {
+    switchTab(i);
+    const { shapes, holes } = exportTargets($('outHoles').checked); if (!bboxOfDoc({ ...doc, shapes, holes })) { empty++; continue; }
+    const out = svgOutData(), stem = outStemName(out.file).replace(/\.svg$/i, ''); let name = stem + '.svg';
+    for (let k = 2; used.has(name.toLowerCase()); k++) name = `${stem}（${k}）.svg`;
+    used.add(name.toLowerCase()); files.push({ name, data: out.data });
+  }
+  switchTab(back);
+  if (!files.length) { $('hint').textContent = t('colorZipNone'); return; }
+  const data = Promise.all(files.map(f => f.data)).then(ds => zipStore(files.map((f, k) => ({ name: f.name, data: ds[k] }))));
+  exportFile(t('colorZipFile', { n: files.length }), data, 'application/zip', saved => { $('hint').textContent = t('colorZipDone', { n: files.length }) + (empty ? ' ' + t('colorZipEmpty', { n: empty }) : '') + savedTo(saved); });
+}
+function syncColorZipRow() { const r = $('exportColorZipRow'); if (r) r.hidden = !colorZipTabs().length; }
 /** PDF 書き出しで、日本語など ASCII 以外の文字を出すための画像（事業主 2026-11-11 案A「文字を画像（白黒・高解像度）として埋め込む」）。
  *  図形ごとに、画面の書体と同じ字体を、600dpi の白黒（1ビット）画像にする。{ wPx, hPx, bits, wMm, hMm, offX, offY }＝画像の大きさと、基準点（文字の左・基準線）から画像の左下までのずれ（mm・上向きが正）。
  *  描画の機能が無い環境（試験など）では、何も作らない（今までどおり、その文字は省略して数える）。 */
@@ -5169,7 +5195,7 @@ function applyMeasured() {
   saveCalibration({ fx: measuredCalibration.fx * fx, fy: measuredCalibration.fy * fy }, o); $('outCalib').checked = true; $('hint').textContent = t('calibSaved', { o: calibOrientName(o) });
 }
 function initOutput() {
-  $('exportSvg').onclick = exportSvg; $('exportDxf').onclick = exportDxf; $('exportLcc').onclick = exportLcc; $('exportPdf').onclick = exportPdf; $('exportPng').onclick = exportPng; $('print').onclick = () => printPages(); if ($('printFitDims')) $('printFitDims').onclick = () => { fitDimsToOnePage(); draw(); };
+  $('exportSvg').onclick = exportSvg; if ($('exportColorZip')) $('exportColorZip').onclick = exportColorZip; $('exportDxf').onclick = exportDxf; $('exportLcc').onclick = exportLcc; $('exportPdf').onclick = exportPdf; $('exportPng').onclick = exportPng; $('print').onclick = () => printPages(); if ($('printFitDims')) $('printFitDims').onclick = () => { fitDimsToOnePage(); draw(); };
   restorePrintLines();   /* 印刷・PDF の線の太さの欄（覚えた値を戻す） */
   for (const id of ['printGuide', 'paper', 'outHoles', 'printRuler']) $(id)?.addEventListener('change', () => { if (id === 'paper') syncCalibration(); draw(); });   /* 用紙の向きを変えたら、その向きの補正に入れ替えて、欄の下の表示を直す（印刷・PDF・印刷ガイドも、使う直前に同じ入れ替えをする） */   /* 印刷ガイドの出し入れ・用紙・縫い穴のチェックで、ガイドを描き直す */
   canvas.addEventListener('dragover', e => { e.preventDefault(); });
@@ -7086,7 +7112,7 @@ function renderTabs() {
   tabs.forEach((tab, i) => { const b = document.createElement('button'), file = tab.fileHandle?.name || ''; b.textContent = (file || tab.name) + (tab.dirty ? ' •' : ''); b.classList.toggle('active', i === activeTab); b.onclick = () => switchTab(i); b.title = t('tabDblTip');   /* 保存先のファイルがあるタブは、ファイル名だけを出す（タブ名と二重に出すと長い・事業主 2026-11-12「タブが長い。ファイル名だけよくないか？」。それまでは、タブ名の横に小さくファイル名を添えていた） */ b.onauxclick = e => { if (e.button === 1) { e.preventDefault(); closeTabAt(i); } }; if (tabs.length > 1 || tabHasWork(tab)) { const x = document.createElement('span'); x.className = 'tabX'; const armed = closeArmedFor(tab); x.textContent = armed ? t('closeTabAsk') : '×'; x.title = t('tabClose'); if (armed) { x.style.opacity = '1'; x.style.background = '#c0392b'; x.style.color = '#fff'; } /* 確認中（5秒）は、×が赤い「閉じる？」になる＝下のヒント文を見落としても分かる */ x.onclick = e => { e.stopPropagation(); closeTabAt(i); }; b.appendChild(x); } bar.appendChild(b); });
   if (closedTabs.length) { const r = document.createElement('button'); r.className = 'tabReopen'; r.textContent = '↩'; r.title = t('tabReopenTip', { name: closedTabs[closedTabs.length - 1].name }); r.onclick = reopenClosedTab; bar.appendChild(r); }   /* 閉じたタブがあるあいだだけ出る「戻す」ボタン */
   bar.ondblclick = e => { const t0 = e?.target, b = t0?.closest ? t0.closest('button') : t0; if (!b || t0?.className === 'tabX' || t0?.closest?.('.tabX')) return; const i = [...bar.children].indexOf(b); return i >= 0 && i < tabs.length ? openTabFolder(tabs[i]) : undefined; };   /* 末尾の「↩」は図面タブではない */   /* ダブルクリックは、タブの並び全体で受ける（1回目のクリックでタブを描き直すため、ボタンごとに付けると取りこぼす） */
-  $('tabName').value = tabs[activeTab]?.name || '';
+  $('tabName').value = tabs[activeTab]?.name || ''; syncColorZipRow();   /* 色ごとのタブがあるときだけ、「まとめて ZIP」のボタンを出す */
   const sel = $('tabTarget'); sel.textContent = ''; tabs.forEach((tab, i) => { if (i === activeTab) return; const o = document.createElement('option'); o.value = String(i); o.textContent = tab.name; sel.appendChild(o); });
 }
 function switchTab(i) {
