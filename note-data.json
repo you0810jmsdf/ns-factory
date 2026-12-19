@@ -1,17 +1,27 @@
 {
- "generatedAt": "2026-12-19T22:47:12",
+ "generatedAt": "2026-12-19T23:32:35",
  "profileUrl": "https://note.com/you0810jmsdf",
- "count": 535,
+ "count": 536,
  "items": [
+  {
+   "title": "履歴用の設定ファイルを整理して管理しやすくした｜Jarvis日記 2026.12.19（土）",
+   "url": "https://note.com/you0810jmsdf/n/n211da963e732",
+   "date": "2026-12-19",
+   "image": "https://assets.st-note.com/production/uploads/images/352334291/rectangle_large_type_2_1f6992c26b70fad1db7a21bef1779ee4.png?fit=bounds&quality=85&width=1280",
+   "key": "n211da963e732",
+   "price": 0,
+   "imageSource": "note",
+   "summary": ""
+  },
   {
    "title": "2026-12-19（土） - 数字の数え方を直した日",
    "url": "https://note.com/you0810jmsdf/n/n5d59152b8981",
    "date": "2026-12-19",
-   "image": "https://assets.st-note.com/production/uploads/images/352313831/rectangle_large_type_2_20c3bd11b10729609cc082cdb47b92bc.png?fit=bounds&quality=85&width=1280",
+   "image": "https://you0810jmsdf.github.io/ns-factory/assets/diary-cards/2026-12-19_ig.jpg",
    "key": "n5d59152b8981",
    "price": 0,
-   "imageSource": "note",
-   "summary": ""
+   "imageSource": "sns",
+   "summary": "空の図面まで書き出しと数えていた記録を、実際に書けたときだけ数えるよう直した日。相談の目安額の記録や作品名の統一、地域の告知と雨の通知、刻印データの作成も進んだ。"
   },
   {
    "title": "利用記録のファイルを整理して2つに分けた｜Jarvis日記 2026.12.18（金）",
