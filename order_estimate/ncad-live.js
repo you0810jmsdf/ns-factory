@@ -17,7 +17,8 @@
     scaleOpen: '拡大縮小', mergeLines: '1本に結合', dupMerge: '重なった線を1本に', closeGaps: '隙間を閉じる', symCheck: '対称チェック', unroll: '直線に展開', delHoles: '菱目を消す',
     exportSvg: 'SVGを押した', svgDone: 'SVG書き出し', svgEmpty: 'SVG：空の図面で止まった', regShow_svg: 'SVG：登録の窓で止まった', exportDxf: 'DXFを押した', dxfDone: 'DXF書き出し', dxfEmpty: 'DXF：空の図面で止まった', regShow_dxf: 'DXF：登録の窓で止まった', exportPdf: 'PDFを押した', pdfDone: 'PDF書き出し', pdfEmpty: 'PDF：空の図面で止まった', regShow_pdf: 'PDF：登録の窓で止まった', exportPng: 'PNGを押した', pngDone: 'PNG書き出し', pngEmpty: 'PNG：空の図面で止まった', regShow_png: 'PNG：登録の窓で止まった', print: '印刷', view3d: '3D', sidePanelBtn: 'パネル', sideClose: 'パネルを閉じる', showStitch: '縫い目を見る', stitchFace: '縫い目の面',
     holeShapeApply: '菱目・丸目をまとめて変える', tfApply: '文字のフォントと大きさ', phraseSave: '定型句を保存', phraseDelete: '定型句を削除', restoreApply: '前回の続きを開く', restoreDiscard: '前回の続きを捨てる', tourSkip: 'ツアーをスキップ',
-    updateNow: '新しい版：今すぐ更新', updateLater: '新しい版：あとで', bugLog: '不具合記録', hdrHide: '上の帯を隠す', hdrShow: '上の帯を出す', viewBtn: '表示メニュー', otherBtn: 'その他メニュー', releaseBtn: '更新履歴'
+    updateNow: '新しい版：今すぐ更新', updateLater: '新しい版：あとで', bugLog: '不具合記録', hdrHide: '上の帯を隠す', hdrShow: '上の帯を出す', viewBtn: '表示メニュー', otherBtn: 'その他メニュー', releaseBtn: '更新履歴',
+    startLib: '見本の型紙から始める', pcHintClose: 'PC向けの案内を閉じる', wallet_open: '財布の型紙づくりを開く', designClose: 'お知らせの帯を閉じる', designMore: 'お知らせの帯：詳しく', rejectBarClose: '保存できない知らせを閉じる', moveApply: '数値で動かす', ctx_open_btn: '機能ボタン（右クリックの代わり）'
   };
   function nameOf(k) {
     if (JA[k]) return JA[k];
