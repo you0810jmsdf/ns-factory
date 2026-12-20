@@ -13,12 +13,24 @@ export function packAutosave(tabs, active, now = new Date()) {
 }
 
 /** 保存の文字列を読み戻す。壊れている・版が違う・図面が不正・空のときは null。validate(doc) は図面の検査（validateDoc）。 */
-export function unpackAutosave(text, validate) {
+export function unpackAutosave(text, validate, repair = null) {
   let j; try { j = JSON.parse(text); } catch { return null; }
   if (!j || j.v !== 1 || !Array.isArray(j.tabs) || !j.tabs.length || !Number.isInteger(j.active) || j.active < 0 || j.active >= j.tabs.length || typeof j.savedAt !== 'string') return null;
-  if (!j.tabs.every(t => t && typeof t.name === 'string' && t.doc && validate(t.doc))) return null;
+  if (!repair) { if (!j.tabs.every(t => t && typeof t.name === 'string' && t.doc && validate(t.doc))) return null; }
+  else {   /* repair(doc) → { doc, dropped } か null：検査に通らないタブは、直せる所だけ直す。直せないタブだけを外し、ほかのタブは読む（2026-12-20：1タブの不整合で全部を読めなくしていた） */
+    const kept = [], fixed = []; let lost = 0, active = 0;
+    j.tabs.forEach((t, i) => {
+      if (!t || typeof t.name !== 'string' || !t.doc) { lost++; return; }
+      if (validate(t.doc)) { if (i === j.active) active = kept.length; kept.push(t); return; }
+      let r = null; try { r = repair(t.doc); } catch { r = null; }
+      if (!r || !r.doc || !Array.isArray(r.doc.shapes)) { lost++; return; }
+      if (i === j.active) active = kept.length; kept.push({ ...t, doc: r.doc }); fixed.push({ name: t.name, dropped: r.dropped || {} });
+    });
+    if (!kept.length) return null;
+    if (fixed.length || lost) { j = { ...j, tabs: kept, active }; j.repairs = { fixed, lost }; }
+  }
   const shapes = j.tabs.reduce((n, t) => n + t.doc.shapes.length, 0); if (!shapes) return null;
-  return { tabs: j.tabs.map(t => ({ name: t.name, doc: t.doc, ...(cleanView(t.view) ? { view: cleanView(t.view) } : {}) })), active: j.active, savedAt: j.savedAt, shapes };
+  return { tabs: j.tabs.map(t => ({ name: t.name, doc: t.doc, ...(cleanView(t.view) ? { view: cleanView(t.view) } : {}) })), active: j.active, savedAt: j.savedAt, shapes, ...(j.repairs ? { repairs: j.repairs } : {}) };
 }
 
 /** 世代（事業主 2026-11-07 14:40「消えたデータはどうすればよい？」「入れる」）：自動保存は 1 つを上書きするので、壊れた保存で上書きされると、前の保存が残らない。

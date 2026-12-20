@@ -403,6 +403,42 @@ export function validateDoc(d) {
   return d.holes.every(h => nums(h, ['x', 'y', 'angleDeg', 's']) && h.s >= 0 && h.s <= lengths.get(h.pathId)+1e-6 && tools.has(h.toolId) && d.paths.some(p => p.id === h.pathId) && mark(h.mark));
 }
 
+/** 検査（validateDoc）に通らない図面から、通らない物だけを外して、残りを読めるようにする（事業主 2026-12-20「利用状況を踏まえ改善すべき機能」：利用モニタで「前回の続きを読めませんでした」が7日で3回。1つの線の不整合で、図面全体を読めなくしていた）。
+ *  図形・穴・経路・塗りなどを1つずつ、いまの検査そのもので確かめる（検査の決まりを二重に書かない）。外した数を dropped に返す。直せないとき（版・単位が違う・何も残らない）は null。入力は変更しない。 */
+export function salvageDoc(src) {
+  const obj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  if (!obj(src) || src.version !== 8 || src.unit !== 'mm') return null;
+  if (validateDoc(src)) return { doc: src, dropped: {} };
+  let d; try { d = JSON.parse(JSON.stringify(src)); } catch { return null; }
+  const dropped = {}, drop = (k, n) => { if (n > 0) dropped[k] = (dropped[k] || 0) + n; };
+  const arr = x => Array.isArray(x) ? x : [];
+  const uniq = (xs, k) => { const seen = new Set(), out = []; for (const x of arr(xs)) { if (!obj(x) || typeof x.id !== 'string' || !x.id || seen.has(x.id)) continue; seen.add(x.id); out.push(x); } drop(k, arr(xs).length - out.length); return out; };
+  const base = () => ({ version: 8, unit: 'mm', shapes: [], holes: [], paths: [], parts: [], seams: [], layers: d.layers, tools: d.tools, mark: d.mark, dotD: d.dotD });
+  const keep = (xs, k, test) => { const out = xs.filter(x => { try { return test(x); } catch { return false; } }); drop(k, xs.length - out.length); return out; };
+  if (!['tool', 'diamond', 'dot', 'circle', 'slit'].includes(d.mark)) { d.mark = 'tool'; drop('settings', 1); }
+  if (!Number.isFinite(d.dotD) || d.dotD <= 0) { d.dotD = 2; drop('settings', 1); }
+  if (d.textureMm !== undefined && d.textureMm !== null && !(Number.isFinite(d.textureMm) && d.textureMm > 0)) { delete d.textureMm; drop('settings', 1); }
+  d.layers = keep(uniq(d.layers, 'layers'), 'layers', l => typeof l.name === 'string' && typeof l.visible === 'boolean' && typeof l.locked === 'boolean');
+  if (!d.layers.length) d.layers = newDoc().layers;
+  d.tools = []; d.tools = keep(uniq(src.tools, 'tools'), 'tools', t => validateDoc({ ...base(), tools: [t] }));
+  const parts = keep(uniq(src.parts, 'parts'), 'parts', p => validateDoc({ ...base(), parts: [{ ...p, shapeIds: [] }] }));
+  const emptyParts = parts.map(p => ({ ...p, shapeIds: [] }));
+  d.shapes = keep(uniq(src.shapes, 'shapes'), 'shapes', s => validateDoc({ ...base(), parts: emptyParts, shapes: [s] }));
+  const shapeIds = new Set(d.shapes.map(s => s.id));
+  d.parts = parts.map(p => { const ids = arr(p.shapeIds).filter(id => shapeIds.has(id)); drop('partLinks', arr(p.shapeIds).length - ids.length); return { ...p, shapeIds: ids }; });
+  d.paths = keep(uniq(src.paths, 'paths'), 'paths', p => validateDoc({ ...base(), parts: emptyParts, shapes: d.shapes.filter(s => arr(p.shapeIds).includes(s.id)), paths: [p] }));
+  const pathById = new Map(d.paths.map(p => [p.id, p]));
+  d.holes = keep(uniq(src.holes, 'holes'), 'holes', h => { const p = pathById.get(h.pathId); return !!p && validateDoc({ ...base(), parts: emptyParts, shapes: d.shapes.filter(s => p.shapeIds.includes(s.id)), paths: [p], holes: [h] }); });
+  d.seams = keep(uniq(src.seams, 'seams'), 'seams', m => validateDoc({ ...base(), parts: emptyParts, shapes: d.shapes, paths: d.paths.filter(p => p.id === m?.a?.pathId || p.id === m?.b?.pathId), seams: [m] }));
+  for (const [k, max] of [['fills', 2000], ['grids', 200], ['calcMemos', 500]]) {
+    if (src[k] === undefined) continue;
+    if (!Array.isArray(src[k])) { delete d[k]; drop(k, 1); continue; }
+    d[k] = keep(k === 'calcMemos' ? uniq(src[k], k) : arr(src[k]), k, x => validateDoc({ ...base(), [k]: [x] })).slice(0, max);
+  }
+  if (d.dupHidden !== undefined) { const ok = Array.isArray(d.dupHidden) ? d.dupHidden.filter(x => typeof x === 'string' && x.length > 0 && x.length <= 20000).slice(0, 5000) : []; drop('dupHidden', arr(d.dupHidden).length - ok.length); d.dupHidden = ok; }
+  if (!d.shapes.length || !validateDoc(d)) return null;
+  return { doc: d, dropped };
+}
 /** 直せる不整合を直す（図面を書き換える・直した数を返す）。いまは、経路の「閉じている」を実際の線に合わせる：区間選択で線を切り分けたあと、新しい経路が元の印を引き継いで、検査に通らず読み込めなくなった図面を直す（2026-10-16 不具合記録）。読み込み（migrateDoc）と保存の前に使う。 */
 /** 宙に浮いた塗り：囲む図形（ids）の上に、塗りの境目（頂点・辺の真ん中）が1点も乗っていない塗り（事業主 2026-10-25「右の図面はどうやって消せばいいですか？」：図形を消すと、塗りだけが残り、同じ番号の図形が作り直されると、古い塗りが元の位置に幽霊のように残った。選べないので消せない）。
  *  囲む図形が1つでも残っていて、境目がどれかの図形から 0.6mm 以内にあれば、正しい塗り。曲線の塗りは、頂点が図形の上にあるので、これで足りる。 */

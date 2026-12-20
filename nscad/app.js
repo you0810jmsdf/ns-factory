@@ -5,7 +5,7 @@ import { autoDimensionPlan, autoDimCounts, adIsDiamond, adRoundingNear, adRadius
 import { nestPieces, nestPiecesByGroup, nestHull } from './nest.js';
 import { packSets } from './pack.js';
 import { DIM_LAYER, ensureDimLayer, DECOR_LAYER, ensureDecorLayer, tangentPointsFrom, commonTangents, dotLen, filletCurves, planCornerRestore, roundLinesAt, cornerLimit, collinearChain, roundChainAt, allIntersections, splitShapeAt, contourFrom, contourStops, outlinePolygon, outerLoopFrom, sharedEdgeFaces, attachToLine, attachToLines, nearestSegmentOf, enclosedAreaAt, enclosedAreasAround, TEXT_FONTS, TEXT_FONT_FILES, textFontStack } from './geometry.js';
-import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, mergeTeethVariants, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
+import { symmetrizeShapes, stitchSegments, isLccLayerId, faceAngler, dedupeStrokes, chainStrokes, resizeDiamondLoop, diamondLoopSizes, smallLoopCenters, loopCenters, straightRuns, collinearLineClusters, warpX, scaleGeometry, smoothPathNodes, smoothPolylineToPath, distance, distToShape, healDoc, salvageDoc, dropDetachedFills, fillDetached, snapPoints, intersections, bboxOf, bboxOfDoc, newDoc, validateDoc, migrateDoc, arcSweep, circlePoint, chamferCorner, filletCorner, offsetShape, offsetPath, translate, rotate, mirrorX, mirrorY, arcLength, pointAtLength, chainShapes, resolvePath, pointsAlongShape, cornerHoles, toothPositions, projectOnPath, holeAppearance, defaultTools, mergeTeethVariants, dimension, areaOf, parseInput, pathSegments, pathNode, toPath, pathInsertNode, pathRemoveNode, reflectAcross, trimAt, flattenShape, ownHolePathIds, holeIsOwn, unpaintedShapes } from './geometry.js';
 import { scaleInput, calcExpr, fmtCalc } from './scale_input.js';
 import { editVertex } from './vertex.js';
 import { RULER_NOTE, rulerYNote, rulerYMmOptions, rulerBottomMm, printPagesPlan, patchPieceSvg, zipStore, docToSvg, docToDxfR12, dxfToShapes, holesOnShapes, docToPdf, pagesFor, printLayout, pageSvg, calibrationFactor, calibrationScale, textOutlineD, fontFamilyNames } from './formats.js';
@@ -2253,13 +2253,27 @@ async function attachSavedFiles(info, base) {
   } catch { /* 行き先が読めなくても、図面の復元はそのまま（保存のときに選び直す） */ }
 }
 /** 起動時：前回の保存があれば「前回の続き」バーを出す（勝手には戻さない）。壊れた保存は消す。主のタブは、主の保存と副のタブの保存のうち新しいほう（戻したら、もう一方も出す）。副のタブは、副の保存だけ（主の保存は、生きている主のタブのもの）。出したら true。 */
+const restoreCheck = d => { const m = migrateDoc(d); healDoc(m); dropDetachedFills(m); return validateDoc(m); };
+/** 検査に通らない保存の図面を、通らない物だけ外して直す（{ doc, dropped } か null）。 */
+const restoreRepair = d => { let m; try { m = migrateDoc(d); healDoc(m); dropDetachedFills(m); } catch { return null; } const r = salvageDoc(m); if (!r) return null; healDoc(r.doc); dropDetachedFills(r.doc); return validateDoc(r.doc) ? r : null; };
+let restoreRepairNoted = false;
+/** 直して読んだことを、赤い帯（外した数）と利用モニタ（何が壊れていたか）で知らせる。元の保存は、退避先へ写して残す。 */
+function noteRestoreRepair(info, text) {
+  if (restoreRepairNoted) return; restoreRepairNoted = true;
+  try { localStorage.setItem(AUTOSAVE_REJECTED_KEY, text); } catch { /* 写せなくても、読むのはそのまま */ }
+  const sum = {}; for (const f of info.repairs.fixed) for (const [k, n] of Object.entries(f.dropped)) sum[k] = (sum[k] || 0) + n;
+  const kinds = Object.keys(sum).sort((a, b) => sum[b] - sum[a]); for (const k of kinds.slice(0, 3)) countUse('boot_rsFix_' + k); if (info.repairs.lost) countUse('boot_rsLostTab');
+  const el = $('rejectBarText'); el?.removeAttribute?.('data-i18n'); if (el) { const other = Object.entries(sum).filter(([k]) => k !== 'shapes').reduce((n, [, v]) => n + v, 0), parts = [[sum.shapes || 0, 'rejectFixShapes'], [other, 'rejectFixOther'], [info.repairs.lost, 'rejectFixTabs']].filter(([n]) => n > 0).map(([n, k]) => t(k, { n })); el.textContent = t('rejectBarFixed', { detail: parts.join(t('rejectFixSep')) }); }   /* 0 の項目は出さない */
+  if ($('rejectBar')) $('rejectBar').hidden = false;
+}
 function readRestoreCandidates(keys) {
   const found = [];
   for (const key of keys) {
     let text = null; try { text = localStorage.getItem(key); } catch { /* 保存を読めない環境では何もしない */ }
     if (!text) continue;
-    const info = unpackAutosave(text, d => { const m = migrateDoc(d); healDoc(m); dropDetachedFills(m); return validateDoc(m); });   /* 部品が消えた図形を指したままの壊れた保存も、直せるなら捨てない */
-    if (!info) { try { localStorage.setItem(AUTOSAVE_REJECTED_KEY, text); localStorage.removeItem(key); } catch { /* 移せない（容量など）ときは、消さずにそのまま残す */ } if ($('rejectBar')) $('rejectBar').hidden = false; continue; }   /* 読めなかった保存があったことを、赤い帯で知らせる（何も出ないと、前回の続きが無いだけに見えて、気づけない・2026-11-07） */   /* 検査に通らない保存も、消さずに別の置き場へ移す（事業主 2026-11-07「更新ボタン押したらいきなりデータが全部消えた」：1タブの小さな不整合で、全タブの保存を消していた）。あとで取り出して直せる */
+    const info = unpackAutosave(text, restoreCheck, restoreRepair);   /* 部品が消えた図形を指したままの壊れた保存も、直せるなら捨てない。直せない図形だけを外して読む（2026-12-20） */
+    if (info?.repairs) noteRestoreRepair(info, text);
+    if (!info) { countUse('boot_rsFail'); try { localStorage.setItem(AUTOSAVE_REJECTED_KEY, text); localStorage.removeItem(key); } catch { /* 移せない（容量など）ときは、消さずにそのまま残す */ } if ($('rejectBar')) $('rejectBar').hidden = false; continue; }   /* 読めなかった保存があったことを、赤い帯で知らせる（何も出ないと、前回の続きが無いだけに見えて、気づけない・2026-11-07） */   /* 検査に通らない保存も、消さずに別の置き場へ移す（事業主 2026-11-07「更新ボタン押したらいきなりデータが全部消えた」：1タブの小さな不整合で、全タブの保存を消していた）。あとで取り出して直せる */
     found.push({ ...info, key });
   }
   found.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));   /* 新しいほうから */
@@ -2271,7 +2285,7 @@ function readGenerationCandidates(keys) {
   const found = [];
   for (const base of keys) for (const key of genKeys(base)) {
     let text = null; try { text = localStorage.getItem(key); } catch { /* 読めなければ何もしない */ } if (!text) continue;
-    const info = unpackAutosave(text, d => { const m = migrateDoc(d); healDoc(m); dropDetachedFills(m); return validateDoc(m); }); if (info) found.push({ ...info, key, generation: true });
+    const info = unpackAutosave(text, restoreCheck, restoreRepair); if (info) found.push({ ...info, key, generation: true });
   }
   return found.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
 }
@@ -2329,6 +2343,7 @@ const tourSetDone = () => { try { localStorage.setItem('leather-cad.tourDone', '
 function offerTour() {
   const box = $('tourHint'); if (!box) return; box.hidden = tourIsDone();
   $('tourHintOpen').onclick = () => { box.hidden = true; showTour(true); };
+  if ($('tourHintBasics')) $('tourHintBasics').onclick = () => { box.hidden = true; playTutorial('basics'); };   /* 2026-12-20：案内の帯から「はじめての作図」を直接（全期間で始めた18人中17人が最後まで見た。7日では帯を閉じた7・開いた4で、はじめての作図は0） */
   $('tourHintClose').onclick = () => { box.hidden = true; tourSetDone(); };
 }
 /** スマホで開いたとき：「PC で開くと使いやすい」と画面の上に1回だけ出す（2026-12-04 事業主決定A・開いて何もしない人の対策）。
@@ -2350,7 +2365,7 @@ function offerPcHint() {
   if ($('pcHintClose')) $('pcHintClose').onclick = () => { box.hidden = true; placePcHint(); try { localStorage.setItem(PC_HINT_KEY, '1'); } catch { /* 省略 */ } };
 }
 /** 最初に開いたとき：図面の真ん中に「何を作りますか？」の入口を出す（2026-12-04 事業主「何を作るかの入口も作って」・使いやすさ点検の案A。開いた人の6割が何もせず閉じていた）。
- *  窓（モーダル）にはしない（11-30 事業主決定A「最初に開いたとき窓は出さない」）。選べるのは4つ：見本の型紙（型紙・図形ライブラリ）／寸法を入れて自動で作る（レシピ）／白紙から描く／1分の使い方（はじめに）。
+ *  窓（モーダル）にはしない（11-30 事業主決定A「最初に開いたとき窓は出さない」）。選べるのは3つ（2026-12-20 から）：見本の型紙（型紙・図形ライブラリ）／白紙から描く／保存した図面を開く。
  *  何かボタンを押す・図面を触る・× を押すと閉じ、次からは出さない（leather-cad.startDone）。図面に図形があるときは出さない。数えるのはボタンの名前だけ（startLib など・全ボタン共通の数え）。 */
 const START_KEY = 'leather-cad.startDone';
 function startEntryDone() { const box = $('startEntry'); if (!box || box.hidden) return; box.hidden = true; try { localStorage.setItem(START_KEY, '1'); } catch { /* 省略 */ } }
@@ -2360,9 +2375,8 @@ function offerStartEntry() {
   const pick = (id, fn) => { if ($(id)) $(id).onclick = () => { startEntryDone(); fn(); }; };
   const openCard = c => { if (!c) return; for (const o of ctxCardList()) if (o.dataset?.win !== '1') o.open = o === c; revealCard(c); c.scrollIntoView?.({ block: 'start' }); };   /* 右クリックメニューの項目と同じ開き方（分類のタブを切り替えてから、そのカードだけ開く）。openSidePanel だけだと、分類が違うときに中身が空に見えた（12-04 公開版で発見） */
   pick('startLib', () => openCard($('libCard')));
-  pick('startRecipe', () => openCard($('recipeCard')));
   pick('startBlank', () => {});
-  pick('startTour', () => showTour(true));
+  pick('startOpen', () => $('open').click());   /* 保存した図面を開く（最近のファイルの一覧も出る）。2026-12-20：選ぶのは3つだけに（7日で、見本10・寸法で自動1・白紙0・使い方0。迷わせる数を減らす） */
   pick('startClose', () => {});
   placePcHint();
 }
@@ -2375,6 +2389,7 @@ function showTour(force = false) {
   for (const id of TOUR_GUIDES) {
     const s = TUTORIALS.find(x => x.id === id); if (!s) continue;
     const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '▶ ' + t(s.title);
+    if (id === 'basics') { btn.textContent += t('tourBasicsMark'); if (btn.style) { btn.style.background = '#c9a96e'; btn.style.color = '#1b1b1b'; btn.style.fontWeight = 'bold'; } }   /* まず見てほしい1つを目立たせる（2026-12-20） */
     btn.onclick = () => { countUse('tg_' + id); close(); playTutorial(id); }; host.appendChild(btn); built++;
   }
   const render = () => { $('tourBody').textContent = t('tour.' + (i + 1)); $('tourStep').textContent = `${i + 1} / ${N}`; $('tourNext').textContent = i >= N - 1 ? t('tourFinish') : t('tourNext'); host.hidden = i < N - 1 || !built; countUse('tour_s' + (i + 1)); };
@@ -7174,6 +7189,12 @@ function sendToTab(move) {
 function initLibrary() {
   loadLibrary(); loadLibLayout(); renderLibrary(); renderLibBackups(); wireLibOrganizer(); $('libBackupNow').onclick = backupLibraryNow; $('libBackupRestore').onclick = restoreLibBackup;
   $('libItem').addEventListener('change', renderLibrary); $('libSearch').addEventListener('input', renderLibrary);
+  /* 見本の型紙の中から、寸法を入れて作品の型紙をまるごと作る道具（財布の画面・レシピ）へ（2026-12-20：最初に押した機能の1位が「見本の型紙から始める」・ライブラリから置く24回／7日。同梱の部品は部品と用紙だけなので、作品の型紙を作れる道具を並べる）。作り方つきの型紙（PDF）の販売ページへのリンクも置く（libBuyPatterns） */
+  if ($('libMakeWallet')) $('libMakeWallet').onclick = () => openWalletStudio();
+  const recipeOf = kind => { const c = $('recipeCard'), k = $('recipeKind'); if (!c) return; if (k) { k.value = kind; k.dispatchEvent?.(new Event('change', { bubbles: true })); } for (const o of ctxCardList()) if (o.dataset?.win !== '1') o.open = o === c; revealCard(c); c.scrollIntoView?.({ block: 'start' }); };
+  if ($('libMakeRing')) $('libMakeRing').onclick = () => recipeOf('ring');
+  if ($('libMakeCup')) $('libMakeCup').onclick = () => recipeOf('cup');
+  if ($('libBuyPatterns')) $('libBuyPatterns').addEventListener('click', () => countUse('libBuyPatterns'));
   $('libPlace').onclick = () => setMode('library'); $('libSave').onclick = saveToLibrary; $('libRemove').onclick = removeFromLibrary; $('libRemoveSel').onclick = removeFromLibrary; $('libExport').onclick = exportLibrary; $('libSizeW').oninput = libSizeUpdate; $('libSizeH').oninput = libSizeUpdate;
   $('libImport').onclick = () => $('libFile').click(); if ($('libPkgMake')) { $('libPkgMake').onclick = openPkgDialog; $('pkgSave').onclick = savePkg; $('pkgClose').onclick = () => $('pkgDialog').close(); $('libPkgInstall').onclick = () => $('libPkgFile').click(); $('libPkgFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await installPkgFile(f); }); } $('libFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await importLibrary(f); });
   $('tabNew').onclick = () => newTab(); $('tabClose').onclick = closeTab; $('tabName').addEventListener('change', () => { if (tabs[activeTab]) { tabs[activeTab].name = $('tabName').value.trim() || tabs[activeTab].name; renderTabs(); } });
@@ -14455,6 +14476,67 @@ function hideCtxMenu() { $('ctxMenu').hidden = true; closeCtxCats(); }
 let lastPanDragAt = -1e9; /* 右ドラッグ（画面の移動）を終えた時刻。離した直後に出るメニューのイベントを無視するため */
 /** 右クリックと同じメニューを開く入口（スマホ・タブレットには右クリックが無い・事業主 2026-10-26「右クリックはスマホだとどうなる？」）。①ヘッダーの「機能」ボタン ②選択モードでの、指・ペンの長押し（0.6秒・10px 以上動かさない）。マウスの長押しは何もしない。 */
 $('ctxOpenBtn').addEventListener('click', e => { const r = (e.currentTarget || $('ctxOpenBtn')).getBoundingClientRect(); e.stopPropagation?.(); countUse('ctx_open_btn'); showCtxMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {} }); });
+/** 機能を名前で探す（2026-12-20 事業主「追加すべき機能もすべて実装して」：利用モニタで、右クリックの代わりの「機能」ボタンが7日で14回・最初に押した機能の3位＝機能を探している人が多い）。
+ *  探す先は、いま押せるボタン：右クリックのメニュー（walkCtxItems と同じ見方）・左の道具・上のメニュー。選ぶと、そのボタンを押したのと同じ（処理を二重に書かない）。
+ *  開く：上の「🔍 探す」（findBtn）・Ctrl+K（findKey）。数えるのは findPick・findNone（何も見つからなかった）だけ。打った言葉は送らない。 */
+const findNorm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s・、。（）()「」『』:：…/／+＋,_\-－▶✏📂📚⚙🔍]/gu, '');
+const findTextOf = b => { let s = ''; for (const n of b?.childNodes ? [...b.childNodes] : []) if (n.tagName !== 'KBD') s += n.textContent || ''; return (s || b?.textContent || '').replace(/\s+/g, ' ').trim(); };
+function findCandidates() {
+  const out = [], seen = new Set(), labels = new Set();
+  const add = (b, path, label = findTextOf(b)) => {
+    if (!b || seen.has(b) || b.hidden || b.disabled) return; const id = b.id || '';
+    if (/^(findBtn|findClose|ctxOpenBtn|hdrHide|ctxCatBtn-)/.test(id) || !label || label.length > 60) return;
+    const k = findNorm(label) + '|' + path; if (labels.has(k)) return; seen.add(b); labels.add(k);
+    out.push({ b, label, path, key: findNorm(label), all: findNorm(label + ' ' + (b.title || '') + ' ' + path) });
+  };
+  try { prepareCtxMenu(); } catch { /* 右クリックの準備ができなくても、ほかは探せる */ }
+  for (const [cat] of CTX_CATS) { const box = $('ctxCat-' + cat); if (box?.hidden) continue; const path = findTextOf($('ctxCatBtn-' + cat)) || t('findPathMenu'); walkCtxItems($('ctxFly-' + cat), (c, kind) => { if (kind === 'button') add(c, path); }); }
+  for (const b of [...(document.querySelectorAll?.('[data-tool]') || [])]) add(b, t('findPathTool'), findTextOf(b) || b.title || '');
+  for (const p of [...(document.querySelectorAll?.('header .hmenu-panel') || [])]) {
+    const head = findTextOf(p.parentElement?.querySelector?.('button')) || t('findPathMenu');
+    for (const b of [...(p.querySelectorAll?.('button') || [])]) add(b, head);
+    for (const l of [...(p.querySelectorAll?.('label') || [])]) { const i = l.querySelector?.('input[type="checkbox"]'); if (i) add(i, head, findTextOf(l)); }
+  }
+  for (const b of [...(document.querySelectorAll?.('header > button') || [])]) add(b, t('findPathMenu'));
+  return out;
+}
+/** 言葉（空白で区切ると、すべてを含むもの）に合うものを、名前の頭が合う→名前に含む→説明に含む の順で、最大12件。 */
+function findSearch(q, list = findCandidates()) {
+  const words = String(q || '').split(/[\s　]+/).map(findNorm).filter(Boolean); if (!words.length) return [];
+  const score = x => words.every(w => x.all.includes(w)) ? (x.key.startsWith(words[0]) ? 3 : words.every(w => x.key.includes(w)) ? 2 : 1) : 0;
+  return list.map(x => ({ x, s: score(x) })).filter(r => r.s).sort((a, b) => b.s - a.s || a.x.label.length - b.x.label.length).slice(0, 12).map(r => r.x);
+}
+let findHits = [], findIdx = 0, findNoneCounted = false;
+function renderFind() {
+  const list = $('findList'), q = $('findInput').value; if (!list) return; list.textContent = '';
+  findHits = findSearch(q); findIdx = Math.min(findIdx, Math.max(0, findHits.length - 1));
+  findHits.forEach((x, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'find-hit'; b.setAttribute?.('role', 'option'); b.setAttribute?.('aria-selected', String(i === findIdx));
+    b.textContent = x.label; const p = document.createElement('small'); p.textContent = ' — ' + x.path; b.appendChild(p); b.title = x.b.title || '';
+    if (b.style) { b.style.textAlign = 'left'; b.style.height = 'auto'; b.style.minHeight = '30px'; if (i === findIdx) b.style.outline = '2px solid #c9a96e'; }
+    b.onclick = () => pickFind(i); list.appendChild(b);
+  });
+  const note = $('findNote'); if (note) { note.hidden = !!findHits.length && !!q.trim(); note.textContent = !q.trim() ? t('findHint') : findHits.length ? '' : t('findNone'); }
+  if (q.trim() && !findHits.length && !findNoneCounted) { findNoneCounted = true; countUse('findNone'); }
+}
+function openFind() {
+  const box = $('findBox'); if (!box) return; hideCtxMenu(); closeHdrMenus(); box.hidden = false; $('findInput').value = ''; findIdx = 0; findNoneCounted = false; renderFind(); $('findInput').focus?.();
+}
+function closeFind() { const box = $('findBox'); if (box) box.hidden = true; canvas.focus?.(); }
+function pickFind(i) {
+  const x = findHits[i]; if (!x) return; closeFind(); countUse('findPick');
+  x.b.click();   /* そのボタンを押したのと同じ（右クリックの項目は、自分でメニューを閉じる） */
+}
+if ($('findBtn')) $('findBtn').onclick = e => { e?.stopPropagation?.(); openFind(); };
+if ($('findClose')) $('findClose').onclick = closeFind;
+if ($('findInput')) {
+  $('findInput').addEventListener('input', () => { findIdx = 0; renderFind(); });
+  $('findInput').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation?.(); closeFind(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (findHits.length) { findIdx = (findIdx + (e.key === 'ArrowDown' ? 1 : -1) + findHits.length) % findHits.length; renderFind(); } }
+    else if (e.key === 'Enter') { e.preventDefault(); pickFind(findIdx); }
+  });
+}
 let longPressTimer = null, longPressAt = null;
 const longPressCancel = () => { clearTimeout(longPressTimer); longPressTimer = null; longPressAt = null; };
 function longPressStart(e) {
@@ -14911,6 +14993,7 @@ window.addEventListener('keydown', e => {
   const typing = ((e.target instanceof HTMLInputElement || e.target.tagName === 'INPUT') && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(e.target.type)) || ['SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable;
   if (e.key === 'Tab' && !typing && !modalDialogOpen() && mode === 'stitch' && countStage && stitchRouteChoices.n > 1 && stitchLastW) { e.preventDefault(); switchStitchRoute(e.shiftKey); return; }
   if (isShortcut(e, 's') || isShortcut(e, 'o')) { e.preventDefault(); isShortcut(e, 's') ? save(e.shiftKey) : openDialog(); return; }
+  if (isShortcut(e, 'k') && !modalDialogOpen()) { e.preventDefault(); countUse('findKey'); openFind(); return; }   /* 機能を名前で探す（2026-12-20） */
   if (input && e.key === 'Escape' && e.target !== $('cmd') && e.target.tagName !== 'TEXTAREA' && !e.target.isContentEditable && !modalDialogOpen()) { e.target.blur?.(); canvas.focus?.(); } /* 数値欄・選択欄にフォーカスがあっても、Esc で作図を取り消せる（欄からは抜ける） */
   else if (input) return;
   if (modalDialogOpen()) return; // ダイアログ内の Esc/Space はダイアログのもの（折りの小窓は除く）
