@@ -1003,6 +1003,14 @@ function parseMVTBuildings(buf) {
 const bldWallMat = new THREE.MeshBasicMaterial({ color: 0x1c2a44, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
 const bldRoofMat = new THREE.MeshBasicMaterial({ color: 0x2a3b5c, transparent: true, opacity: 0, depthWrite: false });
 const bldEdgeMat = new THREE.LineBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+// 読み込む範囲（中心から3区画）の端で四角く切れて見えないよう、中心から遠い建物ほど薄くする
+const BLD_TILE_W = 360 / 2 ** BLD_Z;  // 1区画の幅（世界単位）
+const bldFade = { uC: { value: new THREE.Vector2() }, uIn: { value: BLD_TILE_W * 1.8 }, uOut: { value: BLD_TILE_W * 2.9 } };
+for (const m of [bldWallMat, bldRoofMat, bldEdgeMat]) m.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, bldFade);
+  sh.vertexShader = 'varying vec2 vBldW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vBldW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+  sh.fragmentShader = 'varying vec2 vBldW;\nuniform vec2 uC;\nuniform float uIn, uOut;\n' + sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.a *= 1.0 - smoothstep(uIn, uOut, distance(vBldW, uC));\n #include <premultiplied_alpha_fragment>');
+};
 const bldTiles = new Map();          // "x,y" → { group } か 読み込み中(null)
 let bldBusy = 0, bldCheckAt = 0;
 function buildBldTile(x, y, blds) {
@@ -1047,6 +1055,7 @@ async function loadBldTile(x, y) {
 function updateBuildings(now) {
   const op = Math.min(1, Math.max(0, (0.15 - cam.dist) / 0.07));   // dist 0.15 から見え始め、0.08 でくっきり（読み込む範囲より遠くでは見せない）
   bldWallMat.opacity = op * 0.55; bldRoofMat.opacity = op * 0.75; bldEdgeMat.opacity = op * 0.5;
+  bldFade.uC.value.set(cam.tx, cam.tz);
   if (op <= 0 || run || now - bldCheckAt < 250 || bldBusy >= 6) return;
   bldCheckAt = now;
   const lon = LON0 + (cam.tx / W + 0.5) * (LON1 - LON0), my = MY1 - (cam.tz / H + 0.5) * (MY1 - MY0), n2 = 2 ** BLD_Z;
