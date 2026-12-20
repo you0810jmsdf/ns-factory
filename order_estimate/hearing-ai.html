@@ -1052,7 +1052,7 @@ function buildPrintSheet(prod, rows, priceText, a){
     '<p class="ps-meta">'+ymd+(a.custName?'　'+escapeHtml(a.custName)+' 様':'')+(state.orderNo?'　受付番号 '+escapeHtml(state.orderNo):'')+'</p>'+
     '<table>'+rows.map(r=>'<tr><th>'+escapeHtml(r[0])+'</th><td>'+escapeHtml(String(r[1]))+'</td></tr>').join('')+'</table>'+
     '<p class="ps-total">見積もりの目安　<b>'+escapeHtml(priceText)+'</b></p>'+
-    '<p class="ps-note">この金額は見積もりシミュレーターによる目安です。正式な金額と納期は、職人が仕様を確認してご連絡します。</p>'+
+    '<p class="ps-note">'+(prod.priceHtml?'':'この金額は見積もりシミュレーターによる目安です。')+'正式な金額と納期は、職人が仕様を確認してご連絡します。</p>'+
     '<p class="ps-shop">N\'s factory（千葉県印西市）　https://you0810jmsdf.github.io/ns-factory/</p>';
 }
 
@@ -1142,7 +1142,7 @@ async function startFromWork(id){
   // 作品集のテクスチャシミュレーターで「確定」してから来た場合（2026-11-07）。
   // 控え（sessionStorage nsf_hearing_sim）は同じ作品・30分以内のときだけ使い、読んだら消す。
   // 色名は参考作品の行に添え、画像は発注票の送信に添える。⛔ 革の質問の答えには先回りして入れない（選び直せるように）。
-  let simText='';
+  let simText='', simLeathers=[];
   try{
     const raw=sessionStorage.getItem('nsf_hearing_sim');
     if(raw){
@@ -1154,6 +1154,7 @@ async function startFromWork(id){
         if(d.metalColor) names.push('金具色：'+d.metalColor);
         if(names.length){
           simText=names.join('／');
+          simLeathers=parts.map(p=>p.leatherName).filter((n,i,arr)=>arr.indexOf(n)===i);
           state._refWork+='・シミュレーターで選んだ色：'+simText;
           const withImg=parts.filter(p=>typeof p.imageDataUrl==='string' && p.imageDataUrl.indexOf('data:')===0);
           if(withImg.length) state.answers.textureSimulation=withImg;
@@ -1167,19 +1168,100 @@ async function startFromWork(id){
   b.innerHTML=(w.mainPhoto?'<img src="'+escapeHtml(String(w.mainPhoto))+'" alt="" loading="lazy" style="width:140px;max-width:100%;border-radius:8px;display:block;margin-bottom:6px;background:#f1ebe4">':'')
     +'作品集の <b>'+escapeHtml(w.id)+'</b> をもとにご相談ですね🧵<br>'+escapeHtml(lines.join('・'))
     +(simText?('<br>🎨 シミュレーターで選んだ色：<b>'+escapeHtml(simText)+'</b>（発注票に添えます）'):'')
-    +'<br>同じ仕様でも、サイズや革の色を変えても大丈夫です。質問に答えながら決めていきましょう。';
+    +(simText?'<br>この形・この色のまま、ご注文いただけます。'
+      :'<br>同じ仕様でも、サイズや革の色を変えても大丈夫です。質問に答えながら決めていきましょう。');
   m.appendChild(b); chat.appendChild(m); scrollDown();
   const hit=WORK_CATEGORY_TO_PRODUCT.find(([re])=>re.test(w.category||''));
-  const prodKey=hit && hit[1];
+  let prodKey=hit && hit[1];
+  // N-Coin（Micro5 のコインボックス）は分類が「システム手帳／システム手帳用リフィル」の作品があるが、
+  // 手帳の構造・サイズの質問は合わない（2026-12-20 事業主指摘）。作品名の [N-Coin] で見分ける。
+  if(/\[N-Coin\]/i.test(w.name||'')) prodKey=null;
+  // 色シミュレーターで色を決めてから来た方は、お名前→ご連絡先→「このまま注文／仕様も相談」の短い流れ（2026-12-20 事業主決定A）
+  if(simText){ startSimOrder(w, simText, simLeathers, prodKey); return true; }
   state._picking=true;
   if(prodKey && PRODUCTS[prodKey]) handleAnswer(prodKey, PRODUCTS[prodKey].emoji+' '+PRODUCTS[prodKey].name);
   else renderQuick(productQuickItems());
   return true;
 }
+/* 色シミュレーター（N's CAD の色えらび・作品集のテクスチャシミュレーター）で色を決めてから来た方の注文（2026-12-20 事業主決定A）。
+   事業主「オーダーするならまずは名前と連絡先を聞く」。形も色も決まっているので、構造から聞き直さない。
+   流れ：お名前 → ご連絡先 → 「この内容で注文する／サイズや仕様も相談する」→ 工房へ送信。
+   「仕様も相談」は、手帳・財布・キーケースならいつもの質問へ（名前・連絡先は聞き直さない）、
+   それ以外（N-Coin など）は変えたい所を1問だけ聞いて送る。金額は職人から連絡する（画面に目安を出さない）。
+   ⛔ この流れは色シミュの控えがあるときだけ。ほかの入口で名前・連絡先を最初に聞かない（11-07・11-28 の決定のまま）。 */
+const SIM_SIZE_ID={'micro5':'micro5','mini6':'mini6','a6':'a6','バイブル':'bible','bible':'bible','a5':'a5','a5スリム':'a5slim'};
+function startSimOrder(w, simText, simLeathers, prodKey){
+  const tag=(String(w.name||'').match(/^\s*\[([^\]]+)\]/)||[])[1];
+  const kind=tag || String(w.category||'').split('／')[0] || 'オーダー';
+  state._simOrder={ prodKey:prodKey||null };
+  state.productKey=null; state._picking=false; state.step=0;
+  state.prod={ name:kind,
+    rows:a=>[
+      ['アイテム', kind+(w.size?'（'+w.size+'）':'')],
+      ['選んだ色', simText],
+      ['ご希望', a._label_simChoice||'-']
+    ].concat(a.simWish?[['変えたい所', a.simWish]]:[]),
+    priceText:()=>'職人からご連絡します',
+    priceHtml:()=>'💰 金額：<b>職人からご連絡します</b><br><span style="font-size:11px;color:#a08a76">※ 色を選んだ特別オーダーのため、職人が革の在庫と仕様を確かめてからお見積りをお送りします。</span>'
+  };
+  const a=state.answers;
+  const sid=SIM_SIZE_ID[String(w.size||'').trim().toLowerCase()];
+  if(sid){ a.size=sid; a._label_size=w.size; }   // オーダー進捗のサイズ欄・品名に使う
+  if(simLeathers && simLeathers.length) a.leather=simLeathers.join('・');
+  const cs=CORE.CONTACT_STEPS||[];
+  state.flow=[
+    { key:'custName', freeInput:true, noQuick:true, validate:cs[0]&&cs[0].validate,
+      say:'この形・この色で、工房へお送りします。\nまず、職人からご連絡するためにお名前を教えてください。' },
+    { key:'custContact', freeInput:true, noQuick:true, validate:cs[1]&&cs[1].validate,
+      say:x=>(x.custName||'')+' 様、ご連絡先を教えてください。\nメールアドレス・電話番号・LINE ID・Instagram のどれでも大丈夫です。' },
+    { key:'simChoice',
+      say:'ありがとうございます。最後にひとつだけ。\nこの形・この色のまま注文しますか？',
+      quick:[
+        {label:'この内容で注文する', sub:'金額は職人からご連絡します', val:'order'},
+        {label:'サイズや仕様も相談する', sub:'変えたい所をうかがってから送ります', val:'consult'}
+      ] }
+  ];
+  updateProgress();
+  runStep();
+}
+function simChoiceAnswer(v){
+  v=String(v||'').trim();
+  if(v==='order' || v==='consult') return v;
+  if(/(相談|変え|変更|サイズ|仕様|ほか|他の)/.test(v)) return 'consult';
+  if(/(注文|このまま|お願い|はい|それで)/.test(v) || /^(yes|ok)/i.test(v)) return 'order';
+  return '';
+}
+/* 色シミュの流れで「このまま注文／仕様も相談」を答えたとき */
+function handleSimChoice(val, label){
+  const c=simChoiceAnswer(val);
+  addMsg('user', label||val);
+  if(!c){ addMsg('bot','「この内容で注文する」か「サイズや仕様も相談する」を、下のボタンでお選びください。'); return; }
+  state._awaitKey=null; renderQuick([]); simEntry.innerHTML='';
+  const a=state.answers;
+  a.simChoice=c;
+  a._label_simChoice = c==='order' ? 'この形・この色のまま注文' : 'サイズや仕様も相談したい';
+  if(c==='order'){ finish(); return; }
+  const pk=state._simOrder && state._simOrder.prodKey;
+  if(pk && PRODUCTS[pk]){
+    // いつもの質問へ。お名前・ご連絡先は上の欄に入っているので聞き直さない（CONTACT_STEPS の skipIf）。
+    // 先に入れたサイズ・革は質問で選び直すので消す。「見積もりを作りますか？」も聞かない（連絡先は済み）。
+    delete a.size; delete a._label_size; delete a.leather;
+    state._simOrder=null;
+    addMsg('bot','かしこまりました。いつもの質問で、サイズや仕様を一緒に決めていきましょう。');
+    beginProduct(pk);
+    state.flow=state.flow.filter(s=>s.key!=='wantQuote');
+    return;
+  }
+  state.flow.push({ key:'simWish', freeInput:true, noQuick:true, last:true,
+    say:'変えたい所を教えてください（例：サイズを mini6 にしたい、ハトメを付けたい など）。\nうかがった内容を添えて、工房へお送りします。',
+    validate:v=>String(v||'').trim() ? '' : '変えたい所を入力してください。' });
+  state.step++;
+  runStep();
+}
 /* ガイド対話の進み具合（2026-11-07）。お名前・連絡先の2問は数えない */
 function updateProgress(){
   const el=document.getElementById('progress'); if(!el) return;
-  if(state.liveMode || state._done || state._picking || !state.flow){ el.hidden=true; return; }
+  if(state.liveMode || state._done || state._picking || state._simOrder || !state.flow){ el.hidden=true; return; }
   const total=state.flow.filter(s=>s.key!=='custName' && s.key!=='custContact' && s.key!=='wantQuote').length;
   if(!total){ el.hidden=true; return; }
   const n=Math.max(1, Math.min(state.step+1, total));
@@ -1208,7 +1290,8 @@ function runStep(){
   // お名前・連絡先を聞く前に、発注票（内容と金額の目安）を先に見せる（2026-11-07）。
   // 訪問記録では、最後の質問まで90〜160秒かけて答えた人が「お名前を教えてください」で帰っていた。
   const nextKey = typeof step.key==='function' ? step.key(a) : step.key;
-  if((nextKey==='wantQuote' || nextKey==='custName' || nextKey==='custContact') && !state._sheetShown){
+  // 色シミュの流れ（state._simOrder）は最初にお名前を聞くので、発注票は答え終わってから出す（finish）
+  if((nextKey==='wantQuote' || nextKey==='custName' || nextKey==='custContact') && !state._sheetShown && !state._simOrder){
     addMsg('bot','ここまでの内容を発注票にまとめました。金額の目安もこちらです👇');
     renderSheetCard();
   }
@@ -1262,6 +1345,7 @@ function handleAnswer(val, label){
     runStep();
     return;
   }
+  if(state._awaitKey==='simChoice'){ handleSimChoice(val, label); return; }   // 色シミュから来た方の注文（2026-12-20）
   addMsg('user', label||val);
   const key = state._awaitKey;
   if(key) state.answers[key]=val;
@@ -1285,7 +1369,7 @@ function handleFreeInput(){
   if(LIVE.mode==='owner'){ liveCustomerSend(v); return; }   // 職人が引き継ぎ中はAIへ送らない（2026-09-05）
   if(state.liveMode){ liveTurn(v); return; }
   // お名前・連絡先・刻印の文字は、そのまま回答として受ける（お名前「赤井」を革の色の質問と取り違えない）
-  if(state._awaitKey==='custName'||state._awaitKey==='custContact'||state._awaitKey==='stampText'){ handleAnswer(v, v); return; }
+  if(state._awaitKey==='custName'||state._awaitKey==='custContact'||state._awaitKey==='stampText'||state._awaitKey==='simWish'){ handleAnswer(v, v); return; }
   // ステッチ（縫い糸）の質問は革より先に判定する（「ステッチの色」は色・在庫の単語だけ見ると
   // 革の回答に誤ルーティングされるため。2026-07-20: ステッチ質問が革在庫で返った問題の対策）
   if(detectStitchQuery(v)){
@@ -1799,7 +1883,8 @@ function renderSheetCard(){
     box.innerHTML='<h3>📋 オーダー発注票（ヒアリングシート）</h3><table>'+
       rows.map(r=>`<tr><td class="k">${escapeHtml(r[0])}</td><td class="v">${escapeHtml(String(r[1]))}</td></tr>`).join('')+
       '</table>'+
-      `<div class="range">💰 ${prod.priceText?'見積もりの目安':'概算の目安'}：<b>${rangeTxt}</b><br><span style="font-size:11px;color:#a08a76">※ ${prod.priceText?'見積もりシミュレーターで計算した目安です':'仕様の組み合わせで変わります'}。正確な金額は職人の確認で確定します。</span></div>`+
+      (prod.priceHtml ? `<div class="range">${prod.priceHtml(a)}</div>` :   // 色シミュの注文は金額を職人から連絡（2026-12-20）
+      `<div class="range">💰 ${prod.priceText?'見積もりの目安':'概算の目安'}：<b>${rangeTxt}</b><br><span style="font-size:11px;color:#a08a76">※ ${prod.priceText?'見積もりシミュレーターで計算した目安です':'仕様の組み合わせで変わります'}。正確な金額は職人の確認で確定します。</span></div>`)+
       '<div class="sheet-actions">'+
         '<button class="btn-primary" id="savePdf">📄 PDFで保存</button>'+
         estBtn+
