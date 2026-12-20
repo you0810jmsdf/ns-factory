@@ -141,6 +141,7 @@ body{
 .lo-bar .lo-acts{display:flex;flex-wrap:wrap;gap:8px}
 .lo-bar .lo-acts button{border-radius:20px;padding:9px 14px;font-size:13.5px;font-weight:700;cursor:pointer;border:1.5px solid #d4b896;background:#fff;color:#6b3a1f}
 .lo-bar .lo-acts button.lo-line{background:#06c755;border-color:#06c755;color:#fff}
+.bubble.sim-line .sim-line-btn{display:inline-block;margin:8px 0 6px;background:#06c755;color:#fff;border-radius:20px;padding:9px 16px;font-size:14px;font-weight:700;text-decoration:none}
 .lo-bar .lo-msg{font-size:11.5px;color:#7a5a3a;margin-top:6px}
 .quick-note{flex-basis:100%;font-size:11px;color:#8a6a52}
 .price-bar{margin:0 14px 4px 52px;font-size:11.5px;color:#8a6a52;text-align:right;line-height:1.4}
@@ -1222,7 +1223,31 @@ function startSimOrder(w, simText, simLeathers, prodKey){
       ] }
   ];
   updateProgress();
+  offerSimLine(w, kind, simText, simLeathers);
   runStep();
+}
+/* 色シミュの流れで、お名前の質問の前に「公式LINEで送る（入力なし）」を出す（2026-12-21 事業主決定A）。
+   LINE のトークに作品番号・品名・サイズ・選んだ色を入れた状態で開く（色の画像は渡せない）。
+   N-Coin（コインボックス単体）は公式LINEからなら 9,000円。茶芯ブラック・シェルコードバンは対象外、
+   N-Pad とのセットなど単体でない作品は値段を出さない（9,000円はコインボックスの値段のため）。
+   ⛔ 9,000円は LINE 経由の値段。発注票（工房への送信）の金額は「職人からご連絡します」のまま。 */
+const SIM_LINE_PRICE_TEXT='9,000円';
+function simLinePriceOk(w, leathers){
+  if(!/\[N-Coin\]/i.test(w.name||'')) return false;
+  if(/(n-?pad|set|セット)/i.test(String(w.name||'').replace(/\[N-Coin\]/i,''))) return false;
+  return !(leathers||[]).some(n=>/(茶芯|コードバン|cordovan)/i.test(String(n||'')));
+}
+function offerSimLine(w, kind, simText, simLeathers){
+  const price=simLinePriceOk(w, simLeathers);
+  const txt='作品集の '+w.id+' をもとに注文したいです。\nアイテム：'+kind+(w.size?'（'+w.size+'）':'')
+    +'\n選んだ色：'+simText+(price?'\n（公式LINEのお値段 '+SIM_LINE_PRICE_TEXT+'）':'');
+  const m=document.createElement('div'); m.className='msg bot'; m.innerHTML='<div class="ic">💬</div>';
+  const b=document.createElement('div'); b.className='bubble sim-line';
+  b.innerHTML=(price?'公式LINEからのご注文なら <b>'+SIM_LINE_PRICE_TEXT+'</b> でお作りします。<br>':'')
+    +'LINE なら、お名前・ご連絡先を入力せずに送れます。<br>'
+    +'<a class="sim-line-btn" href="https://line.me/R/oaMessage/'+LO_LINE_ID+'/?'+encodeURIComponent(txt)+'">💬 LINEで送る（入力なし）</a>'
+    +'<br><span style="font-size:11px;color:#a08a76">※ LINE のトークに作品番号と選んだ色が入った状態で開きます。送信ボタンを押すだけです。このページで続けるときは、下の質問にお答えください。</span>';
+  m.appendChild(b); chat.appendChild(m); scrollDown();
 }
 function simChoiceAnswer(v){
   v=String(v||'').trim();
