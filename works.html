@@ -629,6 +629,12 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       .inzai-banner-lead { font-size: 12px; }
     }
 
+    /* N-patch のまとめページへの導線（2026-12-21 事業主決定A）。いんザイ君の帯と同じ形で、色だけ N-patch のページに合わせる */
+    .inzai-banner.npatch-banner { border-color: #c9a96e; background: linear-gradient(180deg, #1f1a14, #2b241b); color: #f3ead8; }
+    .inzai-banner.npatch-banner:hover { box-shadow: 0 6px 18px rgba(201,169,110,.25); }
+    .npatch-banner .inzai-banner-lead { color: #d8ccb4; }
+    .npatch-banner .inzai-banner-go { color: #c9a96e; }
+
     /* 一覧上部の TOP3 */
     .rank-top3 {
       margin: 0 0 18px;
@@ -1182,6 +1188,16 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       <span class="inzai-banner-go" aria-hidden="true">→</span>
     </a>
 
+    <!-- N-patch のまとめページへの導線（2026-12-21 事業主決定A）。まとめページは作品名に N-patch を含む作品を自動で並べる -->
+    <a class="inzai-banner npatch-banner" href="n-patch/">
+      <img class="inzai-banner-thumb" src="https://drive.google.com/thumbnail?id=1azZh9KdFaJDwRwsUUk0l3OOKQO9S1IUl&amp;sz=w200" alt="" loading="lazy">
+      <span class="inzai-banner-text">
+        <span class="inzai-banner-title" data-i18n="banner.npatch.title">N-patch（色の組み合わせ）の作品はこちら</span>
+        <span class="inzai-banner-lead" data-i18n="banner.npatch.lead">色の違う革を三角や菱形に裁ち、クロスステッチでつないだシリーズ。作り方の動画と作品をまとめています。</span>
+      </span>
+      <span class="inzai-banner-go" aria-hidden="true">→</span>
+    </a>
+
     <!-- カードで購入できる作品だけの表示（?card=1・リンク集のボタンから）。解除の導線を必ず出す -->
     <div id="card-filter-bar" class="card-filter-bar" hidden>
       <span id="card-filter-text">カードで購入できる作品だけを表示しています</span>
@@ -1324,6 +1340,8 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     'nav.inzai': 'Inzai-kun goods',
     'banner.inzai.title': 'Inzai-kun goods',
     'banner.inzai.lead': "Leather goods featuring Inzai City's mascot. Keyholders, card cases and pass cases, made under the city's approval.",
+    'banner.npatch.title': 'N-patch: color-combination works',
+    'banner.npatch.lead': 'Leather in different colors, cut into triangles and diamonds and joined with cross-stitching. See the making-of video and all works.',
     'nav.progress': 'Order progress',
     'footer.worksList': 'All works (text list)',
     'card.buy': '💳 Buy by card',
