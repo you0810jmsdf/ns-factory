@@ -412,7 +412,7 @@ const ORDER_PROGRESS_GAS_URL = 'https://script.google.com/macros/s/AKfycby-lfLJy
       動作確認は URL に ?nsf_visit_test=1 を付けると送られ、メール件名に【テスト】が付き、集計からは外れる。 */
 const VISIT = { t0: Date.now(), chatted: false, submitted: false, acts: [], sent: false, test: false,
   fresh: false, resumed: false, leather: '', src: '', ask: false,
-  vid: Date.now().toString(36)+Math.random().toString(36).slice(2,10), sig: '', seq: 0 };   // vid＝この訪問だけの使い捨て番号（同じ訪問の送り直しを工房側で同じ行にまとめる）
+  lineLinkClicked: false, vid: Date.now().toString(36)+Math.random().toString(36).slice(2,10), sig: '', seq: 0 };   // vid＝この訪問だけの使い捨て番号（同じ訪問の送り直しを工房側で同じ行にまとめる）
 /* 流入元（2026-11-17 事業主決定C）: 案内するリンク・QR に ?from=ig などの印を付ける。印が無く、まだ聞いていない
    端末にだけ、商品を選んだ直後に1タップの質問を出す（askVisitSource）。答えは端末に覚え、訪問記録の「流入元」に載せる。
    ⛔ 印は決まった短い英数字だけ受け取る（名前・連絡先など個人の情報を URL に載せない）。 */
@@ -455,6 +455,8 @@ const VISIT_SRC_CODES={ig:'Instagram',th:'Threads',fb:'Facebook',line:'LINE',yt:
 
   // 押したボタンの名前だけを控える（連続する同じ操作はまとめる・最大12件）
   document.addEventListener('click', ev => {
+    // LINEへのリンクを押した事実だけ。トークを開けたか、送信・注文したかは計測しない。
+    if (ev.target?.closest?.('a.sim-line-btn')) { VISIT.lineLinkClicked = true; return; }
     const b = ev.target && ev.target.closest && ev.target.closest('button');
     if (!b || b.id === 'send') return;
     const label = (b.textContent || '').trim().split('\n')[0].replace(/\s+/g, ' ').slice(0, 24);
@@ -477,11 +479,11 @@ const VISIT_SRC_CODES={ig:'Instagram',th:'Threads',fb:'Facebook',line:'LINE',yt:
   }
   function send(){
     const sec = Math.round((Date.now() - VISIT.t0) / 1000);
-    if (sec < 3) return;              // 開いてすぐ閉じた・先読みは数えない
+    if (sec < 3 && !VISIT.lineLinkClicked) return;  // 先読み等は除くが、明示的なLINEリンク操作は記録
     // 2026-11-17: 1回きりだと、画面を裏へ回した後に戻って話した分が記録に入らなかった。
     //   前回送った時から中身が変わっていれば、同じ vid で送り直す（工房側は同じ行を上書きする）。変化が無ければ送らない。
     const total = visitTotal();
-    const sig = [VISIT.chatted, VISIT.submitted, VISIT.fresh, VISIT.acts.length, VISIT.leather, VISIT.src, VISIT.test, total].join('|');
+    const sig = [VISIT.chatted, VISIT.submitted, VISIT.fresh, VISIT.acts.length, VISIT.lineLinkClicked, VISIT.leather, VISIT.src, VISIT.test, total].join('|');
     if (VISIT.sent && (sig === VISIT.sig || VISIT.seq >= 8)) return;   // 送り直しは1訪問8回まで
     VISIT.sent = true; VISIT.sig = sig; VISIT.seq++;
     const body = JSON.stringify({
@@ -492,7 +494,7 @@ const VISIT_SRC_CODES={ig:'Instagram',th:'Threads',fb:'Facebook',line:'LINE',yt:
       submitted: VISIT.submitted,
       device: (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'スマホ' : 'PC') + ' ' + window.innerWidth + 'px',
       from: fromLabel(),
-      acts: VISIT.acts,
+      acts: VISIT.lineLinkClicked ? ['LINEリンクを押した', ...VISIT.acts.slice(0, 11)] : VISIT.acts,
       resumed: VISIT.resumed && !VISIT.fresh,   // 前回の続きを開いただけ（この回の新しい往復は無い）
       leather: VISIT.leather,                   // 最後に見た・選んだ革（色見本）
       src: VISIT.src,                           // 流入元（リンクの印 または 最初の質問の答え）
