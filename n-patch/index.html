@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N-patch パッチワークの作品 | N's factory</title>
+<meta name="description" content="色の違う革を一枚ずつ裁ち、縫い合わせて仕立てる N's factory のパッチワーク「N-patch」。作品の一覧と、設計から完成までの動画をご覧いただけます。">
+<link rel="canonical" href="https://you0810jmsdf.github.io/ns-factory/n-patch/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="N-patch パッチワークの作品 | N's factory">
+<meta property="og:description" content="色の違う革を一枚ずつ裁ち、縫い合わせて仕立てる N's factory のパッチワーク「N-patch」。">
+<meta property="og:url" content="https://you0810jmsdf.github.io/ns-factory/n-patch/">
+<!-- Google tag (gtag.js) -->
+<script>
+// 作家自身の端末では計測しない（管理画面「作品ページアクセスログ」から設定）。
+try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-ND1T7H067Y'] = true; } } catch (e) {}
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-ND1T7H067Y"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-ND1T7H067Y');
+</script>
+<style>
+:root{
+  --bg:#0b0b0c;--bg-2:#111113;--panel:#151517;--line:#2a2724;--line-2:#3a352f;
+  --fg:#efeae2;--fg-2:#b9b1a5;--fg-3:#7d766c;
+  --accent:#c9a96e;--accent-2:#a8884f;--accent-soft:rgba(201,169,110,.12);
+  --radius:14px;
+  font-family:-apple-system,'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic',Meiryo,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{color-scheme:dark;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);line-height:1.75;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.nav{position:sticky;top:0;z-index:10;background:rgba(11,11,12,.86);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:16px;height:56px}
+.brand{font-family:Georgia,'Times New Roman',serif;font-size:19px;letter-spacing:.04em;color:var(--accent);white-space:nowrap}
+.brand small{font-family:inherit;font-size:11px;letter-spacing:.2em;color:var(--fg-3);margin-left:8px;text-transform:uppercase}
+.nav-spacer{flex:1}
+.nav a.link{font-size:13px;color:var(--fg-2);padding:6px 8px;white-space:nowrap}
+.nav a.link:hover{color:var(--fg)}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+h1{font-size:clamp(28px,4.4vw,44px);font-weight:700;line-height:1.3;letter-spacing:-.01em}
+h2{font-size:20px;font-weight:700;margin-bottom:14px}
+.lead{color:var(--fg-2);font-size:15px;margin-top:14px;max-width:640px}
+.sec{padding:44px 0;border-top:1px solid var(--line)}
+.sec:first-of-type{border-top:none}
+.muted{color:var(--fg-2);font-size:14px}
+.muted a,.text-link{color:var(--accent);border-bottom:1px solid var(--accent-2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 26px;border-radius:999px;font-size:15px;font-weight:700;transition:opacity .2s}
+.btn:hover{opacity:.88}
+.btn-gold{background:var(--accent);color:#1a140c}
+.btn-line{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+/* hero */
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:36px;align-items:center;padding:52px 0 44px}
+.hero-ph{aspect-ratio:4/5;border:1px solid var(--line-2);border-radius:var(--radius);overflow:hidden;background:var(--panel)}
+.hero-ph img{width:100%;height:100%;object-fit:cover}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}
+.step{border:1px solid var(--line);border-radius:var(--radius);background:var(--bg-2);padding:20px}
+.step-no{font-family:Georgia,'Times New Roman',serif;color:var(--accent);font-size:22px}
+.step h3{font-size:16px;margin:6px 0 8px}
+.step p{font-size:13.5px;color:var(--fg-2);line-height:1.8}
+.movie{display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:28px;align-items:center;margin-top:26px}
+.movie-frame{aspect-ratio:9/16;border:1px solid var(--line-2);border-radius:var(--radius);overflow:hidden;background:#000}
+.movie-frame iframe{width:100%;height:100%;border:0;display:block}
+/* list */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;margin-top:26px}
+.card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg-2);overflow:hidden;transition:border-color .2s,transform .2s}
+.card:hover{border-color:var(--accent-2);transform:translateY(-2px)}
+.card .ph{aspect-ratio:1/1;overflow:hidden;background:var(--panel);border-bottom:1px solid var(--line)}
+.card .ph img{width:100%;height:100%;object-fit:cover}
+.card-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card-no{font-size:11px;color:var(--accent);letter-spacing:.12em}
+.card-title{font-size:15px;font-weight:700;line-height:1.5;word-break:break-word}
+.card-sum{font-size:12.5px;color:var(--fg-2);line-height:1.7;flex:1}
+.card-foot{display:flex;align-items:center;justify-content:space-between;margin-top:6px;font-size:12px}
+.tag-sold{color:var(--fg-3)}
+.card-more{color:var(--accent)}
+.list-note{font-size:13px;color:var(--fg-3);margin-top:16px}
+/* footer */
+.foot{border-top:1px solid var(--line);padding:30px 0 40px;color:var(--fg-3);font-size:12px}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between}
+.foot a{color:var(--fg-2)}
+@media (max-width:760px){
+  .hero{grid-template-columns:1fr;gap:22px;padding:28px 0}
+  .steps{grid-template-columns:1fr}
+  .movie{grid-template-columns:1fr}
+  .movie-frame{max-width:320px;width:100%;margin:0 auto}
+  .nav a.link.opt{display:none}
+  .nav .wrap{gap:6px}
+  .brand small{display:none}
+  .btn{width:100%}
+}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="./">N-patch<small>by N's factory</small></a>
+  <span class="nav-spacer"></span>
+  <a class="link" href="#works">作品</a>
+  <a class="link opt" href="../works.html">作品集</a>
+  <a class="link" href="../index.html">N's factory</a>
+</div></nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">N-patch — Leather Patchwork</p>
+      <h1>色を組み合わせて、<br>ひとつだけの表情に。</h1>
+      <p class="lead">N-patch は、色の違う革を一枚ずつ裁ち、縫い合わせて仕立てる N's factory のパッチワークです。どの色を、どこに置くか。組み合わせの数だけ、違う顔の作品になります。</p>
+      <div class="btns">
+        <a class="btn btn-gold" href="../order_estimate/hearing-ai.html?from=npatch">N-patch で作りたい（相談する）</a>
+        <a class="btn btn-line" href="#works">作品を見る</a>
+      </div>
+    </div>
+    <div class="hero-ph"><img id="heroImg" src="https://drive.google.com/thumbnail?id=1azZh9KdFaJDwRwsUUk0l3OOKQO9S1IUl&amp;sz=w800" alt="N-patch 三つ折りパスケース"></div>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">How it's made</p>
+    <h2>設計から、完成まで</h2>
+    <p class="muted">三つ折りパスケース（NF2026_707）を例に、N-patch ができるまでをご紹介します。</p>
+    <div class="steps">
+      <div class="step"><div class="step-no">01</div><h3>図面で決める</h3><p>自作の型紙ソフト <a class="text-link" href="../nscad/">N's CAD</a> で、パッチの形と並び、色の組み合わせを図面にします。</p></div>
+      <div class="step"><div class="step-no">02</div><h3>色ごとに分けて切る</h3><p>N's CAD の「革の色ごとに用紙を分ける」で、色ごとの型紙に分けます。それぞれの革から、レーザーで切り出します。</p></div>
+      <div class="step"><div class="step-no">03</div><h3>縫い合わせる</h3><p>パッチを並べ、つなぎ目を十字の縫いで留めて仕立てます。</p></div>
+    </div>
+    <div class="movie">
+      <div class="movie-frame"><iframe src="https://www.youtube-nocookie.com/embed/58VSf4n3QFw" title="N-patch 三つ折りパスケースができるまで" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+      <div>
+        <h2>45秒の動画で見る</h2>
+        <p class="muted">設計の画面から、レーザーで切るところ、仕上がりまでを45秒にまとめました。</p>
+        <p class="muted" style="margin-top:10px"><a href="https://youtu.be/58VSf4n3QFw" target="_blank" rel="noopener">YouTube で開く</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="works">
+    <p class="eyebrow">Works</p>
+    <h2>N-patch の作品</h2>
+    <p class="muted">ひとつずつ色の組み合わせが違う、一点物です。売約済みの作品も、同じ形・好きな色でオーダーできます。</p>
+    <div class="grid" id="grid"><p class="list-note">読み込み中…</p></div>
+    <p class="list-note">作品集でも「N-patch」で探せます：<a class="text-link" href="../works.html?q=N-patch">作品集で見る</a></p>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">Order</p>
+    <h2>あなたの色で、N-patch を</h2>
+    <p class="muted">手帳・パスケースなど、作りたい物と好きな色をお知らせください。在庫の革から、組み合わせをご提案します。</p>
+    <div class="btns">
+      <a class="btn btn-gold" href="../order_estimate/hearing-ai.html?from=npatch">オーダーを相談する</a>
+      <a class="btn btn-line" href="../order-guide.html">ご注文の流れ</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <div>N-patch — N's factory（千葉県印西市 中司 祐樹）</div>
+  <div style="display:flex;gap:18px;flex-wrap:wrap">
+    <a href="../works.html">作品集</a>
+    <a href="../links.html">リンク集</a>
+    <a href="../index.html">特定商取引法に基づく表記（トップページ下部）</a>
+  </div>
+</div></footer>
+<script>
+// 作品は作品集のデータ（works-data.json）から、作品名に「N-patch」を含むものを自動で並べる。
+// 新しい N-patch の作品は、作品名に N-patch と入れて登録すれば、ここに自動で出る。
+(function () {
+  const grid = document.getElementById('grid');
+  const isNpatch = (w) => /n-?patch/i.test(w.name || '');
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const label = (n) => String(n || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  fetch('../works-data.json?t=' + Date.now(), { cache: 'no-store' })
+    .then((r) => r.json())
+    .then((list) => {
+      const items = (Array.isArray(list) ? list : []).filter(isNpatch)
+        .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+      if (!items.length) { grid.innerHTML = '<p class="list-note">作品を準備中です。</p>'; return; }
+      grid.innerHTML = items.map((w) => `
+        <a class="card" href="../works.html?id=${encodeURIComponent(w.id)}">
+          <div class="ph">${w.mainPhoto ? `<img src="${esc(w.mainPhoto)}" alt="${esc(label(w.name))}" loading="eager">` : ''}</div>
+          <div class="card-body">
+            <div class="card-no">${esc(w.id)}${w.category ? ' ・ ' + esc(w.category) : ''}</div>
+            <div class="card-title">${esc(label(w.name))}</div>
+            <div class="card-sum">${esc(w.shortDesc)}</div>
+            <div class="card-foot"><span class="tag-sold">${w.soldout ? '売約済み' : '販売中'}</span><span class="card-more">詳しく見る →</span></div>
+          </div>
+        </a>`).join('');
+    })
+    .catch(() => { grid.innerHTML = '<p class="list-note">作品を読み込めませんでした。<a class="text-link" href="../works.html?q=N-patch">作品集で見る</a></p>'; });
+})();
+</script>
+<script src="../assets/access-counter.js"></script>
+</body>
+</html>
