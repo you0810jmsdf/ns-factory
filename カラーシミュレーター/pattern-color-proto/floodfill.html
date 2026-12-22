@@ -479,8 +479,6 @@ async function buildTabState(tabInfo){
   const doc = parser.parseFromString(svgText, 'image/svg+xml');
   const svgEl = doc.documentElement;
   const vb = svgEl.viewBox.baseVal;
-  // LeatherCraftCAD の書き出しは style="background:#fff" 付き。白い背景が全部「線」と判定されて塗れなくなるため外す（2026-12-22）
-  svgEl.style.removeProperty('background'); svgEl.style.removeProperty('background-color');
 
   // 型紙の縦横比を保つ（正方形に引き伸ばさない）
   const aspect = vb.width / vb.height;
