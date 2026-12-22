@@ -96,8 +96,8 @@ h1{font-size:20px;margin:0 0 4px;letter-spacing:.03em;background:linear-gradient
     </div>
     <div class="npatch-box" id="npatchBox" hidden>
       <div class="npatch-title">🧩 N-patch（パッチワーク）のランダム配色</div>
-      <div class="note">型紙の外側の輪郭の内側いっぱいに、斜め45°のひし形のパッチを敷き、選んだ革を同じ革が隣り合わないようにランダムに並べます。パッチの範囲の大きさは型紙のままです。ベルトなどパッチにしない所は、あとからパレットで革を選んでクリックすると塗り替えられます。</div>
-      <div class="note" style="margin-top:6px">パッチの1辺: <input type="number" id="npSize" min="8" max="60" step="0.5" value="22" style="width:64px"> mm</div>
+      <div class="note">型紙にパッチの線があるときは、その線で区切られた1枚ずつに、選んだ革を同じ革が隣り合わないようにランダムに並べます（パッチの並びは型紙のまま）。線が無い型紙では、外側の輪郭の内側いっぱいに斜め45°のひし形のパッチを敷きます。ベルトなどパッチにしない所は、あとからパレットで革を選んでクリックすると塗り替えられます。</div>
+      <div class="note" style="margin-top:6px">ひし形のパッチの1辺（線の無い型紙のとき）: <input type="number" id="npSize" min="8" max="60" step="0.5" value="22" style="width:64px"> mm</div>
       <div class="note" style="margin-top:6px">パッチに使う革（2〜8色）:</div>
       <div class="np-use" id="npUse"></div>
       <button id="npAdd" type="button">＋ パレットで選んでいる革を足す</button>
@@ -831,6 +831,10 @@ async function applyNpatch(tabKey, p){
   if(leathers.length < 2){ setNpStatus('パッチに使う革を2色以上選んでください'); return false; }
   const area = npatchAreaMask(state);
   if(!area.n){ setNpStatus('型紙の外側の輪郭が閉じていないため、パッチの範囲が見つかりません（線の太さを太くすると閉じることがあります）'); return false; }
+  /* 型紙の中にパッチの線があるとき（2026-12-22 事業主「パッチをランダムにしたら元のパッチと違うものになった」・決定A）：線で区切られた1枚ずつをパッチにする */
+  const byLines = npatchLinePieces(state, area);
+  if(byLines) return applyNpatchByLines(tabKey, state, p, leathers, byLines);
+  state.npatchByLines = null;
   const { arrange } = await loadNpArrange();
   const texs = await Promise.all(leathers.map(l => npTextureData(state, l)));
   const w = state.DISP_W, ppm = state.pxPerMm, S = p.sizeMm * ppm, cx = (area.minX + area.maxX) / 2, cy = (area.minY + area.maxY) / 2, r2 = Math.SQRT1_2;
@@ -875,6 +879,55 @@ async function applyNpatch(tabKey, p){
   setNpStatus(`パッチ ${list.length} 枚に、革 ${leathers.length} 色を並べました（` + Object.entries(counts).map(([n, c]) => `${n} ${c}枚`).join('・') + '）。');
   return true;
 }
+/** 型紙の線で区切られたパッチ：パッチの範囲の中の区画（縫い穴のような小さな区画を除く）が2つ以上あれば、それをパッチにする。
+    フラップや背のような大きな部品（区画の大きさの中央値の3倍を超えるもの）はパッチにしない。
+    パッチが NP_LINE_MIN（6）枚に満たない型紙（手帳の見本のように部品の線しかないもの）は null（今までどおりひし形を敷く） */
+const NP_LINE_MIN = 6;
+function npatchLinePieces(state, area){
+  const { list, label, w } = regionSeeds(state);
+  const ins = list.filter(r => area.inside[r.y*w + r.x]);
+  if(ins.length < 2) return null;
+  const sizes = ins.map(r => r.n).sort((a,b) => a-b), med = sizes[Math.floor(sizes.length / 2)];
+  const pieces = ins.filter(r => r.n <= med * 3);
+  if(pieces.length < NP_LINE_MIN) return null;
+  return { pieces, label, w, skipped: ins.length - pieces.length };
+}
+async function applyNpatchByLines(tabKey, state, p, leathers, { pieces, label, w, skipped }){
+  const h = state.DISP_H, N = w*h, idx = new Map(pieces.map((r, i) => [r.k, i]));
+  /* 隣り合い：線をはさんで（線の太さぶん先の画素どうしが）別のパッチなら、辺で接している */
+  const T = Math.ceil(strokeWidthMultiplier) * 2 + 4, nb = pieces.map(() => new Set());
+  const link = (i1, i2) => { const a = idx.get(label[i1]), b = idx.get(label[i2]); if(a !== undefined && b !== undefined && a !== b){ nb[a].add(b); nb[b].add(a); } };
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const i = y*w + x; if(label[i] !== -1) continue;
+    if(x >= T && x + T < w) link(i - T, i + T);
+    if(y >= T && y + T < h) link(i - T*w, i + T*w);
+  }
+  /* 革を決める：種（seed）から同じ並びが作れるように。隣のパッチと違う革のうち、使った枚数の少ないものから */
+  const R = (()=>{ let s = (p.seed >>> 0) || 1; return ()=>{ s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; })();
+  const order = pieces.map((_, i) => i).map(i => ({ i, k: R() })).sort((a,b) => a.k - b.k).map(o => o.i);
+  const color = new Array(pieces.length).fill(-1), cnt = leathers.map(() => 0);
+  for(const i of order){
+    const used = new Set([...nb[i]].map(j => color[j]).filter(c => c >= 0));
+    let cand = leathers.map((_, n) => n).filter(n => !used.has(n)); if(!cand.length) cand = leathers.map((_, n) => n);
+    const least = Math.min(...cand.map(n => cnt[n])); cand = cand.filter(n => cnt[n] === least);
+    const c = cand[Math.floor(R() * cand.length)]; color[i] = c; cnt[c]++;
+  }
+  /* 塗る（線はそのまま・質感の無い革は塗らない） */
+  const texs = await Promise.all(leathers.map(l => npTextureData(state, l)));
+  const off = state.offCtx.getImageData(0, 0, w, h), od = off.data;
+  for(let k=0;k<N;k++){
+    const pi = idx.get(label[k]); if(pi === undefined) continue;
+    const t = texs[color[pi]]; if(!t) continue;
+    const o = k*4; od[o] = t[o]; od[o+1] = t[o+1]; od[o+2] = t[o+2]; od[o+3] = 255;
+  }
+  state.offCtx.putImageData(off, 0, 0);
+  if(currentTabKey === tabKey) dispCtx.putImageData(off, 0, 0);
+  state.npatchResult = null;   // N's CAD の格子（ひし形）とは形が違うので、N's CAD 用の保存はしない
+  state.npatchByLines = { k: new Set(pieces.map(r => r.k)) };
+  setNpStatus(`型紙の線で区切られたパッチ ${pieces.length} 枚に、革 ${leathers.length} 色を並べました（` + leathers.map((l, n) => cnt[n] ? `${l.name} ${cnt[n]}枚` : '').filter(Boolean).join('・') + '）。'
+    + (skipped ? `大きな部品 ${skipped} か所はパッチにしていません（パレットで革を選んでクリックすると塗れます）。` : ''));
+  return true;
+}
 /** 「パッチをランダムに」：前の N-patch の並びを外して、種を変えて作り直す。あとから塗った所（ベルトなど）は、その上にもう一度塗り直す */
 async function runNpatch(){
   const tabKey = currentTabKey; if(!isNpatchTab(tabKey)) return;
@@ -892,6 +945,7 @@ async function runNpatch(){
 /** 「N's CAD 用に保存」：ピースごとの位置と革を .json にして保存する */
 function saveNpatchForCad(){
   const state = tabStates[currentTabKey], r = state && state.npatchResult;
+  if(state && state.npatchByLines){ setNpStatus('型紙の線でパッチを並べたときは、N\'s CAD 用の保存はできません（N\'s CAD の格子と同じ、ひし形のパッチのときだけ使えます）'); return; }
   if(!r){ setNpStatus('先に「パッチをランダムに」を押してください'); return; }
   const used = [...new Map(r.pieces.map(pc => [pc.leatherId, pc.leatherName])).entries()].map(([id, name]) => ({ id, name }));
   const data = { type: NPATCH_TYPE, version: 1, work: getFolderIdFromUrl() || '', tab: currentTabKey, angle: 45, sizeMm: r.sizeMm, offset: r.offset, seed: r.seed, area: { w: +r.area.w.toFixed(2), h: +r.area.h.toFixed(2) }, leathers: used, pieces: r.pieces, createdAt: new Date().toISOString() };
@@ -943,7 +997,8 @@ async function runRandomColors(){
   if(npEntry){
     const area = npatchAreaMask(state);
     const afterK = new Set(history.slice(npAt + 1).filter(e => e.leatherId).map(e => label[e.y*w + e.x]).filter(v => v > 0));
-    keepK = new Set(list.filter(r => afterK.has(r.k) || !area.inside[r.y*w + r.x]).map(r => r.k));
+    const lineK = state.npatchByLines && state.npatchByLines.k;   // 型紙の線で並べたときは、パッチにしなかった大きな部品も塗る
+    keepK = new Set(list.filter(r => afterK.has(r.k) || !area.inside[r.y*w + r.x] || (lineK && !lineK.has(r.k))).map(r => r.k));
   }
   const regions = list.filter(r => !metalK.has(r.k) && (!keepK || keepK.has(r.k)));
   if(!regions.length){
