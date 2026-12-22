@@ -1611,7 +1611,10 @@ function knRender() {
         html += '<div class="kn-quote"><b>質問:</b> ' + esc(p.question || c.q) + '</div>';
         if (c.q && c.q !== p.question) html += '<div class="kn-quote"><b>お客様の言葉:</b> 「' + esc(c.q) + '」</div>';
         if (c.r) html += '<div class="kn-quote"><b>AIの回答:</b> ' + esc(c.r.slice(0, 200)) + (c.r.length > 200 ? '…' : '') + '</div>';
-        if (!done) html += '<textarea class="kn-answer" rows="3" placeholder="作家としての回答文（次回から同じ質問にAIがこのとおり答えます）"></textarea>';
+        // 接客交代で職人がその場で答えていれば、GAS（knowledge.js の knLiveDraftFor_）がその発言を p.draft に入れてくる（2026-12-23）。
+        // 回答欄に下書きとして入れるだけで、公開ファイルへは「採用」を押したときにだけ入る
+        if (!done && p.draft) html += '<div class="kn-quote"><b>💬 下書きあり:</b> ' + esc(p.draftSrc || '接客交代での職人の発言') + 'を回答欄に入れました。その場限りの文を消し、直してから採用してください。</div>';
+        if (!done) html += '<textarea class="kn-answer" rows="' + (p.draft ? 6 : 3) + '" placeholder="作家としての回答文（次回から同じ質問にAIがこのとおり答えます）">' + esc(p.draft || '') + '</textarea>';
         else if (c.status === '反映済') html += '<div class="kn-quote"><b>反映済</b></div>';
       } else if (c.type === 'case') {
         html += '<div class="kn-fields">'
