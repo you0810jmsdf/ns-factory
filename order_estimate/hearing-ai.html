@@ -423,6 +423,9 @@ const VISIT_SRC_CODES={ig:'Instagram',th:'Threads',fb:'Facebook',line:'LINE',yt:
 (function initVisitSource(){
   let code='';
   try{ code=(new URLSearchParams(location.search).get('from')||'').toLowerCase(); }catch(e){}
+  // N-patch のページ（/n-patch/）の「相談する」から来た印（2026-12-22 事業主決定A）。
+  //   流入元ではないので上書きしない（Instagram→リンク集→N-patch と来た方は、流入元が Instagram のまま残る）
+  if(code==='npatch'){ VISIT.npatch=true; code=''; }
   if(/^[a-z0-9_-]{1,20}$/.test(code)){
     VISIT.src='リンクの印: '+(VISIT_SRC_CODES[code]||code);
     try{ localStorage.setItem('nsf_src_code', code+'|'+Date.now()); }catch(e){}   // 他のページと同じ場所に、日付つきで覚える
@@ -497,7 +500,7 @@ const VISIT_SRC_CODES={ig:'Instagram',th:'Threads',fb:'Facebook',line:'LINE',yt:
       acts: VISIT.lineLinkClicked ? ['LINEリンクを押した', ...VISIT.acts.slice(0, 11)] : VISIT.acts,
       resumed: VISIT.resumed && !VISIT.fresh,   // 前回の続きを開いただけ（この回の新しい往復は無い）
       leather: VISIT.leather,                   // 最後に見た・選んだ革（色見本）
-      src: VISIT.src,                           // 流入元（リンクの印 または 最初の質問の答え）
+      src: VISIT.src + (VISIT.npatch ? (VISIT.src ? '・' : '') + 'N-patch のページから' : ''),   // 流入元（リンクの印 または 最初の質問の答え）。N-patch のページから来た印も添える
       total: total,                             // 帰った時点の「いまの目安」（税込・金額の出ない画面は0・2026-12-19）
       lang: (typeof isEN === 'function' && isEN()) ? 'en' : 'ja',
       test: test || VISIT.test   // 工房へ送った内容がテスト受付なら印を付ける（2026-10-01 事業主決定C）
@@ -1106,7 +1109,10 @@ function startPicker(){
   showTyping();
   setTimeout(()=>{
     hideTyping();
-    addMsg('bot', KB.greeting || "こんにちは！オーダー相談AIです🧵 どんなアイテムをお考えですか？");
+    if(VISIT.npatch){
+      // N-patch のページから来た方（2026-12-22 事業主決定A）。質問の順番は通常と同じ。発注票に「N-patch 希望」が入る
+      addMsg('bot', "こんにちは！N's factory オーダー相談窓口の販売幕僚です🧵\nN-patch（色の違う革をつないだパッチワーク）のご相談ですね。ありがとうございます。\nまず、作るアイテムを選んでください。パッチの色の組み合わせは、革の色を選ぶところで一緒にご相談ください。\n作品集の N-patch の作品で「🎨 色を試す」が付いたものは、色の組み合わせを画面で試せます：https://you0810jmsdf.github.io/ns-factory/works.html?q=N-patch");
+    } else addMsg('bot', KB.greeting || "こんにちは！オーダー相談AIです🧵 どんなアイテムをお考えですか？");
     renderQuick(productQuickItems());
     state._picking=true;
   }, 400);
@@ -1899,6 +1905,7 @@ function renderSheetCard(){
       ['ご希望納期', a.due||'相談']
     ]).slice();
     if(state._refWork) rows.push(['参考作品', state._refWork]);   // 作品集から来た相談（2026-11-07）
+    if(VISIT.npatch) rows.push(['ご希望', 'N-patch（パッチワーク）で作りたい（N-patch のページから）']);   // 2026-12-22 事業主決定A
     // 最後のボタンは「PDFで保存」と見積もりページへの小さな導線だけ（2026-09-19 事業主決定）。
     // 発注票は自動で工房へ送るので、コピー2つ（発注票・工房へ送る文面）は送信に失敗したときだけ出す（submitToOrderProgress）。
     // 見積もりページは同じ計算で選び直しになるため「正確な見積り」とは呼ばない。
