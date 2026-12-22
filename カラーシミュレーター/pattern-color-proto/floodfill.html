@@ -906,7 +906,8 @@ function saveNpatchForCad(){
 /* ===== おまかせ配色（2026-12-22 事業主決定A「作品集のカラーシミュレーターでランダム配色がしたい」・全部の型紙・全部のタブ） =====
    線で囲まれた区画を全部見つけて、在庫のある革（N's CAD の質感があるもの）から2〜3色を選び、区画ごとにランダムに塗る。押すたびに別の案。
    塗らない所：外（画像の縁から線を越えずに届く所）・縫い穴や文字のような小さな区画（RANDOM_MIN_MM2 未満）・金具の色を塗った区画（そのまま残す）。
-   結果は手で塗ったときと同じ塗り履歴（{x,y,leatherId}）になるので、PNG 保存・確定・読み込み直しはそのまま使える。N-patch の並びは、このタブでは外す。 */
+   結果は手で塗ったときと同じ塗り履歴（{x,y,leatherId}）になるので、PNG 保存・確定・読み込み直しはそのまま使える。
+   N-patch のパッチを並べてあるタブでは、パッチの並びを残し、パッチのあとに手で塗った区画とパッチの範囲の外だけを塗る（2026-12-22 決定A）。 */
 const RANDOM_MIN_MM2 = 40;
 /** 区画を見つける：線＝floodFillMask と同じ判定。label は 画素ごとに -1＝線・-2＝外・k＝k番目の区画。list は小さな区画を除いて大きい順（x,y は区画の中の1点） */
 function regionSeeds(state){
@@ -933,21 +934,36 @@ function regionSeeds(state){
 async function runRandomColors(){
   const tabKey = currentTabKey, state = tabStates[tabKey], status = document.getElementById('confirmStatus'); if(!state) return;
   const { list, label, w } = regionSeeds(state);
-  const metals = (paintHistory[tabKey] || []).filter(e => e.metalId), metalK = new Set(metals.map(e => label[e.y*w + e.x]).filter(v => v > 0));
-  const regions = list.filter(r => !metalK.has(r.k));
-  if(!regions.length){ status.textContent = '塗れる区画が見つかりませんでした（線が閉じていないときは、線の太さを太くしてください）'; return; }
+  const history = paintHistory[tabKey] || [];
+  const metals = history.filter(e => e.metalId), metalK = new Set(metals.map(e => label[e.y*w + e.x]).filter(v => v > 0));
+  /* N-patch のパッチを並べてあるとき（2026-12-22 事業主決定A）：パッチの並びはそのまま残し、
+     パッチのあとに手で塗った区画（ベルトなど＝パッチにしない所）と、パッチの範囲の外の区画だけを塗る */
+  const npAt = history.findIndex(e => e.npatch), npEntry = npAt >= 0 ? history[npAt] : null;
+  let keepK = null;
+  if(npEntry){
+    const area = npatchAreaMask(state);
+    const afterK = new Set(history.slice(npAt + 1).filter(e => e.leatherId).map(e => label[e.y*w + e.x]).filter(v => v > 0));
+    keepK = new Set(list.filter(r => afterK.has(r.k) || !area.inside[r.y*w + r.x]).map(r => r.k));
+  }
+  const regions = list.filter(r => !metalK.has(r.k) && (!keepK || keepK.has(r.k)));
+  if(!regions.length){
+    status.textContent = npEntry
+      ? 'パッチの並びはそのままです。パッチにしない所（ベルトなど）は、パレットで革を選んでクリックしてから押すと、そこだけ別の色の案になります'
+      : '塗れる区画が見つかりませんでした（線が閉じていないときは、線の太さを太くしてください）';
+    return;
+  }
   const seed = Math.floor(Math.random() * 999999) + 1, pool = npAutoPick(seed);
   if(!pool.length){ status.textContent = '在庫のある革が見つかりませんでした'; return; }
   const R = (()=>{ let s = seed >>> 0 || 1; return ()=>{ s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; })();
   const use = pool.slice(0, Math.min(pool.length, regions.length, R() < 0.5 ? 2 : 3));
   const ids = regions.map((r, i) => i < use.length ? use[i] : use[Math.floor(R() * use.length)]);   // 選んだ色は、どれも1か所は使う（いちばん大きい区画に1色目）
-  paintHistory[tabKey] = [...regions.map((r, i) => ({ x: r.x, y: r.y, leatherId: ids[i] })), ...metals];
+  paintHistory[tabKey] = [...(npEntry ? [npEntry] : []), ...regions.map((r, i) => ({ x: r.x, y: r.y, leatherId: ids[i] })), ...metals];
   status.textContent = '塗っています…';
   delete tabStates[tabKey];
   await ensureTabLoaded(tabKey);
   if(currentTabKey === tabKey) renderCurrentTab();
   const names = use.map(id => (LEATHERS.find(l => l.id === id) || {}).name || id);
-  status.textContent = `おまかせ配色：${names.join('・')}（${regions.length} か所）。もう一度押すと別の案になります`;
+  status.textContent = `おまかせ配色：${names.join('・')}（${regions.length} か所${npEntry ? '・パッチの並びはそのまま' : ''}）。もう一度押すと別の案になります`;
 }
 
 /* 検証・②のGAS送信実装用: 現在の塗り履歴をJSON文字列で取り出す */
