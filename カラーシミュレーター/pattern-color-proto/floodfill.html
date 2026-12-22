@@ -69,6 +69,7 @@ h1{font-size:20px;margin:0 0 4px;letter-spacing:.03em;background:linear-gradient
       <br>線の色: <input type="color" id="lineColorPicker" value="#ffffff">
     </div>
     <div class="note" style="margin-top:14px">
+      <button id="randomBtn" title="線で囲まれた区画を、在庫のある革の2〜3色でランダムに塗ります。押すたびに別の案になります（金具の色を塗った所はそのまま）" style="padding:10px 16px;background:#6b3a1f;color:#fff;border:1.5px solid #6b3a1f;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;margin-right:8px">🎲 おまかせ配色</button>
       <button id="resetBtn" style="padding:10px 16px;background:#fff;color:#6b3a1f;border:1.5px solid #b5895a;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;margin-right:8px">🔄 このタブを塗り直す</button>
       <button id="savePngBtn" style="padding:10px 16px;background:#fff;color:#6b3a1f;border:1.5px solid #b5895a;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;margin-right:8px">🖼️ この画像を保存（PNG）</button>
       <button id="confirmBtn" style="display:none;padding:10px 20px;background:#6b3a1f;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer">この内容で確定</button>
@@ -559,6 +560,7 @@ function buildTabButtons(){
       if(!tabStates[key]) await ensureTabLoaded(key);
       renderCurrentTab();
       syncNpatchBox();
+      { const cs = document.getElementById('confirmStatus'); if(cs && /^おまかせ配色/.test(cs.textContent)) cs.textContent = ''; } // 別のタブの「おまかせ配色」の案内は消す
     });
     wrap.appendChild(btn);
   });
@@ -882,6 +884,53 @@ function saveNpatchForCad(){
   setNpStatus('保存しました。N\'s CAD で図面を開き、外枠に格子を作ってから、右クリック →「ランダム配色」の「シミュレーターの配色」でこのファイルを読み込むと、同じ革がピースに付きます。');
 }
 
+/* ===== おまかせ配色（2026-12-22 事業主決定A「作品集のカラーシミュレーターでランダム配色がしたい」・全部の型紙・全部のタブ） =====
+   線で囲まれた区画を全部見つけて、在庫のある革（N's CAD の質感があるもの）から2〜3色を選び、区画ごとにランダムに塗る。押すたびに別の案。
+   塗らない所：外（画像の縁から線を越えずに届く所）・縫い穴や文字のような小さな区画（RANDOM_MIN_MM2 未満）・金具の色を塗った区画（そのまま残す）。
+   結果は手で塗ったときと同じ塗り履歴（{x,y,leatherId}）になるので、PNG 保存・確定・読み込み直しはそのまま使える。N-patch の並びは、このタブでは外す。 */
+const RANDOM_MIN_MM2 = 40;
+/** 区画を見つける：線＝floodFillMask と同じ判定。label は 画素ごとに -1＝線・-2＝外・k＝k番目の区画。list は小さな区画を除いて大きい順（x,y は区画の中の1点） */
+function regionSeeds(state){
+  const w = state.DISP_W, h = state.DISP_H, N = w*h, data = state.judgeImageData.data, label = new Int32Array(N);
+  for(let i=0;i<N;i++) if((data[i*4] + data[i*4+1] + data[i*4+2]) > 90) label[i] = -1;
+  const fill = (start, val) => {
+    const st = [start]; label[start] = val; let n = 0;
+    while(st.length){
+      const i = st.pop(); n++; const y = (i / w) | 0, x = i - y*w;
+      if(x > 0 && label[i-1] === 0){ label[i-1] = val; st.push(i-1); }
+      if(x < w-1 && label[i+1] === 0){ label[i+1] = val; st.push(i+1); }
+      if(y > 0 && label[i-w] === 0){ label[i-w] = val; st.push(i-w); }
+      if(y < h-1 && label[i+w] === 0){ label[i+w] = val; st.push(i+w); }
+    }
+    return n;
+  };
+  for(let x=0;x<w;x++){ if(label[x] === 0) fill(x, -2); const b = (h-1)*w + x; if(label[b] === 0) fill(b, -2); }
+  for(let y=0;y<h;y++){ const a = y*w; if(label[a] === 0) fill(a, -2); if(label[a+w-1] === 0) fill(a+w-1, -2); }
+  const minPx = RANDOM_MIN_MM2 * state.pxPerMm * state.pxPerMm, list = []; let k = 0;
+  for(let i=0;i<N;i++) if(label[i] === 0){ k++; const n = fill(i, k); if(n >= minPx){ const y = (i / w) | 0; list.push({ x: i - y*w, y, n, k }); } }
+  return { list: list.sort((a,b)=>b.n-a.n), label, w };
+}
+/** 「おまかせ配色」：いま開いているタブを塗り直す */
+async function runRandomColors(){
+  const tabKey = currentTabKey, state = tabStates[tabKey], status = document.getElementById('confirmStatus'); if(!state) return;
+  const { list, label, w } = regionSeeds(state);
+  const metals = (paintHistory[tabKey] || []).filter(e => e.metalId), metalK = new Set(metals.map(e => label[e.y*w + e.x]).filter(v => v > 0));
+  const regions = list.filter(r => !metalK.has(r.k));
+  if(!regions.length){ status.textContent = '塗れる区画が見つかりませんでした（線が閉じていないときは、線の太さを太くしてください）'; return; }
+  const seed = Math.floor(Math.random() * 999999) + 1, pool = npAutoPick(seed);
+  if(!pool.length){ status.textContent = '在庫のある革が見つかりませんでした'; return; }
+  const R = (()=>{ let s = seed >>> 0 || 1; return ()=>{ s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; })();
+  const use = pool.slice(0, Math.min(pool.length, regions.length, R() < 0.5 ? 2 : 3));
+  const ids = regions.map((r, i) => i < use.length ? use[i] : use[Math.floor(R() * use.length)]);   // 選んだ色は、どれも1か所は使う（いちばん大きい区画に1色目）
+  paintHistory[tabKey] = [...regions.map((r, i) => ({ x: r.x, y: r.y, leatherId: ids[i] })), ...metals];
+  status.textContent = '塗っています…';
+  delete tabStates[tabKey];
+  await ensureTabLoaded(tabKey);
+  if(currentTabKey === tabKey) renderCurrentTab();
+  const names = use.map(id => (LEATHERS.find(l => l.id === id) || {}).name || id);
+  status.textContent = `おまかせ配色：${names.join('・')}（${regions.length} か所）。もう一度押すと別の案になります`;
+}
+
 /* 検証・②のGAS送信実装用: 現在の塗り履歴をJSON文字列で取り出す */
 window.exportPaintHistory = function(tabKey){
   return JSON.stringify(paintHistory[tabKey || currentTabKey] || []);
@@ -1070,6 +1119,7 @@ async function resetCurrentTab(){
   document.getElementById('npRun').addEventListener('click', runNpatch);
   document.getElementById('npSave').addEventListener('click', saveNpatchForCad);
 
+  document.getElementById('randomBtn').addEventListener('click', runRandomColors);
   document.getElementById('resetBtn').addEventListener('click', resetCurrentTab);
   document.getElementById('savePngBtn').addEventListener('click', saveCurrentTabAsPng);
 
