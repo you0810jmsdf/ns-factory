@@ -29,6 +29,7 @@ import { carvingPlan, carvingTrace, carvingTraceNodes, carvingJoinGaps, carvingF
 import { traceImage, scaleFromTwoPoints, scaleFromDpi } from './trace.js';
 import { DATA_LEATHER_COLORS } from './data/leather-colors.js';
 import { groupLeathers, leatherType, leatherMaker, leatherColor, pieceLattice, arrangePieces, samePairs, parseStock, stockBadge, stockAvail, loadStock } from './patch_arrange.js';
+import { parseSimColors, assignSimColors, polygonCentroid } from './patch_sim.js';
 import { DATA_TEXTURES } from './data/textures.js';
 import { TUTORIALS_BASICS } from './tutorials/basics.js';
 import { TUTORIALS_SELECT } from './tutorials/select.js';
@@ -1384,7 +1385,33 @@ function rcRender() {
     d.appendChild(sw); d.appendChild(tx); d.appendChild(x); use.appendChild(d);
   });
   if (!rcUse.length) { const e = document.createElement('span'); e.textContent = t('rcUseEmpty'); use.appendChild(e); }
-  for (const [m] of RC_MODES) $('rcMode-' + m)?.setAttribute('aria-pressed', String(rcMode === m)); $('rcPaint')?.setAttribute('aria-pressed', String(rcMode === 'paint'));
+  for (const [m] of RC_MODES) $('rcMode-' + m)?.setAttribute('aria-pressed', String(rcMode === m)); $('rcPaint')?.setAttribute('aria-pressed', String(rcMode === 'paint')); $('rcSimLoad')?.setAttribute('aria-pressed', String(rcMode === 'sim'));
+}
+/* ---- シミュレーターの配色（作品集のカラーシミュレーターの「N-patch のランダム配色」で保存した .json・2026-12-22 事業主決定A）----
+ * 読み込むと「シミュレーターの配色」の並べ方になり、格子の中をクリックすると、ピースの位置がいちばん近いシミュレーターのピースの革を付ける（塗り方はほかの並べ方と同じ doc.fills）。 */
+let rcSim = null;
+function rcSimApplyAt(pt) {
+  if (!rcSim) { $('hint').textContent = t('rcSimNone'); return 0; }
+  const pc = rcPieces(pt); if (pc.error) { $('hint').textContent = t(pc.error); return 0; }
+  rcLast = { x: pt.x, y: pt.y };
+  const r = assignSimColors(pc.regs.map((g, i) => ({ id: i, points: g.points })), rcSim, id => !!rcLeather(id)), plan = pc.regs.map((_, i) => r.assign.get(i) || null);
+  if (!plan.some(Boolean)) { $('hint').textContent = t('rcSimNoTex', { names: r.noTexture.join('・') }); return 0; }
+  const list = [...(doc.fills || [])].filter(o => o.rcolor !== pc.tag), made = [];
+  pc.regs.forEach((g, i) => { if (!plan[i]) return; const nf = rcFillOf(g, plan[i], pc.tag, list); list.push(nf); made.push(nf); });
+  cancel(); commit(() => { doc.fills = (doc.fills || []).filter(o => o.rcolor !== pc.tag && !made.some(nf => rcSameFill(o, nf))); doc.fills.push(...made); });
+  const used = plan.filter(Boolean);
+  $('hint').textContent = t('rcSimDone', { n: made.length, k: new Set(used).size }) + (r.noTexture.length ? ' ' + t('rcSimMissing', { names: r.noTexture.join('・'), m: plan.length - made.length }) : '');
+  rcShowResult({ ...pc, regs: pc.regs.filter((_, i) => plan[i]) }, used); draw(); return made.length;
+}
+/** ファイルを読んで、シミュレーターの配色の並べ方にする。前にクリックした格子があれば、そのまま付ける。図面に格子が1つだけなら、その格子に付ける */
+async function rcSimLoadFile(file) {
+  let data = null; try { data = parseSimColors(await file.text()); } catch { data = null; }
+  if (!data) { $('hint').textContent = t('rcSimBad'); return; }
+  rcSim = data; rcMode = 'sim'; rcRender();
+  const grids = (doc.grids || []).filter(g => g.pieceIds.some(id => doc.shapes.some(s => s.id === id && s.type === 'polyline' && s.closed && s.points?.length >= 3)));
+  const first = grids.length === 1 ? doc.shapes.find(s => grids[0].pieceIds.includes(s.id) && s.type === 'polyline' && s.closed && s.points?.length >= 3) : null;
+  const at = rcLast || (first ? polygonCentroid(first.points) : null);
+  if (at) rcSimApplyAt(at); else $('hint').textContent = t('rcSimLoaded', { n: data.pieces.length });
 }
 /** 色を押す：「使う革」に足す（手で塗る革にもなる）／もう一度押すと外す。種類を切り替えても、前に選んだ革は残る */
 function rcToggle(id) {
@@ -1440,7 +1467,7 @@ function rcShowResult(pc, plan) {
   const tot = document.createElement('div'); tot.className = 'rcRow rcHead'; tot.textContent = t('rcResultTotal', { n: pc.regs.length, a: rcAreaCm2(pc.regs.reduce((a, r) => a + r.area, 0)) }); list.appendChild(tot); win.hidden = false;
 }
 function rcApplyAt(pt, forced = null) {
-  const mode = forced?.mode || rcMode; if (mode === 'paint') return rcPaintAt(pt);
+  const mode = forced?.mode || rcMode; if (mode === 'paint') return rcPaintAt(pt); if (mode === 'sim') return rcSimApplyAt(pt);
   const S = rcSettings(); if (S.use.length < 2) { $('hint').textContent = t('rcFewColors'); return 0; }
   const pc = rcPieces(pt); if (pc.error) { $('hint').textContent = t(pc.error); return 0; }
   rcLast = { x: pt.x, y: pt.y }; const edges = rcEdges(pc.regs), plan = forced?.plan || rcPlan(pc, edges, mode, S);
@@ -4714,6 +4741,8 @@ function initDesign() {
   $('ctx-zipper').onclick = () => { countUse('ctx_zipper'); hideCtxMenu(); makeZipper(); }; wireZipperBar();
   $('rpRebuild').onclick = () => { if (rpLast) rpatchAt(rpLast, null, true); else $('hint').textContent = t('rpCompareNone'); }; $('rpCompare').onclick = rpCompareOpen; $('rpCompareClose').onclick = () => { $('rpCompareWin').hidden = true; };
   $('rcNext').onclick = () => { $('rcSeed').value = String(Math.floor(rpNum('rcSeed', 1, 1, 999999)) + 1); rcMode = 'random'; rcRender(); if (rcLast) rcApplyAt(rcLast); else $('hint').textContent = modeHint('rcolor'); };   /* 「別の案」：ランダムで、種を1つ進める */ for (const [m] of RC_MODES) $('rcMode-' + m).onclick = () => rcPickMode(m); $('rcPaint').onclick = () => rcPickMode('paint'); $('rcType').addEventListener('change', rcRender); $('rcStock').addEventListener('change', () => { try { localStorage.setItem('leather-cad.rcStock', $('rcStock').value); } catch { /* 保存できなくても続ける */ } rcRender(); }); $('rcCompare').onclick = rcCompareOpen; $('rcCompareClose').onclick = () => { $('rcCompareWin').hidden = true; }; $('rcResultClose').onclick = () => { $('rcResultWin').hidden = true; };
+  $('rcSimLoad').onclick = () => { if (rcSim && rcMode !== 'sim') { rcMode = 'sim'; rcRender(); if (rcLast) rcSimApplyAt(rcLast); else $('hint').textContent = t('rcSimLoaded', { n: rcSim.pieces.length }); return; } $('rcSimFile').click(); };   /* シミュレーターの配色：読み込み済みなら、その並べ方に戻す。読み込み済みで選んでいる間に押すと、別のファイルを選び直す */
+  $('rcSimFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await rcSimLoadFile(f); });
   $('rpHow').addEventListener('change', () => { syncRpatchBar(); $('hint').textContent = modeHint('rpatch'); }); $('rpNext').onclick = () => { $('rpSeed').value = String(Math.floor(rpNum('rpSeed', 1, 1, 999999)) + 1); if (rpLast) rpatchAt(rpLast); else $('hint').textContent = modeHint('rpatch'); };   /* 「別の案」：種を1つ進めて、同じ外形に作りなおす */
   loadMarkSpec(); for (const id of ['mkShape', 'mkDia', 'mkLen', 'mkStyle', 'mkColor']) $(id).addEventListener('change', () => { syncMarkFields(); saveMarkSpec(); });
   loadDivideMark(); for (const id of ['divMkStyle', 'divMkLen', 'divMkColor']) $(id).addEventListener('change', saveDivideMark); $('divHow').addEventListener('change', () => { cancel(); syncDivideBar(); $('hint').textContent = t(divideHow() === 'two' ? 'divideTwoFirst' : 'divideLineFirst'); });   /* 分割線の「2点を選ぶ」の欄：印の線種・長さ・色は、最後に使ったものを覚える */
