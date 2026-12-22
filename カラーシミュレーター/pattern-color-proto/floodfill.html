@@ -3,6 +3,7 @@
 <head>
 <script src="../../assets/admin-remember.js"></script>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>N's factory カラー・テクスチャシミュレーター</title>
 <style>
 @keyframes fadeSlideIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
@@ -51,6 +52,24 @@ h1{font-size:20px;margin:0 0 4px;letter-spacing:.03em;background:linear-gradient
 .np-chip img{width:22px;height:22px;border-radius:50%;object-fit:cover}
 .np-chip button{margin:0;padding:0 4px;border:none;background:none;font-size:13px;color:#a33;cursor:pointer}
 #npStatus{display:block;margin-top:6px;font-size:12px;color:#5a7a6a}
+/* スマホ（画面の幅 600px まで）：型紙 → パレットを縦1列に並べ、型紙の絵を画面幅に収める（2026-12-22 事業主「シミュレーターのページをスマホ表示に対応させて」）。
+   クリックの位置は表示の大きさから計算し直すので、絵を縮めても塗る場所はずれない */
+@media (max-width:600px){
+  body{padding:10px}
+  h1{font-size:16px}
+  .wrap{display:block}
+  .wrap>div{width:100%}
+  .wrap>div+div{margin-top:14px}
+  #canvasWrap{padding:6px}
+  #dispCanvas{max-width:100%}
+  .palette{max-width:none;max-height:300px}
+  .npatch-box{max-width:none}
+  .note{max-width:none}
+  .tabs{flex-wrap:wrap}
+  .tab-btn{padding:8px 14px}
+  .note button,.npatch-box button{max-width:100%;white-space:normal}
+  input[type=range]{max-width:55vw}
+}
 </style>
 </head>
 <body>
@@ -77,11 +96,11 @@ h1{font-size:20px;margin:0 0 4px;letter-spacing:.03em;background:linear-gradient
     </div>
     <div class="npatch-box" id="npatchBox" hidden>
       <div class="npatch-title">🧩 N-patch（パッチワーク）のランダム配色</div>
-      <div class="note">型紙の外側の輪郭の内側いっぱいに、斜め45°のひし形のパッチを敷き、選んだ革を同じ革が隣り合わないようにランダムに並べます。パッチの範囲の大きさは型紙のままです。ベルトなどパッチにしない所は、あとから右のパレットで革を選んでクリックすると塗り替えられます。</div>
+      <div class="note">型紙の外側の輪郭の内側いっぱいに、斜め45°のひし形のパッチを敷き、選んだ革を同じ革が隣り合わないようにランダムに並べます。パッチの範囲の大きさは型紙のままです。ベルトなどパッチにしない所は、あとからパレットで革を選んでクリックすると塗り替えられます。</div>
       <div class="note" style="margin-top:6px">パッチの1辺: <input type="number" id="npSize" min="8" max="60" step="0.5" value="22" style="width:64px"> mm</div>
       <div class="note" style="margin-top:6px">パッチに使う革（2〜8色）:</div>
       <div class="np-use" id="npUse"></div>
-      <button id="npAdd" type="button">＋ 右のパレットで選んでいる革を足す</button>
+      <button id="npAdd" type="button">＋ パレットで選んでいる革を足す</button>
       <button id="npAuto" type="button">おまかせ（在庫のある革から4色）</button>
       <br><button id="npRun" type="button" class="main">🎲 パッチをランダムに（押すたびに別の案）</button>
       <button id="npSave" type="button">N's CAD 用に保存（.json）</button>
@@ -1110,7 +1129,7 @@ async function resetCurrentTab(){
   /* N-patch のランダム配色の欄（「その1」のタブだけ） */
   syncNpatchBox(); renderNpUse();
   document.getElementById('npAdd').addEventListener('click', ()=>{
-    if(!currentLeather){ setNpStatus('右のパレットで革を選んでください'); return; }
+    if(!currentLeather){ setNpStatus('パレットで革を選んでください'); return; }
     if(npUse.includes(currentLeather.id)){ setNpStatus(`${currentLeather.name} は、もう入っています`); return; }
     if(npUse.length >= 8){ setNpStatus('パッチに使う革は8色までです'); return; }
     npUse.push(currentLeather.id); renderNpUse(); setNpStatus('');
