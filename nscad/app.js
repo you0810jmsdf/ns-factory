@@ -2561,6 +2561,26 @@ function setLayerShown(id, on) {
   commit(() => { l.visible = !!on; if (!on) selected = new Set([...selected].filter(sid => { const x = doc.shapes.find(y => y.id === sid); return !x || x.layer !== id; })); });
   cancel(); renderLayers(); draw(); scheduleOutSummary();
 }
+let layerRemoveArmed = null;   /* 図形のある層を消す2段押し：{ id, at } */
+/** 層を消す（「くわしく」の「削除」と、各行の「✕ 削除」が同じ処理を呼ぶ・事業主 2026-12-22「各行に削除を出す」）。最後の1層は消さない・図形の無い層は1回で消す・図形のある層は2回（5秒以内）押して図形ごと消す・ロック中は消さない・元に戻すは1回。
+ *  btn は押されたボタン（2回目を待つ間の文字を出す）、label は元の文字、again は待つ間の文字の鍵。消した層が作図先なら、作図先は先頭の層へ（ほかの層を消したときは、作図先は変えない）。 */
+function removeLayerById(id, btn, label, again = 'layerRemoveAgain') {
+  if (doc.layers.length < 2) { $('hint').textContent = t('lastLayer'); return; }
+  const lay = doc.layers.find(l => l.id === id); if (!lay) return;
+  const ids = new Set(doc.shapes.filter(s => s.layer === id).map(s => s.id)), after = () => { if (!doc.layers.some(l => l.id === activeLayer)) activeLayer = doc.layers[0].id; };
+  if (!ids.size) { commit(() => { doc.layers = doc.layers.filter(l => l.id !== id); }); after(); renderLayers(); return; }
+  /* 図形のある層：2回押して消す（事業主 2026-10-25「型紙５が消せない」：図形があると「消せません」と出るだけで、消す道が無かった）。図形・その図形で囲んだ塗りもいっしょに消え、元に戻すは1回。残したいときは「この層を、作図先へ統合」 */
+  if (lay.locked) { $('hint').textContent = t('layerRemoveLocked'); return; }
+  const look = (b, on) => { if (!b) return; b.textContent = on ? t(again, { n: ids.size }) : label; b.classList?.toggle?.('armed', on); };
+  const reset = () => { layerRemoveArmed = null; look(btn, false); look(layerRowRefs.find(r => r.id === id)?.del, false); };
+  if (!layerRemoveArmed || layerRemoveArmed.id !== id || Date.now() - layerRemoveArmed.at > 5000) {
+    const at = Date.now(); layerRemoveArmed = { id, at }; look(btn, true); $('hint').textContent = t('layerRemoveConfirm', { name: layerName(lay), n: ids.size });
+    setTimeout(() => { if (layerRemoveArmed && layerRemoveArmed.at === at) reset(); }, 5000); return;
+  }
+  reset(); const name = layerName(lay);
+  removeSelected(ids, () => { doc.layers = doc.layers.filter(l => l.id !== id); for (const f of doc.fills || []) if (f.layer === id) delete f.layer; });   /* 図形と、層の記録を、同じ1回の操作で消す。層だけ残った塗りは、囲む図形の層で決める */
+  after(); renderLayers(); $('hint').textContent = t('layerRemoved', { name, n: ids.size }); draw();
+}
 function renderLayers() {
   if (!doc.layers.some(l => l.id === activeLayer)) activeLayer = doc.layers[0].id;
   for (const id of ['layerList', 'info-layer', 'prop-layer']) {
@@ -2583,13 +2603,15 @@ function renderLayers() {
     row.addEventListener('dragleave', () => { row.classList?.remove?.('drop-above', 'drop-below'); });
     row.addEventListener('drop', e => { e.preventDefault?.(); row.classList?.remove?.('drop-above', 'drop-below'); const src = layerDragId || e.dataTransfer?.getData?.('text/plain'); layerDragId = null; reorderLayerTo(src, lay.id, dropSide(e)); });
     row.addEventListener('mouseenter', () => setLayerHover(lay.id)); row.addEventListener('mouseleave', () => setLayerHover(null));   /* どの図形が対象か：その層の図形を光らせる */
-    const selTag = document.createElement('span'); selTag.className = 'layer-sel'; const mvBtn = document.createElement('button'); mvBtn.type = 'button'; mvBtn.className = 'layer-move'; mvBtn.textContent = t('layerMoveHere'); mvBtn.title = t('layerMoveHereTip'); mvBtn.addEventListener('click', () => moveSelectedToLayer(lay.id)); layerRowRefs.push({ id: lay.id, row, tag: selTag, mv: mvBtn });   /* 「移す」：選んでいる図形を、この層へ（作図先は変えない・事業主 2026-10-25「選択した図形を別のレイヤーにボタンを押して移動したい」） */   /* 選んだ図形が入っている層の目印（markSelectedLayers が出し入れする） */
+    const selTag = document.createElement('span'); selTag.className = 'layer-sel'; const mvBtn = document.createElement('button'); mvBtn.type = 'button'; mvBtn.className = 'layer-move'; mvBtn.textContent = t('layerMoveHere'); mvBtn.title = t('layerMoveHereTip'); mvBtn.addEventListener('click', () => moveSelectedToLayer(lay.id)); const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'layer-del'; const delLabel = t('layerRowRemove'); delBtn.textContent = delLabel; delBtn.title = t('layerRowRemoveTip'); delBtn.setAttribute('aria-label', t('layerRowRemoveTip')); delBtn.addEventListener('click', () => removeLayerById(lay.id, delBtn, delLabel, 'layerRowRemoveAgain'));   /* 行の右端の「✕ 削除」：この層を消す（「くわしく」を開かなくても消せる・事業主 2026-12-22「各行に削除を出す」） */
+    if (layerRemoveArmed?.id === lay.id && Date.now() - layerRemoveArmed.at <= 5000) { delBtn.textContent = t('layerRowRemoveAgain'); delBtn.classList?.add?.('armed'); }   /* 2回目を待つ間に一覧を作り直しても、待っている印を残す */
+    layerRowRefs.push({ id: lay.id, row, tag: selTag, mv: mvBtn, del: delBtn });   /* 「移す」：選んでいる図形を、この層へ（作図先は変えない・事業主 2026-10-25「選択した図形を別のレイヤーにボタンを押して移動したい」） */   /* 選んだ図形が入っている層の目印（markSelectedLayers が出し入れする） */
     const box = (key, text) => { const label = document.createElement('label'), input = document.createElement('input'), span = document.createElement('span'); input.type = 'checkbox'; input.checked = !!lay[key]; span.textContent = text;
       input.addEventListener('change', () => setLayerFlag(lay.id, key, input.checked)); label.appendChild(input); label.appendChild(span); return label; };
     const act = document.createElement('button'); act.type = 'button'; act.className = 'layer-active'; act.textContent = lay.id === activeLayer ? '●' : '○'; act.title = t('layerActiveTip'); act.setAttribute('aria-pressed', String(lay.id === activeLayer)); act.addEventListener('click', () => { activeLayer = lay.id; renderLayers(); $('hint').textContent = t('layerActiveSet', { name: layerName(lay) }); setLayerHover(lay.id, 1500); });   /* 行の頭の丸：この層を作図先にする */
     const name = document.createElement('input'); name.type = 'text'; name.maxLength = 40; name.value = layerName(lay); name.className = 'layer-name'; name.title = t('layerNameEditTip'); name.addEventListener('change', () => renameLayer(lay.id, name.value)); name.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) name.blur?.(); });   /* 日本語の変換を確定する Enter では、入力を終わらせない（事業主 2026-11-07「レイヤーの名称を入力しにくい」） */ row.appendChild(grip); row.appendChild(act); row.appendChild(name); row.appendChild(selTag);   /* 名前は、その場で書き換えられる欄 */ row.appendChild(box('visible', t('visible'))); const lock = box('locked', t('locked')); lock.className = 'layer-lock' + (lay.locked ? ' on' : ''); row.appendChild(lock);   /* ロックの欄は「くわしく」を開いたときと、ロック中の層だけ出す（CSS） */
     const arrow = (text, tip, dir) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.title = t(tip); b.className = 'layer-arrow'; b.addEventListener('click', () => moveLayer(lay.id, dir)); return b; };
-    const arrows = document.createElement('span'); arrows.className = 'layer-arrows'; arrows.appendChild(arrow('▲', 'layerUpTip', 1)); arrows.appendChild(arrow('▼', 'layerDownTip', -1)); row.appendChild(arrows); row.appendChild(mvBtn); rows.appendChild(row);   /* ▲▼は、その行の右端に1組だけ（どの層の矢印かが一目で分かる） */
+    const arrows = document.createElement('span'); arrows.className = 'layer-arrows'; arrows.appendChild(arrow('▲', 'layerUpTip', 1)); arrows.appendChild(arrow('▼', 'layerDownTip', -1)); row.appendChild(arrows); row.appendChild(mvBtn); row.appendChild(delBtn); rows.appendChild(row);   /* ▲▼は、その行の右端に1組だけ（どの層の矢印かが一目で分かる） */
   }
   markSelectedLayers();
   renderViewLayers();   /* 表示メニューのレイヤー一覧も作り直す */
@@ -2701,22 +2723,7 @@ function initLayers() {
   $('addLayer').onclick = () => { const src = doc.layers.find(l => l.id === activeLayer); let id; commit(() => { id = insertNumberedLayer(activeLayer, nextLayerName(src ? layerName(src) : t('layer.pattern'))); }); activeLayer = id; renderLayers(); };   /* 作図先の層の連番の層を、そのすぐ手前に（事業主 2026-10-24） */
   $('layerMerge').onclick = () => mergeLayers($('layerMergeSrc').value);
   $('layerNewMove').onclick = () => { const targets = doc.shapes.filter(s => selected.has(s.id) && editable(s)); if (!targets.length) { $('hint').textContent = t('layerNewMoveNeed'); return; } const src = doc.layers.find(l => l.id === targets[0].layer); countUse('layer_new_move'); moveSelectedToNewLayer(src?.id, nextLayerName(src ? layerName(src) : t('layer.pattern'))); };   /* 選んだ図形を、新しい層に登録（事業主 2026-10-25「選んだ図形を新たなレイヤーとして登録するには？」）：右クリックの「作って移す」と同じ処理を、レイヤーの窓から1回で */
-  let layerRemoveArmed = null;   /* 図形のある層を消す2段押し：{ id, at } */
-  $('removeLayer').onclick = () => {
-    if (doc.layers.length < 2) { $('hint').textContent = t('lastLayer'); return; }
-    const lay = doc.layers.find(l => l.id === activeLayer), ids = new Set(doc.shapes.filter(s => s.layer === activeLayer).map(s => s.id));
-    if (!ids.size) { commit(() => { doc.layers = doc.layers.filter(l => l.id !== activeLayer); }); activeLayer = doc.layers[0].id; renderLayers(); return; }
-    /* 図形のある層：2回押して消す（事業主 2026-10-25「型紙５が消せない」：図形があると「消せません」と出るだけで、消す道が無かった）。図形・その図形で囲んだ塗りもいっしょに消え、元に戻すは1回。残したいときは「この層を、作図先へ統合」 */
-    if (lay?.locked) { $('hint').textContent = t('layerRemoveLocked'); return; }
-    const btn = $('removeLayer'), reset = () => { layerRemoveArmed = null; btn.textContent = t('removeLayer'); };
-    if (!layerRemoveArmed || layerRemoveArmed.id !== activeLayer || Date.now() - layerRemoveArmed.at > 5000) {
-      const at = Date.now(); layerRemoveArmed = { id: activeLayer, at }; btn.textContent = t('layerRemoveAgain', { n: ids.size }); $('hint').textContent = t('layerRemoveConfirm', { name: layerName(lay), n: ids.size });
-      setTimeout(() => { if (layerRemoveArmed && layerRemoveArmed.at === at) reset(); }, 5000); return;
-    }
-    reset(); const name = layerName(lay), gone = activeLayer;
-    removeSelected(ids, () => { doc.layers = doc.layers.filter(l => l.id !== gone); for (const f of doc.fills || []) if (f.layer === gone) delete f.layer; });   /* 図形と、層の記録を、同じ1回の操作で消す。層だけ残った塗りは、囲む図形の層で決める */
-    activeLayer = doc.layers[0].id; renderLayers(); $('hint').textContent = t('layerRemoved', { name, n: ids.size }); draw();
-  };
+  $('removeLayer').onclick = () => removeLayerById(activeLayer, $('removeLayer'), t('removeLayer'));   /* 「くわしく」の削除は作図先の層を。各行の「✕ 削除」も同じ処理（removeLayerById） */
 }
 
 // ---- 情報パネル（選択図形の数値編集）----
