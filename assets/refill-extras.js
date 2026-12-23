@@ -28,7 +28,8 @@
       '.nsf-fold>.ctrl-section{border-top:1px dashed #333;margin-top:8px;padding-top:6px}',
       '.nsf-fold .nsf-fold-note{font-size:9px;color:#888;line-height:1.5;margin:0 0 4px}',
       '.nsf-hole-hint{font-size:10px;color:#9a9a9a;line-height:1.6;margin:2px 2px 6px}',
-      '@media (max-width:600px){.nsf-hole-hint{font-size:11px}}'
+      '@media (max-width:600px){.nsf-hole-hint{font-size:11px}#nsfPdfShop{margin:0 12px 8px!important;padding:0 2px!important}}',
+      '@media print{#nsfPdfShop{display:none!important}}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -594,7 +595,37 @@
     } catch (e) {}
   }
 
-  function mount() { injectStyle(); fold(); holeRow(); mountBackup(); pwa(); regGate(); usage(); actionBar(); loadMobile(); }
+  // ── 印刷するだけのPDFセット（N's refill）への案内（2026-12-23） ──
+  // 背景: 無料ツール25ページから販売ページ（refill-pdf/）への道が無かった（入口は tools/ の上のナビだけ）。
+  // 売れているリフィル作家は「お試し → セット」の順に並べている。うちは無料ツールがお試しに当たるので、案内枠のすぐ下に1行だけ出す。
+  // 週間→週間セット、月間→月間セット、日次→デイリーセット。対応する商品が無いページ（バーチカル・リフィルメーカー）は一覧へ。
+  // ⛔ 値段はここに書かない（正本は商品シート。ここに書くとずれる）。商品を足したら PDF_SHOP に1行足す。
+  const PDF_SHOP = {
+    weekly: ['weekly-undated.html', '日付なし ウィークリーリフィル PDF'],
+    monthly: ['monthly-undated.html', '日付なし マンスリーリフィル PDF'],
+    daily: ['daily-undated.html', '日付なし デイリーリフィル PDF']
+  };
+  function pdfShop() {
+    const box = document.getElementById('nsf-free-notice');
+    if (!box || document.getElementById('nsfPdfShop')) return;
+    const m = /(?:^|\/)(?:a5|a5slim|a6|bible|mini6|micro5)-(weekly|monthly|daily|vertical)$/.exec(toolSlug());
+    const hit = (m && PDF_SHOP[m[1]]) || ['', 'リフィルPDF（N\'s refill）'];
+    let base = '../refill-pdf/';
+    try { if (SRC) base = new URL('../refill-pdf/', SRC).href; } catch (e) {}
+    const d = document.createElement('div');
+    d.id = 'nsfPdfShop';
+    d.style.cssText = 'max-width:760px;margin:-4px auto 12px;padding:0 14px;font-size:12px;line-height:1.7;color:#6b5a4a;font-family:-apple-system,\'Hiragino Sans\',Meiryo,sans-serif;';
+    const a = document.createElement('a');
+    a.href = base + hit[0];
+    a.textContent = hit[1];
+    a.style.cssText = 'color:#7A5540;font-weight:700;';
+    d.appendChild(document.createTextNode('印刷するだけの '));
+    d.appendChild(a);
+    d.appendChild(document.createTextNode('（6判型セット・有料）もあります。'));
+    box.insertAdjacentElement('afterend', d);
+  }
+
+  function mount() { injectStyle(); fold(); holeRow(); mountBackup(); pwa(); regGate(); usage(); actionBar(); loadMobile(); pdfShop(); }
   // print-adjust.js が DOMContentLoaded で差し込む設定欄を待ってから畳む
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(mount, 0)); else setTimeout(mount, 0);
 })();
