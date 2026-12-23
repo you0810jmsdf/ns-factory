@@ -215,6 +215,7 @@
 
   // ── 利用登録（2026-11-27 事業主決定A：PDF・印刷のとき最初の1回だけ・名簿は N's CAD と共通） ──
   // 見る・試すのは自由。「PDFを作る」「印刷」を押した最初の1回だけ、お名前・メール・区分を登録してもらう。
+  // 2026-12-23 から：初めて押した時から12時間はお試しで通し、そのあとに押したときに登録をお願いする（下の regAsk）。
   // 登録の部品と名簿は N's CAD と同じ（nscad/registration.js・localStorage leather-cad.reg）。N's CAD で登録済みのブラウザは、入力なしで通る。
   // 登録後は「誰が・いつ・どのツールで PDF／印刷をしたか」だけを登録サーバーへ送る（機能名 refill_pdf / refill_print とツール名）。入力した日付や文字は送らない。
   // 事業主の端末（nsf_internal）と、部品を読み込めないとき（電波なし・古いブラウザ）は、登録を求めずに通す。
@@ -223,6 +224,19 @@
   const REG_TEST = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]regtest=1(&|$)/.test(location.search);   // 手元の確認用（本番のアドレスでは効かない）
   function regActive() { return !!reg && reg.enabled() && (!isInternal() || REG_TEST); }
   function regNeeded() { try { return regActive() && reg.state().status !== 'ok'; } catch (e) { return false; } }
+  // お試し（2026-12-23 事業主決定A）：未登録の人が初めて PDF・印刷を押したときは、窓を出さずに通す。
+  // 刷り直しで窓が出ないよう、初めて押した時から TRIAL_MS の間は通し、そのあとから登録をお願いする。
+  // 理由：12/17〜12/23 に PDF ボタンを押した5人が、5人とも登録の窓で入力せずに帰ったため（使ってみる前に聞かれるのが壁）。
+  const TRIAL_KEY = 'nsf_reg_trial', TRIAL_MS = 12 * 3600 * 1000;
+  let trialMem = 0;   // localStorage に書けないブラウザでも、この表示の間は覚えておく
+  function trialAt() { try { return Number(localStorage.getItem(TRIAL_KEY)) || trialMem; } catch (e) { return trialMem; } }
+  function trialUsed() { return trialAt() > 0; }
+  function regAsk() {   // true＝登録の窓を出す
+    if (!regNeeded()) return false;
+    const t = trialAt(), now = Date.now();
+    if (!t) { trialMem = now; try { localStorage.setItem(TRIAL_KEY, String(now)); } catch (e) {} return false; }
+    return now - t >= TRIAL_MS;
+  }
   const regSent = {};
   function regTrack(kind) {
     try {
@@ -248,7 +262,7 @@
     const btn = 'border-radius:6px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:14px;';
     w.innerHTML = '<form id="nsfRegForm" novalidate style="background:#fff;color:#3b2a1d;width:min(100%,440px);border-radius:12px;padding:18px 18px 14px;margin:auto;box-shadow:0 10px 40px rgba(0,0,0,.35);">'
       + '<h2 id="nsfRegTitle" style="font-size:17px;margin:0 0 6px;">利用登録（最初の1回だけ）</h2>'
-      + '<p style="margin:0 0 10px;font-size:13px;">' + what + 'の前に、お名前・メールアドレス・区分を1回だけ登録してください。このブラウザが覚えるので、次からは聞きません（別のパソコン・スマホでは、もう一度お願いします）。確認メールは届きません。入れたらすぐ使えます。<br>N\'s CAD で登録済みの方は、同じメールアドレスを入れてください。</p>'
+      + '<p style="margin:0 0 10px;font-size:13px;">' + (trialUsed() ? 'お試しいただき、ありがとうございます。続けてお使いいただくために、' : '') + what + 'の前に、お名前・メールアドレス・区分を1回だけ登録してください。このブラウザが覚えるので、次からは聞きません（別のパソコン・スマホでは、もう一度お願いします）。確認メールは届きません。入れたらすぐ使えます。<br>N\'s CAD で登録済みの方は、同じメールアドレスを入れてください。</p>'
       + '<label style="display:block;margin-bottom:8px;font-weight:700;font-size:13px;">お名前（必須）<input id="nsfRegName" type="text" maxlength="30" autocomplete="name" style="' + inp + '"></label>'
       + '<label style="display:block;margin-bottom:8px;font-weight:700;font-size:13px;">メールアドレス（必須）<input id="nsfRegEmail" type="email" maxlength="254" autocomplete="email" inputmode="email" style="' + inp + '"></label>'
       + '<div style="margin-bottom:8px;font-size:13px;"><b>区分（必須）：</b><br>'
@@ -313,14 +327,14 @@
     document.addEventListener('click', e => {
       const b = e.target && e.target.closest && e.target.closest('#btnPdf, [data-nsf-pdf]');
       if (!b) return;
-      if (pass || !regNeeded()) { regTrack('pdf'); return; }
+      if (pass || !regAsk()) { regTrack('pdf'); return; }
       e.preventDefault(); e.stopImmediatePropagation();
       openReg('PDFを作る', () => { pass = true; try { b.click(); } finally { pass = false; } });
     }, true);
     const nativePrint = window.print.bind(window);
-    window.print = function () { if (regNeeded()) { openReg('印刷', nativePrint); return; } nativePrint(); };
+    window.print = function () { if (regAsk()) { openReg('印刷', nativePrint); return; } nativePrint(); };
     document.addEventListener('keydown', e => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'p' && regNeeded()) { e.preventDefault(); e.stopPropagation(); openReg('印刷', nativePrint); }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'p' && regAsk()) { e.preventDefault(); e.stopPropagation(); openReg('印刷', nativePrint); }
     }, true);
     window.addEventListener('beforeprint', () => regTrack('print'));
   }
@@ -536,6 +550,9 @@
       if (typeof HISTORY_ENTRIES !== 'undefined' && Array.isArray(HISTORY_ENTRIES) && !HISTORY_ENTRIES.some(x => x.title === 'PDF・印刷のとき、最初に1回だけ利用登録'))
       HISTORY_ENTRIES.push({ date: '2026-11-27', type: 'improve', title: 'PDF・印刷のとき、最初に1回だけ利用登録',
         detail: '「PDFを作る」「印刷」を初めて押したときに、お名前・メールアドレス・区分（教室・講座の受講生／それ以外）の登録をお願いするようにしました。見る・試すのは、これまでどおり登録なしでできます。登録はこのブラウザが覚えるので、次からは聞きません。N\'s CAD で登録済みのブラウザは、そのまま使えます。リフィルに入れた日付や文字は送りません。' });
+      if (typeof HISTORY_ENTRIES !== 'undefined' && Array.isArray(HISTORY_ENTRIES) && !HISTORY_ENTRIES.some(x => x.title === '最初の1回は、登録なしで PDF・印刷'))
+      HISTORY_ENTRIES.push({ date: '2026-12-23', type: 'improve', title: '最初の1回は、登録なしで PDF・印刷',
+        detail: '初めて「PDFを作る」「印刷」を押したときは、利用登録なしでそのまま使えるようにしました（刷り直しができるよう、初めて押した時から12時間）。続けてお使いいただくときに、お名前・メールアドレス・区分の登録を1回だけお願いします。' });
     } catch (e) {} };
     setTimeout(() => {
       const m = $id('nsf-refill-mobile-js');
