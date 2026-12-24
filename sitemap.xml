@@ -336,25 +336,31 @@
   <!-- REFILL:start -->
   <url>
     <loc>https://you0810jmsdf.github.io/ns-factory/refill-pdf/</loc>
-    <lastmod>2026-10-04</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://you0810jmsdf.github.io/ns-factory/refill-pdf/monthly-undated.html</loc>
-    <lastmod>2026-10-04</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://you0810jmsdf.github.io/ns-factory/refill-pdf/weekly-undated.html</loc>
-    <lastmod>2026-10-04</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://you0810jmsdf.github.io/ns-factory/refill-pdf/daily-undated.html</loc>
-    <lastmod>2026-10-04</lastmod>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://you0810jmsdf.github.io/ns-factory/refill-pdf/gantt-habit-undated.html</loc>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
