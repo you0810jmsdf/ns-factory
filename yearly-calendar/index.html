@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="../a6-monthly/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../a6-monthly/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../a6-monthly/icon-180.png">
+<title>年間カレンダー リフィル印刷ツール（システム手帳6判型）| N's factory</title>
+<meta name="description" content="システム手帳用の年間カレンダーリフィルを、無料で作って印刷できるツール。Micro5・ミニ6・A6・バイブル・A5スリム・A5 に対応。年、月曜始まり／日曜始まり、色、祝日、記念日の印をアレンジできます。パスワードは不要です。">
+<link rel="canonical" href="https://you0810jmsdf.github.io/ns-factory/yearly-calendar/">
+<!-- Google Analytics -->
+<script>
+// 作家自身の端末では計測しない（管理画面「作品ページアクセスログ」から設定）。
+// GA4公式のオプトアウト機構。gtag読み込みより前に立てる必要がある。
+try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-ND1T7H067Y'] = true; } } catch (e) {}
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-ND1T7H067Y"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-ND1T7H067Y');
+</script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#ECE8E2;color:#4a3a2c;font-family:-apple-system,'Hiragino Sans','Noto Sans JP',Meiryo,sans-serif;font-size:14px;line-height:1.7}
+.yc-wrap{max-width:760px;margin:0 auto;padding:0 12px}
+h1.yc-title{font-size:20px;margin:18px 0 4px;letter-spacing:.02em}
+.yc-lead{font-size:13px;color:#6b5646;margin:0 0 12px}
+.yc-back{font-size:12px;color:#7A5540}
+#ycPanel{background:#fff;border:1px solid #E0D2C2;border-radius:8px;padding:12px 14px;margin:0 0 12px}
+#ycPanel .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 16px}
+#ycPanel label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#6b5646;font-weight:700}
+#ycPanel select,#ycPanel input[type=number],#ycPanel input[type=text]{font:inherit;font-size:16px;padding:6px 8px;border:1px solid #cdbba8;border-radius:6px;background:#fff;color:#33261c;width:100%}
+#ycPanel input[type=color]{width:44px;height:34px;padding:0;border:1px solid #cdbba8;border-radius:6px;background:#fff}
+#ycPanel .inline{display:flex;gap:8px;align-items:center;font-weight:400;color:#4a3a2c;font-size:13px}
+#ycPanel .checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:13px}
+#ycPanel .checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
+#ycPanel .hint{font-size:11px;font-weight:400;color:#8a7362}
+.yc-actions{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed #E0D2C2}
+.yc-btn{font:inherit;font-weight:700;font-size:15px;border-radius:6px;padding:9px 18px;cursor:pointer;background:#7A5540;color:#fff;border:1px solid #7A5540}
+.yc-btn.sub{white-space:nowrap;background:#F3ECE4;color:#4a3a2c;border-color:#E0D2C2;font-size:13px;padding:8px 12px}
+#ycHow{font-size:12px;color:#6b5646;flex:1 1 260px}
+#ycNote{font-size:12px;color:#8a5a2c;margin:8px 0 0}
+#ycNote:empty{display:none}
+/* 印刷ずれ補正（assets/print-adjust.js が #controls に差し込む。共通スクリプトは暗い背景が前提） */
+#controls{background:#22223a;color:#ddd;border-radius:8px;padding:6px 14px 10px;margin:0 0 14px;font-size:12px}
+#controls:empty{display:none}
+#controls h3{font-size:12px;color:#7ec8e3;margin:6px 0}
+#controls .ctrl-row{display:flex;align-items:center;gap:8px;margin:4px 0}
+#controls .ctrl-row label{flex:0 0 56px;font-size:11px;color:#ccc}
+#controls .ctrl-row input[type=range]{flex:1}
+#controls .ctrl-row .val{min-width:30px;text-align:right}
+#controls .btn-row{display:flex;flex-wrap:wrap;gap:6px}
+#controls button{font:inherit;font-size:12px;border-radius:6px;padding:6px 10px;cursor:pointer;border:1px solid #555;background:#33335a;color:#eee}
+#controls button.btn-primary{background:#7A5540;border-color:#7A5540}
+#controls select{font:inherit;font-size:14px;padding:4px 6px}
+#controls .nsf-fold{border-top:0;margin:0;padding-top:0}
+/* 紙面 */
+#preview{display:flex;flex-direction:column;align-items:center;gap:18px;padding:0 0 40px}
+.sheet-wrap{position:relative}
+.sheet-label{font-size:12px;color:#6b5646;margin:0 0 4px}
+.a4-holder{position:relative;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.18);background:#fff}
+.a4-sheet{position:absolute;left:0;top:0;background:#fff;transform-origin:0 0;overflow:hidden;font-family:Helvetica,Arial,'Hiragino Sans','Noto Sans JP',Meiryo,sans-serif;color:#4d4d4d}
+.a4-sheet .cut{position:absolute;width:0;height:0}
+.a4-sheet .slot{position:absolute;overflow:hidden}
+.a4-sheet .hole{position:absolute;border:.12mm solid #999;border-radius:50%}
+.a4-sheet .ab{position:absolute;white-space:nowrap;line-height:1}
+.a4-sheet .ln{position:absolute}
+.mb{position:absolute}
+.mb .ttl{display:flex;align-items:flex-end;gap:.9mm;line-height:1;padding:0 .3mm .9mm}
+.mb .ttl b{color:#383838}
+.mb .ttl span{color:#8c8c8c}
+.mb .wk,.mb .dg{display:grid;grid-template-columns:repeat(7,1fr)}
+.mb .wk{border-bottom:.12mm solid #bdbdbd}
+.mb .wk i,.mb .dg i{font-style:normal;display:flex;align-items:center;justify-content:center;line-height:1}
+.mb .dg i u{text-decoration:none;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.mb .dg i u.mk{border:.18mm solid currentColor}
+@media print {
+  html,body{background:#fff!important;margin:0!important;padding:0!important}
+  .yc-wrap,#nsf-free-notice,#nsfPdfShop,#controls,.yc-foot{display:none!important}
+  #preview{display:block!important;margin:0!important;padding:0!important;gap:0}
+  .sheet-wrap{margin:0!important;padding:0!important;page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid;overflow:hidden;position:relative}
+  .sheet-wrap:last-child{page-break-after:auto;break-after:auto}
+  .sheet-label{display:none!important}
+  .a4-holder{box-shadow:none!important;width:100%!important;height:100%!important}
+  .a4-sheet{transform:none!important;position:relative!important}
+}
+.yc-foot{max-width:760px;margin:0 auto;padding:0 12px 40px;font-size:12px;color:#6b5646}
+.yc-foot a{color:#7A5540;font-weight:700}
+</style>
+<style id="ycPageStyle"></style>
+</head>
+<body>
+<!-- 無料開放のお知らせ。⛔ 改善要望の連絡先を消さないこと。 -->
+<div id="nsf-free-notice" style="max-width:760px;margin:12px auto;padding:12px 14px;background:#F3ECE4;border:1px solid #E0D2C2;border-radius:8px;font-size:13px;line-height:1.8;color:#4a3a2c;font-family:-apple-system,'Hiragino Sans',Meiryo,sans-serif;">
+  <strong>無料でお使いください。</strong>
+  パスワードは不要です。最初の1回は、登録なしで印刷ができます。続けてお使いいただくときに、お名前とメールアドレスの登録を1回だけお願いします。入れた記念日などはこの端末の中だけで処理され、どこにも送信されません。<br>
+  うまく動かない・印刷がずれる・こうしてほしい等ありましたら
+  <a href="https://you0810jmsdf.github.io/ns-factory/links.html" style="color:#7A5540;font-weight:700;">こちら</a>
+  からお知らせください。個人で作っているので、教えていただけると助かります。
+</div>
+
+<div class="yc-wrap">
+  <a class="yc-back" href="../tools/">← 無料の印刷ツール一覧</a>
+  <h1 class="yc-title">年間カレンダー リフィル印刷ツール</h1>
+  <p class="yc-lead">システム手帳に綴じる年間カレンダーを、好みに合わせて作れます。A4 の紙に両面で印刷し、線で切って穴をあけるだけです。</p>
+
+  <div id="ycPanel">
+    <div class="grid">
+      <label class="f">手帳のサイズ
+        <select id="ycSize">
+          <option value="micro5">Micro5（62×105mm・5穴）</option>
+          <option value="mini6">ミニ6（80×128mm・6穴）</option>
+          <option value="a6">A6（105×148mm・6穴）</option>
+          <option value="bible">バイブル（95×170mm・6穴）</option>
+          <option value="a5slim">A5スリム（110×210mm・6穴）</option>
+          <option value="a5">A5（148×210mm・6穴）</option>
+        </select>
+      </label>
+      <label class="f">年
+        <span class="inline"><input type="number" id="ycYear" min="2024" max="2099" step="1" style="width:96px"> 年から
+          <select id="ycCount" style="width:auto"><option value="1">1年分</option><option value="2">2年分</option><option value="3">3年分</option></select></span>
+      </label>
+      <label class="f">週の始まり
+        <select id="ycStart"><option value="mon">月曜始まり</option><option value="sun">日曜始まり</option></select>
+      </label>
+      <label class="f">並べ方
+        <select id="ycLayout"><option value="6">見開きで1年（1ページに6か月）</option><option value="12">1ページで1年（12か月）</option></select>
+      </label>
+      <label class="f">月と曜日の表記
+        <select id="ycLang"><option value="en">英語（JAN・M T W）</option><option value="ja">日本語（1月・月 火 水）</option></select>
+      </label>
+      <label class="f">メモのページ
+        <select id="ycMemo"><option value="ruled">横罫</option><option value="grid">方眼（5mm）</option><option value="blank">無地</option></select>
+      </label>
+      <label class="f">日曜・祝日の色／土曜の色
+        <span class="inline"><input type="color" id="ycColSun"> <input type="color" id="ycColSat">
+          <button type="button" class="yc-btn sub" id="ycMono">白黒</button>
+          <button type="button" class="yc-btn sub" id="ycColReset">元の色</button></span>
+      </label>
+      <label class="f">印を付ける日（誕生日・記念日など）
+        <input type="text" id="ycMarks" placeholder="例：3/14, 8/10, 12/24" autocomplete="off">
+        <span class="hint">「月/日」をカンマで区切ります。丸で囲んで印刷します。</span>
+      </label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="ycHol"> 日本の祝日を色で入れる</label>
+      <label><input type="checkbox" id="ycHoles"> 穴あけの位置の印を入れる</label>
+      <label><input type="checkbox" id="ycBrand"> ページ下の「N's factory」を入れる</label>
+    </div>
+    <p id="ycNote"></p>
+    <div class="yc-actions">
+      <button type="button" class="yc-btn" id="ycPrint">印刷する</button>
+      <span id="ycHow"></span>
+    </div>
+  </div>
+
+  <!-- 印刷ずれ補正・テスト印刷（共通スクリプトがここに入れる） -->
+  <div id="controls"></div>
+</div>
+
+<div id="preview"></div>
+
+<div class="yc-foot">
+  <p>印刷したら、点線で切り分け、丸印に合わせて穴をあけます。画面に出ている「用紙1・表」「用紙1・裏」の順に重ねると、見開きがそろいます。PDF にしたいときは、印刷の画面で送信先を「PDF に保存」にしてください。</p>
+  <p>ご自身とご家族の分の印刷は何枚でもどうぞ。印刷したリフィルの販売や、データの再配布はご遠慮ください（<a href="../terms.html">ご利用条件</a>）。</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // 用紙の形（A4への面付け）。ほかの無料ツール（〜-monthly）と同じ値。
+  var GEO = {
+    micro5: { sheet: [210, 297], slots: [{ x: 12, y: 43.5, w: 62, h: 105, holeSide: 'left' }, { x: 74, y: 43.5, w: 62, h: 105, holeSide: 'left' }, { x: 136, y: 43.5, w: 62, h: 105, holeSide: 'left' }, { x: 12, y: 148.5, w: 62, h: 105, holeSide: 'left' }, { x: 74, y: 148.5, w: 62, h: 105, holeSide: 'left' }, { x: 136, y: 148.5, w: 62, h: 105, holeSide: 'left' }], holes: [15, 34, 53, 72, 91], holeEdge: 6, holeD: 5, cuts: [{ x: 12 }, { x: 74 }, { x: 136 }, { x: 198 }, { y: 43.5 }, { y: 148.5 }, { y: 253.5 }] },
+    mini6: { sheet: [210, 297], slots: [{ x: 25, y: 20.5, w: 80, h: 128, holeSide: 'left' }, { x: 105, y: 20.5, w: 80, h: 128, holeSide: 'left' }, { x: 25, y: 148.5, w: 80, h: 128, holeSide: 'left' }, { x: 105, y: 148.5, w: 80, h: 128, holeSide: 'left' }], holes: [16.3, 35.5, 54.7, 73.9, 93.1, 112.3], holeEdge: 6.3, holeD: 5, cuts: [{ x: 25 }, { x: 105 }, { x: 185 }, { y: 20.5 }, { y: 148.5 }, { y: 276.5 }] },
+    a6: { sheet: [210, 297], slots: [{ x: 0, y: 0.5, w: 105, h: 148, holeSide: 'left' }, { x: 105, y: 0.5, w: 105, h: 148, holeSide: 'left' }, { x: 0, y: 148.5, w: 105, h: 148, holeSide: 'left' }, { x: 105, y: 148.5, w: 105, h: 148, holeSide: 'left' }], holes: [14.75, 33.75, 52.75, 90.75, 109.75, 128.75], holeEdge: 5, holeD: 4, cuts: [{ x: 0 }, { x: 105 }, { x: 210 }, { y: 0.5 }, { y: 148.5 }, { y: 296.5 }] },
+    bible: { sheet: [210, 297], slots: [{ x: 10, y: 63.5, w: 95, h: 170, holeSide: 'left' }, { x: 105, y: 63.5, w: 95, h: 170, holeSide: 'left' }], holes: [18.5, 37.5, 56.5, 107.5, 126.5, 145.5], holeEdge: 5, holeD: 5, cuts: [{ x: 10 }, { x: 105 }, { x: 200 }, { y: 63.5 }, { y: 233.5 }] },
+    a5slim: { sheet: [297, 210], slots: [{ x: 38.5, y: 0, w: 110, h: 210, holeSide: 'left' }, { x: 148.5, y: 0, w: 110, h: 210, holeSide: 'right' }], holes: [32, 51, 70, 140, 159, 178], holeEdge: 6, holeD: 5, cuts: [{ x: 38.5 }, { x: 148.5 }, { x: 258.5 }] },
+    a5: { sheet: [297, 210], slots: [{ x: 0.5, y: 0, w: 148, h: 210, holeSide: 'left' }, { x: 148.5, y: 0, w: 148, h: 210, holeSide: 'right' }], holes: [32, 51, 70, 140, 159, 178], holeEdge: 6, holeD: 5, cuts: [{ x: 148.5 }] }
+  };
+  var KEY = 'nsf_yearly_v1';
+  var DEF = { size: 'mini6', year: 0, count: 2, start: 'mon', layout: '6', lang: 'en', memo: 'ruled', colSun: '#c73838', colSat: '#4066a8', marks: '', hol: true, holes: true, brand: true };
+  var OFFICIAL_UNTIL = 2027;   // 内閣府が祝日を公表している最後の年（2026-12-24 確認）。毎年2月に翌年分が出る。
+  var st = {};
+  try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { st = {}; }
+  for (var k in DEF) if (st[k] === undefined) st[k] = DEF[k];
+  var qs = /[?&]size=([a-z0-9]+)/.exec(location.search);
+  if (qs && GEO[qs[1]]) st.size = qs[1];
+  if (!GEO[st.size]) st.size = DEF.size;
+  if (!(st.year >= 2024 && st.year <= 2099)) { var now = new Date(); st.year = now.getFullYear() + (now.getMonth() >= 9 ? 1 : 0); }
+  var G = GEO[st.size];
+  window.NSF_PRINT_GEOMETRY = G;   // assets/print-adjust.js が読む
+  document.getElementById('ycPageStyle').textContent =
+    '@page{size:' + G.sheet[0] + 'mm ' + G.sheet[1] + 'mm;margin:0}' +
+    '@media print{html,body{width:' + G.sheet[0] + 'mm}.sheet-wrap{width:' + G.sheet[0] + 'mm!important;height:' + G.sheet[1] + 'mm!important}}';
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function r2(v) { return Math.round(v * 100) / 100; }
+
+  // ── 日本の祝日（祝日法から計算。1980〜2099年）。値は「月/日」→ true ──
+  function holidays(y) {
+    var h = {}, d = y - 1980;
+    function put(m, day) { h[m + '/' + day] = true; }
+    function nthMon(m, n) { var w = new Date(y, m - 1, 1).getDay(); return 1 + ((8 - w) % 7) + (n - 1) * 7; }
+    put(1, 1); put(1, nthMon(1, 2)); put(2, 11); if (y >= 2020) put(2, 23);
+    put(3, Math.floor(20.8431 + 0.242194 * d) - Math.floor(d / 4));
+    put(4, 29); put(5, 3); put(5, 4); put(5, 5);
+    put(7, nthMon(7, 3)); if (y >= 2016) put(8, 11);
+    put(9, nthMon(9, 3)); put(9, Math.floor(23.2488 + 0.242194 * d) - Math.floor(d / 4));
+    put(10, nthMon(10, 2)); put(11, 3); put(11, 23);
+    var base = Object.keys(h), i, dt, p, n;
+    // 振替休日：祝日が日曜なら、その後の最初の「祝日でない日」
+    for (i = 0; i < base.length; i++) {
+      p = base[i].split('/'); dt = new Date(y, p[0] - 1, +p[1]);
+      if (dt.getDay() === 0) { do { dt.setDate(dt.getDate() + 1); } while (h[(dt.getMonth() + 1) + '/' + dt.getDate()]); h[(dt.getMonth() + 1) + '/' + dt.getDate()] = true; }
+    }
+    // 国民の休日：前日と翌日が祝日の平日
+    for (i = 0; i < base.length; i++) {
+      p = base[i].split('/'); dt = new Date(y, p[0] - 1, +p[1] + 1); n = new Date(y, p[0] - 1, +p[1] + 2);
+      if (!h[(dt.getMonth() + 1) + '/' + dt.getDate()] && base.indexOf((n.getMonth() + 1) + '/' + n.getDate()) >= 0 && dt.getDay() !== 0) h[(dt.getMonth() + 1) + '/' + dt.getDate()] = true;
+    }
+    return h;
+  }
+  window.nsfYearlyHolidays = holidays;   // 確認用
+
+  function marksOf() {
+    var m = {}, re = /(\d{1,2})\s*[\/月.\-]\s*(\d{1,2})/g, x;
+    while ((x = re.exec(st.marks || ''))) { if (+x[1] >= 1 && +x[1] <= 12 && +x[2] >= 1 && +x[2] <= 31) m[+x[1] + '/' + +x[2]] = true; }
+    return m;
+  }
+
+  var MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  var WD = { en: ['S', 'M', 'T', 'W', 'T', 'F', 'S'], ja: ['日', '月', '火', '水', '木', '金', '土'] };
+
+  // ── 1ページぶんの中身（スロットの左上を原点にした mm） ──
+  function pageBox(sl, side) {
+    var inner = G.holeEdge + G.holeD / 2 + 2.6, outer = 3.5;
+    return { l: side === 'left' ? inner : outer, r: sl.w - (side === 'left' ? outer : inner), t: 6.5, b: sl.h - 6.5, w: sl.w, h: sl.h, small: sl.w < 70 };
+  }
+  function ab(x, y, s, pt, color, align, bold) {
+    var tf = align === 'c' ? 'translate(-50%,-50%)' : (align === 'r' ? 'translate(-100%,-50%)' : 'translate(0,-50%)');
+    return '<span class="ab" style="left:' + r2(x) + 'mm;top:' + r2(y) + 'mm;font-size:' + r2(pt) + 'pt;color:' + color + ';transform:' + tf + (bold ? ';font-weight:700' : '') + '">' + esc(s) + '</span>';
+  }
+  function hl(x1, x2, y, color, w) { return '<span class="ln" style="left:' + r2(x1) + 'mm;top:' + r2(y) + 'mm;width:' + r2(x2 - x1) + 'mm;border-top:' + (w || 0.18) + 'mm solid ' + color + '"></span>'; }
+  function vl(x, y1, y2, color, w) { return '<span class="ln" style="left:' + r2(x) + 'mm;top:' + r2(y1) + 'mm;height:' + r2(y2 - y1) + 'mm;border-left:' + (w || 0.18) + 'mm solid ' + color + '"></span>'; }
+  function footer(p) { return st.brand ? ab((p.l + p.r) / 2, p.h - 3.6, "N's factory", 3.6, '#b8b8b8', 'c') : ''; }
+
+  function monthBlock(year, month, bx, by, bw, bh, hol, marks) {
+    var first = st.start === 'mon' ? 1 : 0;       // getDay() の番号
+    var cw = bw / 7;
+    var th = Math.min(Math.max(bh * 0.16, 3.4), 7), wh = Math.min(Math.max(bh * 0.10, 2.4), 4.2);
+    var rh = (bh - th - wh) / 6;
+    var fs = Math.max(3.4, Math.min(cw * 1.22, rh * 1.75, 9));
+    var tfs = Math.min(fs * 1.55, th * 2.1);
+    var sun = st.colSun, sat = st.colSat;
+    var ja = st.lang === 'ja';
+    var html = '<div class="mb" style="left:' + r2(bx) + 'mm;top:' + r2(by) + 'mm;width:' + r2(bw) + 'mm;height:' + r2(bh) + 'mm">';
+    html += '<div class="ttl" style="height:' + r2(th) + 'mm"><b style="font-size:' + r2(tfs) + 'pt">' + month + '</b><span style="font-size:' + r2(fs * 0.8) + 'pt">' + (ja ? '月' : MON[month - 1]) + '</span></div>';
+    html += '<div class="wk" style="height:' + r2(wh) + 'mm;font-size:' + r2(fs * 0.72) + 'pt">';
+    var i, wd;
+    for (i = 0; i < 7; i++) { wd = (first + i) % 7; html += '<i style="color:' + (wd === 0 ? sun : (wd === 6 ? sat : '#8c8c8c')) + '">' + WD[st.lang][wd] + '</i>'; }
+    html += '</div><div class="dg" style="grid-auto-rows:' + r2(rh) + 'mm;font-size:' + r2(fs) + 'pt">';
+    var lead = (new Date(year, month - 1, 1).getDay() - first + 7) % 7, last = new Date(year, month, 0).getDate();
+    var ring = r2(Math.min(cw, rh) * 0.94);
+    for (i = 0; i < lead; i++) html += '<i></i>';
+    for (var d = 1; d <= last; d++) {
+      wd = (first + lead + d - 1) % 7;
+      var key = month + '/' + d;
+      var col = (wd === 0 || (hol && hol[key])) ? sun : (wd === 6 ? sat : '#4d4d4d');
+      html += '<i style="color:' + col + '"><u' + (marks[key] ? ' class="mk" style="width:' + ring + 'mm;height:' + ring + 'mm"' : '') + '>' + d + '</u></i>';
+    }
+    return html + '</div></div>';
+  }
+
+  function yearPage(p, year, months, cols) {
+    var ja = st.lang === 'ja';
+    var html = ab(p.l, p.t + 2.2, String(year), p.small ? 8.5 : 11, '#383838', 'l', true);
+    html += ab(p.r, p.t + 2.6, ja ? '年間カレンダー' : 'YEARLY CALENDAR', p.small ? 3.8 : 4.6, '#999', 'r');
+    var top = p.t + 5.4;
+    html += hl(p.l, p.r, top, '#808080');
+    var rows = Math.ceil(months.length / cols);
+    var gx = cols === 3 ? (p.small ? 1.6 : 3.0) : (p.small ? 2.4 : 4.0);
+    var gy = rows === 4 ? (p.small ? 1.2 : 2.2) : (p.small ? 2.0 : 3.2);
+    var bw = (p.r - p.l - gx * (cols - 1)) / cols, bh = (p.b - top - 1.5 - gy * (rows - 1)) / rows;
+    var hol = st.hol ? holidays(year) : null, marks = marksOf();
+    for (var k = 0; k < months.length; k++) {
+      html += monthBlock(year, months[k], p.l + (bw + gx) * (k % cols), top + 1.5 + (bh + gy) * Math.floor(k / cols), bw, bh, hol, marks);
+    }
+    return html + footer(p);
+  }
+
+  function memoPage(p, label) {
+    var html = ab(p.l, p.t + 2.2, label, p.small ? 4.6 : 5.2, '#8c8c8c', 'l');
+    var top = p.t + 5.2, y, x;
+    if (st.memo === 'ruled') {
+      var step = p.small ? 5 : 6;
+      for (y = top + step; y <= p.b + 0.01; y += step) html += hl(p.l, p.r, y, '#bdbdbd', 0.12);
+    } else if (st.memo === 'grid') {
+      var n = Math.floor((p.r - p.l) / 5), m = Math.floor((p.b - top) / 5), x0 = p.l + ((p.r - p.l) - n * 5) / 2;
+      for (y = 0; y <= m; y++) html += hl(x0, x0 + n * 5, top + y * 5, '#cfcfcf', 0.1);
+      for (x = 0; x <= n; x++) html += vl(x0 + x * 5, top, top + m * 5, '#cfcfcf', 0.1);
+    }
+    return html + footer(p);
+  }
+
+  function drawPage(spec, sl, side) {
+    var p = pageBox(sl, side);
+    if (spec[0] === 'year') return yearPage(p, spec[1], spec[2], spec[3]);
+    return memoPage(p, spec[1]);
+  }
+
+  // ── 綴じる順のページを決め、A4 に面付けする ──
+  function leaves() {
+    var ja = st.lang === 'ja', pages = [], y, i;
+    var MEMO = ['memo', ja ? 'メモ' : 'MEMO'];
+    if (st.layout === '6') {
+      // 見開き＝葉の裏＋次の葉の表。先頭に1ページ入れて、1〜6月を左ページにする。
+      pages.push(['memo', ja ? 'もくじ・メモ' : 'INDEX']);
+      for (i = 0; i < st.count; i++) { y = st.year + i; pages.push(['year', y, [1, 2, 3, 4, 5, 6], 2], ['year', y, [7, 8, 9, 10, 11, 12], 2]); }
+    } else {
+      for (i = 0; i < st.count; i++) pages.push(['year', st.year + i, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 3]);
+    }
+    if (pages.length % 2) pages.push(MEMO);
+    var out = [];
+    for (i = 0; i < pages.length; i += 2) out.push([pages[i], pages[i + 1]]);
+    while (out.length % G.slots.length) out.push([MEMO, MEMO]);   // 余った面はメモにする
+    return out;
+  }
+
+  function sheetHTML(chunk, back, no) {
+    var W = G.sheet[0], H = G.sheet[1], html = '';
+    G.cuts.forEach(function (c) {
+      if (c.x != null) html += '<span class="cut" style="left:' + (back ? W - c.x : c.x) + 'mm;top:0;height:' + H + 'mm;border-left:.1mm dashed #9e9e9e"></span>';
+      else html += '<span class="cut" style="left:0;top:' + c.y + 'mm;width:' + W + 'mm;border-top:.1mm dashed #9e9e9e"></span>';
+    });
+    chunk.forEach(function (leaf, j) {
+      var sl = G.slots[j];
+      var rectoHere = (sl.holeSide === 'left') !== back;      // 穴が左に来る面＝葉の表（右ページ）
+      var x = back ? W - sl.x - sl.w : sl.x;
+      var side = back ? (sl.holeSide === 'left' ? 'right' : 'left') : sl.holeSide;
+      var inner = drawPage(rectoHere ? leaf[0] : leaf[1], sl, side);
+      if (st.holes) {
+        var hx = side === 'left' ? G.holeEdge : sl.w - G.holeEdge;
+        G.holes.forEach(function (hy) { inner += '<span class="hole" style="left:' + r2(hx - G.holeD / 2) + 'mm;top:' + r2(hy - G.holeD / 2) + 'mm;width:' + G.holeD + 'mm;height:' + G.holeD + 'mm"></span>'; });
+      }
+      html += '<div class="slot" data-leaf style="left:' + x + 'mm;top:' + sl.y + 'mm;width:' + sl.w + 'mm;height:' + sl.h + 'mm">' + inner + '</div>';
+    });
+    return '<div class="sheet-wrap" data-side="' + (back ? 'back' : 'front') + '"><div class="sheet-label">用紙' + no + '・' + (back ? '裏' : '表') + '</div>' +
+      '<div class="a4-holder"><div class="a4-sheet" style="width:' + W + 'mm;height:' + H + 'mm">' + html + '</div></div></div>';
+  }
+
+  function fit() {
+    var pv = document.getElementById('preview');
+    var avail = Math.min(pv.clientWidth - 24, 900);
+    pv.querySelectorAll('.a4-sheet').forEach(function (s) {
+      var k = Math.min(1, avail / s.offsetWidth);
+      s.style.transform = 'scale(' + k + ')';
+      s.parentNode.style.width = Math.round(s.offsetWidth * k) + 'px';
+      s.parentNode.style.height = Math.round(s.offsetHeight * k) + 'px';
+    });
+  }
+
+  function render() {
+    var lv = leaves(), n = G.slots.length, html = '', no = 0;
+    for (var s = 0; s < lv.length; s += n) { no++; html += sheetHTML(lv.slice(s, s + n), false, no) + sheetHTML(lv.slice(s, s + n), true, no); }
+    document.getElementById('preview').innerHTML = html;
+    fit();
+    var land = G.sheet[0] > G.sheet[1];
+    document.getElementById('ycHow').textContent = 'A4・' + (land ? '横向き・両面は「短辺を綴じる」' : '縦向き・両面は「長辺を綴じる」') + '・倍率100%（実際のサイズ）で印刷します。用紙は ' + no + ' 枚、リフィル ' + lv.length + ' 枚ができます。';
+    var lastY = st.year + st.count - 1;
+    document.getElementById('ycNote').textContent = (st.hol && lastY > OFFICIAL_UNTIL)
+      ? '※ ' + (OFFICIAL_UNTIL + 1) + '年より先の祝日は、国の公表より前の見込みです（春分の日・秋分の日は変わることがあります）。' : '';
+  }
+  window.render = render;   // print-adjust.js がテスト用紙のあとで呼ぶ
+
+  // ── 入力欄 ──
+  function $(id) { return document.getElementById(id); }
+  function bind(id, key, type) {
+    var el = $(id);
+    if (type === 'check') el.checked = !!st[key]; else el.value = st[key];
+    el.addEventListener(type === 'text' ? 'input' : 'change', function () {
+      if (type === 'check') st[key] = el.checked;
+      else if (type === 'num') { var v = parseInt(el.value, 10); if (!(v >= 2024 && v <= 2099)) return; st[key] = v; }
+      else if (type === 'int') st[key] = parseInt(el.value, 10) || 1;
+      else st[key] = el.value;
+      save(); render();
+    });
+  }
+  $('ycSize').value = st.size;
+  $('ycSize').addEventListener('change', function () {
+    // 用紙の向きと印刷ずれ補正の形が変わるので、ページを開き直す
+    st.size = $('ycSize').value; save();
+    location.href = location.pathname + '?size=' + st.size;
+  });
+  bind('ycYear', 'year', 'num'); bind('ycCount', 'count', 'int'); bind('ycStart', 'start'); bind('ycLayout', 'layout');
+  bind('ycLang', 'lang'); bind('ycMemo', 'memo'); bind('ycColSun', 'colSun'); bind('ycColSat', 'colSat');
+  bind('ycMarks', 'marks', 'text'); bind('ycHol', 'hol', 'check'); bind('ycHoles', 'holes', 'check'); bind('ycBrand', 'brand', 'check');
+  $('ycMono').addEventListener('click', function () { st.colSun = '#000000'; st.colSat = '#4d4d4d'; $('ycColSun').value = st.colSun; $('ycColSat').value = st.colSat; save(); render(); });
+  $('ycColReset').addEventListener('click', function () { st.colSun = DEF.colSun; st.colSat = DEF.colSat; $('ycColSun').value = st.colSun; $('ycColSat').value = st.colSat; save(); render(); });
+  $('ycPrint').addEventListener('click', function () { window.print(); });
+  window.addEventListener('resize', fit);
+  save(); render();
+})();
+</script>
+<script src="../assets/access-counter.js"></script>
+<script src="../assets/bug-report.js"></script>
+<script src="../assets/print-adjust.js"></script>
+<script src="../assets/refill-extras.js"></script>
+</body>
+</html>
