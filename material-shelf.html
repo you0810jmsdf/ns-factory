@@ -464,7 +464,7 @@ function renderAvgRate() {   // 全作品の原価率の平均（2026-12-03 事�
     if (cs.some(c => c === null)) { if (cs.some(c => c !== null)) part++; return; }
     tot += cs.reduce((a, c) => a + c, 0) / w.price; n++;
   });
-  $('avgRate').innerHTML = n ? `全作品の原価率の平均：<b>${(Math.round(tot / n * 1000) / 10).toLocaleString('ja-JP')}％</b>（${n}点）<small>原価率＝材料費（ロス込み）÷販売価格。販売価格と、すべての材料の使用量・単価がそろった作品だけの平均です${part ? '（材料の一部が未入力の ' + part + '点は入れていません）' : ''}。</small>` : '';
+  $('avgRate').innerHTML = n ? `全作品の原価率の平均：<b>${(Math.round(tot / n * 1000) / 10).toLocaleString('ja-JP')}％</b>（${n}点）<small>原価率＝材料費（ロス込み）÷販売価格。販売価格と、すべての材料の使用量・単価がそろった作品だけの平均です（糸は1色 ${yen(THREAD_YEN)} として計算）${part ? '（材料の一部が未入力の ' + part + '点は入れていません）' : ''}。</small>` : '';
 }
 function render() { renderTabs(); renderChips(); renderShelf(); renderAvgRate(); }
 
@@ -1105,7 +1105,9 @@ function unitYen(m) {               // 1単位あたりの金額（数字）。�
   if (m.t === 'ring') return m.price || 0;
   return 0;
 }
-function itemCost(it) {             // 使用量×単価。どちらかが無ければ null
+const THREAD_YEN = 300;             // 糸は使用量を量らず、1色（1行）300円として原価に入れる（2026-12-24 事業主指示）
+function itemCost(it) {             // 使用量×単価。どちらかが無ければ null。糸は1行 THREAD_YEN 円
+  if (it.t === 'thread') return it.id ? THREAD_YEN : null;
   const q = Number(it.q) || 0, u = unitYen(S.matByKey[it.t + ':' + it.id]);
   return q > 0 && u > 0 ? q * u : null;
 }
@@ -1164,7 +1166,7 @@ function costLine(items, price, hours) {
   items.forEach(it => { const c = itemCost(it); if (c === null) return; sum += c; n++;
     if (it.t !== 'leather') { net += c; return; }
     lea++; const v = itemNet(it); if (v === null) noNet++; else net += v; });
-  const rest = `使用量と単価がそろった ${n}／${items.length} 件の合計です${n < items.length ? '（残りは使用量か単価が未入力）' : ''}。`;
+  const rest = `使用量と単価がそろった ${n}／${items.length} 件の合計です${n < items.length ? '（残りは使用量か単価が未入力）' : ''}。${items.some(it => it.t === 'thread' && it.id) ? '糸は1色 ' + yen(THREAD_YEN) + ' として入れています。' : ''}`;
   const rate = price === undefined ? '' : rateHtml(price, lea, n, sum, net, noNet) + wageHtml(price, hours, lea, sum, net, noNet);
   if (!lea) return `<div class="cost">材料費の合計：<b>${n ? yen(sum) : '—'}</b><small>${rest}</small>${rate}</div>`;
   return `<div class="cost">材料費の合計：実際に使う分 <b>${noNet ? '—' : yen(net)}</b>／ロス込み <b>${yen(sum)}</b><small>${rest}「実際に使う分」は革をCADの図面の輪郭の面積で、「ロス込み」は革を使用量（裁断の端切れを含めた量）で計算しています。${noNet ? 'CADから面積を出していない革が ' + noNet + ' 件あるため、「実際に使う分」は出せません。' : ''}</small>${rate}</div>`;
