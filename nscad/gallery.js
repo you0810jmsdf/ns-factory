@@ -118,7 +118,7 @@ export function designDevice(storage, rand = globalThis.crypto) {
   return v;
 }
 /** 保存した図面を送る。戻りは送ったかどうかの理由（'sent' / 'off'（公開版でない）/ 'owner' / 'empty' / 'big' / 'dup'（この画面で前に送ったものと同じ）/ 'error'）。例外は投げない */
-export async function shareDesign({ doc, name = '', ver = '', reg = null, owner = false, stats = null, loc = globalThis.location, storage = null, fetchFn = globalThis.fetch, last = null } = {}) {
+export async function shareDesign({ doc, name = '', ver = '', reg = null, owner = false, stats = null, loc = globalThis.location, storage = null, fetchFn = globalThis.fetch, last = null, info = null } = {}) {
   try {
     const url = designShareUrl(loc); if (!url || typeof fetchFn !== 'function') return 'off';
     if (owner) return 'owner';
@@ -127,9 +127,40 @@ export async function shareDesign({ doc, name = '', ver = '', reg = null, owner 
     const d = designShareDoc(doc), text = JSON.stringify(d); if (text.length > DESIGN_MAX_CHARS) return 'big';
     if (last && last.text === text) return 'dup';
     const body = { token: designDevice(storage), doc: d, name: String(name || '').slice(0, 120), ver: String(ver || '').slice(0, 40), ...(reg?.pid ? { pid: reg.pid, kind: reg.kind || '' } : {}), ...(stats ? { stats } : {}) };
-    const res = await fetchFn(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), credentials: 'omit', keepalive: JSON.stringify(body).length < 60_000 });
-    if (!res || res.status !== 200) return 'error';
+    const bodyText = JSON.stringify(body), ka = designBytes(bodyText) < DESIGN_KEEPALIVE_BYTES;
+    const post = keepalive => fetchFn(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: bodyText, credentials: 'omit', keepalive });
+    let res = null;
+    try { res = await post(ka); }
+    catch { if (ka) { try { res = await post(false); if (info) info.why = 'retry'; } catch { res = null; } } }   /* 閉じても送り切る送り方は、ほかの送信と合わせて 64KB まで。断られたら、普通の送り方でもう一度 */
+    if (!res) { designKeep(storage, bodyText); if (info) info.why = 'net'; return 'error'; }
+    if (res.status !== 200) {
+      const s = Number(res.status) || 0; if (info) info.why = 'h' + s;
+      if (s === 429 || s >= 500) designKeep(storage, bodyText);   /* 混雑・一時の故障：次に開いたときに送り直す。図面そのものが断られた（400・413）ときは覚えない */
+      return 'error';
+    }
+    designForget(storage);
     if (last) last.text = text;   /* 届いたものだけ覚える（届かなければ、次の保存でもう一度送る） */
     return 'sent';
-  } catch { return 'error'; }
+  } catch { if (info) info.why = 'ex'; return 'error'; }
+}
+/* 2026-12-25：保存した図面が届かないことがあった。「閉じても送り切る送り方（keepalive）」は 64KB までなのに、文字数（6万字）で判定していて、
+   日本語（1字3バイト）の多い図面は 6万字未満でも送れなかった → バイト数で判定する。届かなかった図面は1件だけ端末に覚え、次に開いたときに送り直す。 */
+export const DESIGN_KEEPALIVE_BYTES = 60_000, DESIGN_PENDING_KEY = 'ncad_design_pending', DESIGN_PENDING_MAX = 1_000_000;
+/** 送る本文の大きさ（UTF-8 のバイト数） */
+export const designBytes = text => { try { return new TextEncoder().encode(String(text)).length; } catch { return String(text).length * 3; } };
+function designKeep(storage, bodyText) { try { if (bodyText.length <= DESIGN_PENDING_MAX) storage?.setItem(DESIGN_PENDING_KEY, bodyText); } catch { /* 覚えられない（容量など）：あきらめる */ } }
+function designForget(storage) { try { storage?.removeItem?.(DESIGN_PENDING_KEY); } catch { /* 消せなくても困らない */ } }
+/** 届かなかった図面を送り直す（開いたときに1回）。戻りは 'none'（覚えていない）/ 'off' / 'owner' / 'sent' / 'drop'（図面そのものが断られた：捨てる）/ 'error'（まだ届かない：覚えたまま）。例外は投げない */
+export async function resendDesign({ loc = globalThis.location, storage = null, fetchFn = globalThis.fetch, info = null } = {}) {
+  try {
+    const url = designShareUrl(loc); if (!url || typeof fetchFn !== 'function') return 'off';
+    if (storage?.getItem('nsf_ga_optout') === '1') return 'owner';
+    const bodyText = storage?.getItem(DESIGN_PENDING_KEY); if (!bodyText) return 'none';
+    const res = await fetchFn(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: bodyText, credentials: 'omit', keepalive: false });
+    const s = Number(res?.status) || 0;
+    if (s === 200) { designForget(storage); return 'sent'; }
+    if (info) info.why = 'h' + s;
+    if (s >= 400 && s < 500 && s !== 429) { designForget(storage); return 'drop'; }
+    return 'error';
+  } catch { if (info) info.why = 'net'; return 'error'; }
 }

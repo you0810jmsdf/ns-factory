@@ -99,7 +99,7 @@ import { TUTORIALS_SUPPORT } from './tutorials/support.js';
 import { createPlayer } from './tutorial.js';
 import { parseVoice, labelOf, voiceIsDraw } from './voice.js';
 import { lccToDoc, docToLcc, styleSummary } from './lcc.js';
-import { shareDesign, designShareUrl, galleryPost, GALLERY_LICENSES, galleryPayloadDoc, galleryTitleFrom, galleryCopyright, galleryStats, galleryPiiScan, galleryDocTexts, galleryCheck, galleryEntry } from './gallery.js';
+import { shareDesign, resendDesign, designShareUrl, galleryPost, GALLERY_LICENSES, galleryPayloadDoc, galleryTitleFrom, galleryCopyright, galleryStats, galleryPiiScan, galleryDocTexts, galleryCheck, galleryEntry } from './gallery.js';
 import { loadDesign, filterDesigns, rankLocalDesigns, localDesignRequest, designTerms, learnLocalFiles, localReferenceDoc, localDesignStore } from './designs.js';
 import { DATA_DESIGNS } from './data/designs.js';
 import { DATA_STYLE } from './data/style.js';
@@ -5282,7 +5282,7 @@ const countUse = (kind, fromClick = false) => {
   const k = String(kind || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 24); if (!k) return;
   const now = Date.now();
   if (/^ctx[-_]/.test(k)) { if (fromClick && now - lastCtxUseAt < 150) return; if (!fromClick) lastCtxUseAt = now; }   /* 右クリックの項目は、押した1回が「項目の処理が数える ctx_名前」と「全ボタン共通の数え（項目の id＝ctx-名前）」の2つで数えられていた（GA4 の記録でも二重に出ていた）→ 共通の数えは、直前（150ms 以内）に項目の処理が数えていれば数えない（2026-10-28 利用モニタで気づいた） */
-  if (!/^(boot_|idle_|tour_s\d|pcHint)/.test(k)) { idleWatch.acted = true; startEntryDone(); }   /* 起動の記録・自動で出る案内の1枚目・スマホの「PC で開くと…」を閉じたのは、操作に数えない。何か操作したら「何を作りますか」は閉じる */
+  if (!/^(boot_|idle_|tour_s\d|pcHint|dshare_)/.test(k)) { idleWatch.acted = true; startEntryDone(); }   /* 起動の記録・自動で出る案内の1枚目・スマホの「PC で開くと…」を閉じたのは、操作に数えない。何か操作したら「何を作りますか」は閉じる */
   track.event('ncad_use', { kind: k });
 };
 function initCounting() {
@@ -14871,8 +14871,22 @@ initDesignNotice();
 function shareSaved(payload, name) {
   let stats = null; try { stats = galleryStats(payload.shapes || [], payload.holes || [], bboxOfDoc(payload)); } catch { /* 数えられなくても送る */ }
   let storage = null; try { storage = globalThis.localStorage; } catch { /* 使えないブラウザ */ }
-  return shareDesign({ doc: payload, name: String(name || '').replace(/\.json$/i, ''), ver: document.getElementById('buildVer')?.textContent ?? '', reg: regPresenceInfo(), owner: regIsOwner(registration.state()), stats, storage, last: designShareLast }).catch(() => 'error');
+  const info = {};
+  return shareDesign({ doc: payload, name: String(name || '').replace(/\.json$/i, ''), ver: document.getElementById('buildVer')?.textContent ?? '', reg: regPresenceInfo(), owner: regIsOwner(registration.state()), stats, storage, last: designShareLast, info }).catch(() => 'error').then(r => { noteDesignShare('dshare_', r, info); return r; });
 }
+/** 図面を送った結果を、利用モニタに数える（2026-12-25 事業主決定A：保存したのに図面が届かない理由を、あとから追えるように）。数えるのは結果の種類だけ（図面の中身・名前は入れない）。
+ *  dshare_sent＝届いた／_sent_retry＝送り方を変えて届いた／_dup＝前と同じ／_big＝大きすぎ／_empty＝図形なし／_error_net＝通信できない／_error_h数字＝受け口が断った。作家の端末・公開版以外は数えない。 */
+function noteDesignShare(prefix, result, info) {
+  if (result === 'off' || result === 'owner' || result === 'none') return;
+  try { countUse(prefix + result + (info?.why ? '_' + info.why : '')); } catch { /* 数えられなくても止めない */ }
+}
+/** 前に届かなかった図面を、開いたときに1回だけ送り直す（dshare_re_sent＝届いた／_drop＝断られて捨てた／_error_…＝まだ届かない） */
+function resendSavedDesign() {
+  let storage = null; try { storage = globalThis.localStorage; } catch { /* 使えないブラウザ */ }
+  const info = {};
+  return resendDesign({ storage, info }).catch(() => 'error').then(r => { noteDesignShare('dshare_re_', r, info); return r; });
+}
+setTimeout(() => { resendSavedDesign(); }, 4000);
 /** 保存したあと、「（型紙）」の図面で革を塗っていない線があれば知らせる（事業主 2026-12-07「色の塗り忘れ警告も必要」）。保存は止めない。
  *  オーダー進捗は型紙の塗りから革の使用量を出すので、塗り忘れた型紙は使用量に入らない。塗っていない線を選んだ状態にして、そのまま塗れるようにする。 */
 function warnUnpainted(name) {
