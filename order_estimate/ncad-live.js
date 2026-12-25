@@ -46,6 +46,13 @@
     if ((m = /^tutleft_(.+)$/.exec(k))) return 'チュートリアル途中でやめた：' + (TUT_JA[m[1]] || m[1]);
     if ((m = /^tg_(.+)$/.exec(k))) return '案内から選んだ：' + (TUT_JA[m[1]] || m[1]);
     if ((m = /^regShow_(.+)$/.exec(k))) return m[1].toUpperCase() + '：登録の窓で止まった';
+    if ((m = /^dshare_(re_)?(.+)$/.exec(k))) {   /* 保存した図面を運営者へ送った結果（2026-12-25：届かない理由を追えるように） */
+      var head = m[1] ? '図面の送り直し：' : '図面の送信：', r = m[2], h;
+      if (r === 'sent') return head + '届いた'; if (r === 'sent_retry') return head + '届いた（送り方を変えて）'; if (r === 'dup') return head + '前と同じなので送らない';
+      if (r === 'big') return head + '大きすぎて送れない'; if (r === 'empty') return head + '図形が無いので送らない'; if (r === 'drop') return head + '断られたので捨てた';
+      if (r === 'error_net') return head + '届かない（通信できない）'; if ((h = /^error_h(\d+)$/.exec(r))) return head + '届かない（受け口が断った ' + h[1] + '）';
+      return head + '届かない';
+    }
     if ((m = /^tool_(.+)$/.exec(k))) return '道具：' + (TUT_JA[m[1]] || m[1]);
     return '';
   }
