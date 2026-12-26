@@ -484,8 +484,17 @@ export function ensureDimLayer(d, visible = true) { if (!Array.isArray(d?.layers
  *  枠と縫い目だけを反転コピーするとき、この層を隠すか鍵をかければ、柄が付いてこない。無ければ型紙のすぐ後ろ（型紙が無ければ最後）に作る。縫い線（点線）と縫い穴は、今までどおりガイド。前からある図面は動かさない。 */
 export const DECOR_LAYER = 'decor';
 export function ensureDecorLayer(d) { if (!Array.isArray(d?.layers)) return null; let l = d.layers.find(x => x.id === DECOR_LAYER); if (!l) { const pi = d.layers.findIndex(x => x.id === 'pattern'); l = { id: DECOR_LAYER, name: DECOR_LAYER, visible: true, locked: false }; d.layers.splice(pi >= 0 ? pi + 1 : d.layers.length, 0, l); } return l; }
+/** 消えた層を指したままの補助の線（holeLink）を、層 to へ移す（2026-12-26：.lcc の菱目がつながっている層を消すと、残した補助の線の層だけが無くなり、検査に通らず保存できなくなった）。
+ *  ふだんは、.lcc の取り込みが補助の線を置くのと同じガイドへ。ガイドが無ければ作る。目に見える線の層は、ここでは決めない。移した数を返す。 */
+export function rehomeHoleLinks(d, to = 'guide') {
+  if (!Array.isArray(d?.layers) || !Array.isArray(d?.shapes)) return 0;
+  const has = new Set(d.layers.map(l => l?.id)), lost = d.shapes.filter(s => s?.holeLink && !has.has(s.layer)); if (!lost.length) return 0;
+  if (!has.has(to)) d.layers.push({ id: to, name: to, visible: true, locked: false });
+  for (const s of lost) s.layer = to; return lost.length;
+}
 export function healDoc(d) {
   let fixed = 0; if (!d || !Array.isArray(d.paths) || !Array.isArray(d.shapes)) return fixed;
+  fixed += rehomeHoleLinks(d);
   { /* ガイドの層にある寸法線を「寸法」の層へ（2026-12-07 決定A）。寸法の層の表示は、それまでのガイドの表示に合わせる（隠していた寸法が急に出ないように） */
     const dims = d.shapes.filter(s => s && s.type === 'dimension' && s.layer === 'guide');
     if (dims.length && Array.isArray(d.layers)) { const g = d.layers.find(l => l.id === 'guide'); ensureDimLayer(d, g ? g.visible !== false : true); for (const s of dims) { s.layer = DIM_LAYER; fixed++; } }
