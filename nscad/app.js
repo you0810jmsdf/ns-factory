@@ -4956,11 +4956,18 @@ function openRegistration(first = false) {
   showRegNow();
   const s = registration.state(); if (s.email) $('regEmail').value = s.email; if (s.nick) $('regNick').value = s.nick;
   for (const k of REG_KINDS) $('regKind-' + k).checked = s.kind === k;
+  regNameSync();
   $('regDialog').dataset.first = first ? '1' : ''; $('regClose').hidden = first; $('regLater').hidden = true;
   const ownerWait = s.status === 'pending' && !registration.stalePending?.();   /* 確認メール待ちはオーナーのメールだけ。前の仕組みで止まった確認待ち（オーナー以外）は、登録し直してもらう */
-  $('regConsent').checked = false; $('regCheck').hidden = !ownerWait; regMsg(ownerWait ? 'regSent' : '', { email: s.email });
+  $('regConsent').checked = false; $('regCheck').hidden = !ownerWait; regMsg(ownerWait ? 'regSent' : registration.needsRealName?.() ? 'regRealNameAsk' : '', { email: s.email });
   $('hint').textContent = t(first ? 'regFirst' : 'regNeed'); if (!$('regDialog').open) $('regDialog').showModal();
 }
+/** 区分で「教室・講座の受講生」を選んだら、名前の欄を「本名・フルネーム」の見出しに変え、一言を添える（2026-12-26 事業主決定A「生徒の方は本名で登録してほしい」。本名かどうかは確かめられないので、案内だけ）。 */
+function regNameSync() {
+  const student = !!$('regKind-student')?.checked, label = $('regNickLabel'), note = $('regNickNote');
+  if (label) label.textContent = t(student ? 'regNickStudentL' : 'regNickL'); if (note) note.hidden = !student;
+}
+for (const k of REG_KINDS) $('regKind-' + k)?.addEventListener?.('change', regNameSync);
 /** 中継（人数・利用モニタ）へ渡す、登録の印：利用者番号（メールから作った8字の番号・名前やメールではない）と区分。登録済みのときだけ。 */
 const regPresenceInfo = () => { const s = registration.state(); return s.status === 'ok' && s.pid ? { pid: s.pid, kind: s.kind } : null; };
 async function doRegister() {

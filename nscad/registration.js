@@ -41,11 +41,14 @@ export function createRegistration({ endpoint = REG_ENDPOINT, storage = null, fe
   };
   const api = {
     enabled: () => !!endpoint && typeof fetchFn === 'function',
-    state: () => ({ status: st.status, email: st.email || '', nick: st.nick || '', kind: REG_KINDS.includes(st.kind) ? st.kind : '', pid: PID_RE.test(st.pid || '') ? st.pid : '', supporterUntil: SUP_DAY_RE.test(st.supporterUntil || '') ? st.supporterUntil : '' }),
+    state: () => ({ status: st.status, email: st.email || '', nick: st.nick || '', kind: REG_KINDS.includes(st.kind) ? st.kind : '', pid: PID_RE.test(st.pid || '') ? st.pid : '', supporterUntil: SUP_DAY_RE.test(st.supporterUntil || '') ? st.supporterUntil : '', realName: st.rn === 1 }),
     allowed: () => !api.enabled() || st.status === 'ok',
     /** 最初に開いたとき、登録の窓を出すか（2026-11-24 事業主決定：最初に開いたとき必須・一度登録すれば2回目は不要）。
      *  未登録、または前の登録（10-14〜11-24）で名前・区分が無いとき true。確認メール待ち（オーナーのメールだけ）は出さない。 */
-    needsProfile: () => api.enabled() && (st.status === 'none' || !st.status || (st.status === 'ok' && (!REG_KINDS.includes(st.kind) || !String(st.nick || '').trim())) || api.stalePending()),
+    needsProfile: () => api.enabled() && (st.status === 'none' || !st.status || (st.status === 'ok' && (!REG_KINDS.includes(st.kind) || !String(st.nick || '').trim())) || api.stalePending() || api.needsRealName()),
+    /** 受講生で登録済みなのに、本名での登録（2026-12-26 事業主決定A「生徒の方は本名で登録してほしい」）が済んでいないか。
+     *  それより前に受講生で登録した端末は、次の保存・書き出し・印刷のときに1回だけ、名前の入れ直しを求める。入れ直したら端末に印（rn）を残し、次からは聞かない。 */
+    needsRealName: () => api.enabled() && st.status === 'ok' && st.kind === 'student' && st.rn !== 1,
     /** 前の仕組み（10-14〜11-24：確認メール待ち）で止まったままの登録か。オーナーのメール以外は、もう確認メールを使わないので、窓を出して登録し直してもらう（同じ端末の合言葉で送れば、サーバーがその場で登録済みにする）。 */
     stalePending: () => st.status === 'pending' && regOwnerHash(st.email) !== OWNER_EMAIL_HASH,
     /** 登録。名前・メール・区分・同意を送る。ふつうはその場で登録済み（ok）。オーナーのメールだけは確認メールを待つ（pending）。
@@ -61,7 +64,7 @@ export function createRegistration({ endpoint = REG_ENDPOINT, storage = null, fe
         const res = await post({ action: 'register', token: t, email: mail, name: cleanName, kind, consent: true, v: version }), json = await res.json();
         if (!json || json.ok !== true) return { ok: false, error: json?.error === 'limit' ? 'limit' : 'server' };
         const status = json.status === 'ok' ? 'ok' : 'pending';
-        st = { status, token: t, email: mail, nick: cleanName, kind, pid: PID_RE.test(json.pid || '') ? json.pid : '', checkedAt: status === 'ok' ? now() : 0 }; save(); return { ok: true, status };
+        st = { status, token: t, email: mail, nick: cleanName, kind, pid: PID_RE.test(json.pid || '') ? json.pid : '', checkedAt: status === 'ok' ? now() : 0, rn: 1 }; save();   /* rn＝本名の案内を出した窓で登録した印 */ return { ok: true, status };
       } catch { return { ok: false, error: 'network' }; }
     },
     /** 確認メールのリンクを開いたか、サーバーに聞く。ok になれば登録済み。 */
