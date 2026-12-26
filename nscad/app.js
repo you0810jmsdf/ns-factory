@@ -14921,11 +14921,11 @@ function noteDesignShare(prefix, result, info) {
   if (result === 'off' || result === 'owner' || result === 'none') return;
   try { countUse(prefix + result + (info?.why ? '_' + info.why : '')); } catch { /* 数えられなくても止めない */ }
 }
-/** 前に届かなかった図面を、開いたときに1回だけ送り直す（dshare_re_sent＝届いた／_drop＝断られて捨てた／_error_…＝まだ届かない） */
+/** 前に届かなかった図面を、開いたときに1回だけ送り直す（boot_dsre_sent＝届いた／_drop＝断られて捨てた／_error_…＝まだ届かない） */
 function resendSavedDesign() {
   let storage = null; try { storage = globalThis.localStorage; } catch { /* 使えないブラウザ */ }
   const info = {};
-  return resendDesign({ storage, info }).catch(() => 'error').then(r => { noteDesignShare('dshare_re_', r, info); return r; });
+  return resendDesign({ storage, info }).catch(() => 'error').then(r => { noteDesignShare('boot_dsre_', r, info); return r; });   /* 開いたときに自動で送るので、名前は boot_ で始める（「本格的に使った」に数えない） */
 }
 setTimeout(() => { resendSavedDesign(); }, 4000);
 /** 保存したあと、「（型紙）」の図面で革を塗っていない線があれば知らせる（事業主 2026-12-07「色の塗り忘れ警告も必要」）。保存は止めない。
@@ -15214,5 +15214,19 @@ window.addEventListener?.('beforeunload', e => { flushPendingAutosave(); if (uns
 offerTour(); offerPcHint(); offerStartEntry();   /* 最初に開いたとき、窓は何も出さない：案内は小さなボタン、利用登録は保存・書き出し・印刷のとき（regGuard）。2026-11-30 事業主決定A（11-24 の「最初に開いたとき必須」を上書き） */
 registration.refresh?.()?.then?.(() => { presenceApi?.setReg?.(regPresenceInfo()); });   /* 取り消された登録は、1日1回の確認で未登録に戻る→次の保存・書き出し・印刷のときに聞く */
 /* 起動の見張り（index.html の boot-watch）を終え、起動にかかった時間の区分だけを匿名で数える（5秒未満・5〜20秒・20〜60秒・60秒以上・見張りの知らせが出たか） */
+/* 2026-12-26 事業主決定B：「起動」だけが続いて、操作も「閉じた」も出ない人がいる（画面に出ないまま開いている疑い：ブラウザ起動時のタブの開き直し・先読み）。見分けるために、
+   起動のとき画面に出ていなければ boot_bg（裏で開いた）・boot_prerender（先読みで開いた）を数え、あとで画面に出たら boot_shown を1回、開いて5分たったら boot_open5m_fg（画面に出ている）／boot_open5m_bg（裏のまま）を1回数える。
+   名前を boot_ で始めるのは、「操作した」「本格的に使った」に数えないため（countUse と中継の決まり）。図面の中身は送らない。 */
+const bootSeen = { shown: false };
+function bootVisibilityMarks(docu = globalThis.document) {
+  let pre = false, hid = false; try { pre = docu?.prerendering === true; hid = docu?.visibilityState === 'hidden'; } catch { /* 分からなければ画面に出ている扱い */ }
+  if (!pre && !hid) { bootSeen.shown = true; return 'fg'; }
+  bootSeen.shown = false; countUse(pre ? 'boot_prerender' : 'boot_bg');
+  const onShow = () => { if (bootSeen.shown || docu.prerendering === true || docu.visibilityState === 'hidden') return; bootSeen.shown = true; countUse('boot_shown'); };
+  docu.addEventListener?.('visibilitychange', onShow); docu.addEventListener?.('prerenderingchange', onShow);
+  return pre ? 'prerender' : 'bg';
+}
+function bootOpen5m(docu = globalThis.document) { let hid = false; try { hid = docu?.visibilityState === 'hidden' || docu?.prerendering === true; } catch { /* 画面に出ている扱い */ } countUse(hid ? 'boot_open5m_bg' : 'boot_open5m_fg'); }
+try { bootVisibilityMarks(); setTimeout(() => { try { bootOpen5m(); } catch { /* 数えられなくても止めない */ } }, 300000); } catch { /* 数えられなくても起動は続ける */ }
 try { const bd = globalThis.__ncadBootDone?.(); if (bd) { countUse(bd.ms < 5000 ? 'boot_lt5s' : bd.ms < 20000 ? 'boot_5to20s' : bd.ms < 60000 ? 'boot_20to60s' : 'boot_gt60s'); if (bd.warned) countUse('boot_warned'); } } catch { /* 数えられなくても起動は続ける */ }
 }
