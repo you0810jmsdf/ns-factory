@@ -44,6 +44,7 @@ body{
   border-radius:20px;padding:6px 12px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
 .topbar .modebtn:hover{background:rgba(255,255,255,.28)}
 /* ⚙AI会話モードの説明ポップアップ（初回訪問時のみ・2026-08-19 事業主指摘対応） */
+.holiday-note{margin:8px 12px 0;padding:8px 12px;border:1px solid #ecd9bd;border-radius:10px;background:#fff8ee;color:#5a3d1e;font-size:12.5px;line-height:1.6}
 .mode-tip{
   /* 2026-11-07: 見出しの下に浮かべていたため、最初の挨拶と選択肢を隠していた（訪問記録：何も押さず帰る人が7人中3人）。
      会話の上に普通の段として置き、挨拶を隠さない */
@@ -251,6 +252,8 @@ body{
     <button class="modebtn" id="nsfLangToggle" type="button">EN</button>
     <button class="modebtn" id="modeBtn">⚙ AI会話モード</button>
   </div>
+  <!-- 年末年始のお休み（2026-12-26 掲載・事業主指示）。1/4 にこの帯・.holiday-note のCSS・辞書の 'holiday.note' を消す -->
+  <div class="holiday-note" role="note" data-i18n="holiday.note">【年末年始のお休み】12/26（土）〜1/3（日）は製作・発送をお休みします。ご相談・お見積もりはお休み中も受け付けており、製作は1/4（月）から始めます。</div>
 
   <!-- 2026-08-05: 発注票確定時、お名前・連絡先が空のまま自動送信され、作家から
        ご返信できないオーダーが発生した（works.htmlの過去事案 OP-2607-011 と同型）。
@@ -341,6 +344,7 @@ window.NSF_I18N_DICT = {
   'meta.title': "Order Consultation | N's factory — Custom Leather Goods",
   'top.title': 'Order Consultation',
   'top.sub': "N's factory | Custom order inquiries start here",
+  'holiday.note': '[New Year holidays] Making and shipping are paused Dec 26 (Sat) – Jan 3 (Sun). Inquiries and quotes are welcome during the break; making starts from Jan 4 (Mon).',
   'contact.name': 'Your name (required)',
   'contact.info': 'Contact (required: e-mail / SNS)',
   'attach.title': 'Attach reference images (the AI will look at them, and they are sent to the studio with your inquiry)',

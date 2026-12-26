@@ -1129,6 +1129,17 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     </div>
   </div>
 
+  <!-- 年末年始のお休み（2026-12-26 掲載・事業主指示）。1/4 にこの帯と辞書の 'holiday.body' を消す -->
+  <div class="notice-banner" role="note" id="holiday-notice">
+    <div class="notice-banner-inner">
+      <span class="notice-banner-icon" aria-hidden="true">!</span>
+      <div data-i18n="holiday.body" data-i18n-as-html>
+        <strong>【年末年始のお休み】12月26日（土）〜1月3日（日）は製作・発送をお休みします。</strong>
+        お休み中もご注文とオーダーメイドのご相談・お見積もりは受け付けており、製作・発送は1月4日（月）から順に行います。
+      </div>
+    </div>
+  </div>
+
   <!-- 販売幕僚ご案内（折りたたみ） -->
   <div style="background:#F5F5F7;padding:20px 24px;">
     <div class="guide-wrap">
@@ -1373,6 +1384,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     'hero.lead': 'A collection of the leather goods we have made so far, centered on ring planners. Open any piece to see it in detail.',
     'hero.qr': 'Scan with your phone<br>to open this page',
     'notice.body': '<strong>Even items marked “SOLDOUT” or “no restock planned” can be <u>quoted for a custom order in the same specifications</u>.</strong> Open the photos of any piece you like and start from the order buttons.',
+    'holiday.body': '<strong>[New Year holidays] We are closed for making and shipping from Dec 26 (Sat) to Jan 3 (Sun).</strong> Orders, custom-order inquiries and quotes are still welcome during the break; making and shipping resume in order from Jan 4 (Mon).',
     'guide.summary': 'How to use this page (inquiries & ordering flow)',
     'guide.p1': "This gallery shows the custom and one-of-a-kind pieces N's factory has made. Many are marked SOLDOUT — most of them were custom orders made for individual customers.",
     'guide.list': '<li>Even SOLDOUT items can be quoted in the same specifications</li>\n<li>Size and specification changes are welcome</li>\n<li>Leather and hardware changes can also be discussed</li>',
