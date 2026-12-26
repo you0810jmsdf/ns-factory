@@ -14485,10 +14485,18 @@ function toggleCtxCat(cat) {
   if (r && W && r.right > W - 8) { box?.classList?.add('flip'); }
   fitCtxFly(cat);
 }
+/** スマホ幅：分類は下に開くので、開くとメニューの幅と高さが増える。増えたあとに、図面の枠の中へ動かし直す（事業主 2026-12-26「直す」：右と下へはみ出して、右の項目が見えなかった）。入りきらない分は、メニューの中でスクロールし、押した分類が見える所まで送る。 */
+function keepCtxMenuInside(cat) {
+  if (!globalThis.matchMedia?.('(max-width: 760px)')?.matches) return;
+  const menu = $('ctxMenu'), box = $('ctxCat-' + cat), w = menu.offsetWidth || 0, h = menu.offsetHeight || 0, at = k => parseFloat(menu.style[k]) || 0;
+  menu.style.left = Math.round(Math.max(8, Math.min(width - w - 8, at('left')))) + 'px'; menu.style.top = Math.round(Math.max(8, Math.min(height - h - 8, at('top')))) + 'px';
+  const m = menu.getBoundingClientRect?.(), r = box?.getBoundingClientRect?.(); if (m && r && r.bottom > m.bottom) menu.scrollTop += Math.min(r.bottom - m.bottom + 6, r.top - m.top - 6);
+}
 /** 開いた入れ物が、画面の下にはみ出すときは、上へずらす（中のたたみを開いて背が伸びたときも、やり直す）。 */
 function fitCtxFly(cat) {
   const fly = $('ctxFly-' + cat), H = globalThis.window?.innerHeight || 0; if (!fly?.style) return;
   fly.style.top = ''; const r = fly.getBoundingClientRect?.(); if (r && H && r.bottom > H - 8) fly.style.top = Math.min(0, -(r.bottom - (H - 8)) - 4) + 'px';
+  keepCtxMenuInside(cat);
 }
 function distributeCtxCards() {
   const src = $('ctxCards'), items = src?.children ? [...src.children] : [];
@@ -14531,7 +14539,7 @@ function prepareCtxMenu() {
   distributeCtxCards(); updateCtxTree();
 }
 function showCtxMenu(e) {
-  const menu = $('ctxMenu'), p = local(e); prepareCtxMenu(); fillCtxRecent(); menu.hidden = false; const w = menu.offsetWidth || 200, h = menu.offsetHeight || 40;   /* 出してから大きさを測る（項目が多いので） */
+  const menu = $('ctxMenu'), p = local(e); prepareCtxMenu(); fillCtxRecent(); menu.hidden = false; menu.scrollTop = 0; const w = menu.offsetWidth || 200, h = menu.offsetHeight || 40;   /* 出してから大きさを測る（項目が多いので） */
   menu.style.left = Math.round(Math.max(8, Math.min(width - w - 8, p.x))) + 'px'; menu.style.top = Math.round(Math.max(36, Math.min(height - h - 8, p.y))) + 'px';
 }
 function hideCtxMenu() { $('ctxMenu').hidden = true; closeCtxCats(); }
