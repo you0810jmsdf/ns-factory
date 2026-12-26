@@ -2678,6 +2678,31 @@ function moveSelectedToNewLayer(srcId, name) {
   const targets = doc.shapes.filter(s => selected.has(s.id) && editable(s)); if (!targets.length) { $('hint').textContent = t('layerMoveNone'); return; }
   commit(() => { const id = insertNumberedLayer(srcId, name); for (const s of targets) s.layer = id; moveFillsWithShapes(new Set(targets.map(s => s.id)), id); }); renderLayers(); $('hint').textContent = t('layerMoved', { n: targets.length, name });
 }
+/** 右クリック →「レイヤー」の先頭：選んだ図形の層を、窓を開かずに操作する（事業主 2026-12-26「レイヤーはぶら下がりメニューないので一つクリックアクションが多い」→ 決定A：隠す・その層だけ表示・作図先にする・同じ層を全部選ぶ・すべての層を表示）。
+ *  層は、押したときの選択から取り直す（パネルの一覧・「最近使った」から押しても同じ）。選んだ図形が2つ以上の層にまたがるときは、その全部の層が対象（作図先は1つなので出さない）。 */
+function selectedLayerIds() { const ids = new Set(doc.shapes.filter(s => selected.has(s.id) && editable(s)).map(s => s.layer)); return doc.layers.filter(l => ids.has(l.id)).map(l => l.id); }
+const layerIdsLabel = ids => ids.length === 1 ? layerName(doc.layers.find(l => l.id === ids[0])) : t('ctxLayerOpsMany', { n: ids.length });
+function fillCtxLayerOps() {
+  const ids = selectedLayerIds(); $('ctxLayerOpsTitle').hidden = !ids.length; if (ids.length) $('ctxLayerOpsTitle').textContent = t('ctxLayerOpsTitle', { name: layerIdsLabel(ids) });
+  for (const id of ['ctx-layer-hide', 'ctx-layer-only', 'ctx-layer-pick']) $(id).hidden = !ids.length;
+  $('ctx-layer-active').hidden = ids.length !== 1; $('ctx-layer-active').disabled = ids[0] === activeLayer;   /* もう作図先なら、押せない */
+}
+function hideSelectedLayers() {
+  const ids = selectedLayerIds(); if (!ids.length) return; const name = layerIdsLabel(ids);
+  commit(() => { for (const l of doc.layers) if (ids.includes(l.id)) l.visible = false; dropUnselectable(); }); fixActiveLayer(); renderLayers(); $('hint').textContent = t('ctxLayerHidden', { name }); draw();
+}
+function showOnlySelectedLayers() {
+  const ids = selectedLayerIds(); if (!ids.length) return;
+  commit(() => { for (const l of doc.layers) l.visible = ids.includes(l.id); dropUnselectable(); }); fixActiveLayer(); renderLayers(); $('hint').textContent = t('layerSoloDone', { name: layerIdsLabel(ids) }); draw();
+}
+function drawOnSelectedLayer() { const ids = selectedLayerIds(); if (ids.length !== 1) return; activeLayer = ids[0]; renderLayers(); $('hint').textContent = t('ctxLayerActiveDone', { name: layerIdsLabel(ids) }); }
+/** 同じ層の図形を全部選ぶ。菱目・丸目は選ばない（rangeOff：枠の中の穴を、いっしょに選ばない）。 */
+function pickSelectedLayers() {
+  const ids = selectedLayerIds(); if (!ids.length) return; const hit = doc.shapes.filter(s => ids.includes(s.layer) && visible(s) && editable(s)).map(s => s.id);
+  setMode('select'); selected = new Set(hit); rangeOff = true; nodeSel = null; draw(); $('hint').textContent = t('ctxLayerPicked', { name: layerIdsLabel(ids), n: hit.length });
+}
+function showAllLayersFromMenu() { const n = doc.layers.filter(l => !l.visible).length; if (!n) { $('hint').textContent = t('ctxLayerAllAlready'); return; } showAllLayers(); $('hint').textContent = t('ctxLayerAllDone', { n }); draw(); }
+function initCtxLayerOps() { for (const [id, fn] of [['ctx-layer-hide', hideSelectedLayers], ['ctx-layer-only', showOnlySelectedLayers], ['ctx-layer-active', drawOnSelectedLayer], ['ctx-layer-pick', pickSelectedLayers], ['ctx-layer-all', showAllLayersFromMenu]]) $(id).onclick = () => { hideCtxMenu(); fn(); }; }
 /** 右クリックメニューの「選んだ図形を、この層へ移す」：層の名前を（手前の層が上に）並べ、押すとその層へ移す。末尾に、連番の新しい層を作って移す項目（事業主 2026-10-24「図形を選択して右クリック→レイヤー→名前が付いたレイヤを選ぶと、そのレイヤの属性になる」）。 */
 function fillCtxLayers() {
   const box = $('ctxLayers'), targets = doc.shapes.filter(s => selected.has(s.id) && editable(s));
@@ -2719,6 +2744,7 @@ function initLayers() {
   restoreDiamondStyle(); $('diamondStyle').addEventListener('change', () => { try { localStorage.setItem(DIAMOND_KEY, diamondMode()); } catch { /* 保存できなくても続ける */ } draw(); refreshInfo(); });
   $('info-flipSlant').onclick = flipSlantOfSelection; $('info-slantFwd').onclick = () => unifySlantOfSelection('fwd'); $('info-slantRev').onclick = () => unifySlantOfSelection('rev');
   $('info-diamondHollow').onclick = () => setDiamondMode('line'); $('info-diamondFilled').onclick = () => setDiamondMode('fill');
+  initCtxLayerOps();
   $('gatherLayer').onclick = gatherVisibleToActiveLayer;
   $('addLayer').onclick = () => { const src = doc.layers.find(l => l.id === activeLayer); let id; commit(() => { id = insertNumberedLayer(activeLayer, nextLayerName(src ? layerName(src) : t('layer.pattern'))); }); activeLayer = id; renderLayers(); };   /* 作図先の層の連番の層を、そのすぐ手前に（事業主 2026-10-24） */
   $('layerMerge').onclick = () => mergeLayers($('layerMergeSrc').value);
@@ -14422,7 +14448,7 @@ function fillCtxCards() {
 /** 右クリックメニューの階層化（事業主 2026-10-26「右クリックメニューはこれから膨れ上がるので、…単語ベースのカテゴリとし」「カテゴリをクリックするとどんどん詳細なメニューが出るイメージ」「いっそのこと全部右クリックでもいい」）。
  *  メニューは、カテゴリの一覧（HTML の ctxTree）。カテゴリを押すと、その中の項目が横に開く（スマホ幅は下に開く）。項目のボタン・id・処理・キーは、いままでどおり（起動時に、入れ物の中へ移すだけ）。
  *  カード（右列の窓）の項目は、fillCtxCards が ctxCards に作ってから、分類ごとに、カテゴリの入れ物（ctxCards-カテゴリ）へ配る。項目が1つも見えないカテゴリは出さない。 */
-const CTX_CATS = [['sel', ['ctxSel', 'ctx-move', 'ctx-textfont']], ['layer', ['ctxLayersTitle', 'ctxLayers']], ['stitch', ['ctx-stitch', 'ctx-mark', 'ctx-koma', 'ctx-holes-back', 'ctx-lines-to-holes', 'ctx-unlink-lines', 'ctx-lattice', 'ctx-round', 'ctx-diamond', 'ctx-lattice-round', 'ctxSelStitch', 'ctx-holeshape']], ['patch', ['ctx-patch', 'ctx-rpatch', 'ctx-rcolor', 'ctx-rsplit', 'ctx-outline']], ['intre', ['ctxSelIntre']], ['carve', ['ctxSelCarve']], ['sim', []], ['parts', ['ctx-lib', 'ctx-zipper']], ['draw', ['ctx-chamfer', 'ctxChamferSub', 'ctx-offsettool', 'ctx-offset', 'ctx-offset-solid', 'ctx-mirror', 'ctx-trim', 'ctx-divide', 'ctx-tangent']], ['out', ['ctx-nest']]];   /* 編集の道具（面取り・オフセット・線対称・トリム）は作図オプションへ、外周の線だけ選ぶはパッチワークへ（事業主 2026-10-26） */
+const CTX_CATS = [['sel', ['ctxSel', 'ctx-move', 'ctx-textfont']], ['layer', ['ctxLayerOpsTitle', 'ctx-layer-hide', 'ctx-layer-only', 'ctx-layer-active', 'ctx-layer-pick', 'ctx-layer-all', 'ctxLayersTitle', 'ctxLayers']], ['stitch', ['ctx-stitch', 'ctx-mark', 'ctx-koma', 'ctx-holes-back', 'ctx-lines-to-holes', 'ctx-unlink-lines', 'ctx-lattice', 'ctx-round', 'ctx-diamond', 'ctx-lattice-round', 'ctxSelStitch', 'ctx-holeshape']], ['patch', ['ctx-patch', 'ctx-rpatch', 'ctx-rcolor', 'ctx-rsplit', 'ctx-outline']], ['intre', ['ctxSelIntre']], ['carve', ['ctxSelCarve']], ['sim', []], ['parts', ['ctx-lib', 'ctx-zipper']], ['draw', ['ctx-chamfer', 'ctxChamferSub', 'ctx-offsettool', 'ctx-offset', 'ctx-offset-solid', 'ctx-mirror', 'ctx-trim', 'ctx-divide', 'ctx-tangent']], ['out', ['ctx-nest']]];   /* 編集の道具（面取り・オフセット・線対称・トリム）は作図オプションへ、外周の線だけ選ぶはパッチワークへ（事業主 2026-10-26） */
 const CTX_CARD_CAT = { infoCard: 'sel', hwEditCard: 'parts', layerCard: 'layer' },   /* 分類「レイヤー」＝選んだ図形の移動先（層の一覧）＋レイヤーの窓（事業主 2026-10-28「図形選択→右クリック→レイヤー→移動→移動先レイヤー選択」） */ CTX_SIDE_CAT = { shape: 'draw', stitch: 'stitch', color: 'sim', fold: 'sim', parts: 'parts', out: 'out' };   /* 「色」「2つ折り」「3つ折り」は、1つのカテゴリ「シミュレーション」（事業主 2026-10-26「シミュレーションの中に「色」「２つ折り」「３つ折り」を入れる」） */
 const ctxCatOfCard = c => CTX_CARD_CAT[c?.id] || CTX_SIDE_CAT[sideGroupOf(c)] || 'draw';
 /** 「選んだ図形」のたたみ（2026-12-05 事業主「右クリックの図形」＝項目が一列に24もあって、よく使うものが探しにくい）：表に残すのは、コピー・削除・反転・回転・拡大縮小・移動・文字・情報。
@@ -14500,7 +14526,7 @@ function fillCtxSel() {
 }
 /** 右クリックメニューの中身を、いまの選択に合わせて作り直す（出すかどうかは別）。右クリックの表示（showCtxMenu）と、パネルの一覧（renderSideMenu）が、同じ項目を使うための共通の準備。 */
 function prepareCtxMenu() {
-  $('ctx-holeshape').hidden = !(selected.size && doc.holes.length); fillCtxSel(); fillCtxLayers(); fillCtxCards(); $('ctx-lib').hidden = selected.size < 1; $('ctx-zipper').hidden = !zipperTargets().length; $('ctx-zipper-edit').hidden = !zipperSelected().length; $('ctx-move').hidden = !hasMoveTarget(); $('ctx-center').hidden = $('ctx-center-y').hidden = $('ctx-center-x').hidden = !selectedShapeIds().size; { const lp = latticePieceIds().size, rh = latticeRoundHoleIds().size, dh = latticeRoundHoleIds('diamond').size; $('ctx-lattice').hidden = !lp; $('ctx-round').hidden = !rh; $('ctx-diamond').hidden = !dh; $('ctx-lattice-round').hidden = !(lp && rh); } $('ctx-offset').hidden = $('ctx-offset-solid').hidden = !selectedShapeIds().size; $('ctx-mirror').hidden = !doc.shapes.some(s => selected.has(s.id) && editable(s)); $('ctxChamferSub').hidden = true; $('ctx-unpaint').hidden = !selectionHasPaint(); $('ctx-guides').hidden = !guideLineIds().size; $('ctx-outline').hidden = !selectedShapeIds().size; $('ctx-dedupe').hidden = !selectedShapeIds().size; $('ctx-textfont').hidden = !pickedTexts().length; $('ctx-holeshape').hidden = !(selected.size && doc.holes.length);   /* 穴のある図面で、何か選んでいるとき（範囲に穴があるかは、窓の中で数える＝右クリックを重くしない） */
+  $('ctx-holeshape').hidden = !(selected.size && doc.holes.length); fillCtxSel(); fillCtxLayerOps(); fillCtxLayers(); fillCtxCards(); $('ctx-lib').hidden = selected.size < 1; $('ctx-zipper').hidden = !zipperTargets().length; $('ctx-zipper-edit').hidden = !zipperSelected().length; $('ctx-move').hidden = !hasMoveTarget(); $('ctx-center').hidden = $('ctx-center-y').hidden = $('ctx-center-x').hidden = !selectedShapeIds().size; { const lp = latticePieceIds().size, rh = latticeRoundHoleIds().size, dh = latticeRoundHoleIds('diamond').size; $('ctx-lattice').hidden = !lp; $('ctx-round').hidden = !rh; $('ctx-diamond').hidden = !dh; $('ctx-lattice-round').hidden = !(lp && rh); } $('ctx-offset').hidden = $('ctx-offset-solid').hidden = !selectedShapeIds().size; $('ctx-mirror').hidden = !doc.shapes.some(s => selected.has(s.id) && editable(s)); $('ctxChamferSub').hidden = true; $('ctx-unpaint').hidden = !selectionHasPaint(); $('ctx-guides').hidden = !guideLineIds().size; $('ctx-outline').hidden = !selectedShapeIds().size; $('ctx-dedupe').hidden = !selectedShapeIds().size; $('ctx-textfont').hidden = !pickedTexts().length; $('ctx-holeshape').hidden = !(selected.size && doc.holes.length);   /* 穴のある図面で、何か選んでいるとき（範囲に穴があるかは、窓の中で数える＝右クリックを重くしない） */
   setCtxSub(null); for (const [subId, headId] of CTX_SUBS) { const head = $(headId), sub = $(subId); if (head && sub) head.hidden = !ctxLiveCount(sub); }   /* たたみは閉じた状態で出す。中に押せるものが無い見出しは出さない */
   distributeCtxCards(); updateCtxTree();
 }
