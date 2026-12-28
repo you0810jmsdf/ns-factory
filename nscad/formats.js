@@ -16,7 +16,7 @@ export const SHAPE_COLOR_ACI = { blue: 5, green: 3, red: 1, white: 7, yellow: 2 
 /** 印刷・PDF（紙）の線の太さ2段（事業主 2026-11-11「青線が点線に見える。寸法線はくっきり。どちらが主役かわからない」）：外形の線（型紙の輪郭・切り抜く線）は太く（MAIN_LINE_MM・主役）、寸法線・補助線・点線・文字は細く（strokeMm）。
  *  外形の線＝実線で、線・折れ線・曲線・円（菱目の線・寸法・文字・補助の層・点線を除く）。 */
 export const MAIN_LINE_MM = 0.35;
-export const isMainLine = s => !!s && ['line', 'polyline', 'path', 'arc', 'bezier', 'circle'].includes(s.type) && s.lineStyle !== 'dashed' && !['guide', 'marks', 'lcc-dim'].includes(s.layer) && !s.noOutput && !(s.type === 'polyline' && diamondLoopSizes([s]).length > 0);
+export const isMainLine = s => !!s && ['line', 'polyline', 'path', 'arc', 'bezier', 'circle'].includes(s.type) && s.lineStyle !== 'dashed' && !['guide', 'marks', 'lcc-dim', 'lcc-mark'].includes(s.layer) && !s.noOutput && !(s.type === 'polyline' && diamondLoopSizes([s]).length > 0);
 export const exportHex = color => (color && color !== 'white' && SHAPE_COLOR_HEX[color]) || null;   /* PDF・印刷（紙）用：白は黒 */
 /** 菱目（菱の線）の既定の色：縫い穴と同じ赤。カット線（黒か指定色）と色で区別する（レーザーは色で加工を変えるため・事業主の指示 2026-10-19「菱目とカット線は色は変える」）。 */
 export const DIAMOND_RED = '#e00000';
