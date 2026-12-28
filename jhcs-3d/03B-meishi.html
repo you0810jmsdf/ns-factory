@@ -67,7 +67,8 @@
       return [o[0] + u[0] * (q[0] - d * Math.sin(q[2])) + v[0] * y, o[1] + u[1] * (q[0] - d * Math.sin(q[2])) + v[1] * y, o[2] + lift + q[1] + d * Math.cos(q[2])];
     };
     var nrm = function (s) { var q = prof(s); return [-u[0] * Math.sin(q[2]), -u[1] * Math.sin(q[2]), Math.cos(q[2])]; };
-    var i, j;
+    var i, j, th = opt.th !== undefined ? opt.th : T.th, sgn = (u[0] * v[1] - u[1] * v[0]) >= 0 ? 1 : -1;
+    var kb = opt.kb || [0, 1, 2].map(function (c) { return (opt.up[c] + opt.down[c]) * 0.41; });
     for (i = 0; i < stations.length - 1; i++) {
       var A = stations[i], B = stations[i + 1], n = Math.max(1, Math.ceil((B.s - A.s) / step));
       for (j = 0; j < n; j++) {
@@ -77,22 +78,35 @@
         if (s0 >= edgeFrom - 1e-6) { ed.push(0); ed.push(2); }
         if (i === stations.length - 2 && j === n - 1 && !opt.noEnd) ed.push(1);
         if (i === 0 && j === 0 && opt.startEdge) ed.push(3);
-        out.push({ p: [at(s0, a0), at(s1, a1), at(s1, b1), at(s0, b0)], up: opt.up, down: opt.down, edges: ed });
+        if (!th) { out.push({ p: [at(s0, a0), at(s1, a1), at(s1, b1), at(s0, b0)], up: opt.up, down: opt.down, edges: ed }); continue; }
+        var hu = sgn * th / 2, tp = [at(s0, a0, hu), at(s1, a1, hu), at(s1, b1, hu), at(s0, b0, hu)], bt = [at(s0, a0, -hu), at(s1, a1, -hu), at(s1, b1, -hu), at(s0, b0, -hu)], e;
+        out.push({ p: tp, up: opt.up, down: opt.up, edges: [] }); out.push({ p: bt, up: opt.down, down: opt.down, edges: [] });
+        for (e = 0; e < 4; e++) {
+          if (e === 1 && !(i === stations.length - 2 && j === n - 1)) continue;
+          if (e === 3 && !(i === 0 && j === 0)) continue;
+          var e2 = (e + 1) % 4; out.push({ p: [bt[e], bt[e2], tp[e2], tp[e]], up: kb, down: kb, edges: ed.indexOf(e) >= 0 ? [0, 2] : [] });
+        }
       }
     }
     return { at: at, nrm: nrm };
   }
-  function poly(out, pts, up, down) { out.push({ p: pts, up: up, down: down }); }
+  function poly(out, pts, up, down) {
+    if (!T.th) { out.push({ p: pts, up: up, down: down }); return; }
+    var n = [0, 0, 0], i, m = pts.length; for (i = 1; i < m - 1; i++) n = V.add(n, V.cross(V.sub(pts[i], pts[0]), V.sub(pts[i + 1], pts[0])));
+    n = V.mul(V.unit(n), T.th / 2); var tp = pts.map(function (p) { return V.add(p, n); }), bt = pts.map(function (p) { return V.sub(p, n); }), kb = [0, 1, 2].map(function (c) { return (up[c] + down[c]) * 0.41; });
+    out.push({ p: tp, up: up, down: up, edges: [] }); out.push({ p: bt, up: down, down: down, edges: [] });
+    for (i = 0; i < m; i++) { var j = (i + 1) % m; out.push({ p: [bt[i], bt[j], tp[j], tp[i]], up: kb, down: kb, edges: [0, 2] }); }
+  }
   /* 金具：点 c に、向き n の円盤を置く */
   function disc(out, c, n, r, col, lift) {
     n = V.unit(n); var a = Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], e1 = V.unit(V.cross(n, a)), e2 = V.cross(n, e1), ring = [], dot = [], k;
-    var c0 = V.add(c, V.mul(n, lift || 0.8));
+    var c0 = V.add(c, V.mul(n, (lift || 0.8) + T.th / 2));
     for (k = 0; k < 24; k++) { var t = k * Math.PI / 12; ring.push(V.add(c0, V.add(V.mul(e1, r * Math.cos(t)), V.mul(e2, r * Math.sin(t))))); }
     for (k = 0; k < 12; k++) { var t2 = k * Math.PI / 6; dot.push(V.add(V.add(c0, V.mul(n, 0.3)), V.add(V.mul(e1, r * 0.32 * Math.cos(t2)), V.mul(e2, r * 0.32 * Math.sin(t2))))); }
     out.push({ p: ring, up: col, down: col, hw: 1 });
     out.push({ p: dot, up: col.map(function (x) { return x * 0.62; }), down: col.map(function (x) { return x * 0.62; }), hw: 2 });
   }
-  var T = { V: V, RAD: RAD, ease: ease, clamp01: clamp01, profile: profile, ribbon: ribbon, poly: poly, disc: disc };
+  var T = { V: V, RAD: RAD, ease: ease, clamp01: clamp01, profile: profile, ribbon: ribbon, poly: poly, disc: disc, th: 0 };   /* th＝革の厚み（mm）。作品ごとに決める。0 なら厚みなしの板 */
 
     var MODEL = (function () {
     var GR = [214, 214, 210], FL = [44, 52, 70], PG = [236, 236, 230], PF = [84, 92, 110], BR = [150, 128, 84], SV = [208, 204, 192], KS = [196, 164, 84], CD = [250, 248, 240], CE = [222, 218, 206];
@@ -100,6 +114,7 @@
     var SLOT0 = 15, SLOTE = 25, SLOTC = 28.75, SW = 47.5, PL = 55, BL = 10, PW = 45.5;
     /* 箱の形：背面と前面の間（外の幅）T。上の帯は背面に重なり、両脇の細い帯が厚みぶんを斜めに渡る */
     /* 革の厚み 2.3mm。中身＝名刺30枚（約6.3mm）＋仕切り 2.3mm＝8.6mm。前面と背面の芯どうしの間 T0＝中身＋革1枚 */
+    T.th = 2.3;   /* 革の厚み */
     var T0 = 10.9, RISE = 8.6, CR = 3, CA = CR * Math.PI / 2, BASEF = T0 - 2 * CR, TOPF = T0 + 2 - 2 * CR, fit = null;
     function segs(f1, f2, p) {
       return [{ len: SLOT0 }, { len: 1, ang: p.al * f1 }, { len: 8 }, { len: 1, ang: -p.al * f1 }, { len: p.F1 - SLOTE },

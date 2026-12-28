@@ -28,7 +28,7 @@
   <div class="row"><input id="t" type="range" min="0" max="100" step="0.5" value="0" aria-label="組み立ての進み具合"></div>
   <div class="row"><button id="play" type="button">▶ 再生</button><button id="reset" type="button">向きを戻す</button></div>
   <div class="note legend" id="legend"></div>
-  <div class="note">スライダーで組み立てを進めます。絵をなぞると向きを変えられます。<br>寸法は型紙のとおりです（表 172.84mm・裏 160.27mm）。裏の革が短いので、平らに置くと端が合いません。曲げた形のまま貼り合わせます。キー金具は位置の目安です。</div>
+  <div class="note">スライダーで組み立てを進めます。絵をなぞると向きを変えられます。<br>寸法は型紙のとおりです（表 172.84mm・裏 160.27mm・革の厚み 各2.0mm）。裏の革が短いので、平らに置くと端が合いません。曲げた形のまま貼り合わせます。キー金具は位置の目安です。</div>
 </div>
 <script>
 (function () {
@@ -67,7 +67,8 @@
       return [o[0] + u[0] * (q[0] - d * Math.sin(q[2])) + v[0] * y, o[1] + u[1] * (q[0] - d * Math.sin(q[2])) + v[1] * y, o[2] + lift + q[1] + d * Math.cos(q[2])];
     };
     var nrm = function (s) { var q = prof(s); return [-u[0] * Math.sin(q[2]), -u[1] * Math.sin(q[2]), Math.cos(q[2])]; };
-    var i, j;
+    var i, j, th = opt.th !== undefined ? opt.th : T.th, sgn = (u[0] * v[1] - u[1] * v[0]) >= 0 ? 1 : -1;
+    var kb = opt.kb || [0, 1, 2].map(function (c) { return (opt.up[c] + opt.down[c]) * 0.41; });
     for (i = 0; i < stations.length - 1; i++) {
       var A = stations[i], B = stations[i + 1], n = Math.max(1, Math.ceil((B.s - A.s) / step));
       for (j = 0; j < n; j++) {
@@ -77,26 +78,40 @@
         if (s0 >= edgeFrom - 1e-6) { ed.push(0); ed.push(2); }
         if (i === stations.length - 2 && j === n - 1 && !opt.noEnd) ed.push(1);
         if (i === 0 && j === 0 && opt.startEdge) ed.push(3);
-        out.push({ p: [at(s0, a0), at(s1, a1), at(s1, b1), at(s0, b0)], up: opt.up, down: opt.down, edges: ed });
+        if (!th) { out.push({ p: [at(s0, a0), at(s1, a1), at(s1, b1), at(s0, b0)], up: opt.up, down: opt.down, edges: ed }); continue; }
+        var hu = sgn * th / 2, tp = [at(s0, a0, hu), at(s1, a1, hu), at(s1, b1, hu), at(s0, b0, hu)], bt = [at(s0, a0, -hu), at(s1, a1, -hu), at(s1, b1, -hu), at(s0, b0, -hu)], e;
+        out.push({ p: tp, up: opt.up, down: opt.up, edges: [] }); out.push({ p: bt, up: opt.down, down: opt.down, edges: [] });
+        for (e = 0; e < 4; e++) {
+          if (e === 1 && !(i === stations.length - 2 && j === n - 1)) continue;
+          if (e === 3 && !(i === 0 && j === 0)) continue;
+          var e2 = (e + 1) % 4; out.push({ p: [bt[e], bt[e2], tp[e2], tp[e]], up: kb, down: kb, edges: ed.indexOf(e) >= 0 ? [0, 2] : [] });
+        }
       }
     }
     return { at: at, nrm: nrm };
   }
-  function poly(out, pts, up, down) { out.push({ p: pts, up: up, down: down }); }
+  function poly(out, pts, up, down) {
+    if (!T.th) { out.push({ p: pts, up: up, down: down }); return; }
+    var n = [0, 0, 0], i, m = pts.length; for (i = 1; i < m - 1; i++) n = V.add(n, V.cross(V.sub(pts[i], pts[0]), V.sub(pts[i + 1], pts[0])));
+    n = V.mul(V.unit(n), T.th / 2); var tp = pts.map(function (p) { return V.add(p, n); }), bt = pts.map(function (p) { return V.sub(p, n); }), kb = [0, 1, 2].map(function (c) { return (up[c] + down[c]) * 0.41; });
+    out.push({ p: tp, up: up, down: up, edges: [] }); out.push({ p: bt, up: down, down: down, edges: [] });
+    for (i = 0; i < m; i++) { var j = (i + 1) % m; out.push({ p: [bt[i], bt[j], tp[j], tp[i]], up: kb, down: kb, edges: [0, 2] }); }
+  }
   /* 金具：点 c に、向き n の円盤を置く */
   function disc(out, c, n, r, col, lift) {
     n = V.unit(n); var a = Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], e1 = V.unit(V.cross(n, a)), e2 = V.cross(n, e1), ring = [], dot = [], k;
-    var c0 = V.add(c, V.mul(n, lift || 0.8));
+    var c0 = V.add(c, V.mul(n, (lift || 0.8) + T.th / 2));
     for (k = 0; k < 24; k++) { var t = k * Math.PI / 12; ring.push(V.add(c0, V.add(V.mul(e1, r * Math.cos(t)), V.mul(e2, r * Math.sin(t))))); }
     for (k = 0; k < 12; k++) { var t2 = k * Math.PI / 6; dot.push(V.add(V.add(c0, V.mul(n, 0.3)), V.add(V.mul(e1, r * 0.32 * Math.cos(t2)), V.mul(e2, r * 0.32 * Math.sin(t2))))); }
     out.push({ p: ring, up: col, down: col, hw: 1 });
     out.push({ p: dot, up: col.map(function (x) { return x * 0.62; }), down: col.map(function (x) { return x * 0.62; }), hw: 2 });
   }
-  var T = { V: V, RAD: RAD, ease: ease, clamp01: clamp01, profile: profile, ribbon: ribbon, poly: poly, disc: disc };
+  var T = { V: V, RAD: RAD, ease: ease, clamp01: clamp01, profile: profile, ribbon: ribbon, poly: poly, disc: disc, th: 0 };   /* th＝革の厚み（mm）。作品ごとに決める。0 なら厚みなしの板 */
 
     var MODEL = (function () {
     var GR = [150, 36, 72], OF = [196, 128, 148], IG = [172, 52, 88], IF = [205, 140, 158], BR = [201, 162, 39], SV = [208, 202, 188];
     var W = 60, HC = 22.75, AB = 23.57, FB = 34, AA = 28.27, FA = 36.5, TH = 2, iAB = 17.28, iAA = 21.99;
+    T.th = TH;   /* 革の厚み。型紙の表と裏の長さの差（約12.6mm）は、厚み 2.0mm の革2枚に合わせてある */
     function st(arc, flap) {
       var s0 = HC + arc, e = s0 + flap, a = [{ s: 0, a: -W, b: W }, { s: HC, a: -W, b: W }, { s: s0, a: -W, b: W }, { s: e - 5, a: -W, b: W }];
       [30, 60, 90].forEach(function (f) { var r = f * T.RAD; a.push({ s: e - 5 + 5 * Math.sin(r), a: -(W - 5 + 5 * Math.cos(r)), b: W - 5 + 5 * Math.cos(r) }); });
@@ -117,7 +132,7 @@
         T.disc(out, A.o.at(sa, y), T.V.mul(A.o.nrm(sa), -1), 6, BR);
         T.disc(out, A.i.at(si, y), A.i.nrm(si), 4.5, SV);
       });
-      var z = TH + hover + 0.6;
+      var z = TH * 1.5 + hover + 0.3;
       out.push({ p: [[-15, 40, z], [15, 40, z], [15, 52, z], [-15, 52, z]], up: BR, down: BR, hw: 1 });
       return out;
     }
