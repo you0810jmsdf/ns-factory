@@ -2117,6 +2117,90 @@ function showLiveSendChip(){
   quickEl.appendChild(btn);
 }
 
+/* AI会話モードの相談を工房へ送るとき、会話から品名とサイズを拾う（2026-12-28 事業主指示）。
+   それまでは品名が「オーダー相談AI（AI会話モード）」の固定・サイズが空で、オーダー進捗の一覧で何の相談か分からなかった。
+   ① 発注票の「アイテム：」の行があればそれ（AIが最後にまとめる・作品集から来た方の最初の文にもある）
+   ② 無ければお客様の発言の言葉（AIの発言は選択肢を並べるので拾わない）
+   ③ それも無ければ、お客様のいちばん長い発言の頭。AIは呼ばない（費用なし）。
+   ⛔ 送る item（固定の文）は変えない。受け側は itemTitle を品名に、item をフォルダ名に使う。 */
+const LIVE_SIZE_WORDS=[
+  ['A5スリム', /a5\s*(スリム|slim)/],
+  ['Micro5', /マイクロ\s*5|micro\s*5|(^|[^a-z0-9])m5(?![0-9])/],
+  ['Mini6', /ミニ\s*6|mini\s*6|(^|[^a-z0-9])m6(?![0-9])/],
+  ['バイブル', /バイブル|bible|聖書サイズ/],
+  ['ナロー', /ナロー|narrow/],
+  ['A5', /(^|[^a-z0-9])a5(?![0-9])/],
+  ['A6', /(^|[^a-z0-9])a6(?![0-9])/],
+  ['A7', /(^|[^a-z0-9])a7(?![0-9])/],
+  ['B6', /(^|[^a-z0-9])b6(?![0-9])/]
+];
+const LIVE_ITEM_WORDS=[
+  ['リングサポーター', /リング\s*サポータ|ring\s*supporter/],
+  ['ペンホルダー', /ペン\s*ホルダ|pen\s*holder/],
+  ['手帳カバー', /手帳\s*カバー|ノート\s*カバー/],
+  ['ブックカバー', /ブック\s*カバー|book\s*cover/],
+  ['システム手帳', /システム手帳|手帳|planner|バインダー/],
+  ['リフィル', /リフィル|refill/],
+  ['コインケース', /コイン\s*ケース|小銭入れ|coin\s*case/],
+  ['財布', /財布|ウォレット|wallet/],
+  ['キーケース', /キー\s*ケース|key\s*case/],
+  ['名刺入れ', /名刺入れ|名刺\s*ケース/],
+  ['カードケース', /カード\s*ケース|カード入れ|card\s*case/],
+  ['パスケース', /パス\s*ケース|定期入れ/],
+  ['ペンケース', /ペン\s*ケース|筆箱/],
+  ['スマホケース', /スマホ\s*ケース|スマートフォン\s*ケース|iphone\s*ケース/],
+  ['キーホルダー', /キー\s*ホルダ|キーリング/],
+  ['バッグ', /バッグ|鞄|カバン|かばん/],
+  ['ベルト', /ベルト/],
+  ['ストラップ', /ストラップ/],
+  ['修理・リメイク', /修理|リメイク|直して/]
+];
+function summarizeLiveConsult(hist){
+  const said=(hist||[]).filter(h=>h&&h.role==='user'&&h.content).map(h=>String(h.content));
+  if(!said.length) return {itemTitle:'オーダー相談AI（画像のみ）', size:''};
+  let text='';
+  const pick=(words,max)=>{
+    const found=[];
+    words.forEach(([label,re])=>{
+      const m=re.exec(text);
+      if(!m) return;
+      found.push({label,at:m.index});
+      text=text.split(m[0]).join(' ');   // 拾った言葉は消す（「a5スリム」を「a5」でも拾わない・「手帳カバー」を「手帳」でも拾わない）
+    });
+    return found.sort((a,b)=>a.at-b.at).slice(0,max).map(f=>f.label);
+  };
+  const norm=s=>String(s).normalize('NFKC').toLowerCase();
+  // ① 発注票の「アイテム：」の行（AIのまとめ・作品集から来たときのお客様の最初の文）。最後に出たものを使う
+  let sheetItem='';
+  (hist||[]).forEach(h=>{
+    if(!h||!h.content) return;
+    String(h.content).split(/\r?\n/).forEach(line=>{
+      const m=/アイテム\**\s*[:：]\s*(.+)/.exec(line);
+      if(m) sheetItem=m[1].replace(/\*+/g,'').trim();
+    });
+  });
+  if(sheetItem){
+    text=norm(sheetItem);
+    let sizes=pick(LIVE_SIZE_WORDS,3);
+    if(!sizes.length){ text=norm(said.join('\n')); sizes=pick(LIVE_SIZE_WORDS,3); }
+    return {itemTitle:sheetItem.slice(0,60)+'（オーダー相談AI）', size:sizes.join('／')};
+  }
+  // ② 発注票がまだ無いとき：お客様の発言の言葉から
+  text=norm(said.join('\n'));
+  const sizes=pick(LIVE_SIZE_WORDS,3);
+  const items=pick(LIVE_ITEM_WORDS,2);
+  let title;
+  if(items.length){
+    title=items.join('・')+'のご相談（オーダー相談AI）';
+  }else{
+    // ③ 品物の言葉も無いとき：いちばん長い発言の頭。メールアドレスと長い数字（電話番号など）は消す
+    const head=said.map(s=>s.replace(/[^\s@]+@[^\s@]+/g,'').replace(/[\d\-]{9,}/g,'').replace(/\s+/g,' ').trim())
+      .sort((a,b)=>b.length-a.length)[0];
+    title=head ? '「'+head.slice(0,24)+(head.length>24?'…':'')+'」（オーダー相談AI）' : 'オーダー相談AI（AI会話モード）';
+  }
+  return {itemTitle:title, size:sizes.join('／')};
+}
+
 function sendLiveConsultation(){
   if(liveConsultSent || liveConsultSending) return;   // 送信中の連打は無視（二重送信防止・2026-09-30）
   // 2026-08-05: ガイド対話と同様、お名前・連絡先の記入を送信前に必須化
@@ -2132,12 +2216,13 @@ function sendLiveConsultation(){
   const transcript=history.map(h=>(h.role==='user'?'お客様: ':'AI: ')+h.content).join('\n')||'（会話なし・画像のみ）';
   const images=customerImages.map(ci=>({fileName:ci.fileName,label:ci.label,base64:ci.dataUrl.split(',')[1]}));
   const rid=makeSendRid(transcript, images.map(i=>i.fileName));
+  const consultSummary=summarizeLiveConsult(history);   // 品名とサイズ（オーダー進捗の一覧で何の相談か分かるように・2026-12-28）
   liveConsultSending=true;
   showLiveSendChip();                              // ボタンを「⏳ 送信中…」にして押せなくする
   const pending=showSendingMsg(images.length>0);   // 吹き出しでも送信中と分かるようにする
   fetch(ORDER_PROGRESS_GAS_URL,{
     method:'POST',
-    body:JSON.stringify({action:'submitChatOrder',client:name,contact:contact,item:'オーダー相談AI（AI会話モード）',hearingContent:transcript,images,rid})
+    body:JSON.stringify({action:'submitChatOrder',client:name,contact:contact,item:'オーダー相談AI（AI会話モード）',itemTitle:consultSummary.itemTitle,size:consultSummary.size,hearingContent:transcript,images,rid})
   }).then(r=>r.json()).then(res=>{
     removeSendingMsg(pending);
     if(res.ok){
