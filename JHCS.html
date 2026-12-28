@@ -2333,6 +2333,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
   const DL_GAS_URL = 'https://script.google.com/macros/s/AKfycbwphOKe5rGHIQVVCnPUpCrTllRVze7gO27IErbGB0VCrgJ43JxP3bmermCy_Gkhul-w_w/exec';
   const DL_TOKEN_KEY = 'jhcs_dl_token';
   const DL_TYPE_LABELS = { text: '📄 テキスト', pattern: '📐 型紙', cad: '🔧 CADデータ' };
+  const DL_3D_RE = /_立体\.html$/;   // 名前がこの形の資料は、保存させずにページの上へ重ねて開く
   let dlMaterials = null;      // { lessonId: { text:[{name,size}], pattern:[...], cad:[...] } }
   let dlMaterialsError = false;
   let dlPending = null;        // { lessonId, type, fileName }
@@ -2398,8 +2399,10 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     const btns = [];
     ['text', 'pattern', 'cad'].forEach(type => {
       (entry[type] || []).forEach(f => {
-        const multi = entry[type].length > 1;
-        const label = DL_TYPE_LABELS[type] + (multi ? `（${esc(f.name)}）` : '');
+        // 立体（組み立ての絵）は、認証後にこのページの上へ重ねて開く（受講生のみ・2026-12-28 事業主決定）
+        const is3d = DL_3D_RE.test(f.name);
+        const multi = entry[type].filter(x => !DL_3D_RE.test(x.name)).length > 1;
+        const label = is3d ? '🧊 立体で見る（組み立ての順）' : DL_TYPE_LABELS[type] + (multi ? `（${esc(f.name)}）` : '');
         btns.push(`<button class="btn-dl" data-lesson="${escAttr(lessonId)}" data-type="${type}" data-file="${escAttr(f.name)}" onclick="dlBtnClick(this)">${label}</button>`);
       });
     });
@@ -2429,7 +2432,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     if (!dlPending) return;
     const { lessonId, type, fileName, btn } = dlPending;
     const orig = btn ? btn.textContent : '';
-    if (btn) { btn.disabled = true; btn.textContent = 'ダウンロード中…'; }
+    if (btn) { btn.disabled = true; btn.textContent = DL_3D_RE.test(fileName) ? '読み込み中…' : 'ダウンロード中…'; }
     try {
       const data = await dlGasPost({ action: 'download', token, lessonId, type, fileName }, 2);
       if (!data.ok) {
@@ -2444,6 +2447,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       const bin = atob(data.base64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (DL_3D_RE.test(data.fileName)) { show3dOverlay(new TextDecoder('utf-8').decode(bytes)); dlPending = null; return; }
       const blob = new Blob([bytes], { type: data.mimeType || 'application/octet-stream' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -2461,6 +2465,38 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
   }
 
   // ── 認証モーダル ──
+  // 立体（組み立ての絵）を、このページの上に重ねて出す。別ページへは移らない（スマホで戻れなくなるため）。
+  // 中身は受講生認証を通ったときだけ届く。枠の中では、絵を動かす処理だけを許す（sandbox）。
+  function show3dOverlay(html) {
+    close3dOverlay();
+    const ov = document.createElement('div');
+    ov.id = 'dl-3d-overlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#f5f0e8;display:flex;flex-direction:column;';
+    const bar = document.createElement('div');
+    bar.style.cssText = 'flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#1a5fa8;color:#fff;font-size:14px;';
+    const cap = document.createElement('span');
+    cap.textContent = '🧊 立体で見る（受講生専用）';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '✕ 閉じる';
+    x.style.cssText = 'min-height:40px;padding:6px 14px;border:0;border-radius:6px;background:#fff;color:#1a5fa8;font-size:14px;font-weight:700;cursor:pointer;';
+    x.onclick = close3dOverlay;
+    bar.appendChild(cap); bar.appendChild(x);
+    const fr = document.createElement('iframe');
+    fr.setAttribute('sandbox', 'allow-scripts');
+    fr.setAttribute('title', '立体で見る');
+    fr.style.cssText = 'flex:1 1 auto;width:100%;border:0;background:#f5f0e8;';
+    fr.srcdoc = html;
+    ov.appendChild(bar); ov.appendChild(fr);
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+  }
+  function close3dOverlay() {
+    const ov = document.getElementById('dl-3d-overlay');
+    if (ov) ov.remove();
+    document.body.style.overflow = '';
+  }
+
   function openDlModal() {
     document.getElementById('dl-email').value = localStorage.getItem('jhcs_dl_email') || '';
     document.getElementById('dl-name').value = localStorage.getItem('jhcs_dl_name') || '';
