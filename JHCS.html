@@ -2332,6 +2332,29 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
   // ── 講習資料ダウンロード（受講生認証） ──────────────
   const DL_GAS_URL = 'https://script.google.com/macros/s/AKfycbwphOKe5rGHIQVVCnPUpCrTllRVze7gO27IErbGB0VCrgJ43JxP3bmermCy_Gkhul-w_w/exec';
   const DL_TOKEN_KEY = 'jhcs_dl_token';
+  /* 認証の覚え先（2026-12-28 事業主指示「作家のみの話です」「生徒は毎回必要です」）：
+     生徒は今までどおり、タブの中だけ（sessionStorage）に覚える（タブを閉じたら確認コードからやり直し）。
+     作家の端末（管理画面で印を付けた端末＝nsf_ga_optout）だけ、ブラウザ（localStorage）に覚え、タブを閉じても6時間は認証なしで使える。6時間はサーバーの有効時間と同じ。 */
+  const DL_TOKEN_TTL_MS = 6 * 60 * 60 * 1000;
+  function dlIsOwnerDevice() { try { return localStorage.getItem('nsf_ga_optout') === '1'; } catch (e) { return false; } }
+  function dlTokenGet() {
+    try { const t = sessionStorage.getItem(DL_TOKEN_KEY); if (t) return t; } catch (e) {}
+    try {
+      const raw = localStorage.getItem(DL_TOKEN_KEY); if (!raw) return '';
+      const o = JSON.parse(raw);
+      if (dlIsOwnerDevice() && o && o.t && Date.now() - o.at < DL_TOKEN_TTL_MS) return String(o.t);
+      localStorage.removeItem(DL_TOKEN_KEY);   /* 期限切れ・作家の端末でなくなった */
+    } catch (e) {}
+    return '';
+  }
+  function dlTokenSet(token) {
+    try { sessionStorage.setItem(DL_TOKEN_KEY, token); } catch (e) {}
+    if (dlIsOwnerDevice()) { try { localStorage.setItem(DL_TOKEN_KEY, JSON.stringify({ t: token, at: Date.now() })); } catch (e) {} }
+  }
+  function dlTokenClear() {
+    try { sessionStorage.removeItem(DL_TOKEN_KEY); } catch (e) {}
+    try { localStorage.removeItem(DL_TOKEN_KEY); } catch (e) {}
+  }
   const DL_TYPE_LABELS = { text: '📄 テキスト', pattern: '📐 型紙', cad: '🔧 CADデータ' };
   const DL_3D_RE = /_立体\.html$/;   // 名前がこの形の資料は、保存させずにページの上へ重ねて開く
   let dlMaterials = null;      // { lessonId: { text:[{name,size}], pattern:[...], cad:[...] } }
@@ -2422,7 +2445,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
   }
 
   async function startDownload(lessonId, type, fileName, btn) {
-    const token = sessionStorage.getItem(DL_TOKEN_KEY);
+    const token = dlTokenGet();
     dlPending = { lessonId, type, fileName, btn };
     if (!token) { openDlModal(); return; }
     await doDownload(token);
@@ -2437,7 +2460,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       const data = await dlGasPost({ action: 'download', token, lessonId, type, fileName }, 2);
       if (!data.ok) {
         if (data.error === 'token_expired') {
-          sessionStorage.removeItem(DL_TOKEN_KEY);
+          dlTokenClear();
           openDlModal();
           return;
         }
@@ -2559,7 +2582,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     try {
       const data = await dlGasPost({ action: 'verifyCode', email, name, code }, 1);
       if (data.ok) {
-        sessionStorage.setItem(DL_TOKEN_KEY, data.token);
+        dlTokenSet(data.token);
         closeDlModal();
         await doDownload(data.token);
       } else {
