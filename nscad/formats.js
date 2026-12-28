@@ -392,9 +392,20 @@ export function rulerAt(slot, origin) {
   const { lines, texts } = rulerParts(slot), { x, y } = origin;
   return { lines: lines.map(([x1, y1, x2, y2]) => [x1 + x, y1 + y, x2 + x, y2 + y]), texts: texts.map(t => ({ ...t, x: t.x + x, y: t.y + y })) };
 }
+/** PDF で、切らない線を色で見分ける（事業主 2026-12-28「点線や寸法線がカット線と混同しやすい」・決定A）。
+ *  dim＝寸法（寸法の図形と、取り込んだ寸法の層の線・文字）＝灰色／guide＝目安の線（点線・補助の層・目印の層）＝青／hole＝菱目の線＝赤（縫い穴と同じ色）。
+ *  切る線（isMainLine）と、ふつうの文字は null（黒のまま）。on が false なら、いつも null。 */
+export const PDF_KIND_RGB = { dim: '0.48 0.48 0.48', guide: '0.122 0.471 0.784', hole: '1 0 0' };
+export function pdfLineKind(s, on = true) {
+  if (!on || !s) return null;
+  if (s.type === 'dimension' || s.layer === 'lcc-dim') return 'dim';
+  if (s.type === 'text' || s.type === 'fold' || s.type === 'image') return null;
+  if (s.type === 'polyline' && diamondLoopSizes([s]).length > 0) return 'hole';
+  return isMainLine(s) ? null : 'guide';
+}
 /** 文書から PDF（Uint8Array）を返す。用紙 A4/A3（landscape 可）、余白 10mm、STEP 5 の分割と印刷補正を反映。文字は ASCII のみ（それ以外は、textImages＝図形 id → 白黒画像（1ビット）が渡されていれば画像として置き、無ければ警告に数えて省略）。 */
 /** holeDot：0 より大きいと、穴も菱の線も真ん中の●（直径 holeDot mm・塗り）にする（印刷の「縫い穴を点で印刷する」と同じ）。 */
-export function docToPdf(doc, { paper = 'a4', landscape = false, marginMm = 10, overlapMm = 10, includeHoles = true, calibration = null, strokeMm = 0.1, holeDot = 0, textImages = null, printLines = false, mainMm = MAIN_LINE_MM, ruler = false } = {}) {
+export function docToPdf(doc, { paper = 'a4', landscape = false, marginMm = 10, overlapMm = 10, includeHoles = true, calibration = null, strokeMm = 0.1, holeDot = 0, textImages = null, printLines = false, mainMm = MAIN_LINE_MM, ruler = false, lineKinds = false } = {}) {
   const [pw, ph] = landscape ? [...PAPER[paper] || PAPER.a4].reverse() : (PAPER[paper] || PAPER.a4), fx = calibration?.fx || 1, fy = calibration?.fy || 1;
   const pageMm = { w: pw / PT - 2 * marginMm, h: ph / PT - 2 * marginMm };
   const layerShapes = doc.shapes.filter(s => doc.layers.find(l => l.id === s.layer)?.visible), shapes = layerShapes.filter(s => !s.holeLink), holes = includeHoles ? holesOnShapes(doc, layerShapes) : [];
@@ -419,12 +430,13 @@ endstream`) }); }
       return `q 0 0 0 rg ${n(c * Wt)} ${n(sn * Wt)} ${n(-sn * Ht)} ${n(c * Ht)} ${n(ax + c * ox - sn * oy)} ${n(ay + sn * ox + c * oy)} cm /${e.name} Do Q`;
     };
     const pathOps = s => {
+      const kind = pdfLineKind(s, lineKinds && printLines), kc = kind ? PDF_KIND_RGB[kind] : null;   /* lineKinds：切らない線を色で分ける（寸法＝灰色・目安＝青・菱目の線＝赤）。切る線は黒の太線のまま */
       if (holeDot > 0 && s.type === 'polyline') { const dl = diamondLoopSizes([s]); if (dl.length) { const rgb = exportHex(s.color) ? hexToRgb01(exportHex(s.color)) : null; const d = dot(dl[0].x, dl[0].y, holeDot / 2); return rgb ? `${rgb.join(' ')} rg ${d} 0 0 0 rg` : d; } }   /* 菱の線は真ん中の● */
-      if (s.type === 'text') { if (/[^\x20-\x7e]/.test(s.text)) { const im = textImages?.get?.(s.id); if (!im) { skipped++; return ''; } return imageOp(s, im); } return `BT /F1 ${n(s.sizeMm * PT)} Tf 1 0 0 1 ${X(s.x)} ${Y(s.y)} Tm (${s.text.replace(/[\\()]/g, c => '\\' + c)}) Tj ET`; }
-      if (s.type === 'dimension') { const d = dimension({ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }, s.offset); return `${X(d.a.x)} ${Y(d.a.y)} m ${X(d.b.x)} ${Y(d.b.y)} l ${d.ext.map(([p, q]) => `${X(p.x)} ${Y(p.y)} m ${X(q.x)} ${Y(q.y)} l`).join(' ')} S BT /F1 ${n(2.5 * PT)} Tf 1 0 0 1 ${X(d.textPos.x)} ${Y(d.textPos.y)} Tm (${dimTextAscii(s, d).replace(/[\\()]/g, c => '\\' + c)}) Tj ET`; }
+      if (s.type === 'text') { if (/[^\x20-\x7e]/.test(s.text)) { const im = textImages?.get?.(s.id); if (!im) { skipped++; return ''; } return kc ? imageOp(s, im).replace('q 0 0 0 rg ', `q ${kc} rg `) : imageOp(s, im); } const bt = `BT /F1 ${n(s.sizeMm * PT)} Tf 1 0 0 1 ${X(s.x)} ${Y(s.y)} Tm (${s.text.replace(/[\\()]/g, c => '\\' + c)}) Tj ET`; return kc ? `${kc} rg ${bt} 0 0 0 rg` : bt; }
+      if (s.type === 'dimension') { const d = dimension({ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }, s.offset), [kOn, kOff] = kc ? [`${kc} RG ${kc} rg `, ' 0 0 0 RG 0 0 0 rg'] : ['', '']; return kOn + `${X(d.a.x)} ${Y(d.a.y)} m ${X(d.b.x)} ${Y(d.b.y)} l ${d.ext.map(([p, q]) => `${X(p.x)} ${Y(p.y)} m ${X(q.x)} ${Y(q.y)} l`).join(' ')} S BT /F1 ${n(2.5 * PT)} Tf 1 0 0 1 ${X(d.textPos.x)} ${Y(d.textPos.y)} Tm (${dimTextAscii(s, d).replace(/[\\()]/g, c => '\\' + c)}) Tj ET` + kOff; }
       if (s.type === 'fold' || s.type === 'image') return '';
       const pts = flattenShape(s, 0.02); if (pts.length < 2) return '';
-      const rgb = !printLines && exportHex(s.color) ? hexToRgb01(exportHex(s.color)) : null;   /* printLines：実線は黒 */
+      const rgb = kc ? kc.split(' ') : !printLines && exportHex(s.color) ? hexToRgb01(exportHex(s.color)) : null;   /* printLines：実線は黒 */
       const colorOn = (rgb ? `${rgb.join(' ')} RG ` : '') + (printLines && isMainLine(s) ? `${n(mainMm * PT)} w ` : ''), colorOff = (rgb ? ' 0 0 0 RG' : '') + (printLines && isMainLine(s) ? ` ${n(strokeMm * PT)} w` : '');
       const dashOn = s.lineStyle === 'dashed' ? `[${n(3 * PT)} ${n(2 * PT)}] 0 d ` : '', dashOff = s.lineStyle === 'dashed' ? ' [] 0 d' : '';
       return `${colorOn}${dashOn}${X(pts[0].x)} ${Y(pts[0].y)} m ${pts.slice(1).map(p => `${X(p.x)} ${Y(p.y)} l`).join(' ')}${s.closed || s.type === 'circle' ? ' h' : ''} S${dashOff}${colorOff}`;
