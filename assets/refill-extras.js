@@ -28,8 +28,8 @@
       '.nsf-fold>.ctrl-section{border-top:1px dashed #333;margin-top:8px;padding-top:6px}',
       '.nsf-fold .nsf-fold-note{font-size:9px;color:#888;line-height:1.5;margin:0 0 4px}',
       '.nsf-hole-hint{font-size:10px;color:#9a9a9a;line-height:1.6;margin:2px 2px 6px}',
-      '@media (max-width:600px){.nsf-hole-hint{font-size:11px}#nsfPdfShop{margin:0 12px 8px!important;padding:0 2px!important}}',
-      '@media print{#nsfPdfShop{display:none!important}}'
+      '@media (max-width:600px){.nsf-hole-hint{font-size:11px}#nsfPdfShop,#nsfToolGuides{margin:0 12px 8px!important;padding:0 2px!important}}',
+      '@media print{#nsfPdfShop,#nsfToolGuides{display:none!important}}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -625,7 +625,37 @@
     box.insertAdjacentElement('afterend', d);
   }
 
-  function mount() { injectStyle(); fold(); holeRow(); mountBackup(); pwa(); regGate(); usage(); actionBar(); loadMobile(); pdfShop(); }
+  // ── 印刷のあとに使う道具の選び方記事（目利きノート）への案内（2026-12-28） ──
+  // ⛔ リンク先の記事は楽天の広告を含む。「PR」と、運営が同じことの表示を消さない（ステマ規制）。
+  // ⛔ ここに楽天・もしもの広告リンクを直接書かない（もしもに登録した掲載サイトは目利きノート）。
+  const TOOL_GUIDES = [
+    ['techo-punch-erabikata', '穴あけパンチ'],
+    ['punch-ana-hokyo-seal-erabikata', '穴の補強シール'],
+    ['refill-hozon-binder-erabikata', '保存バインダー']
+  ];
+  function toolGuides() {
+    const after = document.getElementById('nsfPdfShop');
+    if (!after || document.getElementById('nsfToolGuides')) return;
+    const d = document.createElement('div');
+    d.id = 'nsfToolGuides';
+    d.style.cssText = after.style.cssText;
+    d.appendChild(document.createTextNode('【PR】印刷のあとに使う道具の選び方：'));
+    TOOL_GUIDES.forEach((g, i) => {
+      if (i) d.appendChild(document.createTextNode('・'));
+      const a = document.createElement('a');
+      a.href = 'https://mekiki-note.com/articles/' + g[0];
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = g[1];
+      a.addEventListener('click', () => sendEvent('guide-' + g[0].replace(/-erabikata$/, '')));   // どの道具が押されたかを数える
+      a.style.cssText = 'color:#7A5540;font-weight:700;';
+      d.appendChild(a);
+    });
+    d.appendChild(document.createTextNode('（N\'s factory が運営する「目利きノート」の記事です。楽天の広告リンクを含みます）'));
+    after.insertAdjacentElement('afterend', d);
+  }
+
+  function mount() { injectStyle(); fold(); holeRow(); mountBackup(); pwa(); regGate(); usage(); actionBar(); loadMobile(); pdfShop(); toolGuides(); }
   // print-adjust.js が DOMContentLoaded で差し込む設定欄を待ってから畳む
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(mount, 0)); else setTimeout(mount, 0);
 })();
