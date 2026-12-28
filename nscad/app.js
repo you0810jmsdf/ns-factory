@@ -15228,5 +15228,13 @@ function bootVisibilityMarks(docu = globalThis.document) {
 }
 function bootOpen5m(docu = globalThis.document) { let hid = false; try { hid = docu?.visibilityState === 'hidden' || docu?.prerendering === true; } catch { /* 画面に出ている扱い */ } countUse(hid ? 'boot_open5m_bg' : 'boot_open5m_fg'); }
 try { bootVisibilityMarks(); setTimeout(() => { try { bootOpen5m(); } catch { /* 数えられなくても止めない */ } }, 300000); } catch { /* 数えられなくても起動は続ける */ }
+/* 2026-12-28 事業主決定A：起動のあと、画面に出て開いているのに、5分の印も「閉じた」も出ない人がいる（起動の直後に固まる・落ちる疑い）。見分けるために、
+   起動して10秒後・60秒後にまだ動いていれば boot_alive10s・boot_alive60s を1回ずつ、画面でエラーが起きたら boot_jserr（処理の失敗）／boot_jsrej（待っていた処理の失敗）を最初の1回だけ数える。
+   固まった・落ちたときは、時間の印が出ない。送るのは短い名前だけ（エラーの文・図面の中身は送らない）。すぐ送る（このあと固まっても届くように）。 */
+const bootErrSeen = { sent: false };
+function bootAliveMark(sec) { countUse('boot_alive' + sec + 's'); try { presenceApi?.flush?.(); } catch { /* 送れなくても止めない */ } }
+function bootErrMark(kind) { if (bootErrSeen.sent) return; bootErrSeen.sent = true; countUse(kind === 'rej' ? 'boot_jsrej' : 'boot_jserr'); try { presenceApi?.flush?.(); } catch { /* 送れなくても止めない */ } }
+try { for (const sec of [10, 60]) setTimeout(() => { try { bootAliveMark(sec); } catch { /* 数えられなくても止めない */ } }, sec * 1000);
+  globalThis.addEventListener?.('error', () => { try { bootErrMark('err'); } catch { /* 止めない */ } }); globalThis.addEventListener?.('unhandledrejection', () => { try { bootErrMark('rej'); } catch { /* 止めない */ } }); } catch { /* 数えられなくても起動は続ける */ }
 try { const bd = globalThis.__ncadBootDone?.(); if (bd) { countUse(bd.ms < 5000 ? 'boot_lt5s' : bd.ms < 20000 ? 'boot_5to20s' : bd.ms < 60000 ? 'boot_20to60s' : 'boot_gt60s'); if (bd.warned) countUse('boot_warned'); } } catch { /* 数えられなくても起動は続ける */ }
 }
