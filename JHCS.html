@@ -2332,28 +2332,41 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
   // ── 講習資料ダウンロード（受講生認証） ──────────────
   const DL_GAS_URL = 'https://script.google.com/macros/s/AKfycbwphOKe5rGHIQVVCnPUpCrTllRVze7gO27IErbGB0VCrgJ43JxP3bmermCy_Gkhul-w_w/exec';
   const DL_TOKEN_KEY = 'jhcs_dl_token';
-  /* 認証の覚え先（2026-12-28 事業主指示「作家のみの話です」「生徒は毎回必要です」）：
+  /* 認証の覚え先（2026-12-28 事業主指示「生徒は毎回必要です」「作家はずっとでいい」）：
      生徒は今までどおり、タブの中だけ（sessionStorage）に覚える（タブを閉じたら確認コードからやり直し）。
-     作家の端末（管理画面で印を付けた端末＝nsf_ga_optout）だけ、ブラウザ（localStorage）に覚え、タブを閉じても6時間は認証なしで使える。6時間はサーバーの有効時間と同じ。 */
+     作家だけ、サーバーが確認コードの成功時に「合い鍵」を返す（作家のメールアドレスかどうかはサーバーが決める。ページには書かない）。
+     合い鍵をもらった端末は、認証と合い鍵をブラウザ（localStorage）に覚え、6時間の認証が切れたら合い鍵で自動的に更新する。 */
+  const DL_OWNER_KEY = 'jhcs_dl_owner_key';
   const DL_TOKEN_TTL_MS = 6 * 60 * 60 * 1000;
-  function dlIsOwnerDevice() { try { return localStorage.getItem('nsf_ga_optout') === '1'; } catch (e) { return false; } }
+  function dlOwnerKeyGet() { try { return localStorage.getItem(DL_OWNER_KEY) || ''; } catch (e) { return ''; } }
   function dlTokenGet() {
     try { const t = sessionStorage.getItem(DL_TOKEN_KEY); if (t) return t; } catch (e) {}
     try {
       const raw = localStorage.getItem(DL_TOKEN_KEY); if (!raw) return '';
       const o = JSON.parse(raw);
-      if (dlIsOwnerDevice() && o && o.t && Date.now() - o.at < DL_TOKEN_TTL_MS) return String(o.t);
-      localStorage.removeItem(DL_TOKEN_KEY);   /* 期限切れ・作家の端末でなくなった */
+      if (dlOwnerKeyGet() && o && o.t && Date.now() - o.at < DL_TOKEN_TTL_MS) return String(o.t);
+      localStorage.removeItem(DL_TOKEN_KEY);   /* 期限切れ・合い鍵のない端末 */
     } catch (e) {}
     return '';
   }
-  function dlTokenSet(token) {
+  function dlTokenSet(token, ownerKey) {
     try { sessionStorage.setItem(DL_TOKEN_KEY, token); } catch (e) {}
-    if (dlIsOwnerDevice()) { try { localStorage.setItem(DL_TOKEN_KEY, JSON.stringify({ t: token, at: Date.now() })); } catch (e) {} }
+    if (ownerKey) { try { localStorage.setItem(DL_OWNER_KEY, ownerKey); } catch (e) {} }
+    if (dlOwnerKeyGet()) { try { localStorage.setItem(DL_TOKEN_KEY, JSON.stringify({ t: token, at: Date.now() })); } catch (e) {} }
   }
   function dlTokenClear() {
     try { sessionStorage.removeItem(DL_TOKEN_KEY); } catch (e) {}
     try { localStorage.removeItem(DL_TOKEN_KEY); } catch (e) {}
+  }
+  /* 合い鍵で認証を更新する。合い鍵が無い端末（生徒）は何もせず空を返す。サーバーに断られた合い鍵は捨てる（通信の失敗では捨てない）。 */
+  async function dlRenewByOwnerKey() {
+    const ownerKey = dlOwnerKeyGet(); if (!ownerKey) return '';
+    try {
+      const data = await dlGasPost({ action: 'renew', ownerKey }, 2);
+      if (data && data.ok && data.token) { dlTokenSet(data.token); return data.token; }
+      if (data && data.error === 'owner_key_invalid') { try { localStorage.removeItem(DL_OWNER_KEY); } catch (e) {} }
+    } catch (e) {}
+    return '';
   }
   const DL_TYPE_LABELS = { text: '📄 テキスト', pattern: '📐 型紙', cad: '🔧 CADデータ' };
   const DL_3D_RE = /_立体\.html$/;   // 名前がこの形の資料は、保存させずにページの上へ重ねて開く
@@ -2445,13 +2458,18 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
   }
 
   async function startDownload(lessonId, type, fileName, btn) {
-    const token = dlTokenGet();
+    let token = dlTokenGet();
     dlPending = { lessonId, type, fileName, btn };
+    if (!token && dlOwnerKeyGet()) {   /* 作家の端末：認証が切れていたら合い鍵で更新してから進む */
+      const orig0 = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = '認証を更新中…'; }
+      token = await dlRenewByOwnerKey();
+      if (btn) { btn.disabled = false; btn.textContent = orig0; }
+    }
     if (!token) { openDlModal(); return; }
     await doDownload(token);
   }
 
-  async function doDownload(token) {
+  async function doDownload(token, renewed) {
     if (!dlPending) return;
     const { lessonId, type, fileName, btn } = dlPending;
     const orig = btn ? btn.textContent : '';
@@ -2461,6 +2479,8 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       if (!data.ok) {
         if (data.error === 'token_expired') {
           dlTokenClear();
+          const fresh = renewed ? '' : await dlRenewByOwnerKey();   /* 作家の端末：合い鍵で1回だけ更新してやり直す */
+          if (fresh) { await doDownload(fresh, true); return; }
           openDlModal();
           return;
         }
@@ -2582,7 +2602,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     try {
       const data = await dlGasPost({ action: 'verifyCode', email, name, code }, 1);
       if (data.ok) {
-        dlTokenSet(data.token);
+        dlTokenSet(data.token, data.ownerKey);
         closeDlModal();
         await doDownload(data.token);
       } else {
