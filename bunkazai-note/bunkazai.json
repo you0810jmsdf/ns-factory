@@ -223435,7 +223435,9 @@
     ]
    },
    "photo": {
-    "kind": "placeholder"
+    "kind": "ai",
+    "src": "../assets/generated/si-1059.jpg",
+    "note": "AIが描いたイメージ図です。実物を写した写真ではありません。"
    },
    "checked": "2026-12-10"
   },
@@ -223488,7 +223490,9 @@
     ]
    },
    "photo": {
-    "kind": "placeholder"
+    "kind": "ai",
+    "src": "../assets/generated/si-1056.jpg",
+    "note": "AIが描いたイメージ図です。実物を写した写真ではありません。"
    },
    "checked": "2026-12-10"
   },
@@ -223541,7 +223545,9 @@
     ]
    },
    "photo": {
-    "kind": "placeholder"
+    "kind": "ai",
+    "src": "../assets/generated/si-1047.jpg",
+    "note": "AIが描いたイメージ図です。実物を写した写真ではありません。"
    },
    "checked": "2026-12-10"
   },
@@ -223594,7 +223600,9 @@
     ]
    },
    "photo": {
-    "kind": "placeholder"
+    "kind": "ai",
+    "src": "../assets/generated/si-1049.jpg",
+    "note": "AIが描いたイメージ図です。実物を写した写真ではありません。"
    },
    "checked": "2026-12-10"
   },
@@ -223647,7 +223655,9 @@
     ]
    },
    "photo": {
-    "kind": "placeholder"
+    "kind": "ai",
+    "src": "../assets/generated/si-1032.jpg",
+    "note": "AIが描いたイメージ図です。実物を写した写真ではありません。"
    },
    "checked": "2026-12-10"
   },
