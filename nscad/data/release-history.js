@@ -2,6 +2,12 @@
 export const DATA_RELEASE_HISTORY = {
   "days": [
     {
+      "date": "2026-12-29",
+      "items": [
+        "最初に開いたとき、見本の型紙（名刺入れ）を出す・初めてか2回目以降かの印（boot_new・boot_ret）を足す"
+      ]
+    },
+    {
       "date": "2026-12-28",
       "items": [
         "起動のあとの印を足す：10秒後・60秒後も動いている（boot_alive10s・boot_alive60s）、画面でエラーが起きた（boot_jserr・boot_jsrej）",
