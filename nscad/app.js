@@ -139,6 +139,10 @@ if (globalThis.__LC_BOOTED) { /* file 互換ブロックが起動済み */ } els
 globalThis.__LC_BOOTED = true;
 
 const $ = id => document.getElementById(id);
+/* 2026-12-29 事業主決定：初めて開いたか、2回目以降かを数える（boot_new／boot_ret・印を残せない端末は boot_nomark）。個人を見分ける番号は作らず、「開いたことがある」の印だけを端末に残す。
+   印を足す前から使っている端末は、起動のたびに残していた記録（起動時間・使っているタブ・目打ちの既定）があれば、2回目以降とみなす。リフィルのページと共通の利用登録（leather-cad.reg）は、N's CAD を開いた証拠にならないので見ない。 */
+const BOOT_SEEN_KEY = 'leather-cad.seen';
+const bootVisit = (() => { try { const ret = [BOOT_SEEN_KEY, 'leather-cad.bootMs', 'leather-cad.activeTab', 'leather-cad.defaultTool.v2'].some(k => localStorage.getItem(k) !== null); localStorage.setItem(BOOT_SEEN_KEY, '1'); return ret ? 'boot_ret' : 'boot_new'; } catch { return 'boot_nomark'; } })();
 let longPressed = false; // ツールボタンを長押ししてヘルプを開いた直後のクリックは無視する
 const canvas = $('canvas'); let ctx = canvas.getContext('2d'), exporting = false, exportColor = false, exportFilter = null, exportStitch = false;   /* exportStitch：PNG の「縫い目を入れて出力」のとき true（書き出しの間だけ） */   /* exportFilter：「選んだ図形だけ出力」のとき { vis, hvis, ids }（描く図形・穴の条件と、選んだ id） */   /* exportColor：書き出し（PNG）のとき、革色・金属の色・糸の色も描く */
 let doc = newDoc(), selected = new Set(), undo = [], redo = [];
@@ -2224,7 +2228,7 @@ let autosaveHadContent = false;   /* このページで、中身のある図面�
 function flushAutosave() {
   if (typeof clearTimeout === 'function') clearTimeout(autosaveTimer); autosaveTimer = 0; if (!autosaveReady || pendingRestore) return;
   const primary = tabIsPrimary(), key = primary ? AUTOSAVE_KEY : AUTOSAVE_SUB_KEY;   /* 副のタブは別の置き場へ（主の自動保存・元に戻す履歴は上書き・削除しない）。以前は副では保存しなかったので、再読み込みで描いた分が消えた */
-  snapshotTab(); const r = packAutosave(tabs.map(tb => ({ name: tb.name, doc: tb.doc, ...(tb.scale && tb.origin ? { view: { scale: tb.scale, cx: (viewW() / 2 - tb.origin.x) / tb.scale, cy: (viewH() / 2 - tb.origin.y) / tb.scale } } : {}) })), activeTab); /* 見ていた位置（画面の中心の図面座標）と倍率も、タブごとに保存する */
+  snapshotTab(); const r = packAutosave(tabs.map(tb => ({ name: tb.name, doc: isSampleTab(tb) ? newDoc() : tb.doc, ...(tb.scale && tb.origin ? { view: { scale: tb.scale, cx: (viewW() / 2 - tb.origin.x) / tb.scale, cy: (viewH() / 2 - tb.origin.y) / tb.scale } } : {}) })), activeTab); /* 見ていた位置（画面の中心の図面座標）と倍率も、タブごとに保存する */
   try {
     if (r.status === 'ok') { autosaveHadContent = true; rotateAutosaveGenerations(localStorage, key); try { localStorage.setItem(key, r.text); } catch (e) { for (const gk of genKeys(key)) { try { localStorage.removeItem(gk); } catch { /* 無視 */ } } localStorage.setItem(key, r.text); } autosaveWarned = false;   /* 世代（10 分以上前の保存）を回してから、本体を保存。容量が足りなければ、世代を捨てて、本体を優先 */ autosaveState = 'ok'; lastAutosaveAt = r.savedAt; lastAutosaveSigs = tabs.map(tb => docSig(JSON.stringify(tb.doc))); scheduleUndoSave(r.savedAt); }   /* 履歴も、主は主の置き場・副は副の置き場へ（scheduleUndoSave が決める） */
     else if (r.status === 'empty') { autosaveState = 'ok'; if (autosaveHadContent) { localStorage.removeItem(key); for (const gk of genKeys(key)) localStorage.removeItem(gk); clearUndoRecord(primary ? undefined : UST_SUB_KEY).catch(() => {}); } }   /* 空にしたのが、このページで描いた図面のときだけ、保存も履歴も消す。起動直後に、前回の続きが読めずに空の図面だったときは、消さない（更新で、自動保存と「元に戻す」の履歴が、空の図面の保存で消された・2026-11-07） */   /* 副は、副の置き場だけ消す（主の履歴・ファイルの行き先は残す） */
@@ -2332,7 +2336,7 @@ function restoreAutosave() {
   info.sigs = info.tabs.map(tb => docSig(JSON.stringify(tb.doc)));   /* 図面を整える（migrateDoc など）前の中身の署名：保管した履歴と照らす */
   if (info.key === AUTOSAVE_SUB_KEY && !info.generation) { try { localStorage.removeItem(AUTOSAVE_SUB_KEY); } catch { /* 無視 */ } }   /* 副の保存は、戻したら片付ける（主の保存は、次の自動保存が上書きする） */
   const nextUp = readRestoreCandidates(restoreKeysNow().filter(k => k !== info.key))[0] || null;   /* 主の保存と副の保存の両方があったときの、もう一方（復元のあとの自動保存が上書きする前に読んでおく） */
-  const empty = tabs.every(tb => !tb.doc.shapes.length), base = empty ? 0 : tabs.length; if (empty) tabs.length = 0;   /* 空の図面なら置き換え・描き始めていれば新しいタブで足す */
+  const empty = tabs.every(tb => !tb.doc.shapes.length || isSampleTab(tb)), base = empty ? 0 : tabs.length; if (empty) tabs.length = 0;   /* 空の図面なら置き換え・描き始めていれば新しいタブで足す */
   for (const tb of info.tabs) tabs.push({ name: tb.name, doc: (() => { const m = withDefaultTool(migrateDoc(tb.doc)); healDoc(m); dropDetachedFills(m); return m; })(), undo: [], redo: [], selected: new Set(), activeLayer: 'pattern', dirty: true, ...(tb.view ? { scale: tb.view.scale, origin: { x: viewW() / 2 - tb.view.cx * tb.view.scale, y: viewH() / 2 - tb.view.cy * tb.view.scale } } : {}) });   /* 保存に見ていた位置があれば、そのタブの表示（倍率・位置）に戻す */
   if (!featureLocked() && info.tabs.some(tb => tb.doc.threeViewSheet)) { $('quadView').checked = true; if ($('threeView')) $('threeView').checked = false; }
   activeTab = -1; switchTab(base + info.active); if (!info.tabs[info.active].view) fit(); /* 見ていた位置が保存に無い古いデータだけ、全体表示 */ $('hint').textContent = t('restored'); noticeGaps(); undoAttaching = true; const attached = Promise.all([attachSavedUndo(info, base), attachSavedFiles(info, base)]); flushAutosave(); attached.then(() => { if (lastAutosaveAt) scheduleUndoSave(lastAutosaveAt); }); /* 復元しただけで閉じても、次の起動で履歴・行き先が合うよう、新しい時刻で保管し直す */
@@ -2395,17 +2399,56 @@ function offerPcHint() {
  *  窓（モーダル）にはしない（11-30 事業主決定A「最初に開いたとき窓は出さない」）。選べるのは3つ（2026-12-20 から）：見本の型紙（型紙・図形ライブラリ）／白紙から描く／保存した図面を開く。
  *  何かボタンを押す・図面を触る・× を押すと閉じ、次からは出さない（leather-cad.startDone）。図面に図形があるときは出さない。数えるのはボタンの名前だけ（startLib など・全ボタン共通の数え）。 */
 const START_KEY = 'leather-cad.startDone';
-function startEntryDone() { const box = $('startEntry'); if (!box || box.hidden) return; box.hidden = true; try { localStorage.setItem(START_KEY, '1'); } catch { /* 省略 */ } }
+function startEntryDone() { const box = $('startEntry'); if (!box || box.hidden) return; box.hidden = true; if (box.dataset?.hint) { delete box.dataset.hint; if ($('tourHint')) $('tourHint').hidden = tourIsDone(); } try { localStorage.setItem(START_KEY, '1'); } catch { /* 省略 */ } }
+/** 最初に開いたとき：白紙ではなく、完成した見本（名刺入れ）を図面に出しておく（2026-12-29 事業主決定：開いた人の約4割が、何も操作せずに閉じていた）。
+ *  まだ触っていない見本（tab.sample）は、自動保存・前回の続きに入れない。編集したら、ふつうの図面として扱う。前回の続きがあるとき・副のタブ・2回目以降（startDone）は出さない。
+ *  寸法（mm）：前102×54・後ろ102×66・縫い線は端から3・縫い穴はピッチ4（横24・縦12の等分で、前後の穴の数と間隔がそろう）。 */
+const isSampleTab = tab => !!tab?.sample && !tab.dirty && !(tab === tabs[activeTab] ? undo : tab.undo)?.length;
+function sampleDoc(base, en) {
+  const d = newDoc(); d.tools = base.tools; let tool = d.tools.find(x => x.id === 'diamond-4-2'); if (!tool) { tool = defaultTools().find(x => x.id === 'diamond-4-2'); d.tools = [...d.tools, tool]; }
+  const dims = ensureDimLayer(d).id, W = 102, E = 3, R = 3, P = 4, NX = 24, NY = 12, slant = slantOffsets(tool)[0]; let n = 0; const add = s => { const id = 's' + (++n); d.shapes.push({ id, layer: 'pattern', ...s }); return id; };
+  const piece = (x, y, H, name, k) => {
+    const g = { groupId: 'sample' + k }, r = x + W, b = y + H, line = (x1, y1, x2, y2) => add({ type: 'line', x1, y1, x2, y2, ...g }), arc = (cx, cy, startDeg, endDeg) => add({ type: 'arc', cx, cy, r: R, startDeg, endDeg, ...g });
+    line(x + R, y, r - R, y); arc(r - R, y + R, 270, 360); line(r, y + R, r, b - R); arc(r - R, b - R, 0, 90); line(r - R, b, x + R, b); arc(x + R, b - R, 90, 180); line(x, b - R, x, y + R); arc(x + R, y + R, 180, 270);
+    const x0 = x + E, x1 = r - E, yb = b - E, yt = yb - NY * P, sid = add({ type: 'polyline', closed: false, layer: 'guide', lineStyle: 'dashed', points: [{ x: x0, y: yt }, { x: x0, y: yb }, { x: x1, y: yb }, { x: x1, y: yt }], ...g }), pid = 'p' + k, N = NY * 2 + NX;
+    d.paths.push({ id: pid, shapeIds: [sid], reversed: false, closed: false, mark: 'tool', segments: [{ from: 0, to: N * P, toolId: tool.id, pitch: P, mode: 'fixed' }] });
+    for (let i = 0; i <= N; i++) { const at = i <= NY ? { x: x0, y: yt + i * P, a: 90 } : i <= NY + NX ? { x: x0 + (i - NY) * P, y: yb, a: 0 } : { x: x1, y: yb - (i - NY - NX) * P, a: -90 }, a = i === NY ? 45 : i === NY + NX ? -45 : at.a; d.holes.push({ id: 'h' + k + '_' + i, pathId: pid, s: i * P, x: at.x, y: at.y, angleDeg: a + slant, toolId: tool.id, mark: 'tool' }); }
+    add({ type: 'text', x: x + 14, y: y + 26, text: name, sizeMm: 5, angleDeg: 0, ...g }); add({ type: 'dimension', layer: dims, x1: x, y1: y, x2: x, y2: b, offset: k === 1 ? -6 : 6, ...(k === 2 ? { x1: r, x2: r } : {}) });
+  };
+  piece(20, 20, 66, en ? 'Card case: back' : '名刺入れ：後ろ', 1); piece(136, 32, 54, en ? 'Card case: front' : '名刺入れ：前', 2); add({ type: 'dimension', layer: dims, x1: 20, y1: 86, x2: 20 + W, y2: 86, offset: -6 });
+  return validateDoc(d) ? d : null;
+}
+/** 触っていない見本を片付けて、白紙に戻す。編集した見本・ふつうの図面には何もしない。 */
+function clearSample() {
+  const tab = tabs[activeTab]; if (!isSampleTab(tab)) return; cancel(); delete tab.sample;
+  doc = newDoc(); doc.tools = loadTools(); undo = []; redo = []; selected = new Set(); activeLayer = 'pattern'; manualNext = null; nodeSel = null; pairLines = []; snapshotTab(); refreshTools(); renderLayers(); renderSeams(); rebuildSnaps(); fit(); renderTabs();
+}
+/** 見本を図面に出し、案内の箱を下へ寄せる。箱・左上の操作説明・スマホの案内に、型紙が隠れない位置と大きさにする。 */
+function showSample(box) {
+  const tab = tabs[activeTab], d = sampleDoc(doc, document.documentElement.lang === 'en'); if (!tab || !d) return false;
+  doc = d; tab.sample = true; snapshotTab(); refreshTools(); renderLayers(); rebuildSnaps();
+  Object.assign(box.style, { top: 'auto', bottom: '60px', transform: 'translateX(-50%)', flexDirection: 'row', flexWrap: 'wrap', width: 'min(560px,calc(100% - 24px))' }); box.firstElementChild.style.flex = '1 1 100%'; for (const id of ['startTry', 'startLib', 'startBlank', 'startOpen']) if ($(id)) $(id).style.flex = '1 1 45%';
+  $('startTitle').dataset.i18n = 'startSampleTitle'; $('startTitle').textContent = t('startSampleTitle'); $('startTry').hidden = false; $('startLib').dataset.i18n = 'startLibOther'; $('startLib').textContent = t('startLibOther');
+  if (canvas.getBoundingClientRect().width < 600) { box.style.bottom = '10px'; $('startLib').hidden = true; $('startOpen').hidden = true; if ($('tourHint') && !$('tourHint').hidden) { $('tourHint').hidden = true; box.dataset.hint = '1'; } }   /* スマホは見本が見えるよう、選ぶのを2つに絞り、「使い方を見る」は箱を閉じてから出す（ほかの見本・開くは、上と右クリックのメニューにある） */
+  return true;
+}
+function fitSample(box) {
+  const b = bboxOfDoc(doc), c = canvas.getBoundingClientRect(), q = box.getBoundingClientRect(), tip = $('modHelp')?.getBoundingClientRect?.(), pc = $('pcHint'), wide = c.width >= 900;
+  const left = wide && tip?.width ? tip.right - c.left + 20 : 24, top = pc && !pc.hidden ? pc.getBoundingClientRect().bottom - c.top + 10 : 50, right = c.width - 24, bottom = q.top - c.top - 14, pad = 12; if (!b || bottom - top < 60) return;
+  scale = Math.max(0.1, Math.min((right - left) / (b.maxX - b.minX + pad * 2), (bottom - top) / (b.maxY - b.minY + pad * 2))); origin = { x: (left + right) / 2 - (b.minX + b.maxX) / 2 * scale, y: (top + bottom) / 2 - (b.minY + b.maxY) / 2 * scale }; draw();
+}
 function offerStartEntry() {
   const box = $('startEntry'); if (!box) return; let done = false; try { done = localStorage.getItem(START_KEY) === '1'; } catch { /* 読めなければ出す */ }
   box.hidden = done || (doc?.shapes?.length || 0) > 0;
+  let sample = false; if (!box.hidden && !pendingRestore && tabIsPrimary()) { try { sample = showSample(box); } catch { /* 見本を出せなくても、これまでどおり白紙で始める */ } }
   const pick = (id, fn) => { if ($(id)) $(id).onclick = () => { startEntryDone(); fn(); }; };
+  pick('startTry', () => { setMode('select'); $('hint').textContent = t('startTryHint'); });   /* 見本をそのまま使う */
   const openCard = c => { if (!c) return; for (const o of ctxCardList()) if (o.dataset?.win !== '1') o.open = o === c; revealCard(c); c.scrollIntoView?.({ block: 'start' }); };   /* 右クリックメニューの項目と同じ開き方（分類のタブを切り替えてから、そのカードだけ開く）。openSidePanel だけだと、分類が違うときに中身が空に見えた（12-04 公開版で発見） */
-  pick('startLib', () => openCard($('libCard')));
-  pick('startBlank', () => {});
-  pick('startOpen', () => $('open').click());   /* 保存した図面を開く（最近のファイルの一覧も出る）。2026-12-20：選ぶのは3つだけに（7日で、見本10・寸法で自動1・白紙0・使い方0。迷わせる数を減らす） */
+  pick('startLib', () => { clearSample(); openCard($('libCard')); });
+  pick('startBlank', clearSample);
+  pick('startOpen', () => { clearSample(); $('open').click(); });   /* 保存した図面を開く（最近のファイルの一覧も出る）。2026-12-20：選ぶのは3つだけに（7日で、見本10・寸法で自動1・白紙0・使い方0。迷わせる数を減らす） */
   pick('startClose', () => {});
-  placePcHint();
+  placePcHint(); if (sample) { box.style.marginTop = ''; try { fitSample(box); } catch { fit(); } }
 }
 function showTour(force = false) {
   if (!force && tourIsDone()) return; let i = 0; const N = 3;
@@ -15236,5 +15279,6 @@ function bootAliveMark(sec) { countUse('boot_alive' + sec + 's'); try { presence
 function bootErrMark(kind) { if (bootErrSeen.sent) return; bootErrSeen.sent = true; countUse(kind === 'rej' ? 'boot_jsrej' : 'boot_jserr'); try { presenceApi?.flush?.(); } catch { /* 送れなくても止めない */ } }
 try { for (const sec of [10, 60]) setTimeout(() => { try { bootAliveMark(sec); } catch { /* 数えられなくても止めない */ } }, sec * 1000);
   globalThis.addEventListener?.('error', () => { try { bootErrMark('err'); } catch { /* 止めない */ } }); globalThis.addEventListener?.('unhandledrejection', () => { try { bootErrMark('rej'); } catch { /* 止めない */ } }); } catch { /* 数えられなくても起動は続ける */ }
+try { countUse(bootVisit); } catch { /* 数えられなくても起動は続ける */ }
 try { const bd = globalThis.__ncadBootDone?.(); if (bd) { countUse(bd.ms < 5000 ? 'boot_lt5s' : bd.ms < 20000 ? 'boot_5to20s' : bd.ms < 60000 ? 'boot_20to60s' : 'boot_gt60s'); if (bd.warned) countUse('boot_warned'); } } catch { /* 数えられなくても起動は続ける */ }
 }
