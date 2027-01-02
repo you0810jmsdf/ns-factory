@@ -1,6 +1,6 @@
 // 他ソフト連携：Leathercraft CAD（第三者製）と Beam Studio（FLUX）向けの書き出しプリセットと取り込み補助。純粋関数のみ。
 import { bboxOfDoc, bboxOf, holeAppearance, offsetShape, distance, distToShape, projectOnPath, chainShapes, ownHolePathIds, holeIsOwn } from './geometry.js';
-import { shapeToSvgD, docToDxfR12, beamFixWrap } from './formats.js';
+import { shapeToSvgD, docToDxfR12, beamFixWrap, holesOnShapes } from './formats.js';
 
 const fmt3 = n => (Math.round(n * 1000) / 1000).toString();
 const escX = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,7 +13,7 @@ export function beamStudioSvg(doc, { kerfMm = 0.15, includeHoles = true, cutLaye
   const cut = doc.shapes.filter(s => visible(s) && (cutLayerIds.includes(s.layer) || (s.hwHole && s.layer === 'hardware')) && !['text', 'dimension', 'fold'].includes(s.type));
   const engFills = (doc.fills || []).filter(f => engraveLayerIds.includes(f.layer) && (f.points || []).length >= 3), filled = new Set(engFills.flatMap(f => f.ids || []));   /* 刻印の層の領域の塗り（ラックの前面のロゴ・2026-12-05 事業主決定A）：囲む線を1本ずつ塗ると、フクロウの目や文字の穴まで塗りつぶすので、塗りの外形と穴を1本の evenodd で出す */
   const engrave = doc.shapes.filter(s => !filled.has(s.id) && visible(s) && (engraveLayerIds.includes(s.layer) || (s.type === 'text' && !cutLayerIds.includes(s.layer) && s.layer !== 'guide' && s.layer !== 'hardware')) && s.type !== 'fold' && s.type !== 'dimension');
-  const holes = holesOnCut(doc, cut, includeHoles);
+  const holes = doc.outHolesOnly ? (includeHoles ? holesOnShapes(doc, []) : []) : holesOnCut(doc, cut, includeHoles);   /* 菱目だけを選んでの出力は、選んだ穴だけ（線に乗っているかは見ない・2027-01-02） */
   const kerfed = cut.map(s => (kerfMm > 0 && !s.chained && !s.noKerf && (s.closed || s.type === 'circle')) ? (offsetShape(s, kerfMm / 2) || s) : s);   /* noKerf＝作るときに Kerf を補正済みの外形（あられ組木箱の板・2026-12-05）：ずらさない。chained＝書き出しのときに1本にまとめた線：今までどおり、外側へずらさない（まとめる前は、ばらの線でずらしていなかった。寸法を変えない） */
   const engraveAll = [...engrave, ...doc.shapes.filter(s => filled.has(s.id))], all = [...kerfed, ...engraveAll], b = bboxOfDoc({ ...doc, shapes: all.length ? all : cut, holes }) || { minX: 0, minY: 0, maxX: 10, maxY: 10 };
   const x0 = b.minX - 1, y0 = b.minY - 1, w = b.maxX - b.minX + 2, h = b.maxY - b.minY + 2;
