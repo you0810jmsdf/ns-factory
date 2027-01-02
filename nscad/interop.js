@@ -88,23 +88,43 @@ export function makeNextId() {
   return (list, prefix) => { let c = cache.get(list); if (!c) { c = { ids: new Set(list.map(x => x.id)), n: {} }; cache.set(list, c); } let n = c.n[prefix] || 1; while (c.ids.has(prefix + n)) n++; c.n[prefix] = n + 1; const id = prefix + n; c.ids.add(id); return id; };
 }
 
-/** 穴候補を最寄りの図形（1.5mm 以内）の経路に取り付ける。必要なら経路と工具を作る。戻り値 {attached, orphan}。文書を直接変更する。 */
-export function attachHoles(doc, candidates, { maxDistMm = 1.5, freshId } = {}) {
+/** 穴候補を、書いてある順のまま列に分ける。次の穴まで 12mm より遠い・列の間隔の 2.5 倍より遠い所で切る。 */
+function holeRuns(candidates) {
+  const runs = []; let run = null, gaps = [];
+  for (const c of candidates) {
+    const prev = run?.at(-1), gap = prev ? distance(prev, c) : 0, mid = gaps.length >= 2 ? [...gaps].sort((a, b) => a - b)[gaps.length >> 1] : 0;
+    if (!run || gap > 12 || (mid && gap > mid * 2.5)) { run = [c]; gaps = []; runs.push(run); } else { run.push(c); gaps.push(gap); }
+  }
+  return runs;
+}
+/** 穴候補を最寄りの図形（1.5mm 以内）の経路に取り付ける。必要なら経路と工具を作る。戻り値 {attached, orphan}。文書を直接変更する。
+ *  linkFar＝線から離れた穴も捨てない：列ごとに、見えない補助の線（holeLink・.lcc の取り込みと同じ）を作って付ける（事業主 2027-01-02「全部、菱目がない」）。 */
+export function attachHoles(doc, candidates, { maxDistMm = 1.5, freshId, linkFar = false } = {}) {
   const next = freshId || makeNextId();
   let attached = 0, orphan = 0;
-  const stitchable = s => !['text', 'dimension', 'fold'].includes(s.type);
-  for (const c of candidates) {
-    const hit = doc.shapes.filter(stitchable).reduce((best, s) => { const d = distToShape(s, c); return d < (best ? best.d : maxDistMm) ? { s, d } : best; }, null);
-    if (!hit) { orphan++; continue; }
-    let path = doc.paths.find(p => p.shapeIds.includes(hit.s.id));
-    if (!path) { const chain = chainShapes([hit.s])[0]; path = { id: next(doc.paths, 'p'), shapeIds: chain.shapeIds, reversed: false, closed: chain.closed, segments: [], mark: 'tool' }; doc.paths.push(path); }
-    const route = chainShapes(path.shapeIds.map(id => doc.shapes.find(s => s.id === id)))[0]; if (!route) { orphan++; continue; }
-    const kind = c.kind === 'circle' ? 'round' : 'diamond', w = Math.max(0.2, c.width), h = Math.max(0.1, c.height);
+  const stitchable = s => !['text', 'dimension', 'fold'].includes(s.type) && !s.holeLink, boxes = new Map();
+  const nearest = c => { let best = null; for (const s of doc.shapes) { if (!stitchable(s)) continue; let b = boxes.get(s); if (!b) { b = bboxOf(s); boxes.set(s, b); } if (b && (c.x < b.minX - maxDistMm || c.x > b.maxX + maxDistMm || c.y < b.minY - maxDistMm || c.y > b.maxY + maxDistMm)) continue; const d = distToShape(s, c); if (d < (best ? best.d : maxDistMm)) best = { s, d }; } return best?.s || null; };
+  const routes = new Map(), routeOf = path => { if (!routes.has(path.id)) routes.set(path.id, chainShapes(path.shapeIds.map(id => doc.shapes.find(s => s.id === id)))[0] || null); return routes.get(path.id); };
+  const pathOf = shape => { let path = doc.paths.find(p => p.shapeIds.includes(shape.id)); if (!path) { const chain = chainShapes([shape])[0]; path = { id: next(doc.paths, 'p'), shapeIds: chain.shapeIds, reversed: false, closed: chain.closed, segments: [], mark: 'tool' }; doc.paths.push(path); } return path; };
+  const toolOf = c => {
+    const kind = c.kind === 'circle' ? 'round' : 'diamond', w = Math.max(0.2, Math.round(c.width * 100) / 100), h = Math.max(0.1, Math.round(c.height * 100) / 100);   /* 0.01mm に丸める：書き出しの丸めの差で、同じ大きさの工具を増やさない */
     let tool = doc.tools.find(t => t.id.startsWith('imported-') && t.kind === kind && Math.abs(t.holeW - w) < 1e-6 && Math.abs(t.holeH - h) < 1e-6);
     if (!tool) { tool = { id: next(doc.tools, 'imported-'), name: 'imported ' + kind, kind, pitch: 4, teeth: 1, holeW: w, holeH: h, holeD: w, angleDeg: 0, mark: 'tool' }; doc.tools.push(tool); }
-    const q = projectOnPath({ ...route, reversed: path.reversed }, c);
-    doc.holes.push({ id: next(doc.holes, 'h'), pathId: path.id, s: q.s, x: c.x, y: c.y, angleDeg: c.angleDeg, toolId: tool.id, mark: c.kind === 'dot' ? 'dot' : 'tool' });
+    return tool;
+  };
+  const place = (c, shape, own) => {
+    const path = pathOf(shape), route = routeOf(path); if (!route) { orphan++; return; }
+    const tool = toolOf(c), q = projectOnPath({ ...route, reversed: path.reversed }, c);
+    doc.holes.push({ ...(own ? { ownVisible: true } : {}), id: next(doc.holes, 'h'), pathId: path.id, s: q.s, x: c.x, y: c.y, angleDeg: c.angleDeg, toolId: tool.id, mark: c.kind === 'dot' ? 'dot' : 'tool' });
     attached++;
+  };
+  for (const run of linkFar ? holeRuns(candidates) : candidates.map(c => [c])) {
+    const hits = run.map(nearest);
+    if (!linkFar || hits.every(Boolean)) { run.forEach((c, i) => { if (hits[i]) place(c, hits[i]); else orphan++; }); continue; }
+    /* 列の中に、線から離れた穴がある：列を分けずに、列ごと補助の線に付ける。1個だけの穴は、その場に短い補助の線を作る */
+    const points = run.length > 1 ? run.map(c => ({ x: c.x, y: c.y })) : [{ x: run[0].x - 0.25, y: run[0].y }, { x: run[0].x + 0.25, y: run[0].y }];
+    const link = { id: next(doc.shapes, 's'), layer: (doc.layers.find(l => l.id === 'guide') || doc.layers[0]).id, type: 'polyline', holeLink: true, closed: false, points };
+    doc.shapes.push(link); for (const c of run) place(c, link, true);
   }
   return { attached, orphan };
 }

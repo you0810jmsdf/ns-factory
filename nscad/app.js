@@ -5213,7 +5213,7 @@ function importVector(rawShapes, layersFrom, { recover = true } = {}) {
   const res = importShapes(shapes, { layersFrom: layersFrom.filter(l => !/^(LineType_\d+|Stitch_Holes|0)$/i.test(l)).concat([...new Set(shapes.map(s => s.layer))].filter(l => !known.has(l))) });
   if (lc.holeCandidates.length) {
     let result = { attached: 0, orphan: 0 };
-    commit(() => { result = attachHoles(doc, lc.holeCandidates, { freshId }); });
+    commit(() => { const had = new Set(doc.shapes.map(s => s.id)); result = attachHoles(doc, lc.holeCandidates, { freshId, linkFar: true }); for (const s of doc.shapes) if (!had.has(s.id)) selected.add(s.id); });   /* 補助の線も選んだ状態に入れる：読み込んですぐ動かしたとき、縫い穴が置いていかれない */
     refreshTools(); $('hint').textContent += ' ' + t('holesRestored', { n: result.attached, o: result.orphan }); res.holes = result.attached;
   }
   return res;
@@ -11010,8 +11010,8 @@ function selectedLineHoleStats() {
 /** 選んだ範囲の菱目・丸目の数 { diamond, round }。選んだ穴と、選んだ線に乗った穴を、重ねずに数える（事業主 2027-01-02「選択している範囲の菱目の数を画面下に表示させて」：菱目だけを囲んで選ぶと、数が出なかった）。
  *  near＝線の近くか（selectedLineHoleStats の near）。線が多くて長さを出さないとき（60本超）は、選んだ線の経路の穴で数える。 */
 function selectedHoleCounts(near) {
-  const paths = near ? null : new Set(doc.paths.filter(p => p.shapeIds.some(id => selected.has(id))).map(p => p.id)), out = { diamond: 0, round: 0 };
-  for (const h of doc.holes) { if (!holeVisible(h) || !(selected.has(h.id) || (near ? near(h) : paths.has(h.pathId)))) continue; out[holeAppearance(h, doc)?.kind === 'circle' ? 'round' : 'diamond']++; }
+  const paths = near ? null : new Set(doc.paths.filter(p => p.shapeIds.some(id => selected.has(id))).map(p => p.id)), out = { diamond: 0, round: 0 }, links = new Set(doc.shapes.filter(s => s.holeLink && selected.has(s.id)).map(s => s.id)), linked = new Set(links.size ? doc.paths.filter(p => p.shapeIds.some(id => links.has(id))).map(p => p.id) : []);   /* 読み込んだ縫い穴は、見えない補助の線に付いている：その線が選ばれていれば数える */
+  for (const h of doc.holes) { if (!holeVisible(h) || !(selected.has(h.id) || linked.has(h.pathId) || (near ? near(h) : paths.has(h.pathId)))) continue; out[holeAppearance(h, doc)?.kind === 'circle' ? 'round' : 'diamond']++; }
   return out;
 }
 function selectedCountText() {
