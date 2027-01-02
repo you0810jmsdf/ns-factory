@@ -6902,9 +6902,10 @@ function mcpAfterChange() {
   syncAiSaveBar();
 }
 /** 「AI が描いた図面がまだ保存されていません［保存する］」の帯。AI の道具で変わった図面タブが、未保存（dirty）のあいだ、または保存を頼まれて保存できなかったあいだ出す。保存が済む・タブが閉じる・ファイルを開き直すと消える。 */
+function aiSaveTarget() { const cur = tabs[activeTab]; return aiUnsavedTabs.has(cur) ? cur : [...aiUnsavedTabs.keys()].find(tb => tabs.includes(tb)) || null; }   /* 帯の「保存する」が保存する図面タブ：見ているタブが未保存ならそれ、ちがえば、いちばん前に AI が変えたタブ */
 function syncAiSaveBar() {
   for (const [tb, st] of [...aiUnsavedTabs]) if (!tabs.includes(tb) || (!tb.dirty && !st.asked)) aiUnsavedTabs.delete(tb);
-  const bar = $('aiSaveBar'); if (!bar) return; const show = aiUnsavedTabs.size > 0; bar.hidden = !show; if (!show) return;
+  const bar = $('aiSaveBar'); if (!bar) return; const show = aiUnsavedTabs.size > 0; bar.hidden = !show; if (!show) return; $('aiSaveBarText').textContent = t('mcpSaveBarName', { name: aiSaveTarget()?.name ?? '' });   /* どの図面のことか、名前を出す */
   const above = ['multiTabBar', 'autosaveBar', 'rejectBar'].filter(id => $(id) && !$(id).hidden).length; bar.style.top = (52 + 60 * above) + 'px';   /* ほかの警告の帯と重ならないよう下げる */
 }
 /** AI アプリからの道具の呼び出し1件。返事は MCP の道具の結果（content・isError）。図面を変えたら、元に戻すが1回で戻る（変更ごとに1回の commit）。 */
@@ -15101,7 +15102,7 @@ $('gRedo').onclick = () => { $('gTitleIn').value = galleryAuto.title; $('gDesc')
 $('gClose').onclick = () => $('galleryDialog').close();
 $('gConsent').addEventListener('change', gallerySync); $('gSubmit').onclick = submitGallery;
 $('autosaveBarSave').onclick = () => save();
-$('aiSaveBarBtn').onclick = () => save();   /* 本人のクリックなので、ファイルの選択・書き込みの許可の窓を出せる */
+$('aiSaveBarBtn').onclick = () => { const tb = aiSaveTarget(); if (tb && tb !== tabs[activeTab]) switchTab(tabs.indexOf(tb)); return save(); };   /* 帯が指している図面のタブへ移ってから保存する（事業主 2027-01-02「保存するのボタンを押しても保存できない」：別のタブを見ていると、見ているほうだけを保存して帯が残った）。本人のクリックなので、ファイルの選択・書き込みの許可の窓を出せる */
 $('pitchFixBtn').onclick = () => { countUse('pitch_fix'); fixPitchOffs(); }; $('pitchFixClose').onclick = () => { pitchBarSkip = { doc, n: findPitchOffs().filter(m => m.kind === 'off').length }; $('pitchFixBar').hidden = true; };
 $('gapFixBtn').onclick = () => { countUse('gap_fix'); fixAllGaps(); }; $('gapFixOk').onclick = () => { countUse('gap_ok'); ignoreAllGaps(); }; $('gapFixClose').onclick = () => { gapFixSkip = { doc, n: gapFixCache.n }; $('gapFixBar').hidden = true; };   /* 歯抜けの帯（事業主 2026-11-08） */
 $('hiddenLeftBtn').onclick = () => { countUse('hidden_left'); moveHiddenLeft(); }; $('hiddenLeftClose').onclick = leaveHiddenLeft;   /* 動かなかった隠れた線の帯（事業主 2026-11-08） */   /* 橙を直す帯（事業主 2026-11-07） */
