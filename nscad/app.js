@@ -11002,8 +11002,19 @@ function selectedLineHoleStats() {
   if (!lines.length || lines.length > 60) return null;
   let len = 0; for (const s of lines) { let l = NaN; try { l = arcLength(s); } catch { l = NaN; } if (Number.isFinite(l)) { len += l; withLen.push(s); } }
   if (!withLen.length) return null;
-  const nearLine = nearShapeFn(withLen, 0.3, distTo), holes = doc.holes.filter(h => holeVisible(h) && nearLine(h)).length;
-  return { len, holes };
+  return { len, near: nearShapeFn(withLen, 0.3, distTo) };
+}
+/** 選んだ範囲の菱目・丸目の数 { diamond, round }。選んだ穴と、選んだ線に乗った穴を、重ねずに数える（事業主 2027-01-02「選択している範囲の菱目の数を画面下に表示させて」：菱目だけを囲んで選ぶと、数が出なかった）。
+ *  near＝線の近くか（selectedLineHoleStats の near）。線が多くて長さを出さないとき（60本超）は、選んだ線の経路の穴で数える。 */
+function selectedHoleCounts(near) {
+  const paths = near ? null : new Set(doc.paths.filter(p => p.shapeIds.some(id => selected.has(id))).map(p => p.id)), out = { diamond: 0, round: 0 };
+  for (const h of doc.holes) { if (!holeVisible(h) || !(selected.has(h.id) || (near ? near(h) : paths.has(h.pathId)))) continue; out[holeAppearance(h, doc)?.kind === 'circle' ? 'round' : 'diamond']++; }
+  return out;
+}
+function selectedCountText() {
+  if (!selected.size) return '';
+  const st = selectedLineHoleStats(), n = selectedHoleCounts(st?.near);
+  return (st ? t('countLine', { len: st.len.toFixed(2) }) : '') + (n.diamond || (st && !n.round) ? t('countHoles', { n: n.diamond }) : '') + (n.round ? t('countRounds', { n: n.round }) : '');
 }
 /** 左の「情報」パネル：選んだ図形の「線の色」「線種」「レイヤー」だけ（事業主 2026-10-26「欲しいのは線の色とレイヤーと線種の編集のみ」・状態／図面／案内／数値の欄は不要）。
  *  右列の「情報」カード（座標・長さ・文字・穴など）の同じ3つの欄と、値・表示を写し合うだけで、変える処理は applyInfo のまま（1つ選んだとき・複数選んだとき・元に戻す1回、どれも同じ）。
@@ -11099,7 +11110,7 @@ function updateUI() {
   $('mergeLines').disabled = !selectedShapeIds().size; $('selOutline').disabled = !selectedShapeIds().size; $('selDedupe').disabled = !selectedShapeIds().size; $('splitLines').disabled = !selectedShapeIds().size; $('smoothJoints').disabled = $('smoothJointsEven').disabled = !selectedShapeIds().size; $('smoothPoly').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && s.type === 'polyline' && s.points.length >= 3); $('intreOpen').disabled = !selectedShapeIds().size; $('carveOpen').disabled = !selectedShapeIds().size; $('alignTexts').disabled = doc.shapes.filter(s => selected.has(s.id) && editable(s) && s.type === 'text').length < 2; $('offsetSel').disabled = !selectedShapeIds().size; $('closeGaps').disabled = !selectedShapeIds().size; $('group').disabled = selectedShapeIds().size < 2; $('ungroup').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && (groupIdOf(s) || s.type === 'polyline')); /* グループの解除、または矩形・折れ線の分解 */
   $('toPath').disabled = !doc.shapes.some(s => selected.has(s.id) && editable(s) && ['line','bezier','polyline'].includes(s.type));
   syncGridSettingsToSelection();   /* 格子のパッチの線・枠を選んだら、その格子の設定を欄に出す */
-  $('count').textContent = t('count', { shapes: doc.shapes.filter(s => !s.holeLink).length, selected: doc.shapes.filter(s => !s.holeLink && selected.has(s.id)).length + doc.holes.filter(h => selected.has(h.id)).length }) + (b => b && (b.maxX - b.minX > 1e-9 || b.maxY - b.minY > 1e-9) ? t('countSize', { w: (b.maxX - b.minX).toFixed(2), h: (b.maxY - b.minY).toFixed(2) }) : '')(selectedSizeBox()) + (st => st ? t('countLine', { len: st.len.toFixed(2), holes: st.holes }) : '')(selectedLineHoleStats()) + selectedLayerText(); /* 見えない補助の線（holeLink）は数えない。選択数はこれまで通り（図形＋穴） */
+  $('count').textContent = t('count', { shapes: doc.shapes.filter(s => !s.holeLink).length, selected: doc.shapes.filter(s => !s.holeLink && selected.has(s.id)).length + doc.holes.filter(h => selected.has(h.id)).length }) + (b => b && (b.maxX - b.minX > 1e-9 || b.maxY - b.minY > 1e-9) ? t('countSize', { w: (b.maxX - b.minX).toFixed(2), h: (b.maxY - b.minY).toFixed(2) }) : '')(selectedSizeBox()) + selectedCountText() + selectedLayerText(); /* 見えない補助の線（holeLink）は数えない。選択数はこれまで通り（図形＋穴） */
   markSelectedLayers();   /* 選んだ図形が入っている層の行に目印 */
   $('status').textContent = t('status', { x: cursor.x.toFixed(2), y: cursor.y.toFixed(2), zoom: (scale / 4 * 100).toFixed(0) }) + (Math.abs(scale - actualScale()) < 0.005 ? t('actualMark') : '');
   const th = threadEstimate(doc); $('threadInfo').textContent = th.paths ? t('threadInfo', { m: (th.mm / 1000).toFixed(2), n: th.paths }) : t('threadNone');
