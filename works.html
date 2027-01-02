@@ -845,6 +845,11 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
       vertical-align: middle;
       cursor: pointer;
     }
+    .modal-voice { margin: 0 0 4px; padding: 12px 14px; border-left: 3px solid #c9a96e; background: #fffaf0; color: #3a2f20; }
+    .modal-voice[hidden] { display: none; }
+    .modal-voice figcaption { font-size: 12px; font-weight: 700; color: #7a5a24; }
+    .modal-voice blockquote { margin: 4px 0 6px; font-size: 14px; line-height: 1.7; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+    .modal-voice button { padding: 6px 0; border: 0; background: none; color: #7a5a24; font: inherit; font-size: 12px; font-weight: 700; text-decoration: underline; cursor: pointer; }
     .badge-voice:hover, .badge-voice:focus-visible { background: #c9a96e; color: #1f1a14; outline: none; }
     /* ===== カラーシミュレーターの札（2026-12-11 事業主「カラーシミュレーションができるものはカードにボタンを付けて」）。hasPattern の作品だけ ===== */
     .badge-sim {
@@ -1293,6 +1298,12 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
           <div id="waitlist-msg" class="waitlist-msg" hidden></div>
         </div>
         <div class="modal-actions">
+          <!-- 購入者からの声の抜粋（2027-01-02 事業主「注文ボタンの近くにお客様の声を表示して」）。声のある作品だけ。全文・動画は既存の小窓で開く -->
+          <figure id="modal-voice" class="modal-voice" hidden>
+            <figcaption data-i18n="modal.customerVoiceTitle">購入者からの声</figcaption>
+            <blockquote id="modal-voice-text"></blockquote>
+            <button id="modal-voice-more" type="button"></button>
+          </figure>
           <!-- カードで購入（2026-09-14）。管理者が販売開始した作品にだけ出る。configureCardBuy が表示を決める -->
           <button id="card-buy-btn" class="modal-cta card-buy" type="button" hidden></button>
           <p id="card-buy-note" class="card-buy-note" hidden></p>
@@ -1307,7 +1318,6 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
           <!-- 立体で色を選んで特別オーダー（N's CAD の色えらび・nscad/color.html?m=…&work=作品番号）。選んだ色と立体の絵を持って相談ページへ進む（2026-12-18） -->
           <a id="color3d-cta" class="modal-cta secondary" href="#" hidden data-i18n="modal.color3d">🧊 立体で色を選んで特別オーダー</a>
           <a id="consult-work-link" class="modal-cta secondary" href="#" data-i18n="modal.consultWork">🧵 この作品をもとに相談する</a>
-          <!-- 購入者からの声は 2026-10-01 に紹介カードの札へ移した（詳細画面には出さない・事業主決定） -->
         </div>
 
         <!-- 画面内の「💬 オーダー相談AI」は 2026-11-07 に撤去（上の #consult-work-link に統合）。戻すときは git 履歴（c730dd5 以前）。 -->
@@ -1433,6 +1443,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     'modal.consultWork': '🧵 Consult based on this piece',
     'modal.productPage': '📄 View the product page (specs & how to order)',
     'badge.customerVoice': '💬 Customer voice',
+    'modal.voiceMore': 'Read all reviews',
     'modal.customerVoiceTitle': 'Customer voice',
     'modal.prev': 'Prev',
     'modal.next': 'Next',
@@ -1658,6 +1669,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
     }
 
     function configureOrderLinks(work) {
+      configureModalVoice(work);
       const planner = isSystemPlannerWork(work);
       const unavailable = !!(work.soldout || work.noRestock);
       const madeToOrder = isMadeToOrder(work);
@@ -2411,7 +2423,7 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
 
     // ===== 購入者からの声（2026-09-29 新設・10-01 紹介カードの札から開く小窓へ移設）。
     //       voiceComment/voiceVideoId は商品データ側が用意する。
-    //       表示はお名前・購入先を出さず、評価コメントと日付のみ（事業主決定）。詳細画面には出さない（10-01 事業主決定）。 =====
+    //       表示はお名前・購入先を出さず、評価コメントと日付のみ（事業主決定）。詳細画面には注文ボタンの上に抜粋を出す（2027-01-02 事業主決定）。 =====
     const customerVoiceOverlay = document.getElementById('customer-voice-overlay');
     const customerVoiceClose = document.getElementById('customer-voice-close');
     const customerVoiceWork = document.getElementById('customer-voice-work');
@@ -2436,6 +2448,19 @@ try { if (localStorage.getItem('nsf_ga_optout') === '1') { window['ga-disable-G-
 
     function hasCustomerVoice(work) {
       return getCustomerVoices(work).length > 0;
+    }
+
+    // 詳細画面の注文ボタンの上に、いちばん新しいコメントを抜粋で出す（2027-01-02）。コメントの無い作品には出さない
+    function configureModalVoice(work) {
+      const box = document.getElementById('modal-voice');
+      if (!box) return;
+      const voices = getCustomerVoices(work);
+      const latest = voices.filter((v) => v.comment).sort((a, b) => b.date.localeCompare(a.date))[0];
+      box.hidden = !latest;
+      document.getElementById('modal-voice-text').textContent = latest ? latest.comment : '';
+      const more = document.getElementById('modal-voice-more');
+      more.textContent = T('modal.voiceMore', '声をすべて読む') + (voices.length > 1 ? '（' + voices.length + '）' : '');
+      more.onclick = () => openCustomerVoicePanel(work);
     }
 
     // カードの札の文言。2件以上は「×件数」を添える

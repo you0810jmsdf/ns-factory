@@ -101,6 +101,16 @@ body{
 
 /* ── SECTION ── */
 .section{margin-bottom:32px}
+.preset-lead{font-size:13px;line-height:1.7;margin:0 0 10px;color:#6b4a2f}
+.preset-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.preset-card{display:flex;flex-direction:column;gap:6px;padding:14px;text-align:left;font:inherit;color:#3d1a08;background:#fffaf3;border:1.5px solid #d9c3a5;border-radius:10px;cursor:pointer}
+.preset-card b{font-size:15px}
+.preset-card span{font-size:12px;line-height:1.6;color:#6b4a2f}
+.preset-card:hover,.preset-card:focus-visible{border-color:#8b4a1f}
+.preset-card[aria-pressed="true"]{border-color:#8b4a1f;background:#fbeedd}
+.preset-result{margin:12px 0 0;font-size:14px;line-height:1.7;color:#3d1a08}
+.preset-result[hidden]{display:none}
+@media(max-width:640px){.preset-grid{grid-template-columns:1fr}}
 .section-title{
   font-size:15px;font-weight:700;color:#6b3a1f;
   margin-bottom:14px;padding-bottom:8px;
@@ -807,6 +817,19 @@ body{
 <!-- ═══════════ CONTENT ═══════════ -->
 <div class="content">
 <div id="laborCurveEditor" hidden></div>
+
+<!-- ══ 迷ったときの3つの入口（2027-01-02 事業主「残りの提案も処置して」）══
+     仕様だけを当てはめ、金額はこのページの計算に任せる（⛔ ここに金額を書かない）。中身は下の PRESETS -->
+<div class="section no-print" id="presetSection">
+  <div class="section-title"><span data-i18n="preset.title">迷ったら、この3つから</span></div>
+  <p class="preset-lead" data-i18n="preset.lead">選ぶと下の項目がまとめて入ります。サイズ・革・オプションは、あとから自由に変えられます。</p>
+  <div class="preset-grid">
+    <button type="button" class="preset-card" data-preset="simple"><b data-i18n="preset.a">シンプルに持つ</b><span data-i18n="preset.a2">Standard・生成りヌメ革。オプションなしの基本の形。</span></button>
+    <button type="button" class="preset-card" data-preset="pen"><b data-i18n="preset.b">ペンも一緒に</b><span data-i18n="preset.b2">N-Pad・ALASKA ブラック。フラップとペンホルダー1本付き。</span></button>
+    <button type="button" class="preset-card" data-preset="full"><b data-i18n="preset.c">小物もまとめる</b><span data-i18n="preset.c2">N-Pad W・LINEA VASCA Box ネロ。ジップとフリーポケット、カードポケット2枚付き。</span></button>
+  </div>
+  <p class="preset-result" id="presetResult" role="status" hidden></p>
+</div>
 
 <!-- ══ STEP 1: BRAND ══ -->
 <div class="section">
@@ -4253,6 +4276,13 @@ window.NSF_I18N_DICT = {
   'ui.wrapDesc': '▲ Opened box (reference)<br>Japanese paulownia box with dovetail joints.<br>Also great for gifting with a leather planner.',
   'ui.oos': ' (out of stock)',
   'ui.notSet': 'not set',
+  'preset.title': 'Not sure? Start from one of these three',
+  'preset.lead': 'Choosing one fills in the items below. You can still change the size, leather and options freely.',
+  'preset.a': 'Keep it simple', 'preset.a2': 'Standard, natural veg-tan leather. The basic form with no options.',
+  'preset.b': 'Carry a pen too', 'preset.b2': 'N-Pad, ALASKA black. With a flap and one pen holder.',
+  'preset.c': 'Keep small items together', 'preset.c2': 'N-Pad W, LINEA VASCA Box black. With a zip, a free pocket and two card pockets.',
+  'preset.confirm': 'Your current choices and text will be replaced with this set. Continue?',
+  'preset.result': 'Estimate for this set', 'preset.tax': ' (tax included)',
   'sec.brand': 'Structure type', 'sec.size': 'Refill size', 'sec.leather': 'Leather',
   'sec.colorSim': 'Color simulation', 'sec.ring': 'Ring specification', 'sec.stitch': 'Stitch color',
   'sec.options': 'Optional components', 'sec.stamp': 'Embossing / stamp', 'sec.wrapping': 'Gift wrapping',
@@ -4421,6 +4451,37 @@ window.NSF_ESTIMATE = (function () {
     };
   }
   return { ready: ready, quote: quote, catalog: catalog };
+})();
+
+/* ── 迷ったときの3つの入口（2027-01-02）── 仕様の当てはめと計算は NSF_ESTIMATE に任せる。サイズは選択済みならそれを使い、未選択なら mini6 */
+(function () {
+  const PRESETS = {
+    simple: { brand: 'simplist', leather: 'numer_25', ring: 'r15', options: { flap: false } },
+    pen:    { brand: 'npad', leather: 'ska12', ring: 'r15', options: { flap: true, pen: 'pen1' } },
+    full:   { brand: 'npadw', leather: 'lvb_ner', ring: 'r15', options: { cardPocket: 2 } }
+  };
+  const cards = [...document.querySelectorAll('.preset-card')];
+  const result = document.getElementById('presetResult');
+  // あとから項目を変えたら、入口の金額は古くなるので消す（正しい合計は合計欄に出る）
+  const clear = e => {
+    if (e.target.closest && e.target.closest('#presetSection')) return;
+    cards.forEach(c => c.setAttribute('aria-pressed', 'false')); result.hidden = true;
+  };
+  document.querySelector('.content').addEventListener('click', clear);
+  document.querySelector('.content').addEventListener('input', clear);
+  cards.forEach(card => card.addEventListener('click', () => {
+    if (!NSF_ESTIMATE.ready()) return;
+    const byPreset = cards.some(c => c.getAttribute('aria-pressed') === 'true');
+    const typed = document.getElementById('remarks').value || document.getElementById('stampText').value;
+    if ((typed || (!byPreset && sel.brandId && sel.leatherId)) &&
+        !confirm(T('preset.confirm', '今の選択と入力は消えて、この組み合わせに入れ替わります。よろしいですか？'))) return;
+    const spec = Object.assign({ size: sel.sizeId || 'mini6' }, PRESETS[card.dataset.preset]);
+    const q = NSF_ESTIMATE.quote(spec);
+    cards.forEach(c => c.setAttribute('aria-pressed', String(c === card)));
+    const size = SIZES.find(x => x.id === spec.size);
+    result.hidden = false;
+    result.textContent = T('preset.result', 'この組み合わせの目安') + '（' + (size ? size.name : '') + '）：¥' + q.total.toLocaleString() + T('preset.tax', '（税込）');
+  }));
 })();
 </script>
 <script src="../assets/access-counter.js"></script>
