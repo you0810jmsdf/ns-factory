@@ -857,3 +857,17 @@ html { -webkit-text-size-adjust: 100%; }
   #toast-container { left: 1rem; right: 1rem; bottom: calc(5.5rem + env(safe-area-inset-bottom)); align-items: stretch; }
   .toast { max-width: none; }
 }
+
+/* 今のパスワード・過去のパスワード（2026-12-02 更新したら古い登録が紛らわしく残らないように） */
+.history-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
+.hr-badge { align-self: flex-start; font-size: 0.72rem; font-weight: 600; padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid var(--success, #4caf50); color: var(--success, #4caf50); }
+.hr-badge-past { border-color: var(--border); color: var(--text-muted); font-weight: 400; }
+.hr-badge-new { border-color: var(--warning); color: var(--warning); }
+.history-row.hr-current { border-color: var(--success, #4caf50); }
+.history-row.hr-past { opacity: 0.7; }
+#history-form:not(.show-past) .history-row.hr-past { display: none; }
+#history-past-toggle:empty { display: none; }
+.btn-past-toggle { margin-top: 0.5rem; background: none; border: 1px dashed var(--border); border-radius: 8px; color: var(--text-muted); padding: 0.45rem 0.8rem; font-size: 0.8rem; cursor: pointer; width: 100%; }
+.dup-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin-bottom: 0.8rem; padding: 0.7rem 0.9rem; border: 1px solid var(--warning); border-radius: 10px; font-size: 0.85rem; color: var(--text); background: var(--surface); }
+.dup-banner span { flex: 1 1 14rem; }
+.dup-banner-btn { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
